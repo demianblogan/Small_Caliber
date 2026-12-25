@@ -42,8 +42,8 @@ drawn with Direct3D 12.
 
 | # | Branch                    | Status | Steps                                                                 |
 |---|---------------------------|--------|-----------------------------------------------------------------------|
-| 1 | `docs/project-foundation` | 🔨     | Git conventions, code style and configuration files; design, art direction, roadmap and architecture; README and license |
-| 2 | `build/cmake-vcpkg-setup` | ⏳     | CMake, presets and vcpkg; unit tests; CI on GitHub Actions            |
+| 1 | `docs/project-foundation` | ✅     | Git conventions, code style and configuration files; design, art direction, roadmap and architecture; README and license |
+| 2 | `build/cmake-vcpkg-setup` | ✅     | CMake, presets and vcpkg; unit tests; CI on GitHub Actions with a check of the formatting |
 | 3 | `feat/core-and-window`    | ⏳     | Logging; time and the main loop; the window and input                 |
 | 4 | `feat/d3d12-device`       | ⏳     | The device and the debug layer, a report of what the video card supports; the swap chain and frame synchronization; a cleared screen |
 | 5 | `feat/first-mesh`         | ⏳     | Shader compilation; buffers and the depth buffer; a cube seen by a camera |

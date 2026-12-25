@@ -10,6 +10,7 @@ built from scratch with modern C++ and Direct3D 12.**
 [![SDL3](https://img.shields.io/badge/SDL-3-1D4E89)](https://www.libsdl.org/)
 ![Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
 <br>
+[![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Small_Caliber/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Small_Caliber/actions/workflows/CI.yml)
 [![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
 [![Milestone](https://img.shields.io/badge/milestone-0.1_Foundation-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)

@@ -1,0 +1,33 @@
+name: Set up vcpkg
+description: Clones vcpkg at the builtin-baseline of vcpkg.json and restores the cache of built libraries.
+
+runs:
+  using: composite
+  steps:
+    # Exactly the commit from vcpkg.json, so CI uses the same versions of the libraries as every developer.
+    - name: Clone and bootstrap vcpkg
+      shell: pwsh
+      run: |
+        $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+        $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'
+        git init --quiet $vcpkgRoot
+        git -C $vcpkgRoot remote add origin https://github.com/microsoft/vcpkg.git
+        git -C $vcpkgRoot fetch --quiet --depth 1 origin $baseline
+        git -C $vcpkgRoot checkout --quiet FETCH_HEAD
+        & (Join-Path $vcpkgRoot 'bootstrap-vcpkg.bat') -disableMetrics
+        $cacheDirectory = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
+        New-Item -ItemType Directory -Force $cacheDirectory | Out-Null
+        "VCPKG_ROOT=$vcpkgRoot" >> $env:GITHUB_ENV
+        "VCPKG_BINARY_SOURCES=clear;files,$cacheDirectory,readwrite" >> $env:GITHUB_ENV
+        "VCPKG_BINARY_CACHE_DIRECTORY=$cacheDirectory" >> $env:GITHUB_ENV
+        # The version of the machine's image, which decides the compiler, for the key of the cache below.
+        "RUNNER_IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
+
+    # vcpkg reuses a built library only if the library and the compiler are the same, so both are in the key.
+    - name: Cache built libraries
+      uses: actions/cache@v6
+      with:
+        path: ${{ env.VCPKG_BINARY_CACHE_DIRECTORY }}
+        key: vcpkg-${{ env.RUNNER_IMAGE_VERSION }}-${{ hashFiles('vcpkg.json') }}
+        restore-keys: |
+          vcpkg-${{ env.RUNNER_IMAGE_VERSION }}-

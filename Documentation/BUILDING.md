@@ -68,6 +68,18 @@ It is the plain `cmake` of the **Developer PowerShell for VS 2026** if no other
 CMake is installed. Otherwise call its `cmake.exe` and `ctest.exe` by their full
 path.
 
+## 5. Check the formatting
+
+CI refuses code that is not formatted as `.clang-format` asks. The same check on
+this computer, with the clang-format of Visual Studio (component *C++ Clang
+tools for Windows*):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools/Formatting/CheckFormat.ps1
+```
+
+With `-Fix` it formats the files instead.
+
 ## Output
 
 Everything is generated in `Build/`, which is not in Git:
