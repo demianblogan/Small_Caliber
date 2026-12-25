@@ -12,9 +12,8 @@ runs:
         $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'
         git init --quiet $vcpkgRoot
         git -C $vcpkgRoot remote add origin https://github.com/microsoft/vcpkg.git
-        # Only this commit, without the history. A library pinned to another version in "overrides" needs an older
-        # recipe: with the filter, Git downloads such missing files by itself when vcpkg asks for them.
-        git -C $vcpkgRoot fetch --quiet --depth 1 --filter=blob:none origin $baseline
+        # With the whole history: vcpkg takes a library pinned in "overrides" from an older commit.
+        git -C $vcpkgRoot fetch --quiet origin $baseline
         git -C $vcpkgRoot checkout --quiet FETCH_HEAD
         & (Join-Path $vcpkgRoot 'bootstrap-vcpkg.bat') -disableMetrics
         $cacheDirectory = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
