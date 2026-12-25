@@ -41,4 +41,24 @@ namespace SmallCaliber::Renderer
             EXPECT_GT(glm::dot(front, first.position), 0.0f); // Away from the middle of the cube
         }
     }
+
+    // Otherwise the dents of the normal texture would look like bumps.
+    TEST(MeshDataTests, TangentsOfCubeFollowTheTexture)
+    {
+        const MeshData cube = CreateCube(2.0f);
+
+        for (std::size_t index = 0; index < cube.vertices.size(); index += 4)
+        {
+            const Vertex& lowerLeft = cube.vertices[index];
+            const Vertex& lowerRight = cube.vertices[index + 1];
+            const Vertex& upperRight = cube.vertices[index + 2];
+            const glm::vec3 tangent(lowerLeft.tangent);
+
+            EXPECT_EQ(glm::normalize(lowerRight.position - lowerLeft.position), tangent);
+            EXPECT_EQ(glm::normalize(upperRight.position - lowerRight.position),
+                      glm::cross(lowerLeft.normal, tangent) * lowerLeft.tangent.w);
+            EXPECT_EQ(lowerLeft.textureCoordinates, glm::vec2(0.0f, 1.0f));
+            EXPECT_EQ(upperRight.textureCoordinates, glm::vec2(1.0f, 0.0f));
+        }
+    }
 }

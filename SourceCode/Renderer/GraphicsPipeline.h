@@ -34,7 +34,7 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] static std::expected<GraphicsPipeline, std::string> Create(
             ID3D12Device* device, const GraphicsPipelineDescription& description);
 
-        // Everything drawn after this call is drawn with the pipeline.
+        // Everything drawn after this call is drawn with the pipeline. The descriptor heap must be bound before.
         void Bind(ID3D12GraphicsCommandList* commandList) const;
 
         // These give constants to the shaders for everything drawn after the call. The pipeline must be bound.

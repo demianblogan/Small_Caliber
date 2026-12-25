@@ -2,7 +2,9 @@
 
 #include "Renderer/DirectXError.h"
 
+#include <directx/d3dx12_barriers.h>
 #include <directx/d3dx12_core.h>
+#include <directx/d3dx12_resource_helpers.h>
 
 #include <cassert>
 #include <cstring>
@@ -76,6 +78,59 @@ namespace SmallCaliber::Renderer
         m_stagingBuffers.push_back(std::move(*staging));
 
         return buffer;
+    }
+
+    std::expected<ComPtr<D3D12MA::Allocation>, std::string> ResourceUploader::CreateTexture(
+        std::span<const ImageData> mipLevels, DXGI_FORMAT format, std::string_view name)
+    {
+        assert(!mipLevels.empty());
+
+        const auto levelCount = static_cast<UINT>(mipLevels.size());
+        const CD3DX12_RESOURCE_DESC description =
+            CD3DX12_RESOURCE_DESC::Tex2D(format, static_cast<UINT64>(mipLevels.front().width),
+                                         static_cast<UINT>(mipLevels.front().height), 1, static_cast<UINT16>(levelCount));
+        const D3D12MA::CALLOCATION_DESC allocationDescription(D3D12_HEAP_TYPE_DEFAULT);
+        ComPtr<D3D12MA::Allocation> texture;
+        const HRESULT result = m_allocator->CreateResource(
+            &allocationDescription, &description, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, &texture, IID_NULL, nullptr);
+        if (FAILED(result))
+            return std::unexpected(std::format("{} for the texture {}", DescribeFailure("CreateResource", result), name));
+
+        const std::wstring wideName(name.begin(), name.end());
+        texture->GetResource()->SetName(wideName.c_str());
+
+        // In a buffer the rows of a texture have gaps between them; the size counts them too.
+        const UINT64 stagingSize = GetRequiredIntermediateSize(texture->GetResource(), 0, levelCount);
+        std::expected<ComPtr<D3D12MA::Allocation>, std::string> staging =
+            AllocateBuffer(static_cast<std::size_t>(stagingSize), D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
+        if (!staging.has_value())
+            return staging;
+
+        (*staging)->GetResource()->SetName(std::format(L"Staging buffer of {}", wideName).c_str());
+
+        std::vector<D3D12_SUBRESOURCE_DATA> levels;
+        for (const ImageData& level : mipLevels)
+        {
+            constexpr LONG_PTR BytesPerPixel = 4;
+            levels.push_back(D3D12_SUBRESOURCE_DATA{
+                .pData = level.pixels.data(),
+                .RowPitch = level.width * BytesPerPixel,
+                .SlicePitch = level.width * level.height * BytesPerPixel,
+            });
+        }
+
+        // Writes the levels into the staging buffer and records the copying from it.
+        if (UpdateSubresources(m_commandList.Get(), texture->GetResource(), (*staging)->GetResource(), 0, 0, levelCount,
+                               levels.data()) == 0)
+            return std::unexpected(std::format("The texture {} could not be copied", name));
+
+        // A texture is stored in different ways for copying and for reading, so the card has to change it.
+        const CD3DX12_RESOURCE_BARRIER startReading = CD3DX12_RESOURCE_BARRIER::Transition(
+            texture->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        m_commandList->ResourceBarrier(1, &startReading);
+        m_stagingBuffers.push_back(std::move(*staging));
+
+        return texture;
     }
 
     std::expected<void, std::string> ResourceUploader::Finish(CommandQueue& commandQueue)

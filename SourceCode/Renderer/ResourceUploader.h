@@ -2,6 +2,7 @@
 
 #include "Renderer/CommandQueue.h"
 #include "Renderer/Device.h"
+#include "Renderer/ImageData.h"
 
 #include <cstddef>
 #include <expected>
@@ -24,6 +25,10 @@ namespace SmallCaliber::Renderer
         // The buffer may be used after Finish(). The name (ASCII) is shown in messages of the debug layer and in RenderDoc.
         [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> CreateBuffer(
             std::span<const std::byte> data, std::string_view name);
+
+        // The same for a texture, which only pixel shaders may read. The mip levels start with the largest one.
+        [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> CreateTexture(
+            std::span<const ImageData> mipLevels, DXGI_FORMAT format, std::string_view name);
 
         // Copies everything and waits for the end. The uploader cannot be used after that.
         [[nodiscard]] std::expected<void, std::string> Finish(CommandQueue& commandQueue);

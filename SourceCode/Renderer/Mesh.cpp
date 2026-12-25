@@ -22,6 +22,16 @@ namespace SmallCaliber::Renderer
                 .Format = DXGI_FORMAT_R32G32B32_FLOAT,
                 .AlignedByteOffset = offsetof(Vertex, normal),
             },
+            D3D12_INPUT_ELEMENT_DESC{
+                .SemanticName = "TANGENT",
+                .Format = DXGI_FORMAT_R32G32B32A32_FLOAT,
+                .AlignedByteOffset = offsetof(Vertex, tangent),
+            },
+            D3D12_INPUT_ELEMENT_DESC{
+                .SemanticName = "TEXCOORD",
+                .Format = DXGI_FORMAT_R32G32_FLOAT,
+                .AlignedByteOffset = offsetof(Vertex, textureCoordinates),
+            },
         };
 
         return InputLayout;

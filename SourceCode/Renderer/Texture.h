@@ -1,0 +1,43 @@
+#pragma once
+
+#include "Renderer/DescriptorHeap.h"
+#include "Renderer/Device.h"
+#include "Renderer/ImageData.h"
+#include "Renderer/ResourceUploader.h"
+
+#include <expected>
+#include <string>
+#include <string_view>
+
+namespace SmallCaliber::Renderer
+{
+    // A picture in the memory of the video card, with all its mip levels. Shaders find it by its index in the descriptor
+    // heap.
+    class Texture
+    {
+    public:
+        // The texture may be used after Finish() of the uploader. The descriptor heap must stay where it is and live longer.
+        [[nodiscard]] static std::expected<Texture, std::string> Create(ID3D12Device* device, ResourceUploader& uploader,
+                                                                        DescriptorHeap& descriptorHeap, ImageData image,
+                                                                        ColorSpace colorSpace, std::string_view name);
+
+        Texture(const Texture&) = delete;
+        Texture& operator=(const Texture&) = delete;
+
+        Texture(Texture&& other) noexcept;
+        Texture& operator=(Texture&& other) noexcept;
+
+        // The video card must be done with the texture.
+        ~Texture();
+
+        [[nodiscard]] UINT GetDescriptorIndex() const noexcept;
+
+    private:
+        Texture(Microsoft::WRL::ComPtr<D3D12MA::Allocation> texture, DescriptorHeap& descriptorHeap,
+                UINT descriptorIndex) noexcept;
+
+        Microsoft::WRL::ComPtr<D3D12MA::Allocation> m_texture;
+        DescriptorHeap* m_descriptorHeap; // Empty after a move
+        UINT m_descriptorIndex;
+    };
+}

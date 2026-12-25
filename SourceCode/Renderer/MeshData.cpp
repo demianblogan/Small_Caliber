@@ -1,5 +1,7 @@
 #include "Renderer/MeshData.h"
 
+#include <glm/geometric.hpp>
+
 #include <cassert>
 #include <initializer_list>
 
@@ -28,7 +30,12 @@ namespace SmallCaliber::Renderer
 
                 const auto firstVertex = static_cast<std::uint32_t>(cube.vertices.size());
                 for (const glm::vec3& corner : {-right - up, right - up, right + up, -right + up})
-                    cube.vertices.push_back(Vertex{.position = (normal + corner) * halfEdge, .normal = normal});
+                    cube.vertices.push_back(Vertex{
+                        .position = (normal + corner) * halfEdge,
+                        .normal = normal,
+                        .tangent = glm::vec4(right, 1.0f),
+                        .textureCoordinates = glm::vec2(glm::dot(corner, right), -glm::dot(corner, up)) * 0.5f + 0.5f,
+                    });
 
                 for (const std::uint32_t corner : {0u, 1u, 2u, 0u, 2u, 3u})
                     cube.indices.push_back(firstVertex + corner);
