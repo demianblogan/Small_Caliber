@@ -5,6 +5,8 @@
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/Mesh.h"
+#include "Renderer/ResourceUploader.h"
 #include "Renderer/SwapChain.h"
 
 #include <directx/d3dx12_barriers.h>
@@ -45,17 +47,20 @@ namespace SmallCaliber::Renderer
         Device device;
         CommandQueue commandQueue;
         SwapChain swapChain;
-        GraphicsPipeline trianglePipeline;
+        GraphicsPipeline meshPipeline;
+        Mesh cube;
 
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
 
-        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, GraphicsPipeline newTrianglePipeline)
+        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, GraphicsPipeline newMeshPipeline,
+              Mesh newCube)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
-            , trianglePipeline(std::move(newTrianglePipeline))
+            , meshPipeline(std::move(newMeshPipeline))
+            , cube(std::move(newCube))
         {}
 
         State(const State&) = delete;
@@ -110,8 +115,8 @@ namespace SmallCaliber::Renderer
             commandList->RSSetViewports(1, &viewport);
             commandList->RSSetScissorRects(1, &scissor);
 
-            trianglePipeline.Bind(commandList.Get());
-            commandList->DrawInstanced(3, 1, 0, 0);
+            meshPipeline.Bind(commandList.Get());
+            cube.Draw(commandList.Get());
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
@@ -197,13 +202,29 @@ namespace SmallCaliber::Renderer
         if (!swapChain.has_value())
             return std::unexpected(swapChain.error());
 
-        std::expected<GraphicsPipeline, std::string> trianglePipeline =
-            GraphicsPipeline::Create(device->GetDevice(), "Triangle", SwapChain::RenderTargetFormat);
-        if (!trianglePipeline.has_value())
-            return std::unexpected(trianglePipeline.error());
+        const GraphicsPipelineDescription meshPipelineDescription{
+            .shaderName = "Mesh",
+            .inputLayout = Mesh::GetInputLayout(),
+            .renderTargetFormat = SwapChain::RenderTargetFormat,
+        };
+        std::expected<GraphicsPipeline, std::string> meshPipeline =
+            GraphicsPipeline::Create(device->GetDevice(), meshPipelineDescription);
+        if (!meshPipeline.has_value())
+            return std::unexpected(meshPipeline.error());
+
+        std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(*device);
+        if (!uploader.has_value())
+            return std::unexpected(uploader.error());
+
+        std::expected<Mesh, std::string> cube = Mesh::Create(*uploader, CreateCube(1.0f), "Cube");
+        if (!cube.has_value())
+            return std::unexpected(cube.error());
+
+        if (const auto uploaded = uploader->Finish(*commandQueue); !uploaded.has_value())
+            return std::unexpected(uploaded.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*trianglePipeline));
+                                             std::move(*meshPipeline), std::move(*cube));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

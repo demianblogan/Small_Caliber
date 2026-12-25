@@ -14,6 +14,7 @@ add_executable(SmallCaliberTests
     Platform/ExecutableDirectoryTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
+    Renderer/MeshDataTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE

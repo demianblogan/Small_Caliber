@@ -155,7 +155,17 @@ namespace SmallCaliber::Renderer
             if constexpr (IsDebugBuild)
                 ConnectDebugMessages(device.Get());
 
-            return Device(std::move(factory), std::move(device));
+            const D3D12MA::ALLOCATOR_DESC allocatorDescription{
+                .Flags = D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS,
+                .pDevice = device.Get(),
+                .pAdapter = adapter.Get(),
+            };
+            ComPtr<D3D12MA::Allocator> allocator;
+            result = D3D12MA::CreateAllocator(&allocatorDescription, &allocator);
+            if (FAILED(result))
+                return std::unexpected(DescribeFailure("D3D12MA::CreateAllocator", result));
+
+            return Device(std::move(factory), std::move(device), std::move(allocator));
         }
 
         return std::unexpected(std::format("No video card in this computer can run the game. It needs {}. "
@@ -164,9 +174,10 @@ namespace SmallCaliber::Renderer
                                            problems.empty() ? "\nNo video card was found." : problems));
     }
 
-    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device4> device) noexcept
+    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device4> device, ComPtr<D3D12MA::Allocator> allocator) noexcept
         : m_factory(std::move(factory))
         , m_device(std::move(device))
+        , m_allocator(std::move(allocator))
     {}
 
     ID3D12Device4* Device::GetDevice() const noexcept
@@ -177,5 +188,10 @@ namespace SmallCaliber::Renderer
     IDXGIFactory6* Device::GetFactory() const noexcept
     {
         return m_factory.Get();
+    }
+
+    D3D12MA::Allocator* Device::GetAllocator() const noexcept
+    {
+        return m_allocator.Get();
     }
 }

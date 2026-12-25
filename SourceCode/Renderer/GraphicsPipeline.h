@@ -4,21 +4,32 @@
 #include <wrl/client.h>
 
 #include <expected>
+#include <span>
 #include <string>
 #include <string_view>
 
 namespace SmallCaliber::Renderer
 {
+    struct GraphicsPipelineDescription
+    {
+        // "Mesh" stands for Shaders/Mesh.hlsl.
+        std::string_view shaderName;
+
+        // What a vertex consists of. Empty if the vertex shader needs no buffer.
+        std::span<const D3D12_INPUT_ELEMENT_DESC> inputLayout;
+
+        // The format of the view that is drawn into.
+        DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
+    };
+
     // Everything the video card has to know before it can draw: the shaders and all settings around them, checked and
     // translated for the card in advance. Drawing in another way needs another pipeline.
     class GraphicsPipeline
     {
     public:
-        // Loads the compiled stages of a shader: "Triangle" stands for Shaders/Triangle.hlsl. The format is the one of
-        // the view that is drawn into.
-        [[nodiscard]] static std::expected<GraphicsPipeline, std::string> Create(ID3D12Device* device,
-                                                                                 std::string_view shaderName,
-                                                                                 DXGI_FORMAT renderTargetFormat);
+        // Loads the compiled stages of the shader.
+        [[nodiscard]] static std::expected<GraphicsPipeline, std::string> Create(
+            ID3D12Device* device, const GraphicsPipelineDescription& description);
 
         // Everything drawn after this call is drawn with the pipeline.
         void Bind(ID3D12GraphicsCommandList* commandList) const;

@@ -32,8 +32,10 @@ namespace SmallCaliber::Renderer
         // A root signature is the list of parameters of the shaders, like the one of a function.
         std::expected<ComPtr<ID3D12RootSignature>, std::string> CreateRootSignature(ID3D12Device* device)
         {
-            // No parameters yet.
-            const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(D3D12_DEFAULT);
+            // No parameters yet. The flag allows vertex buffers.
+            const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(
+                0, static_cast<const D3D12_ROOT_PARAMETER1*>(nullptr), 0, nullptr,
+                D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
             ComPtr<ID3DBlob> serialized;
             ComPtr<ID3DBlob> error;
@@ -51,14 +53,14 @@ namespace SmallCaliber::Renderer
         }
     }
 
-    std::expected<GraphicsPipeline, std::string> GraphicsPipeline::Create(ID3D12Device* device, std::string_view shaderName,
-                                                                          DXGI_FORMAT renderTargetFormat)
+    std::expected<GraphicsPipeline, std::string> GraphicsPipeline::Create(ID3D12Device* device,
+                                                                          const GraphicsPipelineDescription& description)
     {
-        const std::expected<Bytecode, std::string> vertexShader = LoadShader(shaderName, "Vertex");
+        const std::expected<Bytecode, std::string> vertexShader = LoadShader(description.shaderName, "Vertex");
         if (!vertexShader.has_value())
             return std::unexpected(vertexShader.error());
 
-        const std::expected<Bytecode, std::string> pixelShader = LoadShader(shaderName, "Pixel");
+        const std::expected<Bytecode, std::string> pixelShader = LoadShader(description.shaderName, "Pixel");
         if (!pixelShader.has_value())
             return std::unexpected(pixelShader.error());
 
@@ -75,7 +77,7 @@ namespace SmallCaliber::Renderer
         CD3DX12_DEPTH_STENCIL_DESC depthStencil(D3D12_DEFAULT);
         depthStencil.DepthEnable = FALSE;
 
-        const D3D12_GRAPHICS_PIPELINE_STATE_DESC description{
+        const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
             .pRootSignature = rootSignature->Get(),
             .VS = {.pShaderBytecode = vertexShader->data(), .BytecodeLength = vertexShader->size()},
             .PS = {.pShaderBytecode = pixelShader->data(), .BytecodeLength = pixelShader->size()},
@@ -83,20 +85,22 @@ namespace SmallCaliber::Renderer
             .SampleMask = D3D12_DEFAULT_SAMPLE_MASK,
             .RasterizerState = rasterizer,
             .DepthStencilState = depthStencil,
+            .InputLayout = {.pInputElementDescs = description.inputLayout.data(),
+                            .NumElements = static_cast<UINT>(description.inputLayout.size())},
             .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
             .NumRenderTargets = 1,
-            .RTVFormats = {renderTargetFormat},
+            .RTVFormats = {description.renderTargetFormat},
             .SampleDesc = {.Count = 1, .Quality = 0},
         };
 
         ComPtr<ID3D12PipelineState> pipelineState;
-        const HRESULT result = device->CreateGraphicsPipelineState(&description, IID_PPV_ARGS(&pipelineState));
+        const HRESULT result = device->CreateGraphicsPipelineState(&stateDescription, IID_PPV_ARGS(&pipelineState));
         if (FAILED(result))
-            return std::unexpected(
-                std::format("{} for the shader {}", DescribeFailure("CreateGraphicsPipelineState", result), shaderName));
+            return std::unexpected(std::format("{} for the shader {}", DescribeFailure("CreateGraphicsPipelineState", result),
+                                               description.shaderName));
 
         // The names are ASCII, so every letter can be widened by itself.
-        const std::wstring name(shaderName.begin(), shaderName.end());
+        const std::wstring name(description.shaderName.begin(), description.shaderName.end());
         (*rootSignature)->SetName(std::format(L"Root signature of {}", name).c_str());
         pipelineState->SetName(std::format(L"Pipeline of {}", name).c_str());
 

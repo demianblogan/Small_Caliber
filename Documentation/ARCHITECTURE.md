@@ -124,6 +124,10 @@ mistake stops the build and not the running game. Every stage becomes a file:
 `Mesh.hlsl` gives `Mesh.Vertex.cso` and `Mesh.Pixel.cso`. In Debug they hold
 their source code for RenderDoc and PIX. The compiler itself is not shipped.
 
+**Data on the video card.** `ResourceUploader` collects the data of many
+resources in staging buffers, and the card copies them into its own memory
+together. A mesh is a vertex buffer and an index buffer.
+
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no
 code of their own. While the border is being dragged, Windows stops the main

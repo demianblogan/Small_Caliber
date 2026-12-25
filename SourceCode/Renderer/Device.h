@@ -1,5 +1,6 @@
 #pragma once
 
+#include <D3D12MemAlloc.h>
 #include <directx/d3d12.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
@@ -19,11 +20,17 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] ID3D12Device4* GetDevice() const noexcept;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
 
+        // Gives out the memory of the video card. It takes large blocks from Direct3D and divides them between resources:
+        // asking Direct3D for each resource is slow.
+        [[nodiscard]] D3D12MA::Allocator* GetAllocator() const noexcept;
+
     private:
-        Device(Microsoft::WRL::ComPtr<IDXGIFactory6> factory, Microsoft::WRL::ComPtr<ID3D12Device4> device) noexcept;
+        Device(Microsoft::WRL::ComPtr<IDXGIFactory6> factory, Microsoft::WRL::ComPtr<ID3D12Device4> device,
+               Microsoft::WRL::ComPtr<D3D12MA::Allocator> allocator) noexcept;
 
         // DXGI is the part of DirectX that knows the video cards and the monitors.
         Microsoft::WRL::ComPtr<IDXGIFactory6> m_factory;
         Microsoft::WRL::ComPtr<ID3D12Device4> m_device;
+        Microsoft::WRL::ComPtr<D3D12MA::Allocator> m_allocator;
     };
 }

@@ -5,6 +5,7 @@ find_package(directx-headers CONFIG REQUIRED)
 set(D3D12_LIB d3d12.lib)
 find_package(directx-dxc CONFIG REQUIRED) # Sets DIRECTX_DXC_TOOL, the shader compiler
 find_package(directx12-agility CONFIG REQUIRED)
+find_package(D3D12MemoryAllocator CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -63,8 +64,14 @@ add_library(SmallCaliberCore STATIC
     Renderer/DirectXError.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Mesh.cpp
+    Renderer/Mesh.h
+    Renderer/MeshData.cpp
+    Renderer/MeshData.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
+    Renderer/ResourceUploader.cpp
+    Renderer/ResourceUploader.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
 )
@@ -74,6 +81,7 @@ target_link_libraries(SmallCaliberCore
     PUBLIC
         glm::glm
     PRIVATE
+        GPUOpen::D3D12MemoryAllocator
         Microsoft::DirectX-Headers # Found before the older d3d12.h of the Windows SDK
         SDL3::SDL3
         d3d12
@@ -84,7 +92,7 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
-    Renderer/Shaders/Triangle.hlsl
+    Renderer/Shaders/Mesh.hlsl
 )
 
 # --- Executable --------------------------------------------------------------
