@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Renderer/ShaderConstants.h"
+
 #include <directx/d3d12.h>
 #include <wrl/client.h>
 
@@ -18,8 +20,9 @@ namespace SmallCaliber::Renderer
         // What a vertex consists of. Empty if the vertex shader needs no buffer.
         std::span<const D3D12_INPUT_ELEMENT_DESC> inputLayout;
 
-        // The format of the view that is drawn into.
+        // The formats of the views that are drawn into.
         DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
+        DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
     };
 
     // Everything the video card has to know before it can draw: the shaders and all settings around them, checked and
@@ -33,6 +36,10 @@ namespace SmallCaliber::Renderer
 
         // Everything drawn after this call is drawn with the pipeline.
         void Bind(ID3D12GraphicsCommandList* commandList) const;
+
+        // These give constants to the shaders for everything drawn after the call. The pipeline must be bound.
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const ObjectConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
 
     private:
         GraphicsPipeline(Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,

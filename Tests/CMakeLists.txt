@@ -12,6 +12,7 @@ add_executable(SmallCaliberTests
     Input/MouseTests.cpp
     Input/TankControlsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
+    Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
     Renderer/MeshDataTests.cpp

@@ -128,6 +128,9 @@ their source code for RenderDoc and PIX. The compiler itself is not shipped.
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
 
+**Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
+numbers. Distant surfaces are then told apart about as well as near ones.
+
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no
 code of their own. While the border is being dragged, Windows stops the main

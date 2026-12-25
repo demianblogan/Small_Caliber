@@ -7,6 +7,7 @@
 #include <directx/d3dx12_core.h>
 #include <directx/d3dx12_root_signature.h>
 
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -21,6 +22,24 @@ namespace SmallCaliber::Renderer
     {
         using Bytecode = std::vector<std::byte>;
 
+        // The parameters of the shaders. Their numbers are also the registers in HLSL: b0, b1.
+        enum class RootParameter : UINT
+        {
+            Object,
+            Camera,
+            Count,
+        };
+
+        // Root constants are counted in values of 32 bits.
+        template <typename Constants>
+        constexpr UINT ValueCount = sizeof(Constants) / sizeof(UINT);
+
+        template <typename Constants>
+        void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
+        {
+            commandList->SetGraphicsRoot32BitConstants(std::to_underlying(parameter), ValueCount<Constants>, &constants, 0);
+        }
+
         // CMake/Shaders.cmake compiles the shaders and puts them next to the game.
         std::expected<Bytecode, std::string> LoadShader(std::string_view shaderName, std::string_view stage)
         {
@@ -32,9 +51,16 @@ namespace SmallCaliber::Renderer
         // A root signature is the list of parameters of the shaders, like the one of a function.
         std::expected<ComPtr<ID3D12RootSignature>, std::string> CreateRootSignature(ID3D12Device* device)
         {
-            // No parameters yet. The flag allows vertex buffers.
+            // Root constants are written right into the command list: the simplest way for a few numbers that change often.
+            constexpr UINT ObjectIndex = std::to_underlying(RootParameter::Object);
+            constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
+            std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
+            parameters[ObjectIndex].InitAsConstants(ValueCount<ObjectConstants>, ObjectIndex);
+            parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, CameraIndex);
+
+            // The flag allows vertex buffers.
             const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(
-                0, static_cast<const D3D12_ROOT_PARAMETER1*>(nullptr), 0, nullptr,
+                static_cast<UINT>(parameters.size()), parameters.data(), 0, nullptr,
                 D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
             ComPtr<ID3DBlob> serialized;
@@ -73,9 +99,9 @@ namespace SmallCaliber::Renderer
         CD3DX12_RASTERIZER_DESC rasterizer(D3D12_DEFAULT);
         rasterizer.FrontCounterClockwise = TRUE;
 
-        // TODO(Renderer): the depth test, together with the depth buffer.
+        // Only what is nearer than the surface drawn before is drawn. Depth is reversed: nearer means greater.
         CD3DX12_DEPTH_STENCIL_DESC depthStencil(D3D12_DEFAULT);
-        depthStencil.DepthEnable = FALSE;
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
 
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
             .pRootSignature = rootSignature->Get(),
@@ -90,6 +116,7 @@ namespace SmallCaliber::Renderer
             .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
             .NumRenderTargets = 1,
             .RTVFormats = {description.renderTargetFormat},
+            .DSVFormat = description.depthFormat,
             .SampleDesc = {.Count = 1, .Quality = 0},
         };
 
@@ -118,5 +145,15 @@ namespace SmallCaliber::Renderer
         commandList->SetGraphicsRootSignature(m_rootSignature.Get());
         commandList->SetPipelineState(m_pipelineState.Get());
         commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ObjectConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Object, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Camera, constants);
     }
 }

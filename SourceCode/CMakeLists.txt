@@ -54,8 +54,12 @@ add_library(SmallCaliberCore STATIC
     Platform/Window.cpp
     Platform/Window.h
 
+    Renderer/Camera.cpp
+    Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/DepthBuffer.cpp
+    Renderer/DepthBuffer.h
     Renderer/Device.cpp
     Renderer/Device.h
     Renderer/DeviceFeatures.cpp
@@ -72,11 +76,14 @@ add_library(SmallCaliberCore STATIC
     Renderer/RenderSystem.h
     Renderer/ResourceUploader.cpp
     Renderer/ResourceUploader.h
+    Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.
+target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
     PUBLIC
         glm::glm
