@@ -47,7 +47,7 @@ found during review.
 
 | Entity                              | Style                  | Example                            |
 |-------------------------------------|------------------------|------------------------------------|
-| Namespace                           | PascalCase             | `ToyWarfare::Renderer`             |
+| Namespace                           | PascalCase             | `SmallCaliber::Renderer`           |
 | Class, struct, enum, alias, concept | PascalCase             | `SwapChain`, `EntityID`            |
 | Template parameter                  | PascalCase             | `template <typename Component>`    |
 | Function, method (any)              | PascalCase             | `LoadTexture()`, `Update()`        |
@@ -82,11 +82,11 @@ found during review.
   must disappear from a release build), they are written in `UPPER_SNAKE_CASE`
   with parentheses, like a function call: `PROFILE_ZONE();`.
 - No Hungarian notation (`iCount`, `pData`, `strName`).
-- The root namespace is `ToyWarfare`. Every module has a nested namespace
-  matching its folder: `SourceCode/Renderer/` → `ToyWarfare::Renderer`.
+- The root namespace is `SmallCaliber`. Every module has a nested namespace
+  matching its folder: `SourceCode/Renderer/` → `SmallCaliber::Renderer`.
   The only exception is the class `Application` (folder `Application/`), which
-  lives in the root namespace `ToyWarfare` to avoid
-  `ToyWarfare::Application::Application`.
+  lives in the root namespace `SmallCaliber` to avoid
+  `SmallCaliber::Application::Application`.
 - Implementation details that must be visible in a header (for example,
   functions called by a template) go into a nested `Internal` namespace and
   are not called from outside the module. Details that do not need to be in a
@@ -120,7 +120,7 @@ Handled by clang-format. The main choices:
 
 ```cpp
 // EventHandle.h
-namespace ToyWarfare::Renderer
+namespace SmallCaliber::Renderer
 {
     class EventHandle
     {
@@ -145,7 +145,7 @@ namespace ToyWarfare::Renderer
 }
 
 // EventHandle.cpp
-namespace ToyWarfare::Renderer
+namespace SmallCaliber::Renderer
 {
     EventHandle::EventHandle(HANDLE handle) noexcept
         : m_handle(handle)
@@ -372,10 +372,10 @@ PixelOutput PixelMain(PixelInput input)
 ## 12. CMake
 
 - Commands, functions and variables of our own follow CMake's convention:
-  lowercase snake_case with the `toy_warfare_` prefix for functions
-  (`toy_warfare_set_compiler_options`), UPPER_SNAKE for variables
+  lowercase snake_case with the `small_caliber_` prefix for functions
+  (`small_caliber_set_compiler_options`), UPPER_SNAKE for variables
   (`GENERATED_DIR`).
-- Target names are PascalCase: `ToyWarfareCore`, `ToyWarfareTests`.
+- Target names are PascalCase: `SmallCaliberCore`, `SmallCaliberTests`.
 - Source files are listed explicitly — no `file(GLOB ...)`.
 - Compiler options and dependencies are set per target
   (`target_compile_options`, `target_link_libraries`), never globally.

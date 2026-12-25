@@ -7,11 +7,11 @@
 
 ## The game
 
-**Toy Warfare** is a top-down 3D action game about small toy tanks, inspired by
+**Small Caliber** is a top-down 3D action game about small toy tanks, inspired by
 Tank-O-Box. The player drives a tank through compact levels, fights enemy
 tanks and destroys their buildings.
 
-| | Tank-O-Box | Toy Warfare |
+| | Tank-O-Box | Small Caliber |
 |-|------------|-------------|
 | Driving | Arrow keys | The hull turns freely through 360° |
 | Aiming | The gun points where the tank drives | The turret turns on its own and follows the mouse |
