@@ -3,9 +3,12 @@
 #include "Core/Logging/Log.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
+#include "Renderer/DebugInterfaceRenderer.h"
 #include "Renderer/DepthBuffer.h"
+#include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
+#include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/ResourceUploader.h"
@@ -81,8 +84,10 @@ namespace SmallCaliber::Renderer
         CommandQueue commandQueue;
         SwapChain swapChain;
         DepthBuffer depthBuffer;
+        DescriptorHeap descriptorHeap;
         GraphicsPipeline meshPipeline;
         Mesh cube;
+        GPUTimer timer;
 
         Camera camera;
         std::vector<ObjectConstants> boxes = CreateTestScene();
@@ -90,15 +95,22 @@ namespace SmallCaliber::Renderer
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
+        std::uint32_t frameNumber = 0;
+        FrameStatistics statistics;
+
+        // Created last, because it keeps the address of the descriptor heap.
+        std::unique_ptr<DebugInterfaceRenderer> debugInterface;
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
-              GraphicsPipeline newMeshPipeline, Mesh newCube)
+              DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, Mesh newCube, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , depthBuffer(std::move(newDepthBuffer))
+            , descriptorHeap(std::move(newDescriptorHeap))
             , meshPipeline(std::move(newMeshPipeline))
             , cube(std::move(newCube))
+            , timer(std::move(newTimer))
         {}
 
         State(const State&) = delete;
@@ -167,26 +179,32 @@ namespace SmallCaliber::Renderer
                 cube.Draw(commandList.Get());
             }
 
+            // The interface goes over the scene and needs no depth.
+            const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
+            commandList->OMSetRenderTargets(1, &interfaceTarget, FALSE, nullptr);
+            descriptorHeap.Bind(commandList.Get());
+            debugInterface->Draw(commandList.Get());
+
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
             commandList->ResourceBarrier(1, &startShowing);
         }
 
-        std::expected<void, std::string> FitToWindow(Platform::WindowSize windowSize)
+        std::expected<void, std::string> SetPictureSize(Platform::WindowSize pictureSize)
         {
             // A picture without pixels cannot exist. Then the old size stays: there is nothing to see anyway.
-            const bool isEmpty = windowSize.width <= 0 || windowSize.height <= 0;
-            if (isEmpty || windowSize == swapChain.GetSize())
+            const bool isEmpty = pictureSize.width <= 0 || pictureSize.height <= 0;
+            if (isEmpty || pictureSize == swapChain.GetSize())
                 return {};
 
             if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
                 return waited;
 
-            if (const auto resized = swapChain.Resize(device.GetDevice(), windowSize); !resized.has_value())
+            if (const auto resized = swapChain.Resize(device.GetDevice(), pictureSize); !resized.has_value())
                 return resized;
 
             // A depth buffer cannot change its size, so a new one takes its place.
-            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, windowSize);
+            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, pictureSize);
             if (!newDepthBuffer.has_value())
                 return std::unexpected(newDepthBuffer.error());
 
@@ -195,13 +213,17 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
-        std::expected<void, std::string> DrawFrame()
+        std::expected<void, std::string> DrawFrame(bool isVSyncOn)
         {
             Frame& frame = frames[frameIndex];
 
             // The commands recorded here two frames ago must be done before their memory is used again.
+            const TimePoint waitStart = Clock::now();
             if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
                 return waited;
+
+            statistics.waitingTime = Clock::now() - waitStart;
+            statistics.videoCardTime = timer.Read(frameIndex);
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
                 !reset.has_value())
@@ -212,15 +234,20 @@ namespace SmallCaliber::Renderer
                 !reset.has_value())
                 return reset;
 
+            timer.Start(commandList.Get(), frameIndex);
             RecordCommands();
+            timer.Stop(commandList.Get(), frameIndex);
 
             if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
                 return closed;
 
             commandQueue.Execute(commandList.Get());
 
-            if (const auto presented = swapChain.Present(); !presented.has_value())
+            const TimePoint presentStart = Clock::now();
+            if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
                 return presented;
+
+            statistics.waitingTime += Clock::now() - presentStart;
 
             const std::expected<std::uint64_t, std::string> fenceValue = commandQueue.Signal();
             if (!fenceValue.has_value())
@@ -228,6 +255,9 @@ namespace SmallCaliber::Renderer
 
             frame.fenceValue = *fenceValue;
             frameIndex = (frameIndex + 1) % FramesInFlight;
+
+            // The allocator asks Windows about the memory again only when it sees a new frame.
+            device.GetAllocator()->SetCurrentFrameIndex(++frameNumber);
 
             return {};
         }
@@ -265,6 +295,10 @@ namespace SmallCaliber::Renderer
         if (!depthBuffer.has_value())
             return std::unexpected(depthBuffer.error());
 
+        std::expected<DescriptorHeap, std::string> descriptorHeap = DescriptorHeap::Create(device->GetDevice());
+        if (!descriptorHeap.has_value())
+            return std::unexpected(descriptorHeap.error());
+
         const GraphicsPipelineDescription meshPipelineDescription{
             .shaderName = "Mesh",
             .inputLayout = Mesh::GetInputLayout(),
@@ -287,10 +321,23 @@ namespace SmallCaliber::Renderer
         if (const auto uploaded = uploader->Finish(*commandQueue); !uploaded.has_value())
             return std::unexpected(uploaded.error());
 
+        std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
+        if (!timer.has_value())
+            return std::unexpected(timer.error());
+
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*depthBuffer), std::move(*meshPipeline), std::move(*cube));
+                                             std::move(*depthBuffer), std::move(*descriptorHeap), std::move(*meshPipeline),
+                                             std::move(*cube), std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
+
+        std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
+            DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,
+                                           static_cast<int>(FramesInFlight), SwapChain::InterfaceTargetFormat);
+        if (!debugInterface.has_value())
+            return std::unexpected(debugInterface.error());
+
+        state->debugInterface = std::move(*debugInterface);
 
         return RenderSystem(std::move(state));
     }
@@ -309,15 +356,29 @@ namespace SmallCaliber::Renderer
         m_state->swapChain.WaitUntilReady();
     }
 
-    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize windowSize)
+    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn)
     {
-        std::expected<void, std::string> drawn = m_state->FitToWindow(windowSize);
+        std::expected<void, std::string> drawn = m_state->SetPictureSize(pictureSize);
         if (drawn.has_value())
-            drawn = m_state->DrawFrame();
+            drawn = m_state->DrawFrame(isVSyncOn);
 
         if (!drawn.has_value())
             return std::unexpected(m_state->ExplainFailure(drawn.error()));
 
         return {};
+    }
+
+    FrameStatistics RenderSystem::GetStatistics() const
+    {
+        // "Local" is the memory on the video card. A card built into the processor has none: there, all memory counts as
+        // local.
+        D3D12MA::Budget localBudget{};
+        m_state->device.GetAllocator()->GetBudget(&localBudget, nullptr);
+
+        FrameStatistics statistics = m_state->statistics;
+        statistics.usedVideoMemory = localBudget.UsageBytes;
+        statistics.availableVideoMemory = localBudget.BudgetBytes;
+
+        return statistics;
     }
 }

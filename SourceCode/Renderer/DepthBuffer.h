@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Platform/Window.h"
+#include "Platform/DisplayResolutions.h"
 #include "Renderer/Device.h"
 
 #include <expected>

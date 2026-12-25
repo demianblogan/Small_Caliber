@@ -1,0 +1,29 @@
+#include "Application/LaunchOptions.h"
+
+#include "Core/Files/Path.h"
+
+#include <cstddef>
+#include <format>
+#include <string_view>
+
+namespace SmallCaliber
+{
+    std::expected<LaunchOptions, std::string> ParseLaunchOptions(std::span<const wchar_t* const> arguments)
+    {
+        LaunchOptions options;
+        for (std::size_t index = 0; index < arguments.size(); ++index)
+        {
+            const std::wstring_view argument = arguments[index];
+            if (argument != L"--settings")
+                return std::unexpected(std::format("Unknown launch option: {}", Core::ConvertToUTF8(argument)));
+
+            ++index;
+            if (index == arguments.size())
+                return std::unexpected("The launch option --settings needs the path of a file");
+
+            options.settingsPath = arguments[index];
+        }
+
+        return options;
+    }
+}

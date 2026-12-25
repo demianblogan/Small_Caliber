@@ -1,5 +1,7 @@
 #include "Core/Files/BinaryFile.h"
 
+#include "Core/Files/Path.h"
+
 #include <cstdint>
 #include <format>
 #include <fstream>
@@ -7,17 +9,6 @@
 
 namespace SmallCaliber::Core
 {
-    namespace
-    {
-        // path.string() uses the code page of Windows and throws for letters that it does not have.
-        std::string ConvertToUTF8(const std::filesystem::path& path)
-        {
-            const std::u8string text = path.generic_u8string();
-
-            return std::string(text.begin(), text.end());
-        }
-    }
-
     std::expected<std::vector<std::byte>, std::string> ReadBinaryFile(const std::filesystem::path& path)
     {
         std::error_code error;

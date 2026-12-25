@@ -2,33 +2,63 @@
 
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
+#include "Platform/Sleep.h"
+#include "Platform/UserDirectory.h"
 
+#include <filesystem>
 #include <utility>
 
 namespace SmallCaliber
 {
     using namespace Core;
 
-    std::expected<Application, std::string> Application::Create()
+    namespace
     {
+        std::filesystem::path FindSettingsFile(const LaunchOptions& options)
+        {
+            if (!options.settingsPath.empty())
+                return options.settingsPath;
+
+            const std::filesystem::path directory = Platform::GetUserDirectory();
+
+            return directory.empty() ? directory : directory / "Settings.json";
+        }
+    }
+
+    std::expected<Application, std::string> Application::Create(const LaunchOptions& options)
+    {
+        UI::SettingsFile settingsFile(FindSettingsFile(options));
+        const UI::DisplaySettings displaySettings = settingsFile.Load();
+
         std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
         if (!SDLLibrary.has_value())
             return std::unexpected(SDLLibrary.error());
 
-        std::expected<Platform::Window, std::string> window = Platform::Window::Create("Small Caliber");
+        std::expected<Platform::Window, std::string> window =
+            Platform::Window::Create("Small Caliber", displaySettings.screenMode, displaySettings.windowedResolution);
         if (!window.has_value())
             return std::unexpected(window.error());
+
+        std::expected<Platform::DebugInterface, std::string> debugInterface = Platform::DebugInterface::Create(*window);
+        if (!debugInterface.has_value())
+            return std::unexpected(debugInterface.error());
 
         std::expected<Renderer::RenderSystem, std::string> renderSystem = Renderer::RenderSystem::Create(*window);
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
-        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*renderSystem));
+        return Application(std::move(settingsFile), displaySettings, std::move(*SDLLibrary), std::move(*window),
+                           std::move(*debugInterface), std::move(*renderSystem));
     }
 
-    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Renderer::RenderSystem renderSystem)
-        : m_SDLLibrary(std::move(SDLLibrary))
+    Application::Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings,
+                             Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
+                             Renderer::RenderSystem renderSystem)
+        : m_settingsFile(std::move(settingsFile))
+        , m_displaySettings(displaySettings)
+        , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
+        , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
     {}
 
@@ -40,16 +70,28 @@ namespace SmallCaliber
         while (!m_window.IsCloseRequested())
         {
             m_renderSystem.WaitForNextFrame();
+            Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_displaySettings)));
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
             m_window.ProcessEvents(m_inputDevices);
+            // After the events: while the window is minimized or dragged, their processing waits for a long time.
+            const TimePoint workStart = Clock::now();
+            const Platform::WindowSize pictureSize = ApplyDisplaySettings();
+            m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
 
-            if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
+            UpdateInterface(pictureSize);
+            m_settingsFile.SaveIfChanged(m_displaySettings);
+
+            if (const auto drawn = m_renderSystem.DrawFrame(pictureSize, m_displaySettings.isVSyncOn); !drawn.has_value())
                 return drawn;
+
+            const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
+            const Duration processorTime = Clock::now() - workStart - statistics.waitingTime;
+            m_performanceView.AddMeasurements(frameTime, processorTime, statistics.videoCardTime);
 
             ++m_frameCount;
         }
@@ -72,5 +114,32 @@ namespace SmallCaliber
 
         m_tankControls = controls;
         ++m_tickCount;
+    }
+
+    Platform::WindowSize Application::ApplyDisplaySettings()
+    {
+        using Platform::ScreenMode;
+
+        ScreenMode& mode = m_displaySettings.screenMode;
+        if (m_window.TakeScreenModeToggle())
+            mode = mode == ScreenMode::Windowed ? ScreenMode::Borderless : ScreenMode::Windowed;
+
+        const Platform::DisplayResolutions& resolutions = m_window.GetDisplayResolutions();
+        m_window.SetScreenMode(mode, Platform::ChooseResolution(resolutions.windowed, m_displaySettings.windowedResolution,
+                                                                resolutions.defaultWindowed));
+
+        if (mode == ScreenMode::Windowed)
+            return m_window.GetSizeInPixels();
+
+        return Platform::ChooseResolution(resolutions.borderless, m_displaySettings.borderlessResolution, resolutions.screen);
+    }
+
+    void Application::UpdateInterface(Platform::WindowSize pictureSize)
+    {
+        if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
+            m_console.Toggle();
+
+        m_console.Draw(m_displaySettings, m_window.GetDisplayResolutions());
+        m_performanceView.Draw(m_displaySettings.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

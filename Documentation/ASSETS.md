@@ -1,0 +1,9 @@
+# Assets of others
+
+Files in `Assets/` that were not made for this game. Each keeps its own license,
+which is shipped with it.
+
+| File                             | Author                             | Source                                                                                    | License                   | Used for              |
+|----------------------------------|------------------------------------|-------------------------------------------------------------------------------------------|---------------------------|-----------------------|
+| `Fonts/JetBrainsMonoRegular.ttf` | The JetBrains Mono Project Authors | [JetBrains Mono 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304)      | SIL Open Font License 1.1 | The developer console |
+| `Fonts/JetBrainsMonoLicense.txt` | The JetBrains Mono Project Authors | `OFL.txt` of the same archive                                                             |                           | Its license           |

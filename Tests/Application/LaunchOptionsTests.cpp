@@ -1,0 +1,35 @@
+#include "Application/LaunchOptions.h"
+
+#include <gtest/gtest.h>
+
+#include <array>
+
+namespace SmallCaliber
+{
+    TEST(LaunchOptionsTests, WithoutArgumentsNothingIsChosen)
+    {
+        const auto options = ParseLaunchOptions({});
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->settingsPath.empty());
+    }
+
+    TEST(LaunchOptionsTests, SettingsFileMayHaveSpacesAndAnyLetters)
+    {
+        constexpr std::array Arguments{L"--settings", L"C:/My \u0422\u0430\u043D\u043A/Test.json"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_EQ(options->settingsPath, L"C:/My \u0422\u0430\u043D\u043A/Test.json");
+    }
+
+    TEST(LaunchOptionsTests, MistakesAreReported)
+    {
+        constexpr std::array Unknown{L"--setings", L"Test.json"};
+        constexpr std::array WithoutFile{L"--settings"};
+
+        EXPECT_FALSE(ParseLaunchOptions(Unknown).has_value());
+        EXPECT_FALSE(ParseLaunchOptions(WithoutFile).has_value());
+    }
+}

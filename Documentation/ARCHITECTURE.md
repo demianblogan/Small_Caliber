@@ -41,6 +41,7 @@ Folders appear when they get their first file.
 |-----------------------|----------------|-------------------------------------------------------|
 | `SmallCaliberCore`    | static library | All modules                                           |
 | `SmallCaliberShaders` | custom target  | HLSL files, compiled into `Shaders/` next to the game |
+| `SmallCaliberAssets`  | custom target  | Copies `Assets/` next to the game                     |
 | `SmallCaliber`        | executable     | `Main.cpp` only                                       |
 | `SmallCaliberTests`   | executable     | Unit tests, linked with `SmallCaliberCore`            |
 
@@ -76,6 +77,9 @@ depend only on modules **below** it.
 - `Platform` gives `Renderer` the native window handle; nothing else of the
   operating system crosses the border.
 - `Input` knows nothing about SDL: `Platform` translates its events.
+- **Dear ImGui** draws the windows of our own tools. `Platform` gives it the
+  mouse and the keyboard, `Renderer` draws it, `UI` and `Editor` fill the
+  windows. What is clicked or typed there does not reach the game.
 - `UI` and `Editor` read and change the game; game rules know neither of them.
 
 ## 5. Main loop
@@ -90,6 +94,8 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
 
 - The game waits for the screen **before** it reads the input, so every frame
   shows the newest input.
+- **V-Sync** is on by default: the monitor sets the pace. Without it the player
+  can limit the frame rate; the wait is at the same place, before the input.
 - A step of the simulation is called a **tick**.
 - Time is counted in whole nanoseconds, so nothing is lost to rounding.
 - A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes
@@ -131,10 +137,23 @@ together. A mesh is a vertex buffer and an index buffer.
 **Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
 numbers. Distant surfaces are then told apart about as well as near ones.
 
-**The size of the picture** always equals the size of the window in real pixels.
-It is checked before every frame, so Alt+Enter and dragging the border need no
-code of their own. While the border is being dragged, Windows stops the main
-loop and stretches the last picture.
+**Descriptors** of everything that shaders read by index are in one heap,
+`DescriptorHeap`.
+
+**The developer console** (F1) is a bar with menus at the top of the picture. It
+is in Release too, hidden at first: only there the speed of the game can be
+judged. What is chosen in it goes into the same settings that the menus of the
+game will change.
+
+**The speed of the game** is shown in the top right corner, as the frame rate
+only or in detail: the time of the processor without waiting, the time of the
+video card, which the card measures itself with timestamps, the memory in use
+and a graph of the last frames. It stays when the console is closed.
+
+**The size of the picture** in a window equals the size of the window in real
+pixels. Without a border it can be smaller than the screen, which is faster:
+Windows stretches it, the video mode of the monitor stays. The size is checked
+before every frame, so nothing else has to know that it has changed.
 
 **Losing the video card** (a driver update, a hang) ends the game: the reason
 goes to the log and into a message. Restoring everything on the card would be
@@ -161,6 +180,11 @@ be done once and kept. Used where measurements show a gain.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
+- **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
+  whenever a setting changes. A value that makes no sense is replaced by the
+  default and reported in the log.
+- `SmallCaliber.exe --settings <file>` uses another file, for example for a test
+  in a special mode. The settings of the player stay as they are.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.
 
 ## 9. Libraries
@@ -200,9 +224,12 @@ Every message has a level and the category of the module it comes from:
 
 ## 11. Window
 
-- The game opens in **full screen without a border**: the monitor keeps its video
-  mode, so switching to another program or to the debugger is instant.
-  `Alt+Enter` switches to an ordinary window and back.
+- By default the game opens **without a border over the whole screen**: the monitor keeps its
+  video mode, so switching to another program or to the debugger is instant.
+  `Alt+Enter` switches to an ordinary window and back. There is no exclusive full
+  screen: with Direct3D 12 it is not faster.
+- The size of the window is chosen from a list and cannot be changed with the
+  mouse.
 - All sizes are in real pixels, whatever scale is set in Windows.
 - While the window is minimized the main loop waits for the next event: the game
   stands still and uses no processor time.

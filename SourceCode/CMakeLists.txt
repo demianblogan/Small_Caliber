@@ -8,6 +8,8 @@ find_package(directx12-agility CONFIG REQUIRED)
 find_package(D3D12MemoryAllocator CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
+find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
+find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
 # --- Generated sources -------------------------------------------------------
@@ -20,15 +22,25 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 add_library(SmallCaliberCore STATIC
     Application/Application.cpp
     Application/Application.h
+    Application/LaunchOptions.cpp
+    Application/LaunchOptions.h
 
     Core/BuildConfiguration.h
     Core/Files/BinaryFile.cpp
     Core/Files/BinaryFile.h
+    Core/Files/Path.cpp
+    Core/Files/Path.h
+    Core/Files/TextFile.cpp
+    Core/Files/TextFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
     Core/Time/Clock.h
+    Core/Time/DurationHistory.cpp
+    Core/Time/DurationHistory.h
     Core/Time/FixedTimestep.cpp
     Core/Time/FixedTimestep.h
+    Core/Time/FrameLimiter.cpp
+    Core/Time/FrameLimiter.h
     Core/Time/FrameTimer.cpp
     Core/Time/FrameTimer.h
     Core/Version.h
@@ -42,15 +54,26 @@ add_library(SmallCaliberCore STATIC
     Input/Keyboard.h
     Input/Mouse.cpp
     Input/Mouse.h
+    Input/PressDetector.cpp
+    Input/PressDetector.h
     Input/TankControls.cpp
     Input/TankControls.h
 
+    Platform/DebugInterface.cpp
+    Platform/DebugInterface.h
+    Platform/DisplayResolutions.cpp
+    Platform/DisplayResolutions.h
     Platform/ErrorDialog.cpp
     Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
     Platform/ExecutableDirectory.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
+    Platform/ScreenMode.h
+    Platform/Sleep.cpp
+    Platform/Sleep.h
+    Platform/UserDirectory.cpp
+    Platform/UserDirectory.h
     Platform/Window.cpp
     Platform/Window.h
 
@@ -58,14 +81,20 @@ add_library(SmallCaliberCore STATIC
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/DebugInterfaceRenderer.cpp
+    Renderer/DebugInterfaceRenderer.h
     Renderer/DepthBuffer.cpp
     Renderer/DepthBuffer.h
+    Renderer/DescriptorHeap.cpp
+    Renderer/DescriptorHeap.h
     Renderer/Device.cpp
     Renderer/Device.h
     Renderer/DeviceFeatures.cpp
     Renderer/DeviceFeatures.h
     Renderer/DirectXError.cpp
     Renderer/DirectXError.h
+    Renderer/GPUTimer.cpp
+    Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
     Renderer/Mesh.cpp
@@ -79,6 +108,15 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
+
+    UI/DeveloperConsole.cpp
+    UI/DeveloperConsole.h
+    UI/DisplaySettings.cpp
+    UI/DisplaySettings.h
+    UI/PerformanceView.cpp
+    UI/PerformanceView.h
+    UI/SettingsFile.cpp
+    UI/SettingsFile.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -93,6 +131,8 @@ target_link_libraries(SmallCaliberCore
         SDL3::SDL3
         d3d12
         dxgi
+        imgui::imgui
+        nlohmann_json::nlohmann_json
         spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
@@ -100,6 +140,15 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
     Renderer/Shaders/Mesh.hlsl
+)
+
+# --- Assets ------------------------------------------------------------------
+# Runs in every build, but copies only what has changed.
+add_custom_target(SmallCaliberAssets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+        ${PROJECT_SOURCE_DIR}/Assets
+        ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Assets
+    VERBATIM
 )
 
 # --- Executable --------------------------------------------------------------
@@ -113,12 +162,13 @@ target_link_libraries(SmallCaliber PRIVATE
     Microsoft::DirectX-Headers # AgilitySDK.cpp
 )
 small_caliber_set_compiler_options(SmallCaliber)
-add_dependencies(SmallCaliber SmallCaliberShaders) # Building the game compiles the shaders too
+# Building the game also compiles the shaders and copies the assets.
+add_dependencies(SmallCaliber SmallCaliberShaders SmallCaliberAssets)
 
-# Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
+# Release opens no console beside the game. Such a program would start in WinMain() instead of wmain(), which the linker
 # option changes back.
 set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
-target_link_options(SmallCaliber PRIVATE /ENTRY:mainCRTStartup)
+target_link_options(SmallCaliber PRIVATE /ENTRY:wmainCRTStartup)
 
 # Direct3D 12 of the Agility SDK goes next to the game, see AgilitySDK.cpp. The debug layer is needed only in Debug.
 add_custom_command(TARGET SmallCaliber POST_BUILD

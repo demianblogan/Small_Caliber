@@ -1,19 +1,35 @@
 #pragma once
 
+#include "Core/Time/Clock.h"
 #include "Platform/Window.h"
 
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <string>
 
 namespace SmallCaliber::Renderer
 {
+    // How hard the last frames were for the computer.
+    struct FrameStatistics
+    {
+        // How long the video card worked on a frame. The frame is a few frames old: the card finishes later.
+        Core::Duration videoCardTime{};
+
+        // How long DrawFrame() only waited, for the video card or for the monitor.
+        Core::Duration waitingTime{};
+
+        // In bytes: how much the game uses and how much Windows lets it use.
+        std::uint64_t usedVideoMemory = 0;
+        std::uint64_t availableVideoMemory = 0;
+    };
+
     // Everything that the rest of the game sees of the renderer. Direct3D stays hidden behind it.
     class RenderSystem
     {
     public:
-        // Draws into the window, which must live longer than the renderer. Returns a message for the player if the computer
-        // cannot run the game.
+        // Draws into the window. The window and Platform::DebugInterface must live longer than the renderer. Returns a message
+        // for the player if the computer cannot run the game.
         [[nodiscard]] static std::expected<RenderSystem, std::string> Create(const Platform::Window& window);
 
         RenderSystem(const RenderSystem&) = delete;
@@ -27,9 +43,11 @@ namespace SmallCaliber::Renderer
         // Waits until the screen can take the next frame. Called first in a frame, before the input is read.
         void WaitForNextFrame() const;
 
-        // Draws a frame of the size of the window and shows it. After an error the game cannot go on; the message is for
-        // the player.
-        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize windowSize);
+        // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
+        // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
+        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn);
+
+        [[nodiscard]] FrameStatistics GetStatistics() const;
 
     private:
         // Defined in the .cpp, so that code which includes this header does not see the headers of Direct3D.

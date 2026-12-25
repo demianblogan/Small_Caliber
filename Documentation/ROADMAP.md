@@ -21,7 +21,7 @@ next*. It is reviewed after every release.
 
 | Version | Name          | Status | Content                                                        |
 |---------|---------------|--------|----------------------------------------------------------------|
-| 0.1     | Foundation    | 🔨     | Window, Direct3D 12, debug overlay, the first 3D model         |
+| 0.1     | Foundation    | 🔨     | Window, Direct3D 12, developer console, the first 3D model     |
 | 0.2     | First Drive   | ⏳     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | 💭     | HDR, physically based materials, shadows, anti-aliasing, post-processing |
 | 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
@@ -47,11 +47,11 @@ drawn with Direct3D 12.
 | 3 | `feat/core-and-window`    | ✅     | Logging; time and the main loop; the window and input                 |
 | 4 | `feat/d3d12-device`       | ✅     | The device and the debug layer, a report of what the video card supports; the swap chain and frame synchronization; a cleared screen |
 | 5 | `feat/first-mesh`         | ✅     | Shader compilation; buffers and the depth buffer; a cube seen by a camera |
-| 6 | `feat/debug-overlay`      | ⏳     | Dear ImGui; frame statistics                                          |
+| 6 | `feat/debug-overlay`      | ✅     | Dear ImGui; frame statistics; the developer console; the display settings: screen mode (windowed, borderless), resolution, V-Sync, FPS limit; the settings file |
 | 7 | `feat/first-model`        | ⏳     | Loading glTF; the first tank model; release 0.1.0                     |
 
-**Done when:** the game opens a window and shows the tank model, the debug
-overlay shows the frame time, the debug layer is silent, and CI builds and
+**Done when:** the game opens a window and shows the tank model, the
+developer console shows the frame time, the debug layer is silent, and CI builds and
 tests every PR.
 
 ## 0.2: First Drive ⏳

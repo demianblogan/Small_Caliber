@@ -1,0 +1,20 @@
+#pragma once
+
+#include <expected>
+#include <filesystem>
+#include <span>
+#include <string>
+
+namespace SmallCaliber
+{
+    // What is written after the name of the program when it is started.
+    struct LaunchOptions
+    {
+        // --settings <file>: settings to use instead of those of the player, for example for a test. Empty if not given.
+        std::filesystem::path settingsPath;
+    };
+
+    // The arguments are those of wmain() without the first one, the name of the program. Returns a message if one of them
+    // is not understood: starting with other settings than the wanted ones would be worse.
+    [[nodiscard]] std::expected<LaunchOptions, std::string> ParseLaunchOptions(std::span<const wchar_t* const> arguments);
+}

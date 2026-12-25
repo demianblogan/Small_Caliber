@@ -13,6 +13,7 @@ namespace SmallCaliber::Input
         D = 7,
         S = 22,
         W = 26,
+        F1 = 58,
     };
 
     // All key codes are below this number.
