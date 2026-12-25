@@ -106,8 +106,15 @@ ProcessEvents → FixedUpdate (0..n times) → Render
 | Lighting         | Decided in 0.3                                                    |
 
 **Development machine.** The game is developed on an integrated Intel UHD
-Graphics (11th generation), so it has to run well there. The device
-branch reports what the card supports and confirms the requirements above.
+Graphics (11th generation), so it has to run well there. It has feature level
+12_1, Shader Model 6.7 and resource binding tier 3, but no Enhanced Barriers:
+the renderer uses the older resource barriers, which every card knows.
+
+**Choosing the video card.** The most powerful card that meets the requirements
+is used. If none does, the game says what is missing and closes.
+
+**The debug layer** is on in Debug builds. Its errors and warnings go to the log
+of the game, and under a debugger the program stops at the wrong call.
 
 **Not used: ray tracing and mesh shaders.** The game has to be light on the
 video card, and small levels do not need them.

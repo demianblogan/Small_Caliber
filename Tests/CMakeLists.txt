@@ -1,3 +1,4 @@
+find_package(directx-headers CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 
 # One executable for all unit tests; the folders mirror SourceCode/.
@@ -10,12 +11,14 @@ add_executable(SmallCaliberTests
     Input/MouseTests.cpp
     Input/TankControlsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
+    Renderer/DeviceFeaturesTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE
     SmallCaliberCore
     GTest::gtest
     GTest::gtest_main # main() that runs all tests
+    Microsoft::DirectX-Headers
 )
 small_caliber_set_compiler_options(SmallCaliberTests)
 

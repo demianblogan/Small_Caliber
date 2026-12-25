@@ -1,4 +1,9 @@
 # --- Dependencies ------------------------------------------------------------
+find_package(directx-headers CONFIG REQUIRED)
+# The package looks for the library d3d12 of the Windows SDK, which CMake cannot find by itself for Visual Studio. The
+# linker of Visual Studio knows where it is, so the name is enough.
+set(D3D12_LIB d3d12.lib)
+find_package(directx12-agility CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -44,6 +49,13 @@ add_library(SmallCaliberCore STATIC
     Platform/SDLLibrary.h
     Platform/Window.cpp
     Platform/Window.h
+
+    Renderer/Device.cpp
+    Renderer/Device.h
+    Renderer/DeviceFeatures.cpp
+    Renderer/DeviceFeatures.h
+    Renderer/RenderSystem.cpp
+    Renderer/RenderSystem.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -51,20 +63,38 @@ target_link_libraries(SmallCaliberCore
     PUBLIC
         glm::glm
     PRIVATE
+        Microsoft::DirectX-Headers # Found before the older d3d12.h of the Windows SDK
         SDL3::SDL3
+        d3d12
+        dxgi
         spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Executable --------------------------------------------------------------
 add_executable(SmallCaliber
+    AgilitySDK.cpp
     Main.cpp
 )
 
-target_link_libraries(SmallCaliber PRIVATE SmallCaliberCore)
+target_link_libraries(SmallCaliber PRIVATE
+    SmallCaliberCore
+    Microsoft::DirectX-Headers # AgilitySDK.cpp
+)
 small_caliber_set_compiler_options(SmallCaliber)
 
 # Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
 # option changes back.
 set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
 target_link_options(SmallCaliber PRIVATE /ENTRY:mainCRTStartup)
+
+# Direct3D 12 of the Agility SDK goes next to the game, see AgilitySDK.cpp. The debug layer is needed only in Debug.
+add_custom_command(TARGET SmallCaliber POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:SmallCaliber>/D3D12
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:Microsoft::DirectX12-Core>
+        $<$<CONFIG:Debug>:$<TARGET_FILE:Microsoft::DirectX12-Layers>>
+        $<TARGET_FILE_DIR:SmallCaliber>/D3D12
+    COMMAND_EXPAND_LISTS
+    VERBATIM
+)

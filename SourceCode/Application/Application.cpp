@@ -20,12 +20,17 @@ namespace SmallCaliber
         if (!window.has_value())
             return std::unexpected(window.error());
 
-        return Application(std::move(*SDLLibrary), std::move(*window));
+        std::expected<Renderer::RenderSystem, std::string> renderSystem = Renderer::RenderSystem::Create();
+        if (!renderSystem.has_value())
+            return std::unexpected(renderSystem.error());
+
+        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*renderSystem));
     }
 
-    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window)
+    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Renderer::RenderSystem renderSystem)
         : m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
+        , m_renderSystem(std::move(renderSystem))
     {}
 
     void Application::Run()

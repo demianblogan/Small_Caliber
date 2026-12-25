@@ -35,6 +35,8 @@ namespace SmallCaliber::Core::Log
                     return "Input";
                 case LogCategory::Platform:
                     return "Platform";
+                case LogCategory::Renderer:
+                    return "Renderer";
             }
 
             return "Unknown";
