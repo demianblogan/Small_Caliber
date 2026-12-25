@@ -41,6 +41,7 @@ Folders appear when they get their first file.
 |-----------------------|----------------|-------------------------------------------------------|
 | `SmallCaliberCore`    | static library | All modules                                           |
 | `SmallCaliberShaders` | custom target  | HLSL files, compiled into `Shaders/` next to the game |
+| `SmallCaliberAssets`  | custom target  | Copies `Assets/` next to the game                     |
 | `SmallCaliber`        | executable     | `Main.cpp` only                                       |
 | `SmallCaliberTests`   | executable     | Unit tests, linked with `SmallCaliberCore`            |
 
@@ -137,10 +138,15 @@ numbers. Distant surfaces are then told apart about as well as near ones.
 **Descriptors** of everything that shaders read by index are in one heap,
 `DescriptorHeap`.
 
-**The debug overlay** (F1) is in Release too, hidden at first: only there the
-speed of the game can be judged. It shows the frame rate, the time of the
-processor without waiting, the time of the video card, which the card measures
-itself with timestamps, and the memory in use.
+**The developer console** (F1) is a bar with menus at the top of the picture. It
+is in Release too, hidden at first: only there the speed of the game can be
+judged. What is chosen in it goes into the same settings that the menus of the
+game will change.
+
+**The speed of the game** is shown in the top right corner, as the frame rate
+only or in detail: the time of the processor without waiting, the time of the
+video card, which the card measures itself with timestamps, the memory in use
+and a graph of the last frames. It stays when the console is closed.
 
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no

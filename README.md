@@ -115,6 +115,7 @@ The planned technologies; each is added when it is first needed.
 | 🌦️ [Levels](Documentation/LEVELS.md)                   | Places, time of day and weather of the levels  |
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)     | Style, colors, light and rules for models      |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)       | Modules, dependency rules, renderer, libraries |
+| 📦 [Assets](Documentation/ASSETS.md)                   | Files made by others and their licenses        |
 | 🔨 [Building](Documentation/BUILDING.md)               | Requirements, building and running the tests   |
 | ✍️ [Code Style](Documentation/CODE_STYLE.md)           | Naming, formatting and C++/HLSL conventions    |
 | 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions     |
@@ -123,7 +124,8 @@ The planned technologies; each is added when it is first needed.
 
 The source code is licensed under the
 **[PolyForm Noncommercial License 1.0.0](LICENSE.md)**: you are welcome to read,
-study and modify it for any noncommercial purpose.
+study and modify it for any noncommercial purpose. Files made by others keep their
+own licenses, see [Assets](Documentation/ASSETS.md).
 
 ---
 

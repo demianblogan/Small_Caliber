@@ -93,8 +93,11 @@ add_library(SmallCaliberCore STATIC
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
 
-    UI/DebugOverlay.cpp
-    UI/DebugOverlay.h
+    UI/DeveloperConsole.cpp
+    UI/DeveloperConsole.h
+    UI/DisplaySettings.h
+    UI/PerformanceView.cpp
+    UI/PerformanceView.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -119,6 +122,15 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mesh.hlsl
 )
 
+# --- Assets ------------------------------------------------------------------
+# Runs in every build, but copies only what has changed.
+add_custom_target(SmallCaliberAssets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+        ${PROJECT_SOURCE_DIR}/Assets
+        ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Assets
+    VERBATIM
+)
+
 # --- Executable --------------------------------------------------------------
 add_executable(SmallCaliber
     AgilitySDK.cpp
@@ -130,7 +142,8 @@ target_link_libraries(SmallCaliber PRIVATE
     Microsoft::DirectX-Headers # AgilitySDK.cpp
 )
 small_caliber_set_compiler_options(SmallCaliber)
-add_dependencies(SmallCaliber SmallCaliberShaders) # Building the game compiles the shaders too
+# Building the game also compiles the shaders and copies the assets.
+add_dependencies(SmallCaliber SmallCaliberShaders SmallCaliberAssets)
 
 # Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
 # option changes back.

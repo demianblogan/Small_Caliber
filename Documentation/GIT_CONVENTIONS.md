@@ -54,7 +54,7 @@ but recommended. New scopes are added here when a new module appears.
 | `world`    | Levels: format, loading, landscapes, weather     |
 | `game`     | Game rules: tanks, weapons, enemies, missions    |
 | `audio`    | Sound and music                                  |
-| `ui`       | HUD, menus, debug overlay                        |
+| `ui`       | HUD, menus, developer console                    |
 | `editor`   | Level editor                                     |
 | `tools`    | Scripts that make assets                         |
 

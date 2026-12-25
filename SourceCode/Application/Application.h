@@ -9,7 +9,9 @@
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
 #include "Renderer/RenderSystem.h"
-#include "UI/DebugOverlay.h"
+#include "UI/DeveloperConsole.h"
+#include "UI/DisplaySettings.h"
+#include "UI/PerformanceView.h"
 
 #include <cstdint>
 #include <expected>
@@ -36,8 +38,8 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length.
         void FixedUpdate();
 
-        // Shows and hides the overlay and fills it.
-        void UpdateDebugOverlay();
+        // Shows and hides the developer console and draws everything that lies over the game.
+        void UpdateInterface();
 
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;
@@ -49,9 +51,11 @@ namespace SmallCaliber
         Input::TankBindings m_tankBindings;
         Input::TankControls m_tankControls;
 
-        UI::DebugOverlay m_debugOverlay;
-        Input::Binding m_debugOverlayBinding{.primary = Input::Key::F1};
-        Input::PressDetector m_debugOverlayPress;
+        UI::DisplaySettings m_displaySettings;
+        UI::PerformanceView m_performanceView;
+        UI::DeveloperConsole m_console;
+        Input::Binding m_consoleBinding{.primary = Input::Key::F1};
+        Input::PressDetector m_consolePress;
 
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
         std::uint64_t m_tickCount = 0;

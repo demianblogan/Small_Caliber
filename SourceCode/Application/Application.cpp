@@ -51,20 +51,20 @@ namespace SmallCaliber
             m_window.ProcessEvents(m_inputDevices);
             // After the events: while the window is minimized or dragged, their processing waits for a long time.
             const TimePoint workStart = Clock::now();
-            m_debugInterface.StartFrame();
+            m_debugInterface.StartFrame(m_window, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
 
-            UpdateDebugOverlay();
+            UpdateInterface();
 
             if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
                 return drawn;
 
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
             const Duration processorTime = Clock::now() - workStart - statistics.waitingTime;
-            m_debugOverlay.AddMeasurements(frameTime, processorTime, statistics.videoCardTime);
+            m_performanceView.AddMeasurements(frameTime, processorTime, statistics.videoCardTime);
 
             ++m_frameCount;
         }
@@ -89,15 +89,13 @@ namespace SmallCaliber
         ++m_tickCount;
     }
 
-    void Application::UpdateDebugOverlay()
+    void Application::UpdateInterface()
     {
-        if (m_debugOverlayPress.Update(m_inputDevices.IsHeld(m_debugOverlayBinding)))
-            m_debugOverlay.Toggle();
+        if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
+            m_console.Toggle();
 
-        m_debugOverlay.Draw(UI::DebugInformation{
-            .windowSize = m_window.GetSizeInPixels(),
-            .tankControls = m_tankControls,
-            .renderer = m_renderSystem.GetStatistics(),
-        });
+        m_console.Draw(m_displaySettings);
+        m_performanceView.Draw(m_displaySettings.performanceDisplay, m_window.GetSizeInPixels(),
+                               m_renderSystem.GetStatistics());
     }
 }

@@ -7,7 +7,7 @@
 
 namespace SmallCaliber::Platform
 {
-    // Dear ImGui, the library for the windows of our own tools: the debug overlay and later the editor. It exists as long
+    // Dear ImGui, the library for the windows of our own tools: the developer console and later the editor. It exists as long
     // as this object. This part connects it to the window, the keyboard and the mouse; the renderer draws it.
     class DebugInterface
     {
@@ -23,13 +23,15 @@ namespace SmallCaliber::Platform
 
         ~DebugInterface();
 
-        // Called in every frame after the events of the window. From here until the frame is drawn, ImGui::Begin() and the
-        // other functions of the library may be called.
-        void StartFrame();
+        // The scale multiplies the one of Windows: at 1 the text is as large as in other programs. Called in every frame after
+        // the events of the window. From here until the frame is drawn, ImGui::Begin() and the other functions of the library
+        // may be called.
+        void StartFrame(const Window& window, float scale);
 
     private:
         DebugInterface() = default;
 
         bool m_isRunning = true;
+        float m_appliedScale = 0.0f;
     };
 }

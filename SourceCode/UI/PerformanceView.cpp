@@ -1,4 +1,4 @@
-#include "UI/DebugOverlay.h"
+#include "UI/PerformanceView.h"
 
 #include "Core/BuildConfiguration.h"
 #include "Core/Version.h"
@@ -26,6 +26,11 @@ namespace SmallCaliber::UI
             return std::chrono::duration<float, std::milli>(duration).count();
         }
 
+        float CalculateFPS(float frameTimeInMilliseconds)
+        {
+            return frameTimeInMilliseconds > 0.0f ? 1000.0f / frameTimeInMilliseconds : 0.0f;
+        }
+
         std::uint64_t ConvertToMegabytes(std::uint64_t bytes)
         {
             return bytes / (1024 * 1024);
@@ -39,59 +44,59 @@ namespace SmallCaliber::UI
         }
     }
 
-    void DebugOverlay::Toggle() noexcept
-    {
-        m_isVisible = !m_isVisible;
-    }
-
-    void DebugOverlay::AddMeasurements(Core::Duration frameTime, Core::Duration processorTime,
-                                       Core::Duration videoCardTime) noexcept
+    void PerformanceView::AddMeasurements(Core::Duration frameTime, Core::Duration processorTime,
+                                          Core::Duration videoCardTime) noexcept
     {
         m_frameTimes.Add(frameTime);
         m_processorTimes.Add(processorTime);
         m_videoCardTimes.Add(videoCardTime);
     }
 
-    void DebugOverlay::Draw(const DebugInformation& information) const
+    void PerformanceView::Draw(PerformanceDisplay display, Platform::WindowSize pictureSize,
+                               const Renderer::FrameStatistics& statistics) const
     {
-        if (!m_isVisible)
+        if (display == PerformanceDisplay::Off)
             return;
 
-        // Only the first time: after that it stays where it was moved to.
-        const float margin = ImGui::GetFontSize();
-        ImGui::SetNextWindowPos(ImVec2(margin, margin), ImGuiCond_FirstUseEver);
+        // The work area is the picture without the bar of the console, so the bar does not cover the numbers.
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        const float margin = ImGui::GetFontSize() * 0.5f;
+        const ImVec2 topRightCorner(viewport->WorkPos.x + viewport->WorkSize.x - margin, viewport->WorkPos.y + margin);
+        ImGui::SetNextWindowPos(topRightCorner, ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowBgAlpha(0.7f);
 
-        // End() is needed even if Begin() says that the window is collapsed.
-        if (ImGui::Begin("Debug (F1)", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                                           ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing |
+                                           ImGuiWindowFlags_NoSavedSettings;
+        if (ImGui::Begin("Performance", nullptr, Flags))
         {
-            DrawLine(
-                std::format("Small Caliber {} ({})", Core::GetGameVersionString(), Core::IsDebugBuild ? "Debug" : "Release"));
-            DrawLine(std::format("Picture: {} x {}", information.windowSize.width, information.windowSize.height));
-
-            DrawPerformance(information.renderer);
-
-            ImGui::SeparatorText("Input");
-            const Input::TankControls& controls = information.tankControls;
-            DrawLine(std::format("Move: {:5.2f}, {:5.2f}", controls.moveDirection.x, controls.moveDirection.y));
-            DrawLine(std::format("Aim:  {:5.0f}, {:5.0f}", controls.aimPosition.x, controls.aimPosition.y));
-            DrawLine(std::format("Fire: {}", controls.isFiring ? "yes" : "no"));
+            if (display == PerformanceDisplay::FPSOnly)
+                DrawLine(std::format("{:.0f} FPS", CalculateFPS(ConvertToMilliseconds(m_frameTimes.GetAverage()))));
+            else
+                DrawDetails(pictureSize, statistics);
         }
         ImGui::End();
     }
 
-    void DebugOverlay::DrawPerformance(const Renderer::FrameStatistics& statistics) const
+    void PerformanceView::DrawDetails(Platform::WindowSize pictureSize, const Renderer::FrameStatistics& statistics) const
     {
-        ImGui::SeparatorText("Performance");
+        DrawLine(std::format("Small Caliber {} ({})", Core::GetGameVersionString(), Core::IsDebugBuild ? "Debug" : "Release"));
+        DrawLine(std::format("Picture: {} x {}", pictureSize.width, pictureSize.height));
+        ImGui::Separator();
 
         // Averages of the last seconds: numbers that change in every frame cannot be read.
         const float frameTime = ConvertToMilliseconds(m_frameTimes.GetAverage());
-        DrawLine(std::format("FPS:   {:6.1f}", frameTime > 0.0f ? 1000.0f / frameTime : 0.0f));
+        DrawLine(std::format("FPS:   {:6.1f}", CalculateFPS(frameTime)));
         DrawLine(std::format("Frame: {:6.2f} ms", frameTime));
         DrawLine(std::format("CPU:   {:6.2f} ms", ConvertToMilliseconds(m_processorTimes.GetAverage())));
         DrawLine(std::format("GPU:   {:6.2f} ms", ConvertToMilliseconds(m_videoCardTimes.GetAverage())));
         DrawLine(std::format("Video memory: {} of {} MB", ConvertToMegabytes(statistics.usedVideoMemory),
                              ConvertToMegabytes(statistics.availableVideoMemory)));
+        DrawGraph();
+    }
 
+    void PerformanceView::DrawGraph() const
+    {
         // Two frames of a 60 Hz monitor high, so an ordinary frame is in the middle and a missed one at the top.
         const float longest = ConvertToMilliseconds(m_frameTimes.GetLongest());
         const float graphHeightInMilliseconds = std::max(2000.0f / 60.0f, longest);
