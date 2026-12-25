@@ -3,6 +3,7 @@ find_package(directx-headers CONFIG REQUIRED)
 # The package looks for the library d3d12 of the Windows SDK, which CMake cannot find by itself for Visual Studio. The
 # linker of Visual Studio knows where it is, so the name is enough.
 set(D3D12_LIB d3d12.lib)
+find_package(directx-dxc CONFIG REQUIRED) # Sets DIRECTX_DXC_TOOL, the shader compiler
 find_package(directx12-agility CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
@@ -20,6 +21,8 @@ add_library(SmallCaliberCore STATIC
     Application/Application.h
 
     Core/BuildConfiguration.h
+    Core/Files/BinaryFile.cpp
+    Core/Files/BinaryFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
     Core/Time/Clock.h
@@ -58,6 +61,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/DeviceFeatures.h
     Renderer/DirectXError.cpp
     Renderer/DirectXError.h
+    Renderer/GraphicsPipeline.cpp
+    Renderer/GraphicsPipeline.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
     Renderer/SwapChain.cpp
@@ -77,6 +82,11 @@ target_link_libraries(SmallCaliberCore
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
 
+# --- Shaders -----------------------------------------------------------------
+small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
+    Renderer/Shaders/Triangle.hlsl
+)
+
 # --- Executable --------------------------------------------------------------
 add_executable(SmallCaliber
     AgilitySDK.cpp
@@ -88,6 +98,7 @@ target_link_libraries(SmallCaliber PRIVATE
     Microsoft::DirectX-Headers # AgilitySDK.cpp
 )
 small_caliber_set_compiler_options(SmallCaliber)
+add_dependencies(SmallCaliber SmallCaliberShaders) # Building the game compiles the shaders too
 
 # Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
 # option changes back.

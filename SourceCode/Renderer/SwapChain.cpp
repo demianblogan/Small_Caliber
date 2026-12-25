@@ -15,11 +15,8 @@ namespace SmallCaliber::Renderer
 
     namespace
     {
-        // Monitors expect sRGB, where the numbers grow like the eye sees brightness, but light is calculated in linear
-        // numbers. A view with the sRGB format makes the card convert on writing. Pictures of a swap chain cannot have
-        // this format themselves, only their views.
+        // The same as RenderTargetFormat but without sRGB, which a swap chain allows only for the views of its pictures.
         constexpr DXGI_FORMAT BufferFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
-        constexpr DXGI_FORMAT RenderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
         // For WaitUntilReady(). A change of the size has to repeat the flags of the creation.
         constexpr UINT Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;

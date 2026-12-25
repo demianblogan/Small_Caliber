@@ -4,9 +4,11 @@
 #include "Renderer/CommandQueue.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
+#include "Renderer/GraphicsPipeline.h"
 #include "Renderer/SwapChain.h"
 
 #include <directx/d3dx12_barriers.h>
+#include <directx/d3dx12_core.h>
 
 #include <array>
 #include <cstddef>
@@ -43,15 +45,17 @@ namespace SmallCaliber::Renderer
         Device device;
         CommandQueue commandQueue;
         SwapChain swapChain;
+        GraphicsPipeline trianglePipeline;
 
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
 
-        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain)
+        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, GraphicsPipeline newTrianglePipeline)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
+            , trianglePipeline(std::move(newTrianglePipeline))
         {}
 
         State(const State&) = delete;
@@ -95,7 +99,19 @@ namespace SmallCaliber::Renderer
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
             commandList->ResourceBarrier(1, &startDrawing);
 
-            commandList->ClearRenderTargetView(swapChain.GetRenderTarget(), BackgroundColor.data(), 0, nullptr);
+            const D3D12_CPU_DESCRIPTOR_HANDLE renderTarget = swapChain.GetRenderTarget();
+            commandList->ClearRenderTargetView(renderTarget, BackgroundColor.data(), 0, nullptr);
+            commandList->OMSetRenderTargets(1, &renderTarget, FALSE, nullptr);
+
+            // The part of the picture that is drawn into: all of it. A new command list remembers none of these settings.
+            const Platform::WindowSize size = swapChain.GetSize();
+            const CD3DX12_VIEWPORT viewport(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height));
+            const CD3DX12_RECT scissor(0, 0, size.width, size.height);
+            commandList->RSSetViewports(1, &viewport);
+            commandList->RSSetScissorRects(1, &scissor);
+
+            trianglePipeline.Bind(commandList.Get());
+            commandList->DrawInstanced(3, 1, 0, 0);
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
@@ -181,7 +197,13 @@ namespace SmallCaliber::Renderer
         if (!swapChain.has_value())
             return std::unexpected(swapChain.error());
 
-        auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain));
+        std::expected<GraphicsPipeline, std::string> trianglePipeline =
+            GraphicsPipeline::Create(device->GetDevice(), "Triangle", SwapChain::RenderTargetFormat);
+        if (!trianglePipeline.has_value())
+            return std::unexpected(trianglePipeline.error());
+
+        auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
+                                             std::move(*trianglePipeline));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

@@ -37,11 +37,12 @@ Folders appear when they get their first file.
 
 ## 3. Build targets
 
-| Target              | Type           | Content                                    |
-|---------------------|----------------|--------------------------------------------|
-| `SmallCaliberCore`  | static library | All modules                                |
-| `SmallCaliber`      | executable     | `Main.cpp` only                            |
-| `SmallCaliberTests` | executable     | Unit tests, linked with `SmallCaliberCore` |
+| Target                | Type           | Content                                               |
+|-----------------------|----------------|-------------------------------------------------------|
+| `SmallCaliberCore`    | static library | All modules                                           |
+| `SmallCaliberShaders` | custom target  | HLSL files, compiled into `Shaders/` next to the game |
+| `SmallCaliber`        | executable     | `Main.cpp` only                                       |
+| `SmallCaliberTests`   | executable     | Unit tests, linked with `SmallCaliberCore`            |
 
 The tests link exactly the code the game runs.
 
@@ -117,6 +118,11 @@ is used. If none does, the game says what is missing and closes.
 
 **The debug layer** is on in Debug builds. Its errors and warnings go to the log
 of the game, and under a debugger the program stops at the wrong call.
+
+**Shaders** are compiled together with the game (`CMake/Shaders.cmake`), so a
+mistake stops the build and not the running game. Every stage becomes a file:
+`Mesh.hlsl` gives `Mesh.Vertex.cso` and `Mesh.Pixel.cso`. In Debug they hold
+their source code for RenderDoc and PIX. The compiler itself is not shipped.
 
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no
