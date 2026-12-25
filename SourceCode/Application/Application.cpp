@@ -1,0 +1,74 @@
+#include "Application/Application.h"
+
+#include "Core/Logging/Log.h"
+#include "Core/Time/FrameTimer.h"
+
+#include <thread>
+#include <utility>
+
+namespace SmallCaliber
+{
+    using namespace Core;
+
+    std::expected<Application, std::string> Application::Create()
+    {
+        std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
+        if (!SDLLibrary.has_value())
+            return std::unexpected(SDLLibrary.error());
+
+        std::expected<Platform::Window, std::string> window = Platform::Window::Create("Small Caliber");
+        if (!window.has_value())
+            return std::unexpected(window.error());
+
+        return Application(std::move(*SDLLibrary), std::move(*window));
+    }
+
+    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window)
+        : m_SDLLibrary(std::move(SDLLibrary))
+        , m_window(std::move(window))
+    {}
+
+    void Application::Run()
+    {
+        Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has started");
+
+        FrameTimer frameTimer(Clock::now());
+        while (!m_window.IsCloseRequested())
+        {
+            const Duration frameTime = frameTimer.StartFrame(Clock::now());
+
+            m_window.ProcessEvents(m_inputDevices);
+
+            const int tickCount = m_fixedTimestep.Advance(frameTime);
+            for (int tick = 0; tick < tickCount; ++tick)
+                FixedUpdate();
+
+            Render();
+        }
+
+        Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has ended: {} frames, {} ticks", m_frameCount,
+                   m_tickCount);
+    }
+
+    void Application::FixedUpdate()
+    {
+        const Input::TankControls controls = Input::ReadTankControls(m_inputDevices, m_tankBindings);
+
+        // TODO(Application): the controls drive a tank instead of being written to the log.
+        if (controls.moveDirection != m_tankControls.moveDirection || controls.isFiring != m_tankControls.isFiring)
+            Log::Write(LogCategory::Input, LogLevel::Debug, "Move ({:.2f}, {:.2f}), aim ({:.0f}, {:.0f}){}",
+                       controls.moveDirection.x, controls.moveDirection.y, controls.aimPosition.x, controls.aimPosition.y,
+                       controls.isFiring ? ", fire" : "");
+
+        m_tankControls = controls;
+        ++m_tickCount;
+    }
+
+    void Application::Render()
+    {
+        ++m_frameCount;
+
+        // TODO(Application): the screen limits the frame rate instead of a pause.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}

@@ -12,7 +12,8 @@ runs:
         $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'
         git init --quiet $vcpkgRoot
         git -C $vcpkgRoot remote add origin https://github.com/microsoft/vcpkg.git
-        git -C $vcpkgRoot fetch --quiet --depth 1 origin $baseline
+        # With the whole history: vcpkg takes a library pinned in "overrides" from an older commit.
+        git -C $vcpkgRoot fetch --quiet origin $baseline
         git -C $vcpkgRoot checkout --quiet FETCH_HEAD
         & (Join-Path $vcpkgRoot 'bootstrap-vcpkg.bat') -disableMetrics
         $cacheDirectory = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'

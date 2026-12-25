@@ -1,8 +1,8 @@
 # Architecture
 
-> **Draft.** No code exists yet: everything here is **planned**. The document is
-> updated in the same branch as the code it describes, and the mark is removed
-> section by section.
+> **Draft.** Most of this is still **planned**. The document is updated in the
+> same branch as the code it describes. Already in the code: sections 3, 5 and
+> 10 to 12.
 
 ## 1. Goals
 
@@ -84,8 +84,13 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-ProcessEvents → FixedUpdate (0..n times) → Update → Render
+ProcessEvents → FixedUpdate (0..n times) → Render
 ```
+
+- A step of the simulation is called a **tick**.
+- Time is counted in whole nanoseconds, so nothing is lost to rounding.
+- A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes
+  on from where it was. Below 10 FPS it slows down instead of freezing.
 
 ## 6. Renderer
 
@@ -147,3 +152,44 @@ release.
 | Debug tools    | Dear ImGui                                 |
 | Game interface | RmlUi                                      |
 | Tests          | GoogleTest                                 |
+
+## 10. Logging
+
+`Core::Log` is the only log of the game; spdlog is hidden inside `Log.cpp`.
+Every message has a level and the category of the module it comes from:
+
+```
+[12:03:41.512] [info] [Core] Small Caliber 0.1.0-dev (Debug)
+```
+
+- **Where:** `SmallCaliber.log` next to the executable (started anew by every
+  run), the console, and the Output window of Visual Studio under a debugger.
+- **Levels:** Debug builds write from `Debug`, Release builds from `Info`.
+- `Info` and higher reach the disk at once, so they survive a crash.
+
+## 11. Window
+
+- The game opens in **full screen without a border**: the monitor keeps its video
+  mode, so switching to another program or to the debugger is instant.
+  `Alt+Enter` switches to an ordinary window and back.
+- All sizes are in real pixels, whatever scale is set in Windows.
+- While the window is minimized the main loop waits for the next event: the game
+  stands still and uses no processor time.
+- Only Debug builds open a console.
+
+## 12. Input
+
+```
+Window (SDL events) → InputDevices → ReadTankControls → TankControls → tank
+```
+
+- The tank gets **what the player wants** (a direction, a point to aim at, fire)
+  and does not know the device. A gamepad, a second player or other keys change
+  only the step before it.
+- **The player can change every button** and give an action an alternative one:
+  a `Binding` holds two buttons of the keyboard or the mouse, `TankBindings` one
+  `Binding` per action. Code of the game never asks for a key directly.
+- Keys are named by their **place on the keyboard**, so WASD work in every
+  layout.
+- When the window loses focus or is minimized, everything held is released: a
+  tank does not drive on by itself after `Alt+Tab`.

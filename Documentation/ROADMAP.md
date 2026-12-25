@@ -28,7 +28,7 @@ next*. It is reviewed after every release.
 | 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
 | 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |
 | 0.7     | Enemies       | 💭     | Enemies one by one, buildings, HUD, bonuses and upgrades       |
-| 0.8     | Together      | 💭     | Co-op for two, missions, menus, saves                          |
+| 0.8     | Together      | 💭     | Co-op for two, missions, menus, settings of the controls, saves |
 | 0.9     | Campaign      | 💭     | The remaining landscapes, about 40 levels                      |
 | 1.0     | Release       | 💭     | Balance and polish                                             |
 
@@ -44,7 +44,7 @@ drawn with Direct3D 12.
 |---|---------------------------|--------|-----------------------------------------------------------------------|
 | 1 | `docs/project-foundation` | ✅     | Git conventions, code style and configuration files; design, art direction, roadmap and architecture; README and license |
 | 2 | `build/cmake-vcpkg-setup` | ✅     | CMake, presets and vcpkg; unit tests; CI on GitHub Actions with a check of the formatting |
-| 3 | `feat/core-and-window`    | ⏳     | Logging; time and the main loop; the window and input                 |
+| 3 | `feat/core-and-window`    | ✅     | Logging; time and the main loop; the window and input                 |
 | 4 | `feat/d3d12-device`       | ⏳     | The device and the debug layer, a report of what the video card supports; the swap chain and frame synchronization; a cleared screen |
 | 5 | `feat/first-mesh`         | ⏳     | Shader compilation; buffers and the depth buffer; a cube seen by a camera |
 | 6 | `feat/debug-overlay`      | ⏳     | Dear ImGui; frame statistics                                          |

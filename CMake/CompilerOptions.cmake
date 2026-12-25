@@ -23,4 +23,11 @@ function(small_caliber_set_compiler_options target)
         /w14826                 # A conversion that extends the sign unexpectedly
         /w15038                 # Members are initialized in another order than they are written
     )
+
+    target_compile_definitions(${target} PRIVATE
+        NOMINMAX            # <Windows.h> defines no macros min and max, which break std::min and std::max
+        WIN32_LEAN_AND_MEAN # <Windows.h> leaves out its rarely used parts
+        UNICODE             # Windows functions take UTF-16 text
+        _UNICODE
+    )
 endfunction()
