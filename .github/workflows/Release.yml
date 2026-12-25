@@ -1,0 +1,94 @@
+name: Release
+
+# A pushed version tag (v0.1.0) builds the archive with the game and creates a draft release with it.
+# Started by hand (Actions -> Release -> Run workflow) or by a pull request that changes the packaging, it only builds the
+# archive, which can then be downloaded from the page of the run.
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/Release.yml
+      - CMake/Packaging.cmake
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build the archive
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/SetUpVcpkg
+
+      - name: Configure
+        run: cmake --preset windows-msvc
+
+      # Before the long build: the tag v0.2.0 on code that still says 0.1.0 or 0.2.0-dev is a mistake.
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $expectedName = "SmallCaliber-$($env:TAG.TrimStart('v'))-Windows-x64"
+          if (-not (Select-String -Path Build/windows-msvc/CPackConfig.cmake -SimpleMatch "`"$expectedName`""))
+          {
+              Write-Error "The tag $env:TAG does not match the version or its suffix in CMakeLists.txt."
+              exit 1
+          }
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Test
+        run: ctest --preset release --no-tests=error
+
+      - name: Package
+        run: cpack --preset release
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmallCaliber-Windows-x64
+          path: Build/Package/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  # The only job that may change something on GitHub, so it is separate and runs only for a tag.
+  release:
+    name: Create a draft release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the archive
+        uses: actions/download-artifact@v8
+        with:
+          name: SmallCaliber-Windows-x64
+
+      # The notes start with the list of merged pull requests. They are finished by hand, and the release is published on
+      # the page of GitHub. If the workflow runs again for the same tag, only the archive is replaced.
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" *.zip --clobber
+          else
+            gh release create "$TAG" *.zip --draft --verify-tag --generate-notes --title "Small Caliber ${TAG#v}"
+          fi

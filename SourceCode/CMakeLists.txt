@@ -191,3 +191,6 @@ add_custom_command(TARGET SmallCaliber POST_BUILD
     COMMAND_EXPAND_LISTS
     VERBATIM
 )
+
+# --- Archive for players -----------------------------------------------------
+include(${PROJECT_SOURCE_DIR}/CMake/Packaging.cmake)

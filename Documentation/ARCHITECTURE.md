@@ -222,6 +222,8 @@ release.
 | Game interface | RmlUi                                      |
 | Tests          | GoogleTest                                 |
 
+Versions and licenses are in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## 10. Logging
 
 `Core::Log` is the only log of the game; spdlog is hidden inside `Log.cpp`.

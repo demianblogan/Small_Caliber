@@ -25,7 +25,7 @@ include(CMake/CompilerOptions.cmake)
 include(CMake/Shaders.cmake)
 
 # Added to the version the game shows while that version is being made ("0.1.0-dev"). Emptied for the release.
-set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
+set(SMALL_CALIBER_VERSION_SUFFIX "")
 
 # --- Targets -----------------------------------------------------------------
 add_subdirectory(SourceCode)

@@ -61,5 +61,15 @@
         "outputOnFailure": true
       }
     }
+  ],
+  "packagePresets": [
+    {
+      "name": "release",
+      "displayName": "Release",
+      "configurePreset": "windows-msvc",
+      "configurations": [
+        "Release"
+      ]
+    }
   ]
 }
