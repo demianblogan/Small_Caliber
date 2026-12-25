@@ -1,8 +1,7 @@
 # Architecture
 
-> **Draft.** No code exists yet: everything here is **planned**. The document is
-> updated in the same branch as the code it describes, and the mark is removed
-> section by section.
+> **Draft.** Most of this is still **planned**. The document is updated in the
+> same branch as the code it describes. Already in the code: sections 3 and 10.
 
 ## 1. Goals
 
@@ -147,3 +146,17 @@ release.
 | Debug tools    | Dear ImGui                                 |
 | Game interface | RmlUi                                      |
 | Tests          | GoogleTest                                 |
+
+## 10. Logging
+
+`Core::Log` is the only log of the game; spdlog is hidden inside `Log.cpp`.
+Every message has a level and the category of the module it comes from:
+
+```
+[12:03:41.512] [info] [Core] Small Caliber 0.1.0-dev (Debug)
+```
+
+- **Where:** `SmallCaliber.log` next to the executable (started anew by every
+  run), the console, and the Output window of Visual Studio under a debugger.
+- **Levels:** Debug builds write from `Debug`, Release builds from `Info`.
+- `Info` and higher reach the disk at once, so they survive a crash.
