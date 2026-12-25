@@ -1,0 +1,38 @@
+# --- Build output ---
+/Build/
+
+# --- vcpkg (manifest mode installs next to the build) ---
+/vcpkg_installed/
+
+# --- CMake ---
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+
+# --- Visual Studio ---
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# --- Visual Studio Code / other editors ---
+.vscode/
+.idea/
+
+# --- Tools ---
+# Python cache and backup copies of Blender scenes
+__pycache__/
+*.blend1
+# Frame captures of RenderDoc and PIX
+*.rdc
+*.wpix
+
+# --- Runtime files written by the game ---
+*.log
+DebugOverlay.ini
+
+# --- OS ---
+Thumbs.db
+Desktop.ini
+.DS_Store
