@@ -95,6 +95,11 @@ namespace SmallCaliber::Platform
         return m_sizeInPixels;
     }
 
+    void* Window::GetNativeHandle() const
+    {
+        return SDL_GetPointerProperty(SDL_GetWindowProperties(m_window.get()), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    }
+
     void Window::ProcessEvent(const SDL_Event& event, Input::InputDevices& devices)
     {
         switch (event.type)

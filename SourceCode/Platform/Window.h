@@ -43,6 +43,9 @@ namespace SmallCaliber::Platform
         // The size of the picture in real pixels, whatever scale is set in Windows.
         [[nodiscard]] WindowSize GetSizeInPixels() const noexcept;
 
+        // The window as Windows knows it (HWND), for the renderer.
+        [[nodiscard]] void* GetNativeHandle() const;
+
     private:
         struct Deleter
         {

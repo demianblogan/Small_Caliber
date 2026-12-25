@@ -24,6 +24,7 @@ namespace SmallCaliber::Core
         Core,
         Input,
         Platform,
+        Renderer,
     };
 
     struct LogSettings

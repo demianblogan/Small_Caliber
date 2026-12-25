@@ -84,9 +84,11 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-ProcessEvents → FixedUpdate (0..n times) → Render
+WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
 ```
 
+- The game waits for the screen **before** it reads the input, so every frame
+  shows the newest input.
 - A step of the simulation is called a **tick**.
 - Time is counted in whole nanoseconds, so nothing is lost to rounding.
 - A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes
@@ -106,8 +108,24 @@ ProcessEvents → FixedUpdate (0..n times) → Render
 | Lighting         | Decided in 0.3                                                    |
 
 **Development machine.** The game is developed on an integrated Intel UHD
-Graphics (11th generation), so it has to run well there. The device
-branch reports what the card supports and confirms the requirements above.
+Graphics (11th generation), so it has to run well there. It has feature level
+12_1, Shader Model 6.7 and resource binding tier 3, but no Enhanced Barriers:
+the renderer uses the older resource barriers, which every card knows.
+
+**Choosing the video card.** The most powerful card that meets the requirements
+is used. If none does, the game says what is missing and closes.
+
+**The debug layer** is on in Debug builds. Its errors and warnings go to the log
+of the game, and under a debugger the program stops at the wrong call.
+
+**The size of the picture** always equals the size of the window in real pixels.
+It is checked before every frame, so Alt+Enter and dragging the border need no
+code of their own. While the border is being dragged, Windows stops the main
+loop and stretches the last picture.
+
+**Losing the video card** (a driver update, a hang) ends the game: the reason
+goes to the log and into a message. Restoring everything on the card would be
+much code for a rare case.
 
 **Not used: ray tracing and mesh shaders.** The game has to be light on the
 video card, and small levels do not need them.

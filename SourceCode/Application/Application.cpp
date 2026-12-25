@@ -3,7 +3,6 @@
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
 
-#include <thread>
 #include <utility>
 
 namespace SmallCaliber
@@ -20,21 +19,27 @@ namespace SmallCaliber
         if (!window.has_value())
             return std::unexpected(window.error());
 
-        return Application(std::move(*SDLLibrary), std::move(*window));
+        std::expected<Renderer::RenderSystem, std::string> renderSystem = Renderer::RenderSystem::Create(*window);
+        if (!renderSystem.has_value())
+            return std::unexpected(renderSystem.error());
+
+        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*renderSystem));
     }
 
-    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window)
+    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Renderer::RenderSystem renderSystem)
         : m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
+        , m_renderSystem(std::move(renderSystem))
     {}
 
-    void Application::Run()
+    std::expected<void, std::string> Application::Run()
     {
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has started");
 
         FrameTimer frameTimer(Clock::now());
         while (!m_window.IsCloseRequested())
         {
+            m_renderSystem.WaitForNextFrame();
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
             m_window.ProcessEvents(m_inputDevices);
@@ -43,11 +48,16 @@ namespace SmallCaliber
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
 
-            Render();
+            if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
+                return drawn;
+
+            ++m_frameCount;
         }
 
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has ended: {} frames, {} ticks", m_frameCount,
                    m_tickCount);
+
+        return {};
     }
 
     void Application::FixedUpdate()
@@ -62,13 +72,5 @@ namespace SmallCaliber
 
         m_tankControls = controls;
         ++m_tickCount;
-    }
-
-    void Application::Render()
-    {
-        ++m_frameCount;
-
-        // TODO(Application): the screen limits the frame rate instead of a pause.
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }
