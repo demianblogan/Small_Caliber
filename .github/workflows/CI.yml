@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same branch or pull request cancels the run that is still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: Check formatting
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Check formatting
+        shell: pwsh
+        run: ./Tools/Formatting/CheckFormat.ps1
+
+  build-and-test:
+    name: Build and test (${{ matrix.configuration }})
+    runs-on: windows-2025-vs2026
+    # A download that hangs must not hold the machine for the default six hours.
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [debug, release]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # A local action is read from the repository, so this step comes after the checkout.
+      - name: Set up vcpkg
+        uses: ./.github/actions/SetUpVcpkg
+
+      - name: Configure
+        run: cmake --preset windows-msvc
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.configuration }}
+
+      # Without --no-tests=error a run that finds no tests would count as a success.
+      - name: Test
+        run: ctest --preset ${{ matrix.configuration }} --no-tests=error

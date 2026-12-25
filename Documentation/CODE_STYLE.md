@@ -11,7 +11,8 @@ found during review.
 - Source files are **UTF-8 without BOM** (`/utf-8` compiler flag).
 - Code, comments, identifiers, log messages and docs are in **English**.
 - Format with clang-format before committing
-  (Visual Studio: *Ctrl+K, Ctrl+D*, or format on save).
+  (Visual Studio: *Ctrl+K, Ctrl+D*, or format on save). CI checks it with
+  `Tools/Formatting/CheckFormat.ps1`; `-Fix` formats every file.
 
 ## 2. Files and folders
 
