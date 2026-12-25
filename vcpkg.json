@@ -1,0 +1,7 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "small-caliber",
+  "description": "A top-down 3D tank action game inspired by Tank-O-Box.",
+  "builtin-baseline": "93b43bed9b476f9a4d0b49137cb3f419073f2dfe",
+  "dependencies": []
+}
