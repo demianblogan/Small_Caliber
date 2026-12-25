@@ -34,6 +34,14 @@ a split screen.
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
 
+The keys and the stick give a **direction on the screen**, not "forward" and
+"turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
+the tank drives. The stick allows any direction through 360°. Driving
+diagonally is not faster.
+
+**Every action can be changed** in the settings of the game and may have a
+second, alternative button. The table shows the values at the first start.
+
 The exact feel (whether the tank turns in place, how fast the hull and the
 turret turn) is found by trying it in version 0.2.
 
@@ -45,19 +53,9 @@ About 40 levels. They get their variety from three things that are combined:
 2. **Time of day**: morning, day, evening, night.
 3. **Weather**: it is seen and it also affects play.
 
-**Proposed layout:** eight landscapes with five levels each, one for every time
-of day and a finale in extreme weather.
-
-| Landscape          | Season      | Weather                    |
-|--------------------|-------------|----------------------------|
-| Fields and farms   | Spring      | Rain, wind                 |
-| Forest             | Autumn      | Fog, falling leaves        |
-| Swamp              | Summer      | Fog, downpour              |
-| Desert             | Summer      | Sandstorm                  |
-| Coast              | Summer      | Storm                      |
-| Canyon, wasteland  | Autumn      | Dust, dry thunderstorm     |
-| Ruined town        | Late autumn | Rain, ash                  |
-| Snowy mountains    | Winter      | Snow, blizzard             |
+The levels come in blocks of five, and every block is a different place: summer
+fields, the desert, snow, a ruined city and four more. The places and the
+weather of every level are collected in [LEVELS.md](LEVELS.md).
 
 **Borders.** A level is closed off by its landscape: rocks, dense forest,
 water, ruins. The world goes on behind them to the edges of the screen, so a
@@ -101,7 +99,7 @@ Local co-op for two on one screen, part of version 1.0.
 
 | Question | Decided in |
 |----------|------------|
-| Eight landscapes with five levels each, or another layout | 0.4 |
+| The places of levels 21–40, and the weather of levels 6–20 | 0.4 |
 | Upgrades: found in a level, or bought between levels for collected parts | 0.7 |
 | The final list of enemies | 0.7, one by one |
 | The list of bonuses | 0.7 |

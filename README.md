@@ -112,6 +112,7 @@ The planned technologies; each is added when it is first needed.
 | 🗺️ [Roadmap](Documentation/ROADMAP.md)                 | Versions, branches and their steps             |
 | 📖 [Game Design](Documentation/DESIGN.md)              | What the game is, and what is still open       |
 | 💥 [Enemies](Documentation/ENEMIES.md)                 | Every enemy, its numbers and behavior          |
+| 🌦️ [Levels](Documentation/LEVELS.md)                   | Places, time of day and weather of the levels  |
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)     | Style, colors, light and rules for models      |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)       | Modules, dependency rules, renderer, libraries |
 | 🔨 [Building](Documentation/BUILDING.md)               | Requirements, building and running the tests   |
