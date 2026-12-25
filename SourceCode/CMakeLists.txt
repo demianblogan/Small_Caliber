@@ -1,4 +1,5 @@
 # --- Dependencies ------------------------------------------------------------
+find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
@@ -24,6 +25,17 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Input/Binding.h
+    Input/InputDevices.cpp
+    Input/InputDevices.h
+    Input/Key.h
+    Input/Keyboard.cpp
+    Input/Keyboard.h
+    Input/Mouse.cpp
+    Input/Mouse.h
+    Input/TankControls.cpp
+    Input/TankControls.h
+
     Platform/ErrorDialog.cpp
     Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
@@ -35,9 +47,12 @@ add_library(SmallCaliberCore STATIC
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(SmallCaliberCore PRIVATE
-    SDL3::SDL3
-    spdlog::spdlog
+target_link_libraries(SmallCaliberCore
+    PUBLIC
+        glm::glm
+    PRIVATE
+        SDL3::SDL3
+        spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
 

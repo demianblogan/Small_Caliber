@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Core/Time/FixedTimestep.h"
+#include "Input/InputDevices.h"
+#include "Input/TankControls.h"
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
 
@@ -33,6 +35,10 @@ namespace SmallCaliber
         // Destroyed from the last to the first: the window before SDL.
         Platform::SDLLibrary m_SDLLibrary;
         Platform::Window m_window;
+
+        Input::InputDevices m_inputDevices;
+        Input::TankBindings m_tankBindings;
+        Input::TankControls m_tankControls;
 
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
         std::uint64_t m_tickCount = 0;

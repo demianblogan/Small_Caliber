@@ -6,6 +6,9 @@ add_executable(SmallCaliberTests
     Core/Time/FixedTimestepTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Input/KeyboardTests.cpp
+    Input/MouseTests.cpp
+    Input/TankControlsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
 )
 

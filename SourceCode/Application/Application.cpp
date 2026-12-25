@@ -37,7 +37,7 @@ namespace SmallCaliber
         {
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
-            m_window.ProcessEvents();
+            m_window.ProcessEvents(m_inputDevices);
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
@@ -52,6 +52,15 @@ namespace SmallCaliber
 
     void Application::FixedUpdate()
     {
+        const Input::TankControls controls = Input::ReadTankControls(m_inputDevices, m_tankBindings);
+
+        // TODO(Application): the controls drive a tank instead of being written to the log.
+        if (controls.moveDirection != m_tankControls.moveDirection || controls.isFiring != m_tankControls.isFiring)
+            Log::Write(LogCategory::Input, LogLevel::Debug, "Move ({:.2f}, {:.2f}), aim ({:.0f}, {:.0f}){}",
+                       controls.moveDirection.x, controls.moveDirection.y, controls.aimPosition.x, controls.aimPosition.y,
+                       controls.isFiring ? ", fire" : "");
+
+        m_tankControls = controls;
         ++m_tickCount;
     }
 

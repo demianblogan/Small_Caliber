@@ -8,6 +8,11 @@
 struct SDL_Window;
 union SDL_Event;
 
+namespace SmallCaliber::Input
+{
+    struct InputDevices;
+}
+
 namespace SmallCaliber::Platform
 {
     struct WindowSize
@@ -27,9 +32,10 @@ namespace SmallCaliber::Platform
         // SDLLibrary must exist.
         [[nodiscard]] static std::expected<Window, std::string> Create(const std::string& title);
 
-        // Handles everything that has happened to the window since the last call. While the window is minimized there is
-        // nothing to show, so this function waits until something happens, and the game uses no processor time.
-        void ProcessEvents();
+        // Handles everything that has happened to the window since the last call and passes the keyboard and the mouse on
+        // to the devices. While the window is minimized there is nothing to show, so this function waits until something
+        // happens, and the game uses no processor time.
+        void ProcessEvents(Input::InputDevices& devices);
 
         // The player has asked to close the game: the close button or Alt+F4.
         [[nodiscard]] bool IsCloseRequested() const noexcept;
@@ -45,7 +51,7 @@ namespace SmallCaliber::Platform
 
         explicit Window(SDL_Window* window);
 
-        void ProcessEvent(const SDL_Event& event);
+        void ProcessEvent(const SDL_Event& event, Input::InputDevices& devices);
         void ToggleFullscreen();
 
         std::unique_ptr<SDL_Window, Deleter> m_window;

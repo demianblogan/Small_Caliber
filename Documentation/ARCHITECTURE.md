@@ -1,8 +1,8 @@
 # Architecture
 
 > **Draft.** Most of this is still **planned**. The document is updated in the
-> same branch as the code it describes. Already in the code: sections 3, 5, 10
-> and 11.
+> same branch as the code it describes. Already in the code: sections 3, 5 and
+> 10 to 12.
 
 ## 1. Goals
 
@@ -176,3 +176,20 @@ Every message has a level and the category of the module it comes from:
 - While the window is minimized the main loop waits for the next event: the game
   stands still and uses no processor time.
 - Only Debug builds open a console.
+
+## 12. Input
+
+```
+Window (SDL events) → InputDevices → ReadTankControls → TankControls → tank
+```
+
+- The tank gets **what the player wants** (a direction, a point to aim at, fire)
+  and does not know the device. A gamepad, a second player or other keys change
+  only the step before it.
+- **The player can change every button** and give an action an alternative one:
+  a `Binding` holds two buttons of the keyboard or the mouse, `TankBindings` one
+  `Binding` per action. Code of the game never asks for a key directly.
+- Keys are named by their **place on the keyboard**, so WASD work in every
+  layout.
+- When the window loses focus or is minimized, everything held is released: a
+  tank does not drive on by itself after `Alt+Tab`.

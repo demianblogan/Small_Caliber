@@ -1,17 +1,38 @@
 #include "Platform/Window.h"
 
 #include "Core/Logging/Log.h"
+#include "Input/InputDevices.h"
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <format>
+#include <optional>
 
 namespace SmallCaliber::Platform
 {
     using namespace Core;
 
+    // SDL numbers the keys by the USB standard, as Input::Key does, so its codes only have to be cast.
+    static_assert(static_cast<int>(Input::Key::W) == SDL_SCANCODE_W);
+    static_assert(Input::KeyCount == SDL_SCANCODE_COUNT);
+
     namespace
     {
+        // Empty for a button that the game does not use.
+        std::optional<Input::MouseButton> ConvertToMouseButton(std::uint8_t button)
+        {
+            switch (button)
+            {
+                case SDL_BUTTON_LEFT:
+                    return Input::MouseButton::Left;
+                case SDL_BUTTON_RIGHT:
+                    return Input::MouseButton::Right;
+                default:
+                    return std::nullopt;
+            }
+        }
+
         // The size of the window outside full screen: three quarters of the screen in each direction.
         WindowSize CalculateWindowedSize()
         {
@@ -53,15 +74,15 @@ namespace SmallCaliber::Platform
         SDL_DestroyWindow(window);
     }
 
-    void Window::ProcessEvents()
+    void Window::ProcessEvents(Input::InputDevices& devices)
     {
         SDL_Event event;
 
         while (m_isMinimized && !m_isCloseRequested && SDL_WaitEvent(&event))
-            ProcessEvent(event);
+            ProcessEvent(event, devices);
 
         while (SDL_PollEvent(&event))
-            ProcessEvent(event);
+            ProcessEvent(event, devices);
     }
 
     bool Window::IsCloseRequested() const noexcept
@@ -74,7 +95,7 @@ namespace SmallCaliber::Platform
         return m_sizeInPixels;
     }
 
-    void Window::ProcessEvent(const SDL_Event& event)
+    void Window::ProcessEvent(const SDL_Event& event, Input::InputDevices& devices)
     {
         switch (event.type)
         {
@@ -84,6 +105,8 @@ namespace SmallCaliber::Platform
 
             case SDL_EVENT_WINDOW_MINIMIZED:
                 m_isMinimized = true;
+                // Windows sometimes leaves the focus to a minimized window, so losing the focus is not enough.
+                devices.ReleaseAll();
                 Log::Write(LogCategory::Platform, LogLevel::Debug, "Window minimized");
                 break;
 
@@ -103,6 +126,29 @@ namespace SmallCaliber::Platform
                 // "repeat" marks the copies that Windows sends while a key is held.
                 if (event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0 && !event.key.repeat)
                     ToggleFullscreen();
+                devices.keyboard.PressKey(static_cast<Input::Key>(event.key.scancode));
+                break;
+
+            case SDL_EVENT_KEY_UP:
+                devices.keyboard.ReleaseKey(static_cast<Input::Key>(event.key.scancode));
+                break;
+
+            case SDL_EVENT_MOUSE_MOTION:
+                devices.mouse.MoveTo(glm::vec2(event.motion.x, event.motion.y));
+                break;
+
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                if (const auto button = ConvertToMouseButton(event.button.button); button.has_value())
+                    devices.mouse.PressButton(*button);
+                break;
+
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                if (const auto button = ConvertToMouseButton(event.button.button); button.has_value())
+                    devices.mouse.ReleaseButton(*button);
+                break;
+
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                devices.ReleaseAll();
                 break;
         }
     }
