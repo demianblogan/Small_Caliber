@@ -21,6 +21,11 @@ namespace SmallCaliber::Renderer
                                                                           ID3D12CommandQueue* queue, HWND window,
                                                                           Platform::WindowSize size);
 
+        // Makes the pictures as large as the window. The video card must be done with all of them.
+        [[nodiscard]] std::expected<void, std::string> Resize(ID3D12Device* device, Platform::WindowSize size);
+
+        [[nodiscard]] Platform::WindowSize GetSize() const noexcept;
+
         // Waits until the screen is ready to take one more picture. Called before the input of the frame is read: a frame
         // that waited after that would show input that is already old.
         void WaitUntilReady() const;
@@ -38,12 +43,14 @@ namespace SmallCaliber::Renderer
         // One picture on the screen, one waiting for it and one being drawn.
         static constexpr UINT BufferCount = 3;
 
-        SwapChain(Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent) noexcept;
+        SwapChain(Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, Platform::WindowSize size) noexcept;
 
+        [[nodiscard]] std::expected<void, std::string> CreateRenderTargetHeap(ID3D12Device* device);
         [[nodiscard]] std::expected<void, std::string> CreateRenderTargets(ID3D12Device* device);
 
         Microsoft::WRL::ComPtr<IDXGISwapChain4> m_swapChain;
         Microsoft::WRL::Wrappers::Event m_readyEvent;
+        Platform::WindowSize m_size;
 
         std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, BufferCount> m_buffers;
         Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_renderTargetHeap;

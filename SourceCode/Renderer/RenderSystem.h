@@ -27,8 +27,9 @@ namespace SmallCaliber::Renderer
         // Waits until the screen can take the next frame. Called first in a frame, before the input is read.
         void WaitForNextFrame() const;
 
-        // Draws a frame and shows it. After an error the game cannot go on.
-        [[nodiscard]] std::expected<void, std::string> DrawFrame();
+        // Draws a frame of the size of the window and shows it. After an error the game cannot go on; the message is for
+        // the player.
+        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize windowSize);
 
     private:
         // Defined in the .cpp, so that code which includes this header does not see the headers of Direct3D.

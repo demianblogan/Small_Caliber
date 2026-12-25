@@ -48,7 +48,7 @@ namespace SmallCaliber
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
 
-            if (const auto drawn = m_renderSystem.DrawFrame(); !drawn.has_value())
+            if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
                 return drawn;
 
             ++m_frameCount;

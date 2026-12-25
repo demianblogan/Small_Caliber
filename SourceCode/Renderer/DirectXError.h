@@ -15,4 +15,7 @@ namespace SmallCaliber::Renderer
 
     // Turns the HRESULT of a call into nothing or the description of its failure.
     [[nodiscard]] std::expected<void, std::string> CheckResult(std::string_view call, HRESULT result);
+
+    // Says in words why the video card was lost. Takes what ID3D12Device::GetDeviceRemovedReason() returns.
+    [[nodiscard]] std::string_view DescribeDeviceRemoval(HRESULT reason) noexcept;
 }

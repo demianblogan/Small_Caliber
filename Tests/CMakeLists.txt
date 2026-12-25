@@ -12,6 +12,7 @@ add_executable(SmallCaliberTests
     Input/TankControlsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
     Renderer/DeviceFeaturesTests.cpp
+    Renderer/DirectXErrorTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE

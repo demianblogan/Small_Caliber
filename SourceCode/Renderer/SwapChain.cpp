@@ -21,6 +21,9 @@ namespace SmallCaliber::Renderer
         constexpr DXGI_FORMAT BufferFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
         constexpr DXGI_FORMAT RenderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
+        // For WaitUntilReady(). A change of the size has to repeat the flags of the creation.
+        constexpr UINT Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+
         // How many finished frames may wait for the screen. Fewer make the game react faster; two let the processor and
         // the video card work at the same time.
         constexpr UINT MaxFrameLatency = 2;
@@ -41,7 +44,7 @@ namespace SmallCaliber::Renderer
             // is left in a picture after it was shown is not needed.
             .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
             .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
-            .Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT, // For WaitUntilReady()
+            .Flags = Flags,
         };
 
         ComPtr<IDXGISwapChain1> baseSwapChain;
@@ -63,19 +66,23 @@ namespace SmallCaliber::Renderer
         if (FAILED(result))
             return std::unexpected(DescribeFailure("SetMaximumFrameLatency", result));
 
-        SwapChain object(swapChain, swapChain->GetFrameLatencyWaitableObject());
+        SwapChain object(swapChain, swapChain->GetFrameLatencyWaitableObject(), size);
+        if (const auto created = object.CreateRenderTargetHeap(device); !created.has_value())
+            return std::unexpected(created.error());
+
         if (const auto created = object.CreateRenderTargets(device); !created.has_value())
             return std::unexpected(created.error());
 
         return object;
     }
 
-    SwapChain::SwapChain(ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent) noexcept
+    SwapChain::SwapChain(ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, Platform::WindowSize size) noexcept
         : m_swapChain(std::move(swapChain))
         , m_readyEvent(readyEvent)
+        , m_size(size)
     {}
 
-    std::expected<void, std::string> SwapChain::CreateRenderTargets(ID3D12Device* device)
+    std::expected<void, std::string> SwapChain::CreateRenderTargetHeap(ID3D12Device* device)
     {
         // A descriptor is a short note for the video card: where a resource is and how to read it. Descriptors live in
         // heaps, arrays with a fixed length.
@@ -83,7 +90,7 @@ namespace SmallCaliber::Renderer
             .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
             .NumDescriptors = BufferCount,
         };
-        HRESULT result = device->CreateDescriptorHeap(&heapDescription, IID_PPV_ARGS(&m_renderTargetHeap));
+        const HRESULT result = device->CreateDescriptorHeap(&heapDescription, IID_PPV_ARGS(&m_renderTargetHeap));
         if (FAILED(result))
             return std::unexpected(DescribeFailure("CreateDescriptorHeap", result));
 
@@ -91,6 +98,11 @@ namespace SmallCaliber::Renderer
         // The size of one descriptor differs between video cards.
         m_descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
+        return {};
+    }
+
+    std::expected<void, std::string> SwapChain::CreateRenderTargets(ID3D12Device* device)
+    {
         const D3D12_RENDER_TARGET_VIEW_DESC viewDescription{
             .Format = RenderTargetFormat,
             .ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
@@ -98,7 +110,7 @@ namespace SmallCaliber::Renderer
         CD3DX12_CPU_DESCRIPTOR_HANDLE handle(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart());
         for (UINT index = 0; index < BufferCount; ++index)
         {
-            result = m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_buffers[index]));
+            const HRESULT result = m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_buffers[index]));
             if (FAILED(result))
                 return std::unexpected(DescribeFailure("GetBuffer", result));
 
@@ -108,6 +120,28 @@ namespace SmallCaliber::Renderer
         }
 
         return {};
+    }
+
+    std::expected<void, std::string> SwapChain::Resize(ID3D12Device* device, Platform::WindowSize size)
+    {
+        // DXGI replaces the pictures only when nobody holds the old ones.
+        for (ComPtr<ID3D12Resource>& buffer : m_buffers)
+            buffer.Reset();
+
+        const HRESULT result = m_swapChain->ResizeBuffers(BufferCount, static_cast<UINT>(size.width),
+                                                          static_cast<UINT>(size.height), BufferFormat, Flags);
+        if (FAILED(result))
+            return std::unexpected(DescribeFailure("ResizeBuffers", result));
+
+        m_size = size;
+        Log::Write(LogCategory::Renderer, LogLevel::Debug, "Picture: {}x{} pixels", size.width, size.height);
+
+        return CreateRenderTargets(device);
+    }
+
+    Platform::WindowSize SwapChain::GetSize() const noexcept
+    {
+        return m_size;
     }
 
     void SwapChain::WaitUntilReady() const

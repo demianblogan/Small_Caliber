@@ -101,6 +101,68 @@ namespace SmallCaliber::Renderer
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
             commandList->ResourceBarrier(1, &startShowing);
         }
+
+        std::expected<void, std::string> FitToWindow(Platform::WindowSize windowSize)
+        {
+            // A picture without pixels cannot exist. Then the old size stays: there is nothing to see anyway.
+            const bool isEmpty = windowSize.width <= 0 || windowSize.height <= 0;
+            if (isEmpty || windowSize == swapChain.GetSize())
+                return {};
+
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            return swapChain.Resize(device.GetDevice(), windowSize);
+        }
+
+        std::expected<void, std::string> DrawFrame()
+        {
+            Frame& frame = frames[frameIndex];
+
+            // The commands recorded here two frames ago must be done before their memory is used again.
+            if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
+                return waited;
+
+            if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
+                !reset.has_value())
+                return reset;
+
+            if (const auto reset =
+                    CheckResult("Reset of the command list", commandList->Reset(frame.commandAllocator.Get(), nullptr));
+                !reset.has_value())
+                return reset;
+
+            RecordCommands();
+
+            if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
+                return closed;
+
+            commandQueue.Execute(commandList.Get());
+
+            if (const auto presented = swapChain.Present(); !presented.has_value())
+                return presented;
+
+            const std::expected<std::uint64_t, std::string> fenceValue = commandQueue.Signal();
+            if (!fenceValue.has_value())
+                return std::unexpected(fenceValue.error());
+
+            frame.fenceValue = *fenceValue;
+            frameIndex = (frameIndex + 1) % FramesInFlight;
+
+            return {};
+        }
+
+        // When the video card is lost, every call fails, and the error of the call says nothing. The device knows why.
+        std::string ExplainFailure(const std::string& failure) const
+        {
+            const HRESULT reason = device.GetDevice()->GetDeviceRemovedReason();
+            if (SUCCEEDED(reason))
+                return failure;
+
+            return std::format("The connection to the video card is lost: {}. Please start the game again. "
+                               "If this happens often, installing the newest driver may help.\n\n{}, reason 0x{:08X}",
+                               DescribeDeviceRemoval(reason), failure, static_cast<std::uint32_t>(reason));
+        }
     };
 
     std::expected<RenderSystem, std::string> RenderSystem::Create(const Platform::Window& window)
@@ -140,40 +202,14 @@ namespace SmallCaliber::Renderer
         m_state->swapChain.WaitUntilReady();
     }
 
-    std::expected<void, std::string> RenderSystem::DrawFrame()
+    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize windowSize)
     {
-        State& state = *m_state;
-        Frame& frame = state.frames[state.frameIndex];
+        std::expected<void, std::string> drawn = m_state->FitToWindow(windowSize);
+        if (drawn.has_value())
+            drawn = m_state->DrawFrame();
 
-        // The commands recorded here two frames ago must be done before their memory is used again.
-        if (const auto waited = state.commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
-            return waited;
-
-        if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
-            !reset.has_value())
-            return reset;
-
-        if (const auto reset =
-                CheckResult("Reset of the command list", state.commandList->Reset(frame.commandAllocator.Get(), nullptr));
-            !reset.has_value())
-            return reset;
-
-        state.RecordCommands();
-
-        if (const auto closed = CheckResult("Close of the command list", state.commandList->Close()); !closed.has_value())
-            return closed;
-
-        state.commandQueue.Execute(state.commandList.Get());
-
-        if (const auto presented = state.swapChain.Present(); !presented.has_value())
-            return presented;
-
-        const std::expected<std::uint64_t, std::string> fenceValue = state.commandQueue.Signal();
-        if (!fenceValue.has_value())
-            return std::unexpected(fenceValue.error());
-
-        frame.fenceValue = *fenceValue;
-        state.frameIndex = (state.frameIndex + 1) % FramesInFlight;
+        if (!drawn.has_value())
+            return std::unexpected(m_state->ExplainFailure(drawn.error()));
 
         return {};
     }
