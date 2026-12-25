@@ -28,6 +28,8 @@ add_library(SmallCaliberCore STATIC
     Core/Logging/Log.cpp
     Core/Logging/Log.h
     Core/Time/Clock.h
+    Core/Time/DurationHistory.cpp
+    Core/Time/DurationHistory.h
     Core/Time/FixedTimestep.cpp
     Core/Time/FixedTimestep.h
     Core/Time/FrameTimer.cpp
@@ -75,6 +77,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/DeviceFeatures.h
     Renderer/DirectXError.cpp
     Renderer/DirectXError.h
+    Renderer/GPUTimer.cpp
+    Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
     Renderer/Mesh.cpp

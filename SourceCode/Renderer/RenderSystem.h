@@ -1,13 +1,29 @@
 #pragma once
 
+#include "Core/Time/Clock.h"
 #include "Platform/Window.h"
 
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <string>
 
 namespace SmallCaliber::Renderer
 {
+    // How hard the last frames were for the computer.
+    struct FrameStatistics
+    {
+        // How long the video card worked on a frame. The frame is a few frames old: the card finishes later.
+        Core::Duration videoCardTime{};
+
+        // How long DrawFrame() only waited, for the video card or for the monitor.
+        Core::Duration waitingTime{};
+
+        // In bytes: how much the game uses and how much Windows lets it use.
+        std::uint64_t usedVideoMemory = 0;
+        std::uint64_t availableVideoMemory = 0;
+    };
+
     // Everything that the rest of the game sees of the renderer. Direct3D stays hidden behind it.
     class RenderSystem
     {
@@ -30,6 +46,8 @@ namespace SmallCaliber::Renderer
         // Draws a frame of the size of the window and shows it. After an error the game cannot go on; the message is for
         // the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
         [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize windowSize);
+
+        [[nodiscard]] FrameStatistics GetStatistics() const;
 
     private:
         // Defined in the .cpp, so that code which includes this header does not see the headers of Direct3D.

@@ -138,7 +138,9 @@ numbers. Distant surfaces are then told apart about as well as near ones.
 `DescriptorHeap`.
 
 **The debug overlay** (F1) is in Release too, hidden at first: only there the
-speed of the game can be judged.
+speed of the game can be judged. It shows the frame rate, the time of the
+processor without waiting, the time of the video card, which the card measures
+itself with timestamps, and the memory in use.
 
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no
