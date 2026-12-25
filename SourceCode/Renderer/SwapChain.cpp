@@ -1,0 +1,137 @@
+#include "Renderer/SwapChain.h"
+
+#include "Core/Logging/Log.h"
+#include "Renderer/DirectXError.h"
+
+#include <directx/d3dx12_root_signature.h>
+
+#include <format>
+#include <utility>
+
+namespace SmallCaliber::Renderer
+{
+    using namespace Core;
+    using Microsoft::WRL::ComPtr;
+
+    namespace
+    {
+        // Monitors expect sRGB, where the numbers grow like the eye sees brightness, but light is calculated in linear
+        // numbers. A view with the sRGB format makes the card convert on writing. Pictures of a swap chain cannot have
+        // this format themselves, only their views.
+        constexpr DXGI_FORMAT BufferFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+        constexpr DXGI_FORMAT RenderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+
+        // How many finished frames may wait for the screen. Fewer make the game react faster; two let the processor and
+        // the video card work at the same time.
+        constexpr UINT MaxFrameLatency = 2;
+    }
+
+    std::expected<SwapChain, std::string> SwapChain::Create(IDXGIFactory6* factory, ID3D12Device* device,
+                                                            ID3D12CommandQueue* queue, HWND window, Platform::WindowSize size)
+    {
+        const DXGI_SWAP_CHAIN_DESC1 description{
+            .Width = static_cast<UINT>(size.width),
+            .Height = static_cast<UINT>(size.height),
+            .Format = BufferFormat,
+            .SampleDesc = {.Count = 1, .Quality = 0},
+            .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            .BufferCount = BufferCount,
+            .Scaling = DXGI_SCALING_STRETCH,
+            // The only kind that Direct3D 12 allows: Windows shows the picture itself and does not copy it. DISCARD: what
+            // is left in a picture after it was shown is not needed.
+            .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
+            .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
+            .Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT, // For WaitUntilReady()
+        };
+
+        ComPtr<IDXGISwapChain1> baseSwapChain;
+        HRESULT result = factory->CreateSwapChainForHwnd(queue, window, &description, nullptr, nullptr, &baseSwapChain);
+        if (FAILED(result))
+            return std::unexpected(DescribeFailure("CreateSwapChainForHwnd", result));
+
+        // By default DXGI reacts to Alt+Enter as well and changes the video mode. Platform::Window does it in our way.
+        result = factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
+        if (FAILED(result))
+            Log::Write(LogCategory::Renderer, LogLevel::Warning, "{}", DescribeFailure("MakeWindowAssociation", result));
+
+        ComPtr<IDXGISwapChain4> swapChain;
+        result = baseSwapChain.As(&swapChain);
+        if (FAILED(result))
+            return std::unexpected(DescribeFailure("QueryInterface(IDXGISwapChain4)", result));
+
+        result = swapChain->SetMaximumFrameLatency(MaxFrameLatency);
+        if (FAILED(result))
+            return std::unexpected(DescribeFailure("SetMaximumFrameLatency", result));
+
+        SwapChain object(swapChain, swapChain->GetFrameLatencyWaitableObject());
+        if (const auto created = object.CreateRenderTargets(device); !created.has_value())
+            return std::unexpected(created.error());
+
+        return object;
+    }
+
+    SwapChain::SwapChain(ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent) noexcept
+        : m_swapChain(std::move(swapChain))
+        , m_readyEvent(readyEvent)
+    {}
+
+    std::expected<void, std::string> SwapChain::CreateRenderTargets(ID3D12Device* device)
+    {
+        // A descriptor is a short note for the video card: where a resource is and how to read it. Descriptors live in
+        // heaps, arrays with a fixed length.
+        const D3D12_DESCRIPTOR_HEAP_DESC heapDescription{
+            .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
+            .NumDescriptors = BufferCount,
+        };
+        HRESULT result = device->CreateDescriptorHeap(&heapDescription, IID_PPV_ARGS(&m_renderTargetHeap));
+        if (FAILED(result))
+            return std::unexpected(DescribeFailure("CreateDescriptorHeap", result));
+
+        m_renderTargetHeap->SetName(L"Render targets of the swap chain");
+        // The size of one descriptor differs between video cards.
+        m_descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+        const D3D12_RENDER_TARGET_VIEW_DESC viewDescription{
+            .Format = RenderTargetFormat,
+            .ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
+        };
+        CD3DX12_CPU_DESCRIPTOR_HANDLE handle(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart());
+        for (UINT index = 0; index < BufferCount; ++index)
+        {
+            result = m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_buffers[index]));
+            if (FAILED(result))
+                return std::unexpected(DescribeFailure("GetBuffer", result));
+
+            m_buffers[index]->SetName(std::format(L"Back buffer {}", index).c_str());
+            device->CreateRenderTargetView(m_buffers[index].Get(), &viewDescription, handle);
+            handle.Offset(1, m_descriptorSize);
+        }
+
+        return {};
+    }
+
+    void SwapChain::WaitUntilReady() const
+    {
+        // If something is wrong with the video card, the event may never come. The game must not hang then: Present() will
+        // tell what has happened.
+        constexpr DWORD TimeoutInMilliseconds = 1000;
+        WaitForSingleObjectEx(m_readyEvent.Get(), TimeoutInMilliseconds, TRUE);
+    }
+
+    std::expected<void, std::string> SwapChain::Present()
+    {
+        // 1: wait for one refresh of the monitor (V-Sync), so that no half-drawn picture is seen.
+        return CheckResult("Present", m_swapChain->Present(1, 0));
+    }
+
+    ID3D12Resource* SwapChain::GetBackBuffer() const
+    {
+        return m_buffers[m_swapChain->GetCurrentBackBufferIndex()].Get();
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE SwapChain::GetRenderTarget() const
+    {
+        return CD3DX12_CPU_DESCRIPTOR_HANDLE(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart(),
+                                             static_cast<INT>(m_swapChain->GetCurrentBackBufferIndex()), m_descriptorSize);
+    }
+}

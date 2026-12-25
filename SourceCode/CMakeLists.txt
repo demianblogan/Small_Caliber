@@ -50,12 +50,18 @@ add_library(SmallCaliberCore STATIC
     Platform/Window.cpp
     Platform/Window.h
 
+    Renderer/CommandQueue.cpp
+    Renderer/CommandQueue.h
     Renderer/Device.cpp
     Renderer/Device.h
     Renderer/DeviceFeatures.cpp
     Renderer/DeviceFeatures.h
+    Renderer/DirectXError.cpp
+    Renderer/DirectXError.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
+    Renderer/SwapChain.cpp
+    Renderer/SwapChain.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

@@ -20,8 +20,8 @@ namespace SmallCaliber
         // Returns a message for the player if the game cannot start.
         [[nodiscard]] static std::expected<Application, std::string> Create();
 
-        // Returns when the game is closed.
-        void Run();
+        // Returns when the game is closed, or a message for the player if it cannot go on.
+        [[nodiscard]] std::expected<void, std::string> Run();
 
     private:
         static constexpr int TicksPerSecond = 60;
@@ -30,8 +30,6 @@ namespace SmallCaliber
 
         // One step of the simulation. All steps have the same length.
         void FixedUpdate();
-
-        void Render();
 
         // Destroyed from the last to the first: the renderer, then its window, then SDL.
         Platform::SDLLibrary m_SDLLibrary;

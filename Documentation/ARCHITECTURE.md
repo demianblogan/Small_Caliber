@@ -84,9 +84,11 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-ProcessEvents → FixedUpdate (0..n times) → Render
+WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
 ```
 
+- The game waits for the screen **before** it reads the input, so every frame
+  shows the newest input.
 - A step of the simulation is called a **tick**.
 - Time is counted in whole nanoseconds, so nothing is lost to rounding.
 - A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes

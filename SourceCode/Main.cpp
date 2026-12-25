@@ -14,20 +14,13 @@ namespace
     using namespace SmallCaliber::Core;
 
     // A function of its own, so that the application is destroyed while the log still works.
-    int RunApplication()
+    std::expected<void, std::string> RunApplication()
     {
         std::expected<Application, std::string> application = Application::Create();
         if (!application.has_value())
-        {
-            Log::Write(LogCategory::Core, LogLevel::Critical, "{}", application.error());
-            Platform::ShowErrorDialog(application.error());
+            return std::unexpected(application.error());
 
-            return 1;
-        }
-
-        application->Run();
-
-        return 0;
+        return application->Run();
     }
 }
 
@@ -41,9 +34,15 @@ int main()
     Log::Write(LogCategory::Core, LogLevel::Info, "Small Caliber {} ({})", GetGameVersionString(),
                IsDebugBuild ? "Debug" : "Release");
 
-    const int exitCode = RunApplication();
+    const std::expected<void, std::string> result = RunApplication();
+    if (!result.has_value())
+    {
+        // The window is closed by now, so it does not cover the message.
+        Log::Write(LogCategory::Core, LogLevel::Critical, "{}", result.error());
+        Platform::ShowErrorDialog(result.error());
+    }
 
     Log::Shutdown();
 
-    return exitCode;
+    return result.has_value() ? 0 : 1;
 }

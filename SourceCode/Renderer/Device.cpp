@@ -3,10 +3,11 @@
 #include "Core/BuildConfiguration.h"
 #include "Core/Logging/Log.h"
 #include "Renderer/DeviceFeatures.h"
+#include "Renderer/DirectXError.h"
 
 #include <Windows.h>
 
-#include <cstdint>
+#include <cstddef>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -19,11 +20,6 @@ namespace SmallCaliber::Renderer
 
     namespace
     {
-        std::string DescribeFailure(std::string_view call, HRESULT result)
-        {
-            return std::format("{} failed with 0x{:08X}", call, static_cast<std::uint32_t>(result));
-        }
-
         // DirectX gives text in UTF-16, the log is in UTF-8.
         std::string ConvertToUTF8(std::wstring_view text)
         {
@@ -138,7 +134,7 @@ namespace SmallCaliber::Renderer
 
             const std::string name = ConvertToUTF8(description.Description);
 
-            ComPtr<ID3D12Device> device;
+            ComPtr<ID3D12Device4> device;
             result = D3D12CreateDevice(adapter.Get(), RequiredFeatures.featureLevel, IID_PPV_ARGS(&device));
             if (FAILED(result))
             {
@@ -168,8 +164,18 @@ namespace SmallCaliber::Renderer
                                            problems.empty() ? "\nNo video card was found." : problems));
     }
 
-    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device> device) noexcept
+    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device4> device) noexcept
         : m_factory(std::move(factory))
         , m_device(std::move(device))
     {}
+
+    ID3D12Device4* Device::GetDevice() const noexcept
+    {
+        return m_device.Get();
+    }
+
+    IDXGIFactory6* Device::GetFactory() const noexcept
+    {
+        return m_factory.Get();
+    }
 }

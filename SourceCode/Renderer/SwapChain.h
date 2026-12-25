@@ -1,0 +1,52 @@
+#pragma once
+
+#include "Platform/Window.h"
+
+#include <directx/d3d12.h>
+#include <dxgi1_6.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
+
+#include <array>
+#include <expected>
+#include <string>
+
+namespace SmallCaliber::Renderer
+{
+    // The pictures that are shown in the window one after another. While one is on the screen, the next is being drawn.
+    class SwapChain
+    {
+    public:
+        [[nodiscard]] static std::expected<SwapChain, std::string> Create(IDXGIFactory6* factory, ID3D12Device* device,
+                                                                          ID3D12CommandQueue* queue, HWND window,
+                                                                          Platform::WindowSize size);
+
+        // Waits until the screen is ready to take one more picture. Called before the input of the frame is read: a frame
+        // that waited after that would show input that is already old.
+        void WaitUntilReady() const;
+
+        // Shows the current picture at the next refresh of the monitor and goes on to the next one.
+        [[nodiscard]] std::expected<void, std::string> Present();
+
+        // The picture to draw now.
+        [[nodiscard]] ID3D12Resource* GetBackBuffer() const;
+
+        // Where drawing commands find this picture: its render target view.
+        [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRenderTarget() const;
+
+    private:
+        // One picture on the screen, one waiting for it and one being drawn.
+        static constexpr UINT BufferCount = 3;
+
+        SwapChain(Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent) noexcept;
+
+        [[nodiscard]] std::expected<void, std::string> CreateRenderTargets(ID3D12Device* device);
+
+        Microsoft::WRL::ComPtr<IDXGISwapChain4> m_swapChain;
+        Microsoft::WRL::Wrappers::Event m_readyEvent;
+
+        std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, BufferCount> m_buffers;
+        Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_renderTargetHeap;
+        UINT m_descriptorSize = 0;
+    };
+}
