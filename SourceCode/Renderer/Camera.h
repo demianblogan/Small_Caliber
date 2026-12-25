@@ -1,0 +1,30 @@
+#pragma once
+
+#include <glm/mat4x4.hpp>
+#include <glm/trigonometric.hpp>
+#include <glm/vec3.hpp>
+
+namespace SmallCaliber::Renderer
+{
+    // The place the world is seen from. Lengths are in meters, angles in radians.
+    struct Camera
+    {
+        glm::vec3 position{0.0f, 13.0f, 7.5f};
+
+        // The point in the middle of the picture. It must not be right above or below the camera.
+        glm::vec3 target{0.0f};
+
+        // The angle between the upper and the lower edge of the picture. A wider window shows more at the sides.
+        float verticalFieldOfView = glm::radians(35.0f);
+
+        // Only what lies between these distances is drawn.
+        float nearDistance = 0.1f;
+        float farDistance = 100.0f;
+    };
+
+    // The matrix that takes a point of the world to its place in the picture. The aspect ratio is width / height.
+    //
+    // Depth is reversed: 1 at the near distance and 0 at the far one. Floating-point numbers are the most exact near 0, and
+    // perspective is the least exact far away, so the two even out, and distant surfaces do not flicker through each other.
+    [[nodiscard]] glm::mat4 CalculateViewProjection(const Camera& camera, float aspectRatio);
+}

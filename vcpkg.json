@@ -4,6 +4,8 @@
   "description": "A top-down 3D tank action game inspired by Tank-O-Box.",
   "builtin-baseline": "93b43bed9b476f9a4d0b49137cb3f419073f2dfe",
   "dependencies": [
+    "d3d12-memory-allocator",
+    "directx-dxc",
     "directx12-agility",
     "glm",
     "gtest",

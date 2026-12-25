@@ -268,7 +268,7 @@ Order, separated by a blank line (clang-format sorts inside groups):
   ground of a level is the XZ plane. Data from other conventions is converted
   once, at load time.
 - Clip space depth goes from 0 to 1, as Direct3D expects
-  (`GLM_FORCE_DEPTH_ZERO_TO_ONE`).
+  (`GLM_FORCE_DEPTH_ZERO_TO_ONE`). It is reversed: 1 is near, 0 is far.
 - Front faces are counter-clockwise, as in glTF.
 - Direction constants say which space they are in: `World…` is an axis of the
   world (`WorldUp`), `Local…` a direction in an object's own coordinates

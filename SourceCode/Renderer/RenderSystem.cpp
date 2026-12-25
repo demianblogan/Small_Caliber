@@ -1,18 +1,26 @@
 #include "Renderer/RenderSystem.h"
 
 #include "Core/Logging/Log.h"
+#include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
+#include "Renderer/DepthBuffer.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
+#include "Renderer/GraphicsPipeline.h"
+#include "Renderer/Mesh.h"
+#include "Renderer/ResourceUploader.h"
 #include "Renderer/SwapChain.h"
 
 #include <directx/d3dx12_barriers.h>
+#include <directx/d3dx12_core.h>
+#include <glm/ext/matrix_transform.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
@@ -26,6 +34,35 @@ namespace SmallCaliber::Renderer
 
         // In linear numbers. On the screen this is the color (60, 110, 160).
         constexpr std::array BackgroundColor{0.045f, 0.156f, 0.352f, 1.0f};
+
+        // A mesh in the shape of a cube with an edge of 1 m becomes a box: placed, turned around the vertical and stretched.
+        glm::mat4 PlaceBox(const glm::vec3& center, float turnInRadians, const glm::vec3& size)
+        {
+            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), center);
+            const glm::mat4 turned = glm::rotate(placed, turnInRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+
+            return glm::scale(turned, size);
+        }
+
+        // TODO(Renderer): the game tells what to draw. Until then, boxes that show whether the depth buffer works: the
+        // nearest ones are drawn first, and two of them go through each other.
+        std::vector<ObjectConstants> CreateTestScene()
+        {
+            const glm::vec4 red(0.8f, 0.06f, 0.03f, 1.0f);
+            const glm::vec4 yellow(0.9f, 0.55f, 0.03f, 1.0f);
+            const glm::vec4 blue(0.04f, 0.2f, 0.8f, 1.0f);
+            const glm::vec4 white(0.8f, 0.8f, 0.75f, 1.0f);
+            const glm::vec4 green(0.12f, 0.35f, 0.05f, 1.0f);
+
+            return {
+                {PlaceBox(glm::vec3(1.2f, 0.5f, 1.6f), 0.5f, glm::vec3(1.0f)), red},
+                {PlaceBox(glm::vec3(0.6f, 1.0f, 0.4f), -0.3f, glm::vec3(1.2f, 2.0f, 1.2f)), yellow},
+                {PlaceBox(glm::vec3(-2.5f, 0.6f, 0.0f), 0.4f, glm::vec3(3.0f, 1.2f, 0.8f)), blue},
+                {PlaceBox(glm::vec3(-2.5f, 0.4f, 0.0f), -0.6f, glm::vec3(2.4f, 0.8f, 1.4f)), white},
+                {PlaceBox(glm::vec3(3.5f, 0.75f, -2.0f), 0.8f, glm::vec3(1.5f)), red},
+                {PlaceBox(glm::vec3(0.0f, -0.1f, 0.0f), 0.0f, glm::vec3(12.0f, 0.2f, 7.0f)), green}, // The ground
+            };
+        }
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -43,15 +80,25 @@ namespace SmallCaliber::Renderer
         Device device;
         CommandQueue commandQueue;
         SwapChain swapChain;
+        DepthBuffer depthBuffer;
+        GraphicsPipeline meshPipeline;
+        Mesh cube;
+
+        Camera camera;
+        std::vector<ObjectConstants> boxes = CreateTestScene();
 
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
 
-        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain)
+        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
+              GraphicsPipeline newMeshPipeline, Mesh newCube)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
+            , depthBuffer(std::move(newDepthBuffer))
+            , meshPipeline(std::move(newMeshPipeline))
+            , cube(std::move(newCube))
         {}
 
         State(const State&) = delete;
@@ -95,7 +142,30 @@ namespace SmallCaliber::Renderer
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
             commandList->ResourceBarrier(1, &startDrawing);
 
-            commandList->ClearRenderTargetView(swapChain.GetRenderTarget(), BackgroundColor.data(), 0, nullptr);
+            const D3D12_CPU_DESCRIPTOR_HANDLE renderTarget = swapChain.GetRenderTarget();
+            commandList->ClearRenderTargetView(renderTarget, BackgroundColor.data(), 0, nullptr);
+
+            const D3D12_CPU_DESCRIPTOR_HANDLE depthView = depthBuffer.GetView();
+            commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, DepthBuffer::FarthestDepth, 0, 0, nullptr);
+            commandList->OMSetRenderTargets(1, &renderTarget, FALSE, &depthView);
+
+            // The part of the picture that is drawn into: all of it. A new command list remembers none of these settings.
+            const Platform::WindowSize size = swapChain.GetSize();
+            const CD3DX12_VIEWPORT viewport(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height));
+            const CD3DX12_RECT scissor(0, 0, size.width, size.height);
+            commandList->RSSetViewports(1, &viewport);
+            commandList->RSSetScissorRects(1, &scissor);
+
+            meshPipeline.Bind(commandList.Get());
+            const CameraConstants cameraConstants{
+                .viewProjection = CalculateViewProjection(camera, viewport.Width / viewport.Height),
+            };
+            GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
+            for (const ObjectConstants& box : boxes)
+            {
+                GraphicsPipeline::SetConstants(commandList.Get(), box);
+                cube.Draw(commandList.Get());
+            }
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
@@ -112,7 +182,17 @@ namespace SmallCaliber::Renderer
             if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
                 return waited;
 
-            return swapChain.Resize(device.GetDevice(), windowSize);
+            if (const auto resized = swapChain.Resize(device.GetDevice(), windowSize); !resized.has_value())
+                return resized;
+
+            // A depth buffer cannot change its size, so a new one takes its place.
+            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, windowSize);
+            if (!newDepthBuffer.has_value())
+                return std::unexpected(newDepthBuffer.error());
+
+            depthBuffer = std::move(*newDepthBuffer);
+
+            return {};
         }
 
         std::expected<void, std::string> DrawFrame()
@@ -181,7 +261,34 @@ namespace SmallCaliber::Renderer
         if (!swapChain.has_value())
             return std::unexpected(swapChain.error());
 
-        auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain));
+        std::expected<DepthBuffer, std::string> depthBuffer = DepthBuffer::Create(*device, window.GetSizeInPixels());
+        if (!depthBuffer.has_value())
+            return std::unexpected(depthBuffer.error());
+
+        const GraphicsPipelineDescription meshPipelineDescription{
+            .shaderName = "Mesh",
+            .inputLayout = Mesh::GetInputLayout(),
+            .renderTargetFormat = SwapChain::RenderTargetFormat,
+            .depthFormat = DepthBuffer::Format,
+        };
+        std::expected<GraphicsPipeline, std::string> meshPipeline =
+            GraphicsPipeline::Create(device->GetDevice(), meshPipelineDescription);
+        if (!meshPipeline.has_value())
+            return std::unexpected(meshPipeline.error());
+
+        std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(*device);
+        if (!uploader.has_value())
+            return std::unexpected(uploader.error());
+
+        std::expected<Mesh, std::string> cube = Mesh::Create(*uploader, CreateCube(1.0f), "Cube");
+        if (!cube.has_value())
+            return std::unexpected(cube.error());
+
+        if (const auto uploaded = uploader->Finish(*commandQueue); !uploaded.has_value())
+            return std::unexpected(uploaded.error());
+
+        auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
+                                             std::move(*depthBuffer), std::move(*meshPipeline), std::move(*cube));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

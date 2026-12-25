@@ -3,6 +3,7 @@ find_package(GTest CONFIG REQUIRED)
 
 # One executable for all unit tests; the folders mirror SourceCode/.
 add_executable(SmallCaliberTests
+    Core/Files/BinaryFileTests.cpp
     Core/Logging/LogTests.cpp
     Core/Time/FixedTimestepTests.cpp
     Core/Time/FrameTimerTests.cpp
@@ -11,8 +12,10 @@ add_executable(SmallCaliberTests
     Input/MouseTests.cpp
     Input/TankControlsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
+    Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
+    Renderer/MeshDataTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE

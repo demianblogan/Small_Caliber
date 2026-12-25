@@ -3,7 +3,9 @@ find_package(directx-headers CONFIG REQUIRED)
 # The package looks for the library d3d12 of the Windows SDK, which CMake cannot find by itself for Visual Studio. The
 # linker of Visual Studio knows where it is, so the name is enough.
 set(D3D12_LIB d3d12.lib)
+find_package(directx-dxc CONFIG REQUIRED) # Sets DIRECTX_DXC_TOOL, the shader compiler
 find_package(directx12-agility CONFIG REQUIRED)
+find_package(D3D12MemoryAllocator CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -20,6 +22,8 @@ add_library(SmallCaliberCore STATIC
     Application/Application.h
 
     Core/BuildConfiguration.h
+    Core/Files/BinaryFile.cpp
+    Core/Files/BinaryFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
     Core/Time/Clock.h
@@ -50,25 +54,41 @@ add_library(SmallCaliberCore STATIC
     Platform/Window.cpp
     Platform/Window.h
 
+    Renderer/Camera.cpp
+    Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/DepthBuffer.cpp
+    Renderer/DepthBuffer.h
     Renderer/Device.cpp
     Renderer/Device.h
     Renderer/DeviceFeatures.cpp
     Renderer/DeviceFeatures.h
     Renderer/DirectXError.cpp
     Renderer/DirectXError.h
+    Renderer/GraphicsPipeline.cpp
+    Renderer/GraphicsPipeline.h
+    Renderer/Mesh.cpp
+    Renderer/Mesh.h
+    Renderer/MeshData.cpp
+    Renderer/MeshData.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
+    Renderer/ResourceUploader.cpp
+    Renderer/ResourceUploader.h
+    Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.
+target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
     PUBLIC
         glm::glm
     PRIVATE
+        GPUOpen::D3D12MemoryAllocator
         Microsoft::DirectX-Headers # Found before the older d3d12.h of the Windows SDK
         SDL3::SDL3
         d3d12
@@ -76,6 +96,11 @@ target_link_libraries(SmallCaliberCore
         spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
+
+# --- Shaders -----------------------------------------------------------------
+small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
+    Renderer/Shaders/Mesh.hlsl
+)
 
 # --- Executable --------------------------------------------------------------
 add_executable(SmallCaliber
@@ -88,6 +113,7 @@ target_link_libraries(SmallCaliber PRIVATE
     Microsoft::DirectX-Headers # AgilitySDK.cpp
 )
 small_caliber_set_compiler_options(SmallCaliber)
+add_dependencies(SmallCaliber SmallCaliberShaders) # Building the game compiles the shaders too
 
 # Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
 # option changes back.

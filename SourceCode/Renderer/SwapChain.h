@@ -17,6 +17,10 @@ namespace SmallCaliber::Renderer
     class SwapChain
     {
     public:
+        // Monitors expect sRGB, where the numbers grow like the eye sees brightness, but light is calculated in linear
+        // numbers. A view with this format makes the card convert on writing.
+        static constexpr DXGI_FORMAT RenderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+
         [[nodiscard]] static std::expected<SwapChain, std::string> Create(IDXGIFactory6* factory, ID3D12Device* device,
                                                                           ID3D12CommandQueue* queue, HWND window,
                                                                           Platform::WindowSize size);

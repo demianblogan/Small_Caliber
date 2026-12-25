@@ -1,0 +1,51 @@
+#pragma once
+
+#include "Renderer/ShaderConstants.h"
+
+#include <directx/d3d12.h>
+#include <wrl/client.h>
+
+#include <expected>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace SmallCaliber::Renderer
+{
+    struct GraphicsPipelineDescription
+    {
+        // "Mesh" stands for Shaders/Mesh.hlsl.
+        std::string_view shaderName;
+
+        // What a vertex consists of. Empty if the vertex shader needs no buffer.
+        std::span<const D3D12_INPUT_ELEMENT_DESC> inputLayout;
+
+        // The formats of the views that are drawn into.
+        DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
+        DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
+    };
+
+    // Everything the video card has to know before it can draw: the shaders and all settings around them, checked and
+    // translated for the card in advance. Drawing in another way needs another pipeline.
+    class GraphicsPipeline
+    {
+    public:
+        // Loads the compiled stages of the shader.
+        [[nodiscard]] static std::expected<GraphicsPipeline, std::string> Create(
+            ID3D12Device* device, const GraphicsPipelineDescription& description);
+
+        // Everything drawn after this call is drawn with the pipeline.
+        void Bind(ID3D12GraphicsCommandList* commandList) const;
+
+        // These give constants to the shaders for everything drawn after the call. The pipeline must be bound.
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const ObjectConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
+
+    private:
+        GraphicsPipeline(Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
+                         Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState) noexcept;
+
+        Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
+        Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
+    };
+}
