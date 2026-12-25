@@ -1,0 +1,69 @@
+# Roadmap
+
+A living draft that answers two questions: *where are we now* and *what comes
+next*. It is reviewed after every release.
+
+## Principles
+
+- **The graphics engine is the heart of the project.** Visual work comes first,
+  game rules follow it.
+- **Every version adds something to see.**
+- **Only the next versions are fixed.** 0.1 and 0.2 are agreed; the later ones
+  are sketches, and their branches are planned when they start.
+- **Architecture grows with need.** No speculative systems, but refactoring is
+  done as soon as a need appears.
+- **Versions:** `0.1` … `0.9`, then `1.0`, see
+  [GIT_CONVENTIONS.md](GIT_CONVENTIONS.md#7-versions-and-releases).
+
+**Status legend:** ✅ done · 🔨 in progress · ⏳ planned · 💭 sketch
+
+## Overview
+
+| Version | Name          | Status | Content                                                        |
+|---------|---------------|--------|----------------------------------------------------------------|
+| 0.1     | Foundation    | 🔨     | Window, Direct3D 12, debug overlay, the first 3D model         |
+| 0.2     | First Drive   | ⏳     | A tank to drive, its turret, gamepad, collisions with walls    |
+| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, anti-aliasing, post-processing |
+| 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
+| 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
+| 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |
+| 0.7     | Enemies       | 💭     | Enemies one by one, buildings, HUD, bonuses and upgrades       |
+| 0.8     | Together      | 💭     | Co-op for two, missions, menus, saves                          |
+| 0.9     | Campaign      | 💭     | The remaining landscapes, about 40 levels                      |
+| 1.0     | Release       | 💭     | Balance and polish                                             |
+
+From 0.6 on, every version also adds a landscape where possible, so that 0.9
+does not have to make them all.
+
+## 0.1: Foundation 🔨
+
+**Goal:** a professional project skeleton and the first 3D model on the screen,
+drawn with Direct3D 12.
+
+| # | Branch                    | Status | Steps                                                                 |
+|---|---------------------------|--------|-----------------------------------------------------------------------|
+| 1 | `docs/project-foundation` | 🔨     | Git conventions, code style and configuration files; design, art direction, roadmap and architecture; README and license |
+| 2 | `build/cmake-vcpkg-setup` | ⏳     | CMake, presets and vcpkg; unit tests; CI on GitHub Actions            |
+| 3 | `feat/core-and-window`    | ⏳     | Logging; time and the main loop; the window and input                 |
+| 4 | `feat/d3d12-device`       | ⏳     | The device and the debug layer, a report of what the video card supports; the swap chain and frame synchronization; a cleared screen |
+| 5 | `feat/first-mesh`         | ⏳     | Shader compilation; buffers and the depth buffer; a cube seen by a camera |
+| 6 | `feat/debug-overlay`      | ⏳     | Dear ImGui; frame statistics                                          |
+| 7 | `feat/first-model`        | ⏳     | Loading glTF; the first tank model; release 0.1.0                     |
+
+**Done when:** the game opens a window and shows the tank model, the debug
+overlay shows the frame time, the debug layer is silent, and CI builds and
+tests every PR.
+
+## 0.2: First Drive ⏳
+
+**Goal:** the first tank is fun to drive around a test floor.
+
+- The hull drives and turns freely, controlled with the keyboard.
+- The turret follows the mouse, independently of the hull.
+- The same with a gamepad.
+- The tank collides with plain walls and slides along them.
+
+The branches are planned when 0.1 is released.
+
+**Done when:** the tank is driven with the keyboard and mouse or with a gamepad,
+collides with walls without getting stuck, and moves the same at any frame rate.
