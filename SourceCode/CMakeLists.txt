@@ -11,6 +11,8 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+find_package(Stb REQUIRED)
+find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # One header without a package of CMake
 
 # --- Generated sources -------------------------------------------------------
 # The version lives only in project(... VERSION ...) of the root CMakeLists.txt. It is written into a .cpp and not
@@ -97,10 +99,16 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/ImageData.cpp
+    Renderer/ImageData.h
     Renderer/Mesh.cpp
     Renderer/Mesh.h
     Renderer/MeshData.cpp
     Renderer/MeshData.h
+    Renderer/Model.cpp
+    Renderer/Model.h
+    Renderer/ModelData.cpp
+    Renderer/ModelData.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
     Renderer/ResourceUploader.cpp
@@ -108,6 +116,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
+    Renderer/Texture.cpp
+    Renderer/Texture.h
 
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
@@ -120,6 +130,7 @@ add_library(SmallCaliberCore STATIC
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(SmallCaliberCore SYSTEM PRIVATE ${CGLTF_INCLUDE_DIR} ${Stb_INCLUDE_DIR})
 # glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.
 target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
@@ -180,3 +191,6 @@ add_custom_command(TARGET SmallCaliber POST_BUILD
     COMMAND_EXPAND_LISTS
     VERBATIM
 )
+
+# --- Archive for players -----------------------------------------------------
+include(${PROJECT_SOURCE_DIR}/CMake/Packaging.cmake)

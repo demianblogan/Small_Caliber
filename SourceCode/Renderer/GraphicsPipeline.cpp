@@ -58,10 +58,17 @@ namespace SmallCaliber::Renderer
             parameters[ObjectIndex].InitAsConstants(ValueCount<ObjectConstants>, ObjectIndex);
             parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, CameraIndex);
 
-            // The flag allows vertex buffers.
+            // How textures are read. Anisotropic: a surface seen at a flat angle stays sharp.
+            constexpr UINT MaxAnisotropy = 8;
+            const CD3DX12_STATIC_SAMPLER_DESC sampler(0, D3D12_FILTER_ANISOTROPIC, D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                      D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP, 0.0f,
+                                                      MaxAnisotropy);
+
+            // The flags allow vertex buffers and let the shaders take resources from the descriptor heap by index.
             const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(
-                static_cast<UINT>(parameters.size()), parameters.data(), 0, nullptr,
-                D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+                static_cast<UINT>(parameters.size()), parameters.data(), 1, &sampler,
+                D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
+                    D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED);
 
             ComPtr<ID3DBlob> serialized;
             ComPtr<ID3DBlob> error;

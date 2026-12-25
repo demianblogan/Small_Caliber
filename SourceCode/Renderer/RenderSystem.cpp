@@ -1,6 +1,7 @@
 #include "Renderer/RenderSystem.h"
 
 #include "Core/Logging/Log.h"
+#include "Platform/ExecutableDirectory.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
 #include "Renderer/DebugInterfaceRenderer.h"
@@ -11,6 +12,7 @@
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
 #include "Renderer/Mesh.h"
+#include "Renderer/Model.h"
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SwapChain.h"
 
@@ -22,6 +24,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -38,32 +42,31 @@ namespace SmallCaliber::Renderer
         // In linear numbers. On the screen this is the color (60, 110, 160).
         constexpr std::array BackgroundColor{0.045f, 0.156f, 0.352f, 1.0f};
 
-        // A mesh in the shape of a cube with an edge of 1 m becomes a box: placed, turned around the vertical and stretched.
-        glm::mat4 PlaceBox(const glm::vec3& center, float turnInRadians, const glm::vec3& size)
-        {
-            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), center);
-            const glm::mat4 turned = glm::rotate(placed, turnInRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+        // TODO(Renderer): the game tells what to draw. Until then, the tank stands on a piece of ground.
+        constexpr glm::vec3 PlayerColor(0.020f, 0.150f, 0.620f);
+        constexpr glm::vec3 GrassColor(0.080f, 0.190f, 0.030f);
 
-            return glm::scale(turned, size);
+        ImageData CreatePixel(const std::array<std::uint8_t, 4>& color)
+        {
+            const auto bytes = std::as_bytes(std::span(color));
+
+            return ImageData{.width = 1, .height = 1, .pixels = std::vector(bytes.begin(), bytes.end())};
         }
 
-        // TODO(Renderer): the game tells what to draw. Until then, boxes that show whether the depth buffer works: the
-        // nearest ones are drawn first, and two of them go through each other.
-        std::vector<ObjectConstants> CreateTestScene()
+        // A flat plate that is all paint and does not shine.
+        ModelData CreateGround()
         {
-            const glm::vec4 red(0.8f, 0.06f, 0.03f, 1.0f);
-            const glm::vec4 yellow(0.9f, 0.55f, 0.03f, 1.0f);
-            const glm::vec4 blue(0.04f, 0.2f, 0.8f, 1.0f);
-            const glm::vec4 white(0.8f, 0.8f, 0.75f, 1.0f);
-            const glm::vec4 green(0.12f, 0.35f, 0.05f, 1.0f);
+            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.1f, 0.0f));
 
-            return {
-                {PlaceBox(glm::vec3(1.2f, 0.5f, 1.6f), 0.5f, glm::vec3(1.0f)), red},
-                {PlaceBox(glm::vec3(0.6f, 1.0f, 0.4f), -0.3f, glm::vec3(1.2f, 2.0f, 1.2f)), yellow},
-                {PlaceBox(glm::vec3(-2.5f, 0.6f, 0.0f), 0.4f, glm::vec3(3.0f, 1.2f, 0.8f)), blue},
-                {PlaceBox(glm::vec3(-2.5f, 0.4f, 0.0f), -0.6f, glm::vec3(2.4f, 0.8f, 1.4f)), white},
-                {PlaceBox(glm::vec3(3.5f, 0.75f, -2.0f), 0.8f, glm::vec3(1.5f)), red},
-                {PlaceBox(glm::vec3(0.0f, -0.1f, 0.0f), 0.0f, glm::vec3(12.0f, 0.2f, 7.0f)), green}, // The ground
+            return ModelData{
+                .nodes = {ModelNode{.name = "Ground",
+                                    .parent = std::nullopt,
+                                    .transform = glm::scale(placed, glm::vec3(12.0f, 0.2f, 7.0f)),
+                                    .mesh = 0}},
+                .meshes = {CreateCube(1.0f)},
+                .colorImage = CreatePixel({0, 0, 0, 255}),
+                .surfaceImage = CreatePixel({255, 240, 0, 255}),
+                .normalImage = CreatePixel({128, 128, 255, 255}),
             };
         }
 
@@ -86,11 +89,10 @@ namespace SmallCaliber::Renderer
         DepthBuffer depthBuffer;
         DescriptorHeap descriptorHeap;
         GraphicsPipeline meshPipeline;
-        Mesh cube;
         GPUTimer timer;
 
         Camera camera;
-        std::vector<ObjectConstants> boxes = CreateTestScene();
+        glm::mat4 tankTransform = glm::rotate(glm::mat4(1.0f), glm::radians(-35.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
@@ -98,18 +100,19 @@ namespace SmallCaliber::Renderer
         std::uint32_t frameNumber = 0;
         FrameStatistics statistics;
 
-        // Created last, because it keeps the address of the descriptor heap.
+        // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
+        std::optional<Model> ground;
+        std::optional<Model> tank;
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
-              DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, Mesh newCube, GPUTimer newTimer)
+              DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , depthBuffer(std::move(newDepthBuffer))
             , descriptorHeap(std::move(newDescriptorHeap))
             , meshPipeline(std::move(newMeshPipeline))
-            , cube(std::move(newCube))
             , timer(std::move(newTimer))
         {}
 
@@ -147,6 +150,33 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
+        std::expected<void, std::string> LoadModels()
+        {
+            std::expected<ModelData, std::string> tankData =
+                LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
+            if (!tankData.has_value())
+                return std::unexpected(tankData.error());
+
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            std::expected<Model, std::string> newTank =
+                Model::Create(device.GetDevice(), *uploader, descriptorHeap, std::move(*tankData), "PlayerTank");
+            if (!newTank.has_value())
+                return std::unexpected(newTank.error());
+
+            std::expected<Model, std::string> newGround =
+                Model::Create(device.GetDevice(), *uploader, descriptorHeap, CreateGround(), "Ground");
+            if (!newGround.has_value())
+                return std::unexpected(newGround.error());
+
+            tank = std::move(*newTank);
+            ground = std::move(*newGround);
+
+            return uploader->Finish(commandQueue);
+        }
+
         void RecordCommands() const
         {
             // A resource is always in one state, which says what it is used for. The card is told about every change.
@@ -168,21 +198,20 @@ namespace SmallCaliber::Renderer
             commandList->RSSetViewports(1, &viewport);
             commandList->RSSetScissorRects(1, &scissor);
 
+            // Before the pipeline, because its shaders take textures from the heap.
+            descriptorHeap.Bind(commandList.Get());
             meshPipeline.Bind(commandList.Get());
             const CameraConstants cameraConstants{
                 .viewProjection = CalculateViewProjection(camera, viewport.Width / viewport.Height),
+                .position = camera.position,
             };
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            for (const ObjectConstants& box : boxes)
-            {
-                GraphicsPipeline::SetConstants(commandList.Get(), box);
-                cube.Draw(commandList.Get());
-            }
+            tank->Draw(commandList.Get(), tankTransform, PlayerColor);
+            ground->Draw(commandList.Get(), glm::mat4(1.0f), GrassColor);
 
             // The interface goes over the scene and needs no depth.
             const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
             commandList->OMSetRenderTargets(1, &interfaceTarget, FALSE, nullptr);
-            descriptorHeap.Bind(commandList.Get());
             debugInterface->Draw(commandList.Get());
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
@@ -310,24 +339,13 @@ namespace SmallCaliber::Renderer
         if (!meshPipeline.has_value())
             return std::unexpected(meshPipeline.error());
 
-        std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(*device);
-        if (!uploader.has_value())
-            return std::unexpected(uploader.error());
-
-        std::expected<Mesh, std::string> cube = Mesh::Create(*uploader, CreateCube(1.0f), "Cube");
-        if (!cube.has_value())
-            return std::unexpected(cube.error());
-
-        if (const auto uploaded = uploader->Finish(*commandQueue); !uploaded.has_value())
-            return std::unexpected(uploaded.error());
-
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
                                              std::move(*depthBuffer), std::move(*descriptorHeap), std::move(*meshPipeline),
-                                             std::move(*cube), std::move(*timer));
+                                             std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 
@@ -338,6 +356,8 @@ namespace SmallCaliber::Renderer
             return std::unexpected(debugInterface.error());
 
         state->debugInterface = std::move(*debugInterface);
+        if (const auto loaded = state->LoadModels(); !loaded.has_value())
+            return std::unexpected(loaded.error());
 
         return RenderSystem(std::move(state));
     }

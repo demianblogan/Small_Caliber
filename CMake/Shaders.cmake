@@ -3,7 +3,8 @@
 #   small_caliber_add_shaders(<target> <folder> <file.hlsl>...)
 #
 # Creates a target that compiles every file with DXC. One file holds all stages of one pass, so it gives several
-# compiled files: Mesh.hlsl becomes Mesh.Vertex.cso and Mesh.Pixel.cso in the folder.
+# compiled files: Mesh.hlsl becomes Mesh.Vertex.cso and Mesh.Pixel.cso in the folder. All of them are listed in the property
+# COMPILED_FILES of the target.
 
 function(small_caliber_add_shaders target output_dir)
     set(OPTIONS
@@ -37,6 +38,7 @@ function(small_caliber_add_shaders target output_dir)
     endforeach()
 
     add_custom_target(${target} DEPENDS ${COMPILED_FILES} SOURCES ${ARGN})
+    set_target_properties(${target} PROPERTIES COMPILED_FILES "${COMPILED_FILES}")
     # Visual Studio would compile the files a second time with its own, older compiler.
     set_source_files_properties(${ARGN} PROPERTIES VS_TOOL_OVERRIDE None)
 endfunction()

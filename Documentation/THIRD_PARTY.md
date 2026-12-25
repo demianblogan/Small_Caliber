@@ -1,0 +1,38 @@
+# Third-Party Software
+
+Every library and tool the project uses, with its license. A library is added
+here in the same pull request that adds it to `vcpkg.json`. Files such as fonts
+are listed in [ASSETS.md](ASSETS.md).
+
+## Shipped with the game
+
+Their licenses are in the folder `Licenses/` of the archive that players
+download. The list for it is in `CMake/Packaging.cmake`, so a new library gets a
+line there too.
+
+| Library                   | Version    | License                | Purpose                                     | Website                                                          |
+|---------------------------|------------|------------------------|---------------------------------------------|------------------------------------------------------------------|
+| cgltf                     | 1.15       | MIT                    | Reading models                              | https://github.com/jkuhlmann/cgltf                               |
+| D3D12 Memory Allocator    | 3.3.1      | MIT                    | Memory of the video card                    | https://gpuopen.com/d3d12-memory-allocator/                      |
+| Dear ImGui                | 1.93.1     | MIT                    | The developer console                       | https://github.com/ocornut/imgui                                 |
+| DirectX 12 Agility SDK    | 1.621.0    | Microsoft license      | Direct3D 12 itself, `D3D12/D3D12Core.dll`   | https://devblogs.microsoft.com/directx/directx12agility/         |
+| DirectX-Headers           | 1.621.0    | MIT                    | Declarations and helpers of Direct3D 12     | https://github.com/microsoft/DirectX-Headers                     |
+| fmt                       | 12.2.1     | MIT                    | Formatting of text inside spdlog            | https://github.com/fmtlib/fmt                                    |
+| glm                       | 1.0.3      | MIT                    | Vectors and matrices                        | https://github.com/g-truc/glm                                    |
+| JSON for Modern C++       | 3.12.0     | MIT                    | Reading and writing settings                | https://github.com/nlohmann/json                                 |
+| SDL                       | 3.4.22     | Zlib                   | The window and input                        | https://www.libsdl.org                                           |
+| spdlog                    | 1.17.0     | MIT                    | The log                                     | https://github.com/gabime/spdlog                                 |
+| stb_image                 | 2026-08-02 | MIT or Public Domain   | Reading PNG pictures                        | https://github.com/nothings/stb                                  |
+
+The C++ runtime of Microsoft (`msvcp140.dll`, `vcruntime140.dll` and others) lies
+next to the game too, as the license of Visual Studio allows.
+
+## Used only for development
+
+| Tool                      | Version    | License                | Purpose                                     | Website                                                          |
+|---------------------------|------------|------------------------|---------------------------------------------|------------------------------------------------------------------|
+| Blender                   | 5.2        | GPL                    | Making the models with scripts              | https://www.blender.org                                          |
+| CMake                     | 3.31 or newer | BSD-3-Clause        | The build                                   | https://cmake.org                                                |
+| DirectX Shader Compiler   | 2026-11-26 | LLVM (NCSA)            | Compiling the shaders                       | https://github.com/microsoft/DirectXShaderCompiler               |
+| GoogleTest                | 1.18.0     | BSD-3-Clause           | Unit tests                                  | https://github.com/google/googletest                             |
+| vcpkg                     | see `vcpkg.json` | MIT              | Getting the libraries                       | https://github.com/microsoft/vcpkg                               |

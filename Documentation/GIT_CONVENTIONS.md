@@ -172,7 +172,9 @@ It is filled in automatically when a PR is opened on GitHub.
 
 1. All milestone branches are merged into `main` and CI is green.
 2. The last branch of the milestone also prepares the release:
-   - the version in `project(... VERSION ...)` of the root `CMakeLists.txt`;
+   - the version in `project(... VERSION ...)` of the root `CMakeLists.txt` and
+     an empty `SMALL_CALIBER_VERSION_SUFFIX` below it: the release workflow
+     refuses a tag that does not match them;
    - 1–4 screenshots in `Documentation/Screenshots/v<version>/`, shown in the
      README, the newest version first;
    - `Documentation/ROADMAP.md` and the README mark the milestone as done.
@@ -185,3 +187,5 @@ It is filled in automatically when a PR is opened on GitHub.
    game, packages it and creates a **draft** GitHub Release.
 5. The draft gets the milestone name, a short changelog and screenshots, and
    is then published.
+6. The first branch of the next milestone sets the next version and the suffix
+   `-dev`.

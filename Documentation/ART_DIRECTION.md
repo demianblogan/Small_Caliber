@@ -59,8 +59,20 @@ The camera is fixed, looks from above and is far from every object. So:
 
 - Models are made by Blender scripts in `Tools/Blender/` and exported to glTF
   (`.glb`), so every model can be changed and exported again.
-- **Preview first:** a new model is shown as a picture and goes into the game
-  only after it is approved.
+- **Preview first:** a new model goes into the game only after it is approved.
+  `Tools/ModelPreview/Generate.ps1` makes a page where it can be turned, driven
+  and seen from the camera of the game.
+- Paint, wear and dirt are made by nodes in Blender and **baked** into three
+  textures for the whole model (`Tools/Blender/SurfaceBaker.py`):
+
+  | Texture | Red, green, blue                                | Alpha           |
+  |---------|-------------------------------------------------|-----------------|
+  | Color   | Everything that is not paint: metal, mud, cloth | Amount of paint |
+  | Surface | Occlusion, roughness, metalness                 | Not used        |
+  | Normal  | Chips, dents, cloth                             | Not used        |
+
+  The color of a tank is `RGB + alpha × color of the player`, so one model
+  serves every player.
 - Moving parts are separate named nodes: hull, turret, barrel, wheels.
 - Scale is in meters. The origin is on the ground in the middle of the model;
   the origin of a turret is on its axis of rotation.

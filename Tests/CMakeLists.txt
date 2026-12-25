@@ -21,7 +21,9 @@ add_executable(SmallCaliberTests
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
+    Renderer/ImageDataTests.cpp
     Renderer/MeshDataTests.cpp
+    Renderer/ModelDataTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
 )
@@ -32,6 +34,8 @@ target_link_libraries(SmallCaliberTests PRIVATE
     GTest::gtest_main # main() that runs all tests
     Microsoft::DirectX-Headers
 )
+# Models are tested as they are in the repository.
+target_compile_definitions(SmallCaliberTests PRIVATE ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets")
 small_caliber_set_compiler_options(SmallCaliberTests)
 
 # Registers every TEST(...) as a test of CTest and of Test Explorer. PRE_TEST lists them when the tests are run and not

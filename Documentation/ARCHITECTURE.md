@@ -134,6 +134,19 @@ their source code for RenderDoc and PIX. The compiler itself is not shipped.
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
 
+**Models** are read in two steps: `ModelData` is the content of the file in
+ordinary memory, which tests can check, and `Model` is the same on the video
+card. A model is a tree of named nodes that move by themselves (hull, turret,
+wheels) and share three textures. What the textures hold is described in
+[ART_DIRECTION.md](ART_DIRECTION.md).
+
+**Textures** get their smaller copies (mip levels) while they are loaded. Colors
+are averaged as light and not as the numbers in the file. Shaders take textures
+from the descriptor heap by index, so nothing is bound for a single object.
+
+**The material** is the one of glTF (metalness and roughness, GGX). The sun and
+the sky are constants in the shader until the lighting of 0.3.
+
 **Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
 numbers. Distant surfaces are then told apart about as well as near ones.
 
@@ -201,12 +214,15 @@ release.
 | ECS            | EnTT                                       |
 | Physics        | Box2D 3                                    |
 | Models         | cgltf                                      |
+| Pictures (PNG) | stb_image                                  |
 | Data           | nlohmann-json                              |
 | Audio          | miniaudio                                  |
 | Logging        | spdlog                                     |
 | Debug tools    | Dear ImGui                                 |
 | Game interface | RmlUi                                      |
 | Tests          | GoogleTest                                 |
+
+Versions and licenses are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## 10. Logging
 

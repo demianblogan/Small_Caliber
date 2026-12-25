@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small Caliber: models</title>
+<!-- The template of the preview page that Generate.ps1 writes into Build/ModelPreview: it puts the models in place of the
+     empty list below. The page needs no other files and no internet. The light is close to the planned one of the game:
+     GGX, a sun with shadows, a soft light from the sky, ACES. -->
+<style>
+  :root { --back: #14181b; --panel: rgba(20, 25, 28, .86); --text: #eef1ee; --muted: #a3ada8; --line: #39423f; --accent: #58c26a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--back); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas.dragged { cursor: grabbing; }
+  canvas.game { cursor: crosshair; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; }
+  #models { top: 14px; left: 14px; width: 250px; display: grid; gap: 6px; }
+  #settings { top: 14px; right: 14px; width: 250px; display: grid; gap: 12px; }
+  #help { bottom: 14px; left: 14px; color: var(--muted); padding: 8px 12px; }
+  button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 3px; padding: 7px 10px; cursor: pointer; text-align: left; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button[aria-pressed="true"] { border-color: var(--accent); background: rgba(88, 194, 106, .16); }
+  #models button b { display: block; font-size: 15px; }
+  #models button span { color: var(--muted); font-size: 12.5px; }
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  .row button { text-align: center; padding: 6px 4px; }
+  .label { display: flex; justify-content: space-between; color: var(--muted); margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  #colors button { height: 28px; padding: 0; }
+  #colors button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel" id="models"></div>
+<div class="panel" id="settings">
+  <div class="row" id="modes"></div>
+  <div><div class="label"><span>Color of the player</span></div><div class="row" id="colors"></div></div>
+  <div><div class="label"><span>Time of day</span></div><div class="row" id="times"></div></div>
+  <div class="close"><div class="label"><span>Turret</span><span id="turretValue"></span></div><input id="turret" aria-label="Turret" type="range" min="-180" max="180" value="0"></div>
+  <div class="game"><div class="label"><span>Width of the level</span><span id="widthValue"></span></div><input id="width" aria-label="Width of the level" type="range" min="16" max="60" value="36"></div>
+  <div class="game"><div class="label"><span>Tilt of the camera</span><span id="tiltValue"></span></div><input id="tilt" aria-label="Tilt of the camera" type="range" min="40" max="80" value="60"></div>
+</div>
+<div class="panel" id="help"></div>
+<script type="module">
+const models = /*MODELS*/[];
+const $ = id => document.getElementById(id);
+
+// --- Matrices, column-major ------------------------------------------------------------------------------------------
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const normalize = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+function multiply(a, b) {
+  const r = new Array(16);
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 4; i++)
+    r[c * 4 + i] = a[i] * b[c * 4] + a[4 + i] * b[c * 4 + 1] + a[8 + i] * b[c * 4 + 2] + a[12 + i] * b[c * 4 + 3];
+  return r;
+}
+const move = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const turnY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+const turnX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+function lookAt(eye, target, up) {
+  const z = normalize(sub(eye, target)), x = normalize(cross(up, z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+}
+function perspective(fov, aspect, near, far) {
+  const f = 1 / Math.tan(fov / 2);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+}
+const orthographic = (r, near, far) => [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (far - near), 0, 0, 0, -(far + near) / (far - near), 1];
+
+// --- WebGL -----------------------------------------------------------------------------------------------------------
+const canvas = $("view"), gl = canvas.getContext("webgl2", { antialias: true });
+if (!gl) $("help").textContent = "This browser has no WebGL 2.";
+const SkyCount = 14, SunSize = 4096, SkySize = 512;
+
+function program(vertex, fragment) {
+  const p = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, "#version 300 es\nprecision highp float;precision highp sampler2DShadow;precision highp sampler2DArrayShadow;\n" + text);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, "position"); gl.bindAttribLocation(p, 1, "normal");
+  gl.bindAttribLocation(p, 2, "tangent"); gl.bindAttribLocation(p, 3, "texCoord");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const cache = {};
+  return { p, u: name => cache[name] ??= gl.getUniformLocation(p, name) };
+}
+
+const depthProgram = program(`in vec3 position; uniform mat4 model, viewProjection;
+void main() { gl_Position = viewProjection * model * vec4(position, 1.0); }`, `void main() {}`);
+
+const sceneProgram = program(`in vec3 position; in vec3 normal; in vec4 tangent; in vec2 texCoord; uniform mat4 model, viewProjection;
+out vec3 world, n; out vec4 t; out vec2 uv;
+void main() { vec4 p = model * vec4(position, 1.0); world = p.xyz; n = mat3(model) * normal; t = vec4(mat3(model) * tangent.xyz, tangent.w); uv = texCoord; gl_Position = viewProjection * p; }`,
+`in vec3 world, n; in vec4 t; in vec2 uv; out vec4 result; uniform sampler2D colorMap, surfaceMap, normalMap; 
+uniform vec3 eye, player, sunDirection, sunColor, skyColor, groundColor;
+uniform float sunTexel, skyTexel; uniform bool isGround;
+uniform mat4 sunMatrix, skyMatrices[${SkyCount}]; uniform vec3 skyDirections[${SkyCount}];
+uniform sampler2DShadow sunDepth; uniform sampler2DArrayShadow skyDepth;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec3 sky(vec3 d) { return mix(groundColor * 0.5, mix(skyColor * 1.25, skyColor * 0.75, clamp(d.y, 0.0, 1.0)), smoothstep(-0.15, 0.15, d.y)); }
+void main() {
+  vec3 N = normalize(n), V = normalize(eye - world), L = sunDirection, H = normalize(V + L);
+  vec3 base = vec3(0); float rough = 0.95, metalness = 0.0, occlusion = 1.0;
+  if (!isGround) {
+    // The color texture holds what is not paint; its alpha is the amount of paint.
+    vec4 c = texture(colorMap, uv); vec3 s = texture(surfaceMap, uv).rgb, d = texture(normalMap, uv).xyz * 2.0 - 1.0;
+    base = c.rgb + c.a * player; occlusion = s.r; rough = clamp(s.g, 0.08, 1.0); metalness = s.b;
+    vec3 T = normalize(t.xyz - N * dot(N, t.xyz)); N = normalize(mat3(T, cross(N, T) * t.w, N) * d);
+  }
+  if (isGround) {
+    float large = noise(world.xz * 0.35) * 0.6 + noise(world.xz * 1.1) * 0.4, small = noise(world.xz * 14.0) * 0.5 + noise(world.xz * 37.0) * 0.5;
+    base = mix(vec3(0.050, 0.150, 0.022), vec3(0.095, 0.200, 0.030), large) * (0.72 + 0.56 * small);
+    base = mix(base, vec3(0.210, 0.120, 0.052) * (0.8 + 0.4 * small), smoothstep(0.62, 0.78, large));
+  }
+  float NL = max(dot(N, L), 0.0), NV = max(dot(N, V), 1e-3), NH = max(dot(N, H), 0.0), VH = max(dot(V, H), 0.0);
+  float sun = 0.0;
+  vec3 s = (sunMatrix * vec4(world + N * sunTexel * 1.6, 1.0)).xyz * 0.5 + 0.5;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) sun += texture(sunDepth, vec3(s.xy + vec2(x, y) * 1.2 / ${SunSize}.0, s.z - 0.0002));
+  sun /= 9.0;
+  if (any(lessThan(s.xy, vec2(0))) || any(greaterThan(s.xy, vec2(1)))) sun = 1.0;
+  // The sky: how much of it is hidden is found with one small shadow map for each of its parts.
+  vec3 ambient = vec3(0); float open = 0.0, total = 0.0;
+  for (int i = 0; i < ${SkyCount}; i++) {
+    float w = max(dot(N, skyDirections[i]), 0.0); total += 1.0;
+    if (w <= 0.0) continue;
+    vec3 k = (skyMatrices[i] * vec4(world + N * skyTexel * 1.5, 1.0)).xyz * 0.5 + 0.5;
+    float seen = any(lessThan(k.xy, vec2(0))) || any(greaterThan(k.xy, vec2(1))) ? 1.0 : texture(skyDepth, vec4(k.xy, float(i), k.z - 0.002));
+    ambient += sky(skyDirections[i]) * w * seen; open += seen * w;
+  }
+  open *= occlusion;
+  ambient = ambient * occlusion * 2.0 / total + groundColor * (0.5 - 0.5 * N.y) * 0.5;
+  float a = rough * rough, a2 = a * a, k = (rough + 1.0) * (rough + 1.0) / 8.0;
+  float d = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), G = NV / (NV * (1.0 - k) + k) * NL / (NL * (1.0 - k) + k);
+  vec3 F0 = mix(vec3(0.04), base, metalness), F = F0 + (1.0 - F0) * pow(1.0 - VH, 5.0);
+  vec3 light = ((1.0 - F) * (1.0 - metalness) * base / 3.14159 + D * G * F / max(4.0 * NV * NL, 1e-3)) * sunColor * NL * sun;
+  vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NV, 5.0);
+  light += base * (1.0 - metalness) * ambient;
+  if (!isGround) light += sky(reflect(-V, N)) * Fe * mix(0.35, 1.0, clamp(open * 3.0 / total, 0.0, 1.0));
+  light = clamp(light * (2.51 * light + 0.03) / (light * (2.43 * light + 0.59) + 0.14), 0.0, 1.0);
+  result = vec4(mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, light)), 1.0);
+}`);
+
+function depthTexture(target, size, layers) {
+  const t = gl.createTexture();
+  gl.bindTexture(target, t);
+  if (layers) gl.texStorage3D(target, 1, gl.DEPTH_COMPONENT24, size, size, layers);
+  else gl.texStorage2D(target, 1, gl.DEPTH_COMPONENT24, size, size);
+  for (const [name, value] of [["COMPARE_MODE", gl.COMPARE_REF_TO_TEXTURE], ["COMPARE_FUNC", gl.LEQUAL], ["MIN_FILTER", gl.LINEAR],
+                               ["MAG_FILTER", gl.LINEAR], ["WRAP_S", gl.CLAMP_TO_EDGE], ["WRAP_T", gl.CLAMP_TO_EDGE]])
+    gl.texParameteri(target, gl["TEXTURE_" + name], value);
+  return t;
+}
+gl.activeTexture(gl.TEXTURE0); const sunDepth = depthTexture(gl.TEXTURE_2D, SunSize);
+gl.activeTexture(gl.TEXTURE1); const skyDepth = depthTexture(gl.TEXTURE_2D_ARRAY, SkySize, SkyCount);
+const depthTarget = gl.createFramebuffer();
+const skyDirections = Array.from({ length: SkyCount }, (_, i) => {
+  const y = 0.12 + 0.86 * (i + 0.5) / SkyCount, a = i * 2.39996, r = Math.sqrt(1 - y * y);
+  return [Math.cos(a) * r, y, Math.sin(a) * r];
+});
+
+// --- Models ----------------------------------------------------------------------------------------------------------
+function mesh(indices, ...attributes) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  attributes.forEach(([data, size], i) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 0, 0);
+  });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  return { vao, count: indices.length };
+}
+
+// Reads what our own export writes into a .glb file; not a complete glTF reader.
+async function readModel(base64) {
+  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0)), view = new DataView(bytes.buffer);
+  const length = view.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length)));
+  const start = 28 + length;
+  const read = index => {
+    const a = json.accessors[index], b = json.bufferViews[a.bufferView], from = start + (b.byteOffset || 0) + (a.byteOffset || 0);
+    const size = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+    if (a.componentType === 5126) return [new Float32Array(bytes.buffer.slice(from, from + a.count * size * 4)), size];
+    return a.componentType === 5125 ? new Uint32Array(bytes.buffer.slice(from, from + a.count * 4))
+                                    : Uint32Array.from(new Uint16Array(bytes.buffer.slice(from, from + a.count * 2)));
+  };
+  let triangles = 0;
+  const nodes = json.nodes.map(node => ({
+    name: node.name, place: node.translation || [0, 0, 0], children: node.children || [],
+    parts: node.mesh === undefined ? [] : json.meshes[node.mesh].primitives.map(p => {
+      const part = mesh(read(p.indices), ...["POSITION", "NORMAL", "TANGENT", "TEXCOORD_0"].map(name => read(p.attributes[name])));
+      triangles += part.count / 3;
+      return part;
+    }),
+  }));
+  const m = json.materials[0], q = m.pbrMetallicRoughness;
+  const load = async ({ index }, format) => {
+    const image = json.images[json.textures[index].source], b = json.bufferViews[image.bufferView], from = start + (b.byteOffset || 0);
+    const blob = new Blob([bytes.subarray(from, from + b.byteLength)], { type: image.mimeType });
+    const bitmap = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }), texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, bitmap); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const sharper = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    return texture;
+  };
+  const textures = await Promise.all([load(q.baseColorTexture, gl.SRGB8_ALPHA8), load(q.metallicRoughnessTexture, gl.RGBA8), load(m.normalTexture, gl.RGBA8)]);
+  return { nodes, roots: json.scenes[0].nodes, triangles, textures };
+}
+const ground = mesh(new Uint32Array([0, 1, 2, 0, 2, 3]), [new Float32Array([-90, 0, -90, -90, 0, 90, 90, 0, 90, 90, 0, -90]), 3], [new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3]);
+
+// --- State -----------------------------------------------------------------------------------------------------------
+const Colors = { Blue: [0.020, 0.150, 0.620], Red: [0.560, 0.022, 0.016], Green: [0.045, 0.260, 0.050], Yellow: [0.700, 0.330, 0.012], Sand: [0.420, 0.260, 0.110] };
+const Times = {
+  Day: { direction: [0.45, 0.95, 0.35], sun: [3.5, 3.2, 2.75], sky: [0.27, 0.34, 0.46], ground: [0.16, 0.20, 0.08], back: [0.36, 0.52, 0.70] },
+  Evening: { direction: [-0.85, 0.42, 0.25], sun: [5.0, 2.7, 1.2], sky: [0.40, 0.38, 0.52], ground: [0.16, 0.12, 0.07], back: [0.66, 0.42, 0.30] },
+  Night: { direction: [0.5, 0.8, -0.35], sun: [0.55, 0.75, 1.15], sky: [0.06, 0.09, 0.17], ground: [0.02, 0.03, 0.03], back: [0.02, 0.03, 0.06] },
+};
+const tanks = (await Promise.all(models.map(model => readModel(model.data)))).map((loaded, i) => ({ ...models[i], ...loaded, x: (i - (models.length - 1) / 2) * 5.5, z: 0, yaw: 0, turret: 0, rolled: 0 }));
+const state = { tank: 0, isGame: false, color: "Blue", time: "Day", yaw: 0.65, pitch: 0.42, distance: 7.6, width: 36, tilt: 60, aim: null };
+const keys = new Set();
+let isDirty = true;
+
+const angleTo = (from, to) => { const d = (to - from) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
+const approach = (from, to, step) => { const d = angleTo(from, to); return Math.abs(d) <= step ? to : from + Math.sign(d) * step; };
+
+function camera() {
+  const aspect = canvas.width / canvas.height, fov = 35 * Math.PI / 180;
+  let eye, target, distance;
+  if (state.isGame) {
+    distance = state.width / (2 * Math.tan(fov / 2) * aspect);
+    const t = state.tilt * Math.PI / 180;
+    target = [0, 0, 0]; eye = [0, Math.sin(t) * distance, Math.cos(t) * distance];
+  } else {
+    distance = state.distance; target = [0, 0.75, 0];
+    eye = [Math.sin(state.yaw) * Math.cos(state.pitch) * distance, 0.75 + Math.sin(state.pitch) * distance, -Math.cos(state.yaw) * Math.cos(state.pitch) * distance];
+  }
+  const view = lookAt(eye, target, [0, 1, 0]);
+  return { eye, view, fov, aspect, matrix: multiply(perspective(fov, aspect, distance * 0.08, distance * 6 + 40), view) };
+}
+
+// Where the pointer touches the ground.
+function pointOnGround(x, y) {
+  const c = camera(), h = Math.tan(c.fov / 2), a = (x / innerWidth * 2 - 1) * h * c.aspect, b = (1 - y / innerHeight * 2) * h, v = c.view;
+  const d = [0, 1, 2].map(i => v[i * 4] * a + v[i * 4 + 1] * b - v[i * 4 + 2]);
+  return d[1] < 0 ? [c.eye[0] - d[0] * c.eye[1] / d[1], c.eye[2] - d[2] * c.eye[1] / d[1]] : null;
+}
+
+function drawList() {
+  const list = [];
+  for (const tank of state.isGame ? tanks : [tanks[state.tank]]) {
+    const root = state.isGame ? multiply(move(tank.x, 0, tank.z), turnY(tank.yaw)) : identity();
+    const visit = (index, parent) => {
+      const node = tank.nodes[index];
+      let matrix = multiply(parent, move(...node.place));
+      if (node.name === "Turret") matrix = multiply(matrix, turnY(state.isGame ? tank.turret : -$("turret").value * Math.PI / 180));
+      if (node.name.startsWith("Wheel")) matrix = multiply(matrix, turnX(-tank.rolled / 0.3));
+      for (const part of node.parts) list.push({ part, matrix, tank });
+      node.children.forEach(child => visit(child, matrix));
+    };
+    tank.roots.forEach(index => visit(index, root));
+  }
+  return list;
+}
+
+function render() {
+  const scale = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const list = drawList(), time = Times[state.time], sun = normalize(time.direction), radius = state.isGame ? state.width * 0.62 : 5;
+  const lightMatrix = d => multiply(orthographic(radius, 0, radius * 4), lookAt(d.map(v => v * radius * 2), [0, 0, 0], Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]));
+  const sunMatrix = lightMatrix(sun), skyMatrices = skyDirections.map(lightMatrix);
+
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  gl.useProgram(depthProgram.p); gl.bindFramebuffer(gl.FRAMEBUFFER, depthTarget);
+  const drawDepth = (size, matrix) => {
+    gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(depthProgram.u("viewProjection"), false, matrix);
+    for (const { part, matrix } of list) {
+      gl.uniformMatrix4fv(depthProgram.u("model"), false, matrix); gl.bindVertexArray(part.vao);
+      gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
+    }
+  };
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sunDepth, 0);
+  drawDepth(SunSize, sunMatrix);
+  skyMatrices.forEach((matrix, i) => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, skyDepth, 0, i); drawDepth(SkySize, matrix); });
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+  gl.clearColor(...time.back, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const c = camera(), u = sceneProgram.u;
+  gl.useProgram(sceneProgram.p);
+  gl.uniformMatrix4fv(u("viewProjection"), false, c.matrix); gl.uniformMatrix4fv(u("sunMatrix"), false, sunMatrix);
+  gl.uniformMatrix4fv(u("skyMatrices"), false, skyMatrices.flat()); gl.uniform3fv(u("skyDirections"), skyDirections.flat());
+  gl.uniform3fv(u("eye"), c.eye); gl.uniform3fv(u("sunDirection"), sun); gl.uniform3fv(u("sunColor"), time.sun);
+  gl.uniform3fv(u("skyColor"), time.sky); gl.uniform3fv(u("groundColor"), time.ground);
+  gl.uniform1f(u("sunTexel"), 2 * radius / SunSize); gl.uniform1f(u("skyTexel"), 2 * radius / SkySize);
+  gl.uniform1i(u("sunDepth"), 0); gl.uniform1i(u("skyDepth"), 1);
+  const paint = Colors[state.color];
+  gl.uniform3fv(u("player"), paint);
+  ["colorMap", "surfaceMap", "normalMap"].forEach((name, i) => gl.uniform1i(u(name), 2 + i));
+  const draw = (part, matrix, isGround) => {
+    gl.uniform1i(u("isGround"), isGround); gl.uniformMatrix4fv(u("model"), false, matrix);
+    gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
+  };
+  draw(ground, identity(), true);
+  let bound = null;
+  for (const { part, matrix, tank } of list) {
+    if (tank !== bound) tank.textures.forEach((texture, i) => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, texture); });
+    bound = tank;
+    draw(part, matrix, false);
+  }
+}
+
+// W is up on the screen, as in the game; the hull turns to where it drives and the turret to the pointer.
+function drive(seconds) {
+  const tank = tanks[state.tank], x = keys.has("KeyD") - keys.has("KeyA"), z = keys.has("KeyS") - keys.has("KeyW");
+  if (x || z) {
+    const wanted = Math.atan2(-x, -z);
+    tank.yaw = approach(tank.yaw, wanted, 3.2 * seconds);
+    const speed = 6 * Math.max(0, Math.cos(angleTo(tank.yaw, wanted))) ** 2 * seconds;
+    tank.x -= Math.sin(tank.yaw) * speed; tank.z -= Math.cos(tank.yaw) * speed; tank.rolled += speed;
+    isDirty = true;
+  }
+  if (state.aim) {
+    const wanted = Math.atan2(tank.x - state.aim[0], tank.z - state.aim[1]) - tank.yaw, next = approach(tank.turret, wanted, 4.5 * seconds);
+    if (Math.abs(angleTo(tank.turret, next)) > 1e-4) isDirty = true;
+    tank.turret = next;
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const seconds = Math.min((now - last) / 1000, 0.05); last = now;
+  if (state.isGame) drive(seconds);
+  if (isDirty) { isDirty = false; render(); }
+  requestAnimationFrame(frame);
+}
+
+// --- Controls --------------------------------------------------------------------------------------------------------
+function buttons(parent, items, isChosen, choose, fill) {
+  parent.replaceChildren(...items.map((item, i) => {
+    const b = document.createElement("button");
+    fill(b, item, i);
+    b.onclick = () => { choose(item, i); b.blur(); update(); };
+    b.setAttribute("aria-pressed", isChosen(item, i));
+    return b;
+  }));
+}
+function update() {
+  buttons($("models"), tanks, (_, i) => i === state.tank, (_, i) => state.tank = i, (b, t) =>
+    b.innerHTML = `<b>${t.name}</b><span>${t.triangles.toLocaleString("en")} triangles</span>`);
+  buttons($("modes"), [["Close-up", false], ["Game camera", true]], m => m[1] === state.isGame, m => state.isGame = m[1], (b, m) => b.textContent = m[0]);
+  buttons($("colors"), Object.keys(Colors), c => c === state.color, c => state.color = c, (b, c) => {
+    b.title = c; b.setAttribute("aria-label", c);
+    b.style.background = `rgb(${Colors[c].map(v => Math.round(255 * Math.pow(v, 1 / 2.2)))})`;
+  });
+  buttons($("times"), Object.keys(Times), t => t === state.time, t => state.time = t, (b, t) => b.textContent = t);
+  state.width = +$("width").value; state.tilt = +$("tilt").value;
+  $("widthValue").textContent = state.width + " m"; $("tiltValue").textContent = state.tilt + "°"; $("turretValue").textContent = $("turret").value + "°";
+  document.querySelectorAll("#settings .close").forEach(e => e.hidden = state.isGame);
+  document.querySelectorAll("#settings .game").forEach(e => e.hidden = !state.isGame);
+  canvas.classList.toggle("game", state.isGame);
+  $("help").textContent = state.isGame ? "WASD drives the chosen tank, the turret follows the mouse. The wheel changes the width of the level."
+                                       : "Drag to turn the tank, use the wheel to come closer.";
+  isDirty = true;
+}
+for (const id of ["turret", "width", "tilt"]) $(id).oninput = update;
+let drag = null;
+canvas.onpointerdown = e => { if (!state.isGame) { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragged"); } };
+canvas.onpointerup = canvas.onpointercancel = () => { drag = null; canvas.classList.remove("dragged"); };
+canvas.onpointermove = e => {
+  if (state.isGame) state.aim = pointOnGround(e.clientX, e.clientY);
+  if (!drag) return;
+  state.yaw += (e.clientX - drag[0]) * 0.008; state.pitch = Math.min(1.5, Math.max(0.03, state.pitch + (e.clientY - drag[1]) * 0.008));
+  drag = [e.clientX, e.clientY]; isDirty = true;
+};
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (state.isGame) { $("width").value = state.width + Math.sign(e.deltaY) * 2; update(); }
+  else { state.distance = Math.min(18, Math.max(3.5, state.distance * (1 + Math.sign(e.deltaY) * 0.08))); isDirty = true; }
+}, { passive: false });
+addEventListener("keydown", e => keys.add(e.code)); addEventListener("keyup", e => keys.delete(e.code));
+addEventListener("blur", () => keys.clear()); addEventListener("resize", () => isDirty = true);
+window.preview = { state, tanks, update }; // For the console of the browser
+if (gl && tanks.length) { update(); requestAnimationFrame(frame); }
+</script>
+</body>
+</html>

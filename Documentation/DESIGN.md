@@ -83,9 +83,13 @@ gets its own behavior when it is added.
 
 ## Upgrades and bonuses
 
-The player's tank can be upgraded; this is certain. Bonuses known from
-Tank-O-Box: tank upgrade, speed, invulnerability, an air strike. There will be
-more of them than there.
+The player's tank can be upgraded; this is certain. Every level starts with the
+first tank. Upgrades appear in the level as bonuses: a tank that picks one up
+becomes stronger and **looks different**. So the first tank looks light and
+simple, to leave room for the stronger ones.
+
+Bonuses known from Tank-O-Box: tank upgrade, speed, invulnerability, an air
+strike. There will be more of them than there.
 
 ## Missions
 
@@ -100,7 +104,7 @@ Local co-op for two on one screen, part of version 1.0.
 | Question | Decided in |
 |----------|------------|
 | The places of levels 21–40, and the weather of levels 6–20 | 0.4 |
-| Upgrades: found in a level, or bought between levels for collected parts | 0.7 |
+| How many upgrades there are, and what each of them changes | 0.7 |
 | The final list of enemies | 0.7, one by one |
 | The list of bonuses | 0.7 |
 | Goals of the missions | 0.8 |

@@ -16,6 +16,7 @@ built from scratch with modern C++ and Direct3D 12.**
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
+[Screenshots](#-screenshots) •
 [Planned Features](#-planned-features) •
 [Tech Stack](#%EF%B8%8F-tech-stack) •
 [Roadmap](#%EF%B8%8F-roadmap) •
@@ -37,8 +38,20 @@ from the ground up, without a game engine or a graphics framework, and meant to
 be read and learned from.
 
 > [!NOTE]
-> Development has just started and there is nothing to play yet. The
-> [roadmap](Documentation/ROADMAP.md) shows what is being built now.
+> The game is at an early stage: the engine shows the first tank, which cannot be
+> driven yet. The [roadmap](Documentation/ROADMAP.md) shows what comes next.
+
+**Try it:** download the archive from
+[Releases](https://github.com/demianblogan/Small_Caliber/releases), unpack it and
+start `SmallCaliber.exe`. It needs Windows 10 or 11 and a video card with
+Direct3D 12 (feature level 12_0, Shader Model 6.6). F1 opens the developer
+console.
+
+## 📸 Screenshots
+
+**0.1 Foundation**: the first tank, drawn by the new Direct3D 12 renderer
+
+![A blue tank with chipped paint and muddy tracks, seen from above](Documentation/Screenshots/v0.1.0/FirstTank.png)
 
 ## 🎯 Planned Features
 
@@ -92,7 +105,7 @@ The planned technologies; each is added when it is first needed.
 
 | Version | Milestone         | Status |
 |:-------:|-------------------|:------:|
-| **0.1** | **Foundation**    | 🔨     |
+| **0.1** | **Foundation**    | ✅     |
 | 0.2     | First Drive       | ⏳     |
 | 0.3     | Light             | 💭     |
 | 0.4     | Living World      | 💭     |
@@ -116,6 +129,7 @@ The planned technologies; each is added when it is first needed.
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)     | Style, colors, light and rules for models      |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)       | Modules, dependency rules, renderer, libraries |
 | 📦 [Assets](Documentation/ASSETS.md)                   | Files made by others and their licenses        |
+| 🧩 [Third-Party Software](Documentation/THIRD_PARTY.md) | Libraries, their versions and licenses        |
 | 🔨 [Building](Documentation/BUILDING.md)               | Requirements, building and running the tests   |
 | ✍️ [Code Style](Documentation/CODE_STYLE.md)           | Naming, formatting and C++/HLSL conventions    |
 | 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions     |
@@ -124,8 +138,9 @@ The planned technologies; each is added when it is first needed.
 
 The source code is licensed under the
 **[PolyForm Noncommercial License 1.0.0](LICENSE.md)**: you are welcome to read,
-study and modify it for any noncommercial purpose. Files made by others keep their
-own licenses, see [Assets](Documentation/ASSETS.md).
+study and modify it for any noncommercial purpose. Work of others keeps its own
+licenses, see [Third-Party Software](Documentation/THIRD_PARTY.md) and
+[Assets](Documentation/ASSETS.md).
 
 ---
 

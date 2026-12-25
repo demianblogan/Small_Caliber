@@ -80,6 +80,19 @@ powershell -ExecutionPolicy Bypass -File Tools/Formatting/CheckFormat.ps1
 
 With `-Fix` it formats the files instead.
 
+## 6. Make the archive for players
+
+After a build of Release:
+
+```powershell
+cpack --preset release
+```
+
+The archive in `Build/Package/` holds everything that a computer without
+development tools needs. What is in it is listed in `CMake/Packaging.cmake`. The
+release workflow makes it with the same command. `cpack.exe` is in the same
+folder as the `cmake.exe` of Visual Studio.
+
 ## Output
 
 Everything is generated in `Build/`, which is not in Git:
@@ -89,6 +102,7 @@ Everything is generated in `Build/`, which is not in Git:
 | `Build/windows-msvc/Binaries/Debug/`   | `SmallCaliber.exe`, `SmallCaliberTests.exe`  |
 | `Build/windows-msvc/Binaries/Release/` | The same, optimized                          |
 | `Build/windows-msvc/SmallCaliber.slnx` | The generated Visual Studio solution         |
+| `Build/Package/`                       | The archive for players                      |
 
 Settings of the project are changed only in the CMake files: changes made in the
 properties of the generated solution are lost when CMake runs again.
