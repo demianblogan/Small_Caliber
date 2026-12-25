@@ -3,20 +3,39 @@
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
 #include "Platform/Sleep.h"
+#include "Platform/UserDirectory.h"
 
+#include <filesystem>
 #include <utility>
 
 namespace SmallCaliber
 {
     using namespace Core;
 
-    std::expected<Application, std::string> Application::Create()
+    namespace
     {
+        std::filesystem::path FindSettingsFile(const LaunchOptions& options)
+        {
+            if (!options.settingsPath.empty())
+                return options.settingsPath;
+
+            const std::filesystem::path directory = Platform::GetUserDirectory();
+
+            return directory.empty() ? directory : directory / "Settings.json";
+        }
+    }
+
+    std::expected<Application, std::string> Application::Create(const LaunchOptions& options)
+    {
+        UI::SettingsFile settingsFile(FindSettingsFile(options));
+        const UI::DisplaySettings displaySettings = settingsFile.Load();
+
         std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
         if (!SDLLibrary.has_value())
             return std::unexpected(SDLLibrary.error());
 
-        std::expected<Platform::Window, std::string> window = Platform::Window::Create("Small Caliber");
+        std::expected<Platform::Window, std::string> window =
+            Platform::Window::Create("Small Caliber", displaySettings.screenMode, displaySettings.windowedResolution);
         if (!window.has_value())
             return std::unexpected(window.error());
 
@@ -28,12 +47,16 @@ namespace SmallCaliber
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
-        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*debugInterface), std::move(*renderSystem));
+        return Application(std::move(settingsFile), displaySettings, std::move(*SDLLibrary), std::move(*window),
+                           std::move(*debugInterface), std::move(*renderSystem));
     }
 
-    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
+    Application::Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings,
+                             Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem)
-        : m_SDLLibrary(std::move(SDLLibrary))
+        : m_settingsFile(std::move(settingsFile))
+        , m_displaySettings(displaySettings)
+        , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
@@ -61,6 +84,7 @@ namespace SmallCaliber
                 FixedUpdate();
 
             UpdateInterface(pictureSize);
+            m_settingsFile.SaveIfChanged(m_displaySettings);
 
             if (const auto drawn = m_renderSystem.DrawFrame(pictureSize, m_displaySettings.isVSyncOn); !drawn.has_value())
                 return drawn;

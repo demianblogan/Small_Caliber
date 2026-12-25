@@ -9,6 +9,7 @@ find_package(D3D12MemoryAllocator CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
+find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
 # --- Generated sources -------------------------------------------------------
@@ -21,10 +22,16 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 add_library(SmallCaliberCore STATIC
     Application/Application.cpp
     Application/Application.h
+    Application/LaunchOptions.cpp
+    Application/LaunchOptions.h
 
     Core/BuildConfiguration.h
     Core/Files/BinaryFile.cpp
     Core/Files/BinaryFile.h
+    Core/Files/Path.cpp
+    Core/Files/Path.h
+    Core/Files/TextFile.cpp
+    Core/Files/TextFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
     Core/Time/Clock.h
@@ -65,6 +72,8 @@ add_library(SmallCaliberCore STATIC
     Platform/ScreenMode.h
     Platform/Sleep.cpp
     Platform/Sleep.h
+    Platform/UserDirectory.cpp
+    Platform/UserDirectory.h
     Platform/Window.cpp
     Platform/Window.h
 
@@ -106,6 +115,8 @@ add_library(SmallCaliberCore STATIC
     UI/DisplaySettings.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
+    UI/SettingsFile.cpp
+    UI/SettingsFile.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -121,6 +132,7 @@ target_link_libraries(SmallCaliberCore
         d3d12
         dxgi
         imgui::imgui
+        nlohmann_json::nlohmann_json
         spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
@@ -153,10 +165,10 @@ small_caliber_set_compiler_options(SmallCaliber)
 # Building the game also compiles the shaders and copies the assets.
 add_dependencies(SmallCaliber SmallCaliberShaders SmallCaliberAssets)
 
-# Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
+# Release opens no console beside the game. Such a program would start in WinMain() instead of wmain(), which the linker
 # option changes back.
 set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
-target_link_options(SmallCaliber PRIVATE /ENTRY:mainCRTStartup)
+target_link_options(SmallCaliber PRIVATE /ENTRY:wmainCRTStartup)
 
 # Direct3D 12 of the Agility SDK goes next to the game, see AgilitySDK.cpp. The debug layer is needed only in Debug.
 add_custom_command(TARGET SmallCaliber POST_BUILD

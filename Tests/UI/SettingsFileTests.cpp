@@ -1,0 +1,106 @@
+#include "Core/Files/TextFile.h"
+#include "UI/SettingsFile.h"
+
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <string>
+
+namespace SmallCaliber::UI
+{
+    namespace
+    {
+        constexpr DisplaySettings ChangedSettings{
+            .screenMode = Platform::ScreenMode::Windowed,
+            .windowedResolution = {.width = 1600, .height = 900},
+            .isVSyncOn = false,
+            .FPSLimit = 120,
+            .performanceDisplay = PerformanceDisplay::FPSOnly,
+            .consoleScale = 125,
+        };
+    }
+
+    TEST(SettingsFileTests, WrittenSettingsAreReadUnchanged)
+    {
+        EXPECT_EQ(ParseSettings(ConvertToJSON(ChangedSettings)), ChangedSettings);
+        EXPECT_EQ(ParseSettings(ConvertToJSON(DisplaySettings{})), DisplaySettings{});
+    }
+
+    TEST(SettingsFileTests, MissingValuesAreDefault)
+    {
+        EXPECT_EQ(ParseSettings("{}"), DisplaySettings{});
+        EXPECT_EQ(ParseSettings(R"({"display": {"fps_limit": 60}})"), DisplaySettings{.FPSLimit = 60});
+    }
+
+    TEST(SettingsFileTests, WrongValuesAreDefaultAndTheOthersAreKept)
+    {
+        const auto settings = ParseSettings(R"({"display": {
+            "screen_mode": "Fullscreen",
+            "windowed_resolution": {"width": -5, "height": 900},
+            "borderless_resolution": "1280 x 720",
+            "is_vsync_on": 1,
+            "fps_limit": 3,
+            "show_performance": 7,
+            "console_scale_percent": 150
+        }})");
+
+        EXPECT_EQ(settings, DisplaySettings{.consoleScale = 150});
+    }
+
+    TEST(SettingsFileTests, HugeNumbersAreRejected)
+    {
+        const auto settings = ParseSettings(R"({"display": {
+            "fps_limit": 18446744073709551615,
+            "console_scale_percent": 1e300
+        }})");
+
+        EXPECT_EQ(settings, DisplaySettings{});
+    }
+
+    TEST(SettingsFileTests, TextThatIsNotJSONIsReported)
+    {
+        EXPECT_FALSE(ParseSettings("").has_value());
+        EXPECT_FALSE(ParseSettings("{\"display\": ").has_value());
+        EXPECT_FALSE(ParseSettings("[1, 2]").has_value());
+    }
+
+    // Uses a file in the temporary folder of Windows and deletes it after the test.
+    class SettingsFileOnDiskTests : public testing::Test
+    {
+    protected:
+        void TearDown() override
+        {
+            std::filesystem::remove(m_path);
+        }
+
+        // Every test runs in its own process, several at a time, so each needs its own name.
+        const std::filesystem::path m_path =
+            std::filesystem::temp_directory_path() /
+            (std::string("SmallCaliber") + testing::UnitTest::GetInstance()->current_test_info()->name() + ".json");
+    };
+
+    TEST_F(SettingsFileOnDiskTests, SettingsOutliveTheGame)
+    {
+        SettingsFile firstRun(m_path);
+        EXPECT_EQ(firstRun.Load(), DisplaySettings{});
+        firstRun.SaveIfChanged(ChangedSettings);
+
+        SettingsFile secondRun(m_path);
+        EXPECT_EQ(secondRun.Load(), ChangedSettings);
+    }
+
+    TEST_F(SettingsFileOnDiskTests, BrokenFileStaysUntilSomethingIsChanged)
+    {
+        ASSERT_TRUE(Core::WriteTextFile(m_path, "broken").has_value());
+
+        SettingsFile file(m_path);
+        const DisplaySettings settings = file.Load();
+        EXPECT_EQ(settings, DisplaySettings{});
+
+        file.SaveIfChanged(settings);
+        EXPECT_EQ(Core::ReadTextFile(m_path), "broken");
+
+        file.SaveIfChanged(ChangedSettings);
+        EXPECT_EQ(Core::ReadTextFile(m_path), ConvertToJSON(ChangedSettings));
+    }
+}

@@ -18,13 +18,15 @@ namespace SmallCaliber::Input
 
 namespace SmallCaliber::Platform
 {
-    // The window of the game. It opens without a border over the whole screen: the video mode of the monitor does not
-    // change, and switching to another program (or to the debugger) is instant. Its size cannot be changed with the mouse.
+    // The window of the game. Without a border it covers the whole screen: the video mode of the monitor does not change,
+    // and switching to another program (or to the debugger) is instant. Its size cannot be changed with the mouse.
     class Window
     {
     public:
-        // SDLLibrary must exist.
-        [[nodiscard]] static std::expected<Window, std::string> Create(const std::string& title);
+        // SDLLibrary must exist. The size is the one of an ordinary window; if it does not fit the monitor, the default is
+        // used.
+        [[nodiscard]] static std::expected<Window, std::string> Create(const std::string& title, ScreenMode mode,
+                                                                       WindowSize windowedSize);
 
         // Handles everything that has happened to the window since the last call and passes the keyboard and the mouse on
         // to the devices. While the window is minimized there is nothing to show, so this function waits until something
@@ -62,6 +64,7 @@ namespace SmallCaliber::Platform
         explicit Window(SDL_Window* window);
 
         void ProcessEvent(const SDL_Event& event, Input::InputDevices& devices);
+        void ReadSize();
         void UpdateDisplayResolutions();
 
         std::unique_ptr<SDL_Window, Deleter> m_window;

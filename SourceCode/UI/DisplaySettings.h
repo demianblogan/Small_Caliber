@@ -38,6 +38,8 @@ namespace SmallCaliber::UI
 
         // The size of the developer console in percent. Multiplies the scale that is set in Windows.
         int consoleScale = 100;
+
+        bool operator==(const DisplaySettings&) const = default;
     };
 
     // With V-Sync the monitor sets the pace, and a limit on top of it would only make the movement uneven. So the limit is

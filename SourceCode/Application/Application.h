@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Application/LaunchOptions.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Input/Binding.h"
@@ -13,6 +14,7 @@
 #include "UI/DeveloperConsole.h"
 #include "UI/DisplaySettings.h"
 #include "UI/PerformanceView.h"
+#include "UI/SettingsFile.h"
 
 #include <cstdint>
 #include <expected>
@@ -25,7 +27,7 @@ namespace SmallCaliber
     {
     public:
         // Returns a message for the player if the game cannot start.
-        [[nodiscard]] static std::expected<Application, std::string> Create();
+        [[nodiscard]] static std::expected<Application, std::string> Create(const LaunchOptions& options);
 
         // Returns when the game is closed, or a message for the player if it cannot go on.
         [[nodiscard]] std::expected<void, std::string> Run();
@@ -33,8 +35,8 @@ namespace SmallCaliber
     private:
         static constexpr int TicksPerSecond = 60;
 
-        Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                    Renderer::RenderSystem renderSystem);
+        Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings, Platform::SDLLibrary SDLLibrary,
+                    Platform::Window window, Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem);
 
         // One step of the simulation. All steps have the same length.
         void FixedUpdate();
@@ -44,6 +46,9 @@ namespace SmallCaliber
 
         // Shows and hides the developer console and draws everything that lies over the game.
         void UpdateInterface(Platform::WindowSize pictureSize);
+
+        UI::SettingsFile m_settingsFile;
+        UI::DisplaySettings m_displaySettings;
 
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;
@@ -55,7 +60,6 @@ namespace SmallCaliber
         Input::TankBindings m_tankBindings;
         Input::TankControls m_tankControls;
 
-        UI::DisplaySettings m_displaySettings;
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};

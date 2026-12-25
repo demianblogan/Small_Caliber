@@ -180,6 +180,11 @@ be done once and kept. Used where measurements show a gain.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
+- **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
+  whenever a setting changes. A value that makes no sense is replaced by the
+  default and reported in the log.
+- `SmallCaliber.exe --settings <file>` uses another file, for example for a test
+  in a special mode. The settings of the player stay as they are.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.
 
 ## 9. Libraries
@@ -219,7 +224,7 @@ Every message has a level and the category of the module it comes from:
 
 ## 11. Window
 
-- The game opens **without a border over the whole screen**: the monitor keeps its
+- By default the game opens **without a border over the whole screen**: the monitor keeps its
   video mode, so switching to another program or to the debugger is instant.
   `Alt+Enter` switches to an ordinary window and back. There is no exclusive full
   screen: with Direct3D 12 it is not faster.

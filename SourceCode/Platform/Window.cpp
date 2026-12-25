@@ -40,32 +40,47 @@ namespace SmallCaliber::Platform
         }
     }
 
-    std::expected<Window, std::string> Window::Create(const std::string& title)
+    std::expected<Window, std::string> Window::Create(const std::string& title, ScreenMode mode, WindowSize windowedSize)
     {
         // Without HIGH_PIXEL_DENSITY the picture could be drawn smaller and stretched by the system, which blurs it.
-        constexpr SDL_WindowFlags Flags = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-
-        // SetScreenMode() gives an ordinary window its real size.
+        // An ordinary window stays hidden until it has its real size, which depends on the monitor where it opens.
+        const SDL_WindowFlags flags =
+            SDL_WINDOW_HIGH_PIXEL_DENSITY | (mode == ScreenMode::Borderless ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_HIDDEN);
         constexpr int Width = 1280;
         constexpr int Height = 720;
 
-        SDL_Window* window = SDL_CreateWindow(title.c_str(), Width, Height, Flags);
-        if (window == nullptr)
+        SDL_Window* createdWindow = SDL_CreateWindow(title.c_str(), Width, Height, flags);
+        if (createdWindow == nullptr)
             return std::unexpected(std::format("The window could not be created: {}", SDL_GetError()));
 
         // Windows opens the window a moment later. Without waiting, the size read next could be the one before full screen.
-        SDL_SyncWindow(window);
+        SDL_SyncWindow(createdWindow);
 
-        return Window(window);
+        Window window(createdWindow);
+        if (mode == ScreenMode::Windowed)
+        {
+            const DisplayResolutions& resolutions = window.GetDisplayResolutions();
+            window.SetScreenMode(mode, ChooseResolution(resolutions.windowed, windowedSize, resolutions.defaultWindowed));
+            SDL_ShowWindow(createdWindow);
+            SDL_SyncWindow(createdWindow);
+            window.ReadSize();
+        }
+
+        return window;
     }
 
     Window::Window(SDL_Window* window)
         : m_window(window)
     {
-        SDL_GetWindowSizeInPixels(window, &m_sizeInPixels.width, &m_sizeInPixels.height);
-        Log::Write(LogCategory::Platform, LogLevel::Info, "Window: {}x{} pixels, scale of Windows {:.0f}%",
-                   m_sizeInPixels.width, m_sizeInPixels.height, SDL_GetWindowDisplayScale(window) * 100.0f);
+        ReadSize();
         UpdateDisplayResolutions();
+    }
+
+    void Window::ReadSize()
+    {
+        SDL_GetWindowSizeInPixels(m_window.get(), &m_sizeInPixels.width, &m_sizeInPixels.height);
+        Log::Write(LogCategory::Platform, LogLevel::Info, "Window: {}x{} pixels, scale of Windows {:.0f}%",
+                   m_sizeInPixels.width, m_sizeInPixels.height, SDL_GetWindowDisplayScale(m_window.get()) * 100.0f);
     }
 
     void Window::Deleter::operator()(SDL_Window* window) const noexcept

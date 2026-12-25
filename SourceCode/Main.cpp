@@ -1,11 +1,14 @@
 #include "Application/Application.h"
+#include "Application/LaunchOptions.h"
 #include "Core/BuildConfiguration.h"
 #include "Core/Logging/Log.h"
 #include "Core/Version.h"
 #include "Platform/ErrorDialog.h"
 #include "Platform/ExecutableDirectory.h"
 
+#include <cstddef>
 #include <expected>
+#include <span>
 #include <string>
 
 namespace
@@ -14,9 +17,13 @@ namespace
     using namespace SmallCaliber::Core;
 
     // A function of its own, so that the application is destroyed while the log still works.
-    std::expected<void, std::string> RunApplication()
+    std::expected<void, std::string> RunApplication(std::span<const wchar_t* const> arguments)
     {
-        std::expected<Application, std::string> application = Application::Create();
+        const std::expected<LaunchOptions, std::string> options = ParseLaunchOptions(arguments);
+        if (!options.has_value())
+            return std::unexpected(options.error());
+
+        std::expected<Application, std::string> application = Application::Create(*options);
         if (!application.has_value())
             return std::unexpected(application.error());
 
@@ -24,7 +31,8 @@ namespace
     }
 }
 
-int main()
+// wmain() and not main(): only wide characters can hold every path of Windows.
+int wmain(int argumentCount, wchar_t* arguments[])
 {
     Log::Initialize(LogSettings{
         .filePath = Platform::GetExecutableDirectory() / "SmallCaliber.log",
@@ -34,7 +42,8 @@ int main()
     Log::Write(LogCategory::Core, LogLevel::Info, "Small Caliber {} ({})", GetGameVersionString(),
                IsDebugBuild ? "Debug" : "Release");
 
-    const std::expected<void, std::string> result = RunApplication();
+    const std::expected<void, std::string> result =
+        RunApplication(std::span(arguments, static_cast<std::size_t>(argumentCount)).subspan(1));
     if (!result.has_value())
     {
         // The window is closed by now, so it does not cover the message.
