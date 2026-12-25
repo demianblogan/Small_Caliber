@@ -23,10 +23,10 @@ namespace SmallCaliber::Platform
 
         ~DebugInterface();
 
-        // The scale multiplies the one of Windows: at 1 the text is as large as in other programs. Called in every frame after
-        // the events of the window. From here until the frame is drawn, ImGui::Begin() and the other functions of the library
-        // may be called.
-        void StartFrame(const Window& window, float scale);
+        // The picture may be smaller than the window, which it is stretched over. The scale multiplies the one of Windows: at
+        // 1 the text is as large as in other programs. Called in every frame after the events of the window. From here until
+        // the frame is drawn, ImGui::Begin() and the other functions of the library may be called.
+        void StartFrame(const Window& window, WindowSize pictureSize, float scale);
 
     private:
         DebugInterface() = default;

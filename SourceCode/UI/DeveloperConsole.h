@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Platform/DisplayResolutions.h"
 #include "UI/DisplaySettings.h"
 
 namespace SmallCaliber::UI
@@ -13,7 +14,7 @@ namespace SmallCaliber::UI
 
         // Changes the settings when something is chosen. Called between Platform::DebugInterface::StartFrame() and the
         // drawing of the frame.
-        void Draw(DisplaySettings& settings) const;
+        void Draw(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions) const;
 
     private:
         bool m_isVisible = false;

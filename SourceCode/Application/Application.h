@@ -38,8 +38,11 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length.
         void FixedUpdate();
 
+        // Passes the settings on to the window. Returns the size of the picture that they ask for.
+        [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
+
         // Shows and hides the developer console and draws everything that lies over the game.
-        void UpdateInterface();
+        void UpdateInterface(Platform::WindowSize pictureSize);
 
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;

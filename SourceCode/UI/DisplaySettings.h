@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Platform/DisplayResolutions.h"
+#include "Platform/ScreenMode.h"
+
 #include <array>
 #include <string_view>
 
@@ -19,6 +22,13 @@ namespace SmallCaliber::UI
     // What the player and the developer choose about the picture.
     struct DisplaySettings
     {
+        Platform::ScreenMode screenMode = Platform::ScreenMode::Borderless;
+
+        // The size of the window, and the size of the picture that is stretched over the screen. Each mode remembers its
+        // own. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
+        Platform::WindowSize windowedResolution;
+        Platform::WindowSize borderlessResolution;
+
         PerformanceDisplay performanceDisplay = PerformanceDisplay::Off;
 
         // The size of the developer console in percent. Multiplies the scale that is set in Windows.

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Platform/DisplayResolutions.h"
+#include "Platform/ScreenMode.h"
+
 #include <expected>
 #include <memory>
 #include <string>
@@ -15,17 +18,8 @@ namespace SmallCaliber::Input
 
 namespace SmallCaliber::Platform
 {
-    struct WindowSize
-    {
-        int width = 0;
-        int height = 0;
-
-        bool operator==(const WindowSize&) const = default;
-    };
-
-    // The window of the game. It opens in full screen; Alt+Enter switches to an ordinary window and back.
-    // Full screen is a window without a border over the whole screen: the video mode of the monitor does not change, and
-    // switching to another program (or to the debugger) is instant.
+    // The window of the game. It opens without a border over the whole screen: the video mode of the monitor does not
+    // change, and switching to another program (or to the debugger) is instant. Its size cannot be changed with the mouse.
     class Window
     {
     public:
@@ -40,7 +34,17 @@ namespace SmallCaliber::Platform
         // The player has asked to close the game: the close button or Alt+F4.
         [[nodiscard]] bool IsCloseRequested() const noexcept;
 
-        // The size of the picture in real pixels, whatever scale is set in Windows.
+        // The player has pressed Alt+Enter since the last call: the game should switch between the screen modes.
+        [[nodiscard]] bool TakeScreenModeToggle() noexcept;
+
+        // Does nothing if this has been asked for already, so it can be called in every frame. The size is the one of an
+        // ordinary window; without a border the window is always as large as the screen.
+        void SetScreenMode(ScreenMode mode, WindowSize windowedSize);
+
+        // What can be chosen on the monitor where the window is now.
+        [[nodiscard]] const DisplayResolutions& GetDisplayResolutions() const noexcept;
+
+        // The size of the inside of the window in real pixels, whatever scale is set in Windows.
         [[nodiscard]] WindowSize GetSizeInPixels() const noexcept;
 
         // The window as Windows knows it (HWND), for the renderer.
@@ -58,10 +62,14 @@ namespace SmallCaliber::Platform
         explicit Window(SDL_Window* window);
 
         void ProcessEvent(const SDL_Event& event, Input::InputDevices& devices);
-        void ToggleFullscreen();
+        void UpdateDisplayResolutions();
 
         std::unique_ptr<SDL_Window, Deleter> m_window;
         WindowSize m_sizeInPixels;
+        ScreenMode m_screenMode = ScreenMode::Borderless;
+        WindowSize m_windowedSize;
+        DisplayResolutions m_displayResolutions;
+        bool m_isScreenModeToggled = false;
         bool m_isMinimized = false;
         bool m_isCloseRequested = false;
     };

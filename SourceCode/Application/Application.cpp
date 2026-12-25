@@ -51,15 +51,16 @@ namespace SmallCaliber
             m_window.ProcessEvents(m_inputDevices);
             // After the events: while the window is minimized or dragged, their processing waits for a long time.
             const TimePoint workStart = Clock::now();
-            m_debugInterface.StartFrame(m_window, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
+            const Platform::WindowSize pictureSize = ApplyDisplaySettings();
+            m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
 
-            UpdateInterface();
+            UpdateInterface(pictureSize);
 
-            if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
+            if (const auto drawn = m_renderSystem.DrawFrame(pictureSize); !drawn.has_value())
                 return drawn;
 
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
@@ -89,13 +90,30 @@ namespace SmallCaliber
         ++m_tickCount;
     }
 
-    void Application::UpdateInterface()
+    Platform::WindowSize Application::ApplyDisplaySettings()
+    {
+        using Platform::ScreenMode;
+
+        ScreenMode& mode = m_displaySettings.screenMode;
+        if (m_window.TakeScreenModeToggle())
+            mode = mode == ScreenMode::Windowed ? ScreenMode::Borderless : ScreenMode::Windowed;
+
+        const Platform::DisplayResolutions& resolutions = m_window.GetDisplayResolutions();
+        m_window.SetScreenMode(mode, Platform::ChooseResolution(resolutions.windowed, m_displaySettings.windowedResolution,
+                                                                resolutions.defaultWindowed));
+
+        if (mode == ScreenMode::Windowed)
+            return m_window.GetSizeInPixels();
+
+        return Platform::ChooseResolution(resolutions.borderless, m_displaySettings.borderlessResolution, resolutions.screen);
+    }
+
+    void Application::UpdateInterface(Platform::WindowSize pictureSize)
     {
         if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
             m_console.Toggle();
 
-        m_console.Draw(m_displaySettings);
-        m_performanceView.Draw(m_displaySettings.performanceDisplay, m_window.GetSizeInPixels(),
-                               m_renderSystem.GetStatistics());
+        m_console.Draw(m_displaySettings, m_window.GetDisplayResolutions());
+        m_performanceView.Draw(m_displaySettings.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

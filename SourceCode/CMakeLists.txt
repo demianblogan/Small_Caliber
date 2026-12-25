@@ -52,12 +52,15 @@ add_library(SmallCaliberCore STATIC
 
     Platform/DebugInterface.cpp
     Platform/DebugInterface.h
+    Platform/DisplayResolutions.cpp
+    Platform/DisplayResolutions.h
     Platform/ErrorDialog.cpp
     Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
     Platform/ExecutableDirectory.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
+    Platform/ScreenMode.h
     Platform/Window.cpp
     Platform/Window.h
 

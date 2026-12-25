@@ -2,7 +2,7 @@
 
 #include "Core/Time/Clock.h"
 #include "Core/Time/DurationHistory.h"
-#include "Platform/Window.h"
+#include "Platform/DisplayResolutions.h"
 #include "Renderer/RenderSystem.h"
 #include "UI/DisplaySettings.h"
 

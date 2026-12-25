@@ -115,7 +115,7 @@ namespace SmallCaliber::Platform
         ImGui::DestroyContext();
     }
 
-    void DebugInterface::StartFrame(const Window& window, float scale)
+    void DebugInterface::StartFrame(const Window& window, WindowSize pictureSize, float scale)
     {
         // Asked every time: the window may have been moved to another monitor. 0 means that SDL does not know.
         const float windowsScale = SDL_GetWindowDisplayScale(window.GetSDLWindow());
@@ -127,6 +127,16 @@ namespace SmallCaliber::Platform
         }
 
         ImGui_ImplSDL3_NewFrame();
+
+        // Places and sizes stay in pixels of the window, like the mouse. The library draws them smaller by this factor.
+        const WindowSize windowSize = window.GetSizeInPixels();
+        if (windowSize.width > 0 && windowSize.height > 0)
+        {
+            ImGui::GetIO().DisplayFramebufferScale =
+                ImVec2(static_cast<float>(pictureSize.width) / static_cast<float>(windowSize.width),
+                       static_cast<float>(pictureSize.height) / static_cast<float>(windowSize.height));
+        }
+
         ImGui::NewFrame();
     }
 }

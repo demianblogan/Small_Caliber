@@ -33,7 +33,7 @@ namespace SmallCaliber::Renderer
             .SampleDesc = {.Count = 1, .Quality = 0},
             .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
             .BufferCount = BufferCount,
-            .Scaling = DXGI_SCALING_STRETCH,
+            .Scaling = DXGI_SCALING_STRETCH, // A smaller picture fills the window
             // The only kind that Direct3D 12 allows: Windows shows the picture itself and does not copy it. DISCARD: what
             // is left in a picture after it was shown is not needed.
             .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,

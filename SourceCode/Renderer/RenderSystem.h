@@ -43,9 +43,9 @@ namespace SmallCaliber::Renderer
         // Waits until the screen can take the next frame. Called first in a frame, before the input is read.
         void WaitForNextFrame() const;
 
-        // Draws a frame of the size of the window and shows it. After an error the game cannot go on; the message is for
-        // the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
-        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize windowSize);
+        // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
+        // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
+        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize pictureSize);
 
         [[nodiscard]] FrameStatistics GetStatistics() const;
 

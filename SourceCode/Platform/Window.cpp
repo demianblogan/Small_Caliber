@@ -7,9 +7,13 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
+#include <utility>
+#include <vector>
 
 namespace SmallCaliber::Platform
 {
@@ -34,26 +38,18 @@ namespace SmallCaliber::Platform
                     return std::nullopt;
             }
         }
-
-        // The size of the window outside full screen: three quarters of the screen in each direction.
-        WindowSize CalculateWindowedSize()
-        {
-            const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
-            if (desktop == nullptr)
-                return WindowSize{.width = 1280, .height = 720};
-
-            return WindowSize{.width = desktop->w * 3 / 4, .height = desktop->h * 3 / 4};
-        }
     }
 
     std::expected<Window, std::string> Window::Create(const std::string& title)
     {
         // Without HIGH_PIXEL_DENSITY the picture could be drawn smaller and stretched by the system, which blurs it.
-        // The size is used when the player leaves full screen.
-        constexpr SDL_WindowFlags Flags = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-        const WindowSize size = CalculateWindowedSize();
+        constexpr SDL_WindowFlags Flags = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
-        SDL_Window* window = SDL_CreateWindow(title.c_str(), size.width, size.height, Flags);
+        // SetScreenMode() gives an ordinary window its real size.
+        constexpr int Width = 1280;
+        constexpr int Height = 720;
+
+        SDL_Window* window = SDL_CreateWindow(title.c_str(), Width, Height, Flags);
         if (window == nullptr)
             return std::unexpected(std::format("The window could not be created: {}", SDL_GetError()));
 
@@ -69,6 +65,7 @@ namespace SmallCaliber::Platform
         SDL_GetWindowSizeInPixels(window, &m_sizeInPixels.width, &m_sizeInPixels.height);
         Log::Write(LogCategory::Platform, LogLevel::Info, "Window: {}x{} pixels, scale of Windows {:.0f}%",
                    m_sizeInPixels.width, m_sizeInPixels.height, SDL_GetWindowDisplayScale(window) * 100.0f);
+        UpdateDisplayResolutions();
     }
 
     void Window::Deleter::operator()(SDL_Window* window) const noexcept
@@ -90,6 +87,53 @@ namespace SmallCaliber::Platform
     bool Window::IsCloseRequested() const noexcept
     {
         return m_isCloseRequested;
+    }
+
+    bool Window::TakeScreenModeToggle() noexcept
+    {
+        return std::exchange(m_isScreenModeToggled, false);
+    }
+
+    void Window::SetScreenMode(ScreenMode mode, WindowSize windowedSize)
+    {
+        const bool isSameSize = mode == ScreenMode::Borderless || windowedSize == m_windowedSize;
+        if (mode == m_screenMode && isSameSize)
+            return;
+
+        // Remembered even if something fails below: trying again in every frame would not help.
+        m_screenMode = mode;
+
+        SDL_Window* window = m_window.get();
+        bool isSuccessful = false;
+        if (mode == ScreenMode::Borderless)
+        {
+            isSuccessful = SDL_SetWindowFullscreen(window, true);
+        }
+        else
+        {
+            m_windowedSize = windowedSize;
+
+            // The window can only be placed when it is an ordinary one again.
+            const int position = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(SDL_GetDisplayForWindow(window)));
+            isSuccessful = SDL_SetWindowFullscreen(window, false) && SDL_SyncWindow(window) &&
+                           SDL_SetWindowSize(window, windowedSize.width, windowedSize.height) &&
+                           SDL_SetWindowPosition(window, position, position);
+        }
+
+        // Windows changes the window a moment later. After this the next events already tell its new size.
+        isSuccessful = isSuccessful && SDL_SyncWindow(window);
+        if (!isSuccessful)
+        {
+            Log::Write(LogCategory::Platform, LogLevel::Error, "The screen mode could not be changed: {}", SDL_GetError());
+            return;
+        }
+
+        Log::Write(LogCategory::Platform, LogLevel::Info, "Screen mode: {}", ScreenModeNames[static_cast<std::size_t>(mode)]);
+    }
+
+    const DisplayResolutions& Window::GetDisplayResolutions() const noexcept
+    {
+        return m_displayResolutions;
     }
 
     WindowSize Window::GetSizeInPixels() const noexcept
@@ -139,10 +183,17 @@ namespace SmallCaliber::Platform
                            m_sizeInPixels.height);
                 break;
 
+            // Another monitor, or another resolution or taskbar on the same one.
+            case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+            case SDL_EVENT_DISPLAY_USABLE_BOUNDS_CHANGED:
+                UpdateDisplayResolutions();
+                break;
+
             case SDL_EVENT_KEY_DOWN:
                 // "repeat" marks the copies that Windows sends while a key is held.
                 if (event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0 && !event.key.repeat)
-                    ToggleFullscreen();
+                    m_isScreenModeToggled = true;
                 if (!debugInterface.WantCaptureKeyboard)
                     devices.keyboard.PressKey(static_cast<Input::Key>(event.key.scancode));
                 break;
@@ -172,10 +223,28 @@ namespace SmallCaliber::Platform
         }
     }
 
-    void Window::ToggleFullscreen()
+    void Window::UpdateDisplayResolutions()
     {
-        const bool isFullscreen = (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_FULLSCREEN) != 0;
-        if (!SDL_SetWindowFullscreen(m_window.get(), !isFullscreen))
-            Log::Write(LogCategory::Platform, LogLevel::Error, "Full screen could not be switched: {}", SDL_GetError());
+        const SDL_DisplayID display = SDL_GetDisplayForWindow(m_window.get());
+
+        const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display);
+        SDL_Rect usableArea{};
+        if (desktop == nullptr || !SDL_GetDisplayUsableBounds(display, &usableArea))
+        {
+            Log::Write(LogCategory::Platform, LogLevel::Warning, "The monitor does not tell its size: {}", SDL_GetError());
+            m_displayResolutions = CalculateDisplayResolutions({}, m_sizeInPixels, m_sizeInPixels);
+            return;
+        }
+
+        std::vector<WindowSize> sizes;
+        int modeCount = 0;
+        const std::unique_ptr<SDL_DisplayMode*, decltype(&SDL_free)> modes(SDL_GetFullscreenDisplayModes(display, &modeCount),
+                                                                           &SDL_free);
+        if (modes != nullptr)
+            for (const SDL_DisplayMode* mode : std::span(modes.get(), static_cast<std::size_t>(modeCount)))
+                sizes.push_back(WindowSize{.width = mode->w, .height = mode->h});
+
+        m_displayResolutions = CalculateDisplayResolutions(sizes, WindowSize{.width = desktop->w, .height = desktop->h},
+                                                           WindowSize{.width = usableArea.w, .height = usableArea.h});
     }
 }

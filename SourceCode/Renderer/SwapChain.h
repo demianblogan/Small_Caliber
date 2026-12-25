@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Platform/Window.h"
+#include "Platform/DisplayResolutions.h"
 
 #include <directx/d3d12.h>
 #include <dxgi1_6.h>

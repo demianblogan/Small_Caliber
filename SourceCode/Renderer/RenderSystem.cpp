@@ -190,21 +190,21 @@ namespace SmallCaliber::Renderer
             commandList->ResourceBarrier(1, &startShowing);
         }
 
-        std::expected<void, std::string> FitToWindow(Platform::WindowSize windowSize)
+        std::expected<void, std::string> SetPictureSize(Platform::WindowSize pictureSize)
         {
             // A picture without pixels cannot exist. Then the old size stays: there is nothing to see anyway.
-            const bool isEmpty = windowSize.width <= 0 || windowSize.height <= 0;
-            if (isEmpty || windowSize == swapChain.GetSize())
+            const bool isEmpty = pictureSize.width <= 0 || pictureSize.height <= 0;
+            if (isEmpty || pictureSize == swapChain.GetSize())
                 return {};
 
             if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
                 return waited;
 
-            if (const auto resized = swapChain.Resize(device.GetDevice(), windowSize); !resized.has_value())
+            if (const auto resized = swapChain.Resize(device.GetDevice(), pictureSize); !resized.has_value())
                 return resized;
 
             // A depth buffer cannot change its size, so a new one takes its place.
-            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, windowSize);
+            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, pictureSize);
             if (!newDepthBuffer.has_value())
                 return std::unexpected(newDepthBuffer.error());
 
@@ -356,9 +356,9 @@ namespace SmallCaliber::Renderer
         m_state->swapChain.WaitUntilReady();
     }
 
-    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize windowSize)
+    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize pictureSize)
     {
-        std::expected<void, std::string> drawn = m_state->FitToWindow(windowSize);
+        std::expected<void, std::string> drawn = m_state->SetPictureSize(pictureSize);
         if (drawn.has_value())
             drawn = m_state->DrawFrame();
 

@@ -148,10 +148,10 @@ only or in detail: the time of the processor without waiting, the time of the
 video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
 
-**The size of the picture** always equals the size of the window in real pixels.
-It is checked before every frame, so Alt+Enter and dragging the border need no
-code of their own. While the border is being dragged, Windows stops the main
-loop and stretches the last picture.
+**The size of the picture** in a window equals the size of the window in real
+pixels. Without a border it can be smaller than the screen, which is faster:
+Windows stretches it, the video mode of the monitor stays. The size is checked
+before every frame, so nothing else has to know that it has changed.
 
 **Losing the video card** (a driver update, a hang) ends the game: the reason
 goes to the log and into a message. Restoring everything on the card would be
@@ -217,9 +217,12 @@ Every message has a level and the category of the module it comes from:
 
 ## 11. Window
 
-- The game opens in **full screen without a border**: the monitor keeps its video
-  mode, so switching to another program or to the debugger is instant.
-  `Alt+Enter` switches to an ordinary window and back.
+- The game opens **without a border over the whole screen**: the monitor keeps its
+  video mode, so switching to another program or to the debugger is instant.
+  `Alt+Enter` switches to an ordinary window and back. There is no exclusive full
+  screen: with Direct3D 12 it is not faster.
+- The size of the window is chosen from a list and cannot be changed with the
+  mouse.
 - All sizes are in real pixels, whatever scale is set in Windows.
 - While the window is minimized the main loop waits for the next event: the game
   stands still and uses no processor time.
