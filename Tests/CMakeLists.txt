@@ -1,0 +1,18 @@
+find_package(GTest CONFIG REQUIRED)
+
+# One executable for all unit tests; the folders mirror SourceCode/.
+add_executable(SmallCaliberTests
+    Core/VersionTests.cpp
+)
+
+target_link_libraries(SmallCaliberTests PRIVATE
+    SmallCaliberCore
+    GTest::gtest
+    GTest::gtest_main # main() that runs all tests
+)
+small_caliber_set_compiler_options(SmallCaliberTests)
+
+# Registers every TEST(...) as a test of CTest and of Test Explorer. PRE_TEST lists them when the tests are run and not
+# after every build. Listing starts the executable, which can take longer than the default 5 s on a CI machine.
+include(GoogleTest)
+gtest_discover_tests(SmallCaliberTests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)

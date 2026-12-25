@@ -113,6 +113,7 @@ The planned technologies; each is added when it is first needed.
 | 💥 [Enemies](Documentation/ENEMIES.md)                 | Every enemy, its numbers and behavior          |
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)     | Style, colors, light and rules for models      |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)       | Modules, dependency rules, renderer, libraries |
+| 🔨 [Building](Documentation/BUILDING.md)               | Requirements, building and running the tests   |
 | ✍️ [Code Style](Documentation/CODE_STYLE.md)           | Naming, formatting and C++/HLSL conventions    |
 | 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions     |
 

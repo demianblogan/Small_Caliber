@@ -29,5 +29,9 @@ set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
 # --- Targets -----------------------------------------------------------------
 add_subdirectory(SourceCode)
 
+# --- Tests -------------------------------------------------------------------
+enable_testing()
+add_subdirectory(Tests)
+
 # The project that F5 starts in Visual Studio.
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT SmallCaliber)
