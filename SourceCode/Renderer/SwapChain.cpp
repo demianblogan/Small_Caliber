@@ -15,9 +15,6 @@ namespace SmallCaliber::Renderer
 
     namespace
     {
-        // The same as RenderTargetFormat but without sRGB, which a swap chain allows only for the views of its pictures.
-        constexpr DXGI_FORMAT BufferFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
-
         // For WaitUntilReady(). A change of the size has to repeat the flags of the creation.
         constexpr UINT Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 
@@ -32,7 +29,7 @@ namespace SmallCaliber::Renderer
         const DXGI_SWAP_CHAIN_DESC1 description{
             .Width = static_cast<UINT>(size.width),
             .Height = static_cast<UINT>(size.height),
-            .Format = BufferFormat,
+            .Format = InterfaceTargetFormat, // sRGB is allowed only for the views
             .SampleDesc = {.Count = 1, .Quality = 0},
             .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
             .BufferCount = BufferCount,
@@ -85,7 +82,7 @@ namespace SmallCaliber::Renderer
         // heaps, arrays with a fixed length.
         const D3D12_DESCRIPTOR_HEAP_DESC heapDescription{
             .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
-            .NumDescriptors = BufferCount,
+            .NumDescriptors = BufferCount * 2, // First all views for the scene, then all for the interface
         };
         const HRESULT result = device->CreateDescriptorHeap(&heapDescription, IID_PPV_ARGS(&m_renderTargetHeap));
         if (FAILED(result))
@@ -100,11 +97,7 @@ namespace SmallCaliber::Renderer
 
     std::expected<void, std::string> SwapChain::CreateRenderTargets(ID3D12Device* device)
     {
-        const D3D12_RENDER_TARGET_VIEW_DESC viewDescription{
-            .Format = RenderTargetFormat,
-            .ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
-        };
-        CD3DX12_CPU_DESCRIPTOR_HANDLE handle(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart());
+        const CD3DX12_CPU_DESCRIPTOR_HANDLE firstView(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart());
         for (UINT index = 0; index < BufferCount; ++index)
         {
             const HRESULT result = m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_buffers[index]));
@@ -112,8 +105,19 @@ namespace SmallCaliber::Renderer
                 return std::unexpected(DescribeFailure("GetBuffer", result));
 
             m_buffers[index]->SetName(std::format(L"Back buffer {}", index).c_str());
-            device->CreateRenderTargetView(m_buffers[index].Get(), &viewDescription, handle);
-            handle.Offset(1, m_descriptorSize);
+
+            D3D12_RENDER_TARGET_VIEW_DESC viewDescription{
+                .Format = RenderTargetFormat,
+                .ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
+            };
+            device->CreateRenderTargetView(
+                m_buffers[index].Get(), &viewDescription,
+                CD3DX12_CPU_DESCRIPTOR_HANDLE(firstView, static_cast<INT>(index), m_descriptorSize));
+
+            viewDescription.Format = InterfaceTargetFormat;
+            device->CreateRenderTargetView(
+                m_buffers[index].Get(), &viewDescription,
+                CD3DX12_CPU_DESCRIPTOR_HANDLE(firstView, static_cast<INT>(BufferCount + index), m_descriptorSize));
         }
 
         return {};
@@ -126,7 +130,7 @@ namespace SmallCaliber::Renderer
             buffer.Reset();
 
         const HRESULT result = m_swapChain->ResizeBuffers(BufferCount, static_cast<UINT>(size.width),
-                                                          static_cast<UINT>(size.height), BufferFormat, Flags);
+                                                          static_cast<UINT>(size.height), InterfaceTargetFormat, Flags);
         if (FAILED(result))
             return std::unexpected(DescribeFailure("ResizeBuffers", result));
 
@@ -164,5 +168,12 @@ namespace SmallCaliber::Renderer
     {
         return CD3DX12_CPU_DESCRIPTOR_HANDLE(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart(),
                                              static_cast<INT>(m_swapChain->GetCurrentBackBufferIndex()), m_descriptorSize);
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE SwapChain::GetInterfaceTarget() const
+    {
+        return CD3DX12_CPU_DESCRIPTOR_HANDLE(m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart(),
+                                             static_cast<INT>(BufferCount + m_swapChain->GetCurrentBackBufferIndex()),
+                                             m_descriptorSize);
     }
 }

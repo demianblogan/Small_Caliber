@@ -76,6 +76,9 @@ depend only on modules **below** it.
 - `Platform` gives `Renderer` the native window handle; nothing else of the
   operating system crosses the border.
 - `Input` knows nothing about SDL: `Platform` translates its events.
+- **Dear ImGui** draws the windows of our own tools. `Platform` gives it the
+  mouse and the keyboard, `Renderer` draws it, `UI` and `Editor` fill the
+  windows. What is clicked or typed there does not reach the game.
 - `UI` and `Editor` read and change the game; game rules know neither of them.
 
 ## 5. Main loop
@@ -130,6 +133,12 @@ together. A mesh is a vertex buffer and an index buffer.
 
 **Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
 numbers. Distant surfaces are then told apart about as well as near ones.
+
+**Descriptors** of everything that shaders read by index are in one heap,
+`DescriptorHeap`.
+
+**The debug overlay** (F1) is in Release too, hidden at first: only there the
+speed of the game can be judged.
 
 **The size of the picture** always equals the size of the window in real pixels.
 It is checked before every frame, so Alt+Enter and dragging the border need no

@@ -9,6 +9,13 @@
     "directx12-agility",
     "glm",
     "gtest",
+    {
+      "name": "imgui",
+      "features": [
+        "dx12-binding",
+        "sdl3-binding"
+      ]
+    },
     "sdl3",
     "spdlog"
   ],

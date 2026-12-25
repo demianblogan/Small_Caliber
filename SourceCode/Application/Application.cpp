@@ -19,16 +19,22 @@ namespace SmallCaliber
         if (!window.has_value())
             return std::unexpected(window.error());
 
+        std::expected<Platform::DebugInterface, std::string> debugInterface = Platform::DebugInterface::Create(*window);
+        if (!debugInterface.has_value())
+            return std::unexpected(debugInterface.error());
+
         std::expected<Renderer::RenderSystem, std::string> renderSystem = Renderer::RenderSystem::Create(*window);
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
-        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*renderSystem));
+        return Application(std::move(*SDLLibrary), std::move(*window), std::move(*debugInterface), std::move(*renderSystem));
     }
 
-    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Renderer::RenderSystem renderSystem)
+    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
+                             Renderer::RenderSystem renderSystem)
         : m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
+        , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
     {}
 
@@ -43,10 +49,13 @@ namespace SmallCaliber
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
             m_window.ProcessEvents(m_inputDevices);
+            m_debugInterface.StartFrame();
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate();
+
+            UpdateDebugOverlay();
 
             if (const auto drawn = m_renderSystem.DrawFrame(m_window.GetSizeInPixels()); !drawn.has_value())
                 return drawn;
@@ -72,5 +81,16 @@ namespace SmallCaliber
 
         m_tankControls = controls;
         ++m_tickCount;
+    }
+
+    void Application::UpdateDebugOverlay()
+    {
+        if (m_debugOverlayPress.Update(m_inputDevices.IsHeld(m_debugOverlayBinding)))
+            m_debugOverlay.Toggle();
+
+        m_debugOverlay.Draw(UI::DebugInformation{
+            .windowSize = m_window.GetSizeInPixels(),
+            .tankControls = m_tankControls,
+        });
     }
 }

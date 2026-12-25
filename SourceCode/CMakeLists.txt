@@ -8,6 +8,7 @@ find_package(directx12-agility CONFIG REQUIRED)
 find_package(D3D12MemoryAllocator CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
+find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
 find_package(spdlog CONFIG REQUIRED)
 
 # --- Generated sources -------------------------------------------------------
@@ -42,9 +43,13 @@ add_library(SmallCaliberCore STATIC
     Input/Keyboard.h
     Input/Mouse.cpp
     Input/Mouse.h
+    Input/PressDetector.cpp
+    Input/PressDetector.h
     Input/TankControls.cpp
     Input/TankControls.h
 
+    Platform/DebugInterface.cpp
+    Platform/DebugInterface.h
     Platform/ErrorDialog.cpp
     Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
@@ -58,8 +63,12 @@ add_library(SmallCaliberCore STATIC
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/DebugInterfaceRenderer.cpp
+    Renderer/DebugInterfaceRenderer.h
     Renderer/DepthBuffer.cpp
     Renderer/DepthBuffer.h
+    Renderer/DescriptorHeap.cpp
+    Renderer/DescriptorHeap.h
     Renderer/Device.cpp
     Renderer/Device.h
     Renderer/DeviceFeatures.cpp
@@ -79,6 +88,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
+
+    UI/DebugOverlay.cpp
+    UI/DebugOverlay.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -93,6 +105,7 @@ target_link_libraries(SmallCaliberCore
         SDL3::SDL3
         d3d12
         dxgi
+        imgui::imgui
         spdlog::spdlog
 )
 small_caliber_set_compiler_options(SmallCaliberCore)

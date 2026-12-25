@@ -4,6 +4,8 @@
 #include "Input/InputDevices.h"
 
 #include <SDL3/SDL.h>
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
 
 #include <cstdint>
 #include <format>
@@ -100,8 +102,18 @@ namespace SmallCaliber::Platform
         return SDL_GetPointerProperty(SDL_GetWindowProperties(m_window.get()), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
     }
 
+    SDL_Window* Window::GetSDLWindow() const noexcept
+    {
+        return m_window.get();
+    }
+
     void Window::ProcessEvent(const SDL_Event& event, Input::InputDevices& devices)
     {
+        // Dear ImGui sees everything first. What is typed or clicked in its windows does not reach the game, but releases
+        // always do: otherwise a button could stay held forever.
+        ImGui_ImplSDL3_ProcessEvent(&event);
+        const ImGuiIO& debugInterface = ImGui::GetIO();
+
         switch (event.type)
         {
             case SDL_EVENT_QUIT:
@@ -131,7 +143,8 @@ namespace SmallCaliber::Platform
                 // "repeat" marks the copies that Windows sends while a key is held.
                 if (event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0 && !event.key.repeat)
                     ToggleFullscreen();
-                devices.keyboard.PressKey(static_cast<Input::Key>(event.key.scancode));
+                if (!debugInterface.WantCaptureKeyboard)
+                    devices.keyboard.PressKey(static_cast<Input::Key>(event.key.scancode));
                 break;
 
             case SDL_EVENT_KEY_UP:
@@ -143,7 +156,8 @@ namespace SmallCaliber::Platform
                 break;
 
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                if (const auto button = ConvertToMouseButton(event.button.button); button.has_value())
+                if (const auto button = ConvertToMouseButton(event.button.button);
+                    button.has_value() && !debugInterface.WantCaptureMouse)
                     devices.mouse.PressButton(*button);
                 break;
 

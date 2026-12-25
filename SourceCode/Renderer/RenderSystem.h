@@ -12,8 +12,8 @@ namespace SmallCaliber::Renderer
     class RenderSystem
     {
     public:
-        // Draws into the window, which must live longer than the renderer. Returns a message for the player if the computer
-        // cannot run the game.
+        // Draws into the window. The window and Platform::DebugInterface must live longer than the renderer. Returns a message
+        // for the player if the computer cannot run the game.
         [[nodiscard]] static std::expected<RenderSystem, std::string> Create(const Platform::Window& window);
 
         RenderSystem(const RenderSystem&) = delete;
@@ -28,7 +28,7 @@ namespace SmallCaliber::Renderer
         void WaitForNextFrame() const;
 
         // Draws a frame of the size of the window and shows it. After an error the game cannot go on; the message is for
-        // the player.
+        // the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
         [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize windowSize);
 
     private:

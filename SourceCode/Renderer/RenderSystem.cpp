@@ -3,7 +3,9 @@
 #include "Core/Logging/Log.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
+#include "Renderer/DebugInterfaceRenderer.h"
 #include "Renderer/DepthBuffer.h"
+#include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
 #include "Renderer/GraphicsPipeline.h"
@@ -81,6 +83,7 @@ namespace SmallCaliber::Renderer
         CommandQueue commandQueue;
         SwapChain swapChain;
         DepthBuffer depthBuffer;
+        DescriptorHeap descriptorHeap;
         GraphicsPipeline meshPipeline;
         Mesh cube;
 
@@ -91,12 +94,16 @@ namespace SmallCaliber::Renderer
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
 
+        // Created last, because it keeps the address of the descriptor heap.
+        std::unique_ptr<DebugInterfaceRenderer> debugInterface;
+
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
-              GraphicsPipeline newMeshPipeline, Mesh newCube)
+              DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, Mesh newCube)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , depthBuffer(std::move(newDepthBuffer))
+            , descriptorHeap(std::move(newDescriptorHeap))
             , meshPipeline(std::move(newMeshPipeline))
             , cube(std::move(newCube))
         {}
@@ -166,6 +173,12 @@ namespace SmallCaliber::Renderer
                 GraphicsPipeline::SetConstants(commandList.Get(), box);
                 cube.Draw(commandList.Get());
             }
+
+            // The interface goes over the scene and needs no depth.
+            const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
+            commandList->OMSetRenderTargets(1, &interfaceTarget, FALSE, nullptr);
+            descriptorHeap.Bind(commandList.Get());
+            debugInterface->Draw(commandList.Get());
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
                 swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
@@ -265,6 +278,10 @@ namespace SmallCaliber::Renderer
         if (!depthBuffer.has_value())
             return std::unexpected(depthBuffer.error());
 
+        std::expected<DescriptorHeap, std::string> descriptorHeap = DescriptorHeap::Create(device->GetDevice());
+        if (!descriptorHeap.has_value())
+            return std::unexpected(descriptorHeap.error());
+
         const GraphicsPipelineDescription meshPipelineDescription{
             .shaderName = "Mesh",
             .inputLayout = Mesh::GetInputLayout(),
@@ -288,9 +305,18 @@ namespace SmallCaliber::Renderer
             return std::unexpected(uploaded.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*depthBuffer), std::move(*meshPipeline), std::move(*cube));
+                                             std::move(*depthBuffer), std::move(*descriptorHeap), std::move(*meshPipeline),
+                                             std::move(*cube));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
+
+        std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
+            DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,
+                                           static_cast<int>(FramesInFlight), SwapChain::InterfaceTargetFormat);
+        if (!debugInterface.has_value())
+            return std::unexpected(debugInterface.error());
+
+        state->debugInterface = std::move(*debugInterface);
 
         return RenderSystem(std::move(state));
     }
