@@ -4,21 +4,40 @@
 #include "Core/Time/FrameTimer.h"
 
 #include <thread>
+#include <utility>
 
 namespace SmallCaliber
 {
     using namespace Core;
+
+    std::expected<Application, std::string> Application::Create()
+    {
+        std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
+        if (!SDLLibrary.has_value())
+            return std::unexpected(SDLLibrary.error());
+
+        std::expected<Platform::Window, std::string> window = Platform::Window::Create("Small Caliber");
+        if (!window.has_value())
+            return std::unexpected(window.error());
+
+        return Application(std::move(*SDLLibrary), std::move(*window));
+    }
+
+    Application::Application(Platform::SDLLibrary SDLLibrary, Platform::Window window)
+        : m_SDLLibrary(std::move(SDLLibrary))
+        , m_window(std::move(window))
+    {}
 
     void Application::Run()
     {
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has started");
 
         FrameTimer frameTimer(Clock::now());
-        while (m_isRunning)
+        while (!m_window.IsCloseRequested())
         {
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
-            ProcessEvents();
+            m_window.ProcessEvents();
 
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
@@ -29,11 +48,6 @@ namespace SmallCaliber
 
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has ended: {} frames, {} ticks", m_frameCount,
                    m_tickCount);
-    }
-
-    void Application::ProcessEvents()
-    {
-        m_isRunning = Clock::now() < m_closeTime;
     }
 
     void Application::FixedUpdate()

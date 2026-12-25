@@ -1,7 +1,8 @@
 # Architecture
 
 > **Draft.** Most of this is still **planned**. The document is updated in the
-> same branch as the code it describes. Already in the code: sections 3, 5 and 10.
+> same branch as the code it describes. Already in the code: sections 3, 5, 10
+> and 11.
 
 ## 1. Goals
 
@@ -165,3 +166,13 @@ Every message has a level and the category of the module it comes from:
   run), the console, and the Output window of Visual Studio under a debugger.
 - **Levels:** Debug builds write from `Debug`, Release builds from `Info`.
 - `Info` and higher reach the disk at once, so they survive a crash.
+
+## 11. Window
+
+- The game opens in **full screen without a border**: the monitor keeps its video
+  mode, so switching to another program or to the debugger is instant.
+  `Alt+Enter` switches to an ordinary window and back.
+- All sizes are in real pixels, whatever scale is set in Windows.
+- While the window is minimized the main loop waits for the next event: the game
+  stands still and uses no processor time.
+- Only Debug builds open a console.

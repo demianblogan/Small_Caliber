@@ -1,4 +1,5 @@
 # --- Dependencies ------------------------------------------------------------
+find_package(SDL3 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
 # --- Generated sources -------------------------------------------------------
@@ -23,12 +24,21 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Platform/ErrorDialog.cpp
+    Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
     Platform/ExecutableDirectory.h
+    Platform/SDLLibrary.cpp
+    Platform/SDLLibrary.h
+    Platform/Window.cpp
+    Platform/Window.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(SmallCaliberCore PRIVATE spdlog::spdlog)
+target_link_libraries(SmallCaliberCore PRIVATE
+    SDL3::SDL3
+    spdlog::spdlog
+)
 small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Executable --------------------------------------------------------------
@@ -38,3 +48,8 @@ add_executable(SmallCaliber
 
 target_link_libraries(SmallCaliber PRIVATE SmallCaliberCore)
 small_caliber_set_compiler_options(SmallCaliber)
+
+# Release opens no console beside the game. Such a program would start in WinMain() instead of main(), which the linker
+# option changes back.
+set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
+target_link_options(SmallCaliber PRIVATE /ENTRY:mainCRTStartup)

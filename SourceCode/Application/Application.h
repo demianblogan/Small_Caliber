@@ -1,9 +1,12 @@
 #pragma once
 
-#include "Core/Time/Clock.h"
 #include "Core/Time/FixedTimestep.h"
+#include "Platform/SDLLibrary.h"
+#include "Platform/Window.h"
 
 #include <cstdint>
+#include <expected>
+#include <string>
 
 namespace SmallCaliber
 {
@@ -11,26 +14,28 @@ namespace SmallCaliber
     class Application
     {
     public:
+        // Returns a message for the player if the game cannot start.
+        [[nodiscard]] static std::expected<Application, std::string> Create();
+
         // Returns when the game is closed.
         void Run();
 
     private:
         static constexpr int TicksPerSecond = 60;
 
-        void ProcessEvents();
+        Application(Platform::SDLLibrary SDLLibrary, Platform::Window window);
 
         // One step of the simulation. All steps have the same length.
         void FixedUpdate();
 
         void Render();
 
-        Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
-        bool m_isRunning = true;
+        // Destroyed from the last to the first: the window before SDL.
+        Platform::SDLLibrary m_SDLLibrary;
+        Platform::Window m_window;
 
+        Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
         std::uint64_t m_tickCount = 0;
         std::uint64_t m_frameCount = 0;
-
-        // TODO(Application): the window closes the game instead of a timer.
-        Core::TimePoint m_closeTime = Core::Clock::now() + std::chrono::seconds(3);
     };
 }
