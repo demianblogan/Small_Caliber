@@ -7,6 +7,7 @@ add_executable(SmallCaliberTests
     Core/Logging/LogTests.cpp
     Core/Time/DurationHistoryTests.cpp
     Core/Time/FixedTimestepTests.cpp
+    Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
     Input/KeyboardTests.cpp
@@ -19,6 +20,7 @@ add_executable(SmallCaliberTests
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
     Renderer/MeshDataTests.cpp
+    UI/DisplaySettingsTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE

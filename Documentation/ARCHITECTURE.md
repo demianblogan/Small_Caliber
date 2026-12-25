@@ -94,6 +94,8 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
 
 - The game waits for the screen **before** it reads the input, so every frame
   shows the newest input.
+- **V-Sync** is on by default: the monitor sets the pace. Without it the player
+  can limit the frame rate; the wait is at the same place, before the input.
 - A step of the simulation is called a **tick**.
 - Time is counted in whole nanoseconds, so nothing is lost to rounding.
 - A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes

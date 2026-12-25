@@ -32,6 +32,8 @@ add_library(SmallCaliberCore STATIC
     Core/Time/DurationHistory.h
     Core/Time/FixedTimestep.cpp
     Core/Time/FixedTimestep.h
+    Core/Time/FrameLimiter.cpp
+    Core/Time/FrameLimiter.h
     Core/Time/FrameTimer.cpp
     Core/Time/FrameTimer.h
     Core/Version.h
@@ -61,6 +63,8 @@ add_library(SmallCaliberCore STATIC
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
     Platform/ScreenMode.h
+    Platform/Sleep.cpp
+    Platform/Sleep.h
     Platform/Window.cpp
     Platform/Window.h
 
@@ -98,6 +102,7 @@ add_library(SmallCaliberCore STATIC
 
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
+    UI/DisplaySettings.cpp
     UI/DisplaySettings.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h

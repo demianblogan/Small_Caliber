@@ -13,11 +13,10 @@ namespace SmallCaliber::Core
         const DurationHistory history;
 
         EXPECT_EQ(history.GetCount(), 0);
-        EXPECT_EQ(history.GetAverage(), 0ms);
         EXPECT_EQ(history.GetLongest(), 0ms);
     }
 
-    TEST(DurationHistoryTests, AverageAndLongestCountOnlyWhatWasAdded)
+    TEST(DurationHistoryTests, LongestCountsOnlyWhatWasAdded)
     {
         DurationHistory history;
         history.Add(10ms);
@@ -25,7 +24,6 @@ namespace SmallCaliber::Core
         history.Add(16ms);
 
         EXPECT_EQ(history.GetCount(), 3);
-        EXPECT_EQ(history.GetAverage(), 22ms);
         EXPECT_EQ(history.GetLongest(), 40ms);
     }
 

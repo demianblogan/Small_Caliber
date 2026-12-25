@@ -45,7 +45,7 @@ namespace SmallCaliber::Renderer
 
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
-        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize pictureSize);
+        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn);
 
         [[nodiscard]] FrameStatistics GetStatistics() const;
 

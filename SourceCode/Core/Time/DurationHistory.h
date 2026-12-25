@@ -21,8 +21,7 @@ namespace SmallCaliber::Core
         // The oldest measurement has the index 0. The index must be less than GetCount().
         [[nodiscard]] Duration Get(std::size_t index) const;
 
-        // Both are 0 while there are no measurements.
-        [[nodiscard]] Duration GetAverage() const;
+        // 0 while there are no measurements.
         [[nodiscard]] Duration GetLongest() const;
 
     private:

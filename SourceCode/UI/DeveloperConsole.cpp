@@ -15,6 +15,9 @@ namespace SmallCaliber::UI
         // In percent.
         constexpr std::array ConsoleScales{75, 100, 125, 150, 200};
 
+        // 0 means no limit.
+        constexpr std::array FPSLimits{30, 60, 120, 240, 0};
+
         void DrawScreenModeMenu(DisplaySettings& settings)
         {
             if (!ImGui::BeginMenu("Screen Mode"))
@@ -46,6 +49,36 @@ namespace SmallCaliber::UI
                 const std::string name = std::format("{} x {}", size.width, size.height);
                 if (ImGui::MenuItem(name.c_str(), nullptr, size == current))
                     chosen = size;
+            }
+
+            ImGui::EndMenu();
+        }
+
+        void DrawVSyncMenu(DisplaySettings& settings)
+        {
+            if (!ImGui::BeginMenu("V-Sync"))
+                return;
+
+            if (ImGui::MenuItem("On", nullptr, settings.isVSyncOn))
+                settings.isVSyncOn = true;
+            if (ImGui::MenuItem("Off", nullptr, !settings.isVSyncOn))
+                settings.isVSyncOn = false;
+
+            ImGui::EndMenu();
+        }
+
+        void DrawFPSLimitMenu(DisplaySettings& settings)
+        {
+            // Gray while the limit is not used.
+            const bool isEnabled = !settings.isVSyncOn;
+            if (!ImGui::BeginMenu("FPS Limit", isEnabled))
+                return;
+
+            for (const int limit : FPSLimits)
+            {
+                const std::string name = limit == 0 ? "Unlimited" : std::to_string(limit);
+                if (ImGui::MenuItem(name.c_str(), nullptr, settings.FPSLimit == limit))
+                    settings.FPSLimit = limit;
             }
 
             ImGui::EndMenu();
@@ -89,6 +122,8 @@ namespace SmallCaliber::UI
 
             DrawScreenModeMenu(settings);
             DrawResolutionMenu(settings, resolutions);
+            DrawVSyncMenu(settings);
+            DrawFPSLimitMenu(settings);
             DrawPerformanceMenu(settings);
             DrawScaleMenu(settings);
 

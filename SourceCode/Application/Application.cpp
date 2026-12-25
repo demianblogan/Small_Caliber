@@ -2,6 +2,7 @@
 
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
+#include "Platform/Sleep.h"
 
 #include <utility>
 
@@ -46,6 +47,7 @@ namespace SmallCaliber
         while (!m_window.IsCloseRequested())
         {
             m_renderSystem.WaitForNextFrame();
+            Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_displaySettings)));
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
             m_window.ProcessEvents(m_inputDevices);
@@ -60,7 +62,7 @@ namespace SmallCaliber
 
             UpdateInterface(pictureSize);
 
-            if (const auto drawn = m_renderSystem.DrawFrame(pictureSize); !drawn.has_value())
+            if (const auto drawn = m_renderSystem.DrawFrame(pictureSize, m_displaySettings.isVSyncOn); !drawn.has_value())
                 return drawn;
 
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();

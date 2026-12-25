@@ -26,18 +26,6 @@ namespace SmallCaliber::Core
         return m_durations[(oldestIndex + index) % Capacity];
     }
 
-    Duration DurationHistory::GetAverage() const
-    {
-        if (m_count == 0)
-            return Duration::zero();
-
-        Duration sum = Duration::zero();
-        for (std::size_t index = 0; index < m_count; ++index)
-            sum += Get(index);
-
-        return sum / static_cast<Duration::rep>(m_count);
-    }
-
     Duration DurationHistory::GetLongest() const
     {
         Duration longest = Duration::zero();

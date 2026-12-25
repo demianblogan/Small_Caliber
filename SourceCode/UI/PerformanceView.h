@@ -24,8 +24,18 @@ namespace SmallCaliber::UI
         void DrawDetails(Platform::WindowSize pictureSize, const Renderer::FrameStatistics& statistics) const;
         void DrawGraph() const;
 
-        Core::DurationHistory m_frameTimes;
-        Core::DurationHistory m_processorTimes;
-        Core::DurationHistory m_videoCardTimes;
+        struct FrameTimes
+        {
+            Core::Duration frame{};
+            Core::Duration processor{};
+            Core::Duration videoCard{};
+        };
+
+        Core::DurationHistory m_history; // For the graph
+
+        // Numbers that change in every frame cannot be read, so averages are shown and calculated twice a second.
+        FrameTimes m_averages;
+        FrameTimes m_sums;
+        int m_sumCount = 0;
     };
 }

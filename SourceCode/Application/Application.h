@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Time/FixedTimestep.h"
+#include "Core/Time/FrameLimiter.h"
 #include "Input/Binding.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
@@ -60,6 +61,7 @@ namespace SmallCaliber
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};
         Input::PressDetector m_consolePress;
 
+        Core::FrameLimiter m_frameLimiter;
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
         std::uint64_t m_tickCount = 0;
         std::uint64_t m_frameCount = 0;

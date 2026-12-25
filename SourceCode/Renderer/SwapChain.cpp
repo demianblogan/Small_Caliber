@@ -15,17 +15,31 @@ namespace SmallCaliber::Renderer
 
     namespace
     {
-        // For WaitUntilReady(). A change of the size has to repeat the flags of the creation.
-        constexpr UINT Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
-
         // How many finished frames may wait for the screen. Fewer make the game react faster; two let the processor and
         // the video card work at the same time.
         constexpr UINT MaxFrameLatency = 2;
+
+        // Whether a picture may be shown in the middle of a refresh. Old monitors and drivers cannot do that.
+        bool IsTearingSupported(IDXGIFactory6* factory)
+        {
+            BOOL isSupported = FALSE;
+            const HRESULT result =
+                factory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &isSupported, sizeof(isSupported));
+
+            return SUCCEEDED(result) && isSupported != FALSE;
+        }
     }
 
     std::expected<SwapChain, std::string> SwapChain::Create(IDXGIFactory6* factory, ID3D12Device* device,
                                                             ID3D12CommandQueue* queue, HWND window, Platform::WindowSize size)
     {
+        // The first one is for WaitUntilReady().
+        UINT flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+        if (IsTearingSupported(factory))
+            flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+        else
+            Log::Write(LogCategory::Renderer, LogLevel::Info, "Without V-Sync the pictures still wait for Windows");
+
         const DXGI_SWAP_CHAIN_DESC1 description{
             .Width = static_cast<UINT>(size.width),
             .Height = static_cast<UINT>(size.height),
@@ -38,7 +52,7 @@ namespace SmallCaliber::Renderer
             // is left in a picture after it was shown is not needed.
             .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
             .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
-            .Flags = Flags,
+            .Flags = flags,
         };
 
         ComPtr<IDXGISwapChain1> baseSwapChain;
@@ -60,7 +74,7 @@ namespace SmallCaliber::Renderer
         if (FAILED(result))
             return std::unexpected(DescribeFailure("SetMaximumFrameLatency", result));
 
-        SwapChain object(swapChain, swapChain->GetFrameLatencyWaitableObject(), size);
+        SwapChain object(swapChain, swapChain->GetFrameLatencyWaitableObject(), flags, size);
         if (const auto created = object.CreateRenderTargetHeap(device); !created.has_value())
             return std::unexpected(created.error());
 
@@ -70,9 +84,10 @@ namespace SmallCaliber::Renderer
         return object;
     }
 
-    SwapChain::SwapChain(ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, Platform::WindowSize size) noexcept
+    SwapChain::SwapChain(ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, UINT flags, Platform::WindowSize size) noexcept
         : m_swapChain(std::move(swapChain))
         , m_readyEvent(readyEvent)
+        , m_flags(flags)
         , m_size(size)
     {}
 
@@ -129,8 +144,9 @@ namespace SmallCaliber::Renderer
         for (ComPtr<ID3D12Resource>& buffer : m_buffers)
             buffer.Reset();
 
+        // The flags have to be the ones of the creation.
         const HRESULT result = m_swapChain->ResizeBuffers(BufferCount, static_cast<UINT>(size.width),
-                                                          static_cast<UINT>(size.height), InterfaceTargetFormat, Flags);
+                                                          static_cast<UINT>(size.height), InterfaceTargetFormat, m_flags);
         if (FAILED(result))
             return std::unexpected(DescribeFailure("ResizeBuffers", result));
 
@@ -153,10 +169,13 @@ namespace SmallCaliber::Renderer
         WaitForSingleObjectEx(m_readyEvent.Get(), TimeoutInMilliseconds, TRUE);
     }
 
-    std::expected<void, std::string> SwapChain::Present()
+    std::expected<void, std::string> SwapChain::Present(bool isVSyncOn)
     {
-        // 1: wait for one refresh of the monitor (V-Sync), so that no half-drawn picture is seen.
-        return CheckResult("Present", m_swapChain->Present(1, 0));
+        // How many refreshes of the monitor to wait for.
+        const UINT interval = isVSyncOn ? 1 : 0;
+        const bool isTearingAllowed = !isVSyncOn && (m_flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) != 0;
+
+        return CheckResult("Present", m_swapChain->Present(interval, isTearingAllowed ? DXGI_PRESENT_ALLOW_TEARING : 0));
     }
 
     ID3D12Resource* SwapChain::GetBackBuffer() const

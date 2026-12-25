@@ -213,7 +213,7 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
-        std::expected<void, std::string> DrawFrame()
+        std::expected<void, std::string> DrawFrame(bool isVSyncOn)
         {
             Frame& frame = frames[frameIndex];
 
@@ -244,7 +244,7 @@ namespace SmallCaliber::Renderer
             commandQueue.Execute(commandList.Get());
 
             const TimePoint presentStart = Clock::now();
-            if (const auto presented = swapChain.Present(); !presented.has_value())
+            if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
                 return presented;
 
             statistics.waitingTime += Clock::now() - presentStart;
@@ -356,11 +356,11 @@ namespace SmallCaliber::Renderer
         m_state->swapChain.WaitUntilReady();
     }
 
-    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize pictureSize)
+    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn)
     {
         std::expected<void, std::string> drawn = m_state->SetPictureSize(pictureSize);
         if (drawn.has_value())
-            drawn = m_state->DrawFrame();
+            drawn = m_state->DrawFrame(isVSyncOn);
 
         if (!drawn.has_value())
             return std::unexpected(m_state->ExplainFailure(drawn.error()));

@@ -29,9 +29,18 @@ namespace SmallCaliber::UI
         Platform::WindowSize windowedResolution;
         Platform::WindowSize borderlessResolution;
 
+        bool isVSyncOn = true;
+
+        // The most frames in a second, 0 for no limit. Only without V-Sync, see GetUsedFPSLimit().
+        int FPSLimit = 0;
+
         PerformanceDisplay performanceDisplay = PerformanceDisplay::Off;
 
         // The size of the developer console in percent. Multiplies the scale that is set in Windows.
         int consoleScale = 100;
     };
+
+    // With V-Sync the monitor sets the pace, and a limit on top of it would only make the movement uneven. So the limit is
+    // kept, but not used: 0.
+    [[nodiscard]] int GetUsedFPSLimit(const DisplaySettings& settings) noexcept;
 }

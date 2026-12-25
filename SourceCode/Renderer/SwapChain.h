@@ -37,8 +37,10 @@ namespace SmallCaliber::Renderer
         // that waited after that would show input that is already old.
         void WaitUntilReady() const;
 
-        // Shows the current picture at the next refresh of the monitor and goes on to the next one.
-        [[nodiscard]] std::expected<void, std::string> Present();
+        // Shows the current picture and goes on to the next one. With V-Sync it appears at the next refresh of the monitor,
+        // so there are never more pictures than refreshes. Without it, it appears at once, in the middle of a refresh: a
+        // moving picture may look cut into two parts.
+        [[nodiscard]] std::expected<void, std::string> Present(bool isVSyncOn);
 
         // The picture to draw now.
         [[nodiscard]] ID3D12Resource* GetBackBuffer() const;
@@ -53,13 +55,15 @@ namespace SmallCaliber::Renderer
         // One picture on the screen, one waiting for it and one being drawn.
         static constexpr UINT BufferCount = 3;
 
-        SwapChain(Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, Platform::WindowSize size) noexcept;
+        SwapChain(Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain, HANDLE readyEvent, UINT flags,
+                  Platform::WindowSize size) noexcept;
 
         [[nodiscard]] std::expected<void, std::string> CreateRenderTargetHeap(ID3D12Device* device);
         [[nodiscard]] std::expected<void, std::string> CreateRenderTargets(ID3D12Device* device);
 
         Microsoft::WRL::ComPtr<IDXGISwapChain4> m_swapChain;
         Microsoft::WRL::Wrappers::Event m_readyEvent;
+        UINT m_flags;
         Platform::WindowSize m_size;
 
         std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, BufferCount> m_buffers;
