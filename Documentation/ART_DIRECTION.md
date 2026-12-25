@@ -1,0 +1,70 @@
+# Art Direction
+
+> **Draft.** A starting point that changes when the game needs it. Every model,
+> texture and effect still follows the rules below, so that everything looks
+> like one game.
+
+## Style: detailed miniatures in bright colors
+
+The world looks like a carefully made miniature: tanks and landscapes with
+**realistic shapes and many details**, painted in **saturated colors** and lit
+by realistic light.
+
+![A blue and a red tank among trees, rocks, crates and barrels, seen from above](Images/StyleReference.png)
+
+*A sketch made in Blender to choose the style, not a picture of the game. The
+models of the game are more elaborate; how saturated the colors are is tuned in
+the game itself.*
+
+| Yes | No |
+|-----|----|
+| Believable proportions and construction: track links, wheels, hatches, grilles, tools | Rounded, inflated toy shapes |
+| Edges with a small bevel that catches the light | Razor-sharp edges of raw boxes |
+| Metal, paint, wood and rubber with believable roughness, light wear and dirt | Flat colors without a material |
+| Saturated colors | Grey-brown military realism |
+| Soft shadows, light from the sky, warm sun | Black outlines, cel shading |
+
+## What the camera means for the art
+
+The camera is fixed, looks from above and is far from every object. So:
+
+- **The silhouette from above comes first.** A tank is recognized by the shape
+  of its hull and turret before anything else.
+- **Tops matter most**: roofs, turrets, tree crowns. Undersides are not modeled.
+- **Detail stops at what can be seen** at 1920 × 1080 from the game camera. The
+  main menu may show a tank closer.
+- **Nothing hides a tank.** Tall objects stand at the far side of a level or
+  are kept low.
+
+## Color
+
+- **Gameplay reads first.** Players, enemies, shells and bonuses are more
+  saturated than the ground and the objects around them.
+- The two players and the enemies have their own colors, which stay different
+  at night, in fog and for color-blind players. Shape helps as well as color.
+- Every landscape has its own palette, made when the landscape is built.
+- Color grading finishes the mood of a level; textures contain no painted light
+  or shadow.
+
+## Light
+
+- One main light: the sun or the moon. Its height and color tell the time of
+  day.
+- Night levels are lit by lamps, headlights, fire and shots. They must stay
+  readable.
+- A light blur at the top and the bottom of the picture (tilt-shift) makes the
+  world look small. It never touches the area where the fight is.
+
+## Making models
+
+- Models are made by Blender scripts in `Tools/Blender/` and exported to glTF
+  (`.glb`), so every model can be changed and exported again.
+- **Preview first:** a new model is shown as a picture and goes into the game
+  only after it is approved.
+- Moving parts are separate named nodes: hull, turret, barrel, wheels.
+- Scale is in meters. The origin is on the ground in the middle of the model;
+  the origin of a turret is on its axis of rotation.
+- The front faces −Z in the game.
+- Third-party assets are allowed only under a license that permits selling the
+  game. Each is listed with its author, source and license in `ASSETS.md`,
+  created with the first asset.

@@ -1,0 +1,131 @@
+<div align="center">
+
+# SMALL CALIBER
+
+**A top-down 3D tank action game inspired by Tank-O-Box,<br>
+built from scratch with modern C++ and Direct3D 12.**
+
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=cplusplus&logoColor=white)](https://en.cppreference.com/w/cpp/23)
+[![Direct3D 12](https://img.shields.io/badge/Direct3D-12-107C10)](https://learn.microsoft.com/windows/win32/direct3d12/direct3d-12-graphics)
+[![SDL3](https://img.shields.io/badge/SDL-3-1D4E89)](https://www.libsdl.org/)
+![Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
+<br>
+[![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.1_Foundation-1f6feb)](Documentation/ROADMAP.md)
+[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
+
+[About](#-about) •
+[Planned Features](#-planned-features) •
+[Tech Stack](#%EF%B8%8F-tech-stack) •
+[Roadmap](#%EF%B8%8F-roadmap) •
+[Documentation](#-documentation) •
+[License](#-license)
+
+</div>
+
+---
+
+## 🪖 About
+
+**Small Caliber** is about small tanks in small, detailed worlds. Every level fits
+on one screen: drive in any direction, aim the turret on its own, use the
+landscape as cover and take apart whatever the enemy sends.
+
+At its heart the project is a graphics engine: a Direct3D 12 renderer written
+from the ground up, without a game engine or a graphics framework, and meant to
+be read and learned from.
+
+> [!NOTE]
+> Development has just started and there is nothing to play yet. The
+> [roadmap](Documentation/ROADMAP.md) shows what is being built now.
+
+## 🎯 Planned Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🕹️ Gameplay
+- **Free driving**: the hull turns through 360°, the turret follows the mouse
+- **Keyboard and mouse, or a gamepad**
+- **[Enemies](Documentation/ENEMIES.md) with their own tactics**, from ordinary
+  tanks to artillery and teleporters
+- **About 40 levels** with different missions
+- **Local co-op** for two on one screen
+- **A level editor** inside the game
+
+</td>
+<td width="50%" valign="top">
+
+### 🎨 Presentation
+- **Detailed models in bright colors**
+- **Modern lighting**: HDR, physically based materials, soft shadows
+- **Different landscapes**, each with its own look
+- **Time of day**: morning, day, evening and night
+- **Weather** that is seen and also changes how tanks drive and see
+- **Destruction**: tanks fly apart, fences are crushed, trees break
+
+</td>
+</tr>
+</table>
+
+## 🛠️ Tech Stack
+
+The planned technologies; each is added when it is first needed.
+
+| Area            | Technology                                              |
+|-----------------|---------------------------------------------------------|
+| Language        | C++23 (MSVC, `/W4 /WX`)                                 |
+| Graphics        | Direct3D 12 · Agility SDK · HLSL, Shader Model 6.6 · DXC |
+| Platform        | SDL3: window, input, gamepads                           |
+| Architecture    | ECS with EnTT                                           |
+| Math            | glm                                                     |
+| Physics         | Box2D 3                                                 |
+| Audio           | miniaudio                                               |
+| Models          | Blender scripts · glTF 2.0 via cgltf                    |
+| Interface       | RmlUi for the game · Dear ImGui for the tools           |
+| Build           | CMake · vcpkg · GitHub Actions                          |
+| Testing         | GoogleTest · CTest                                      |
+
+## 🗺️ Roadmap
+
+| Version | Milestone         | Status |
+|:-------:|-------------------|:------:|
+| **0.1** | **Foundation**    | 🔨     |
+| 0.2     | First Drive       | ⏳     |
+| 0.3     | Light             | 💭     |
+| 0.4     | Living World      | 💭     |
+| 0.5     | Weather           | 💭     |
+| 0.6     | Destruction       | 💭     |
+| 0.7     | Enemies           | 💭     |
+| 0.8     | Together          | 💭     |
+| 0.9     | Campaign          | 💭     |
+| 1.0     | Release           | 💭     |
+
+<sub>✅ done · 🔨 in progress · ⏳ planned · 💭 sketch, details in [ROADMAP.md](Documentation/ROADMAP.md)</sub>
+
+## 📚 Documentation
+
+| Document                                               | What's inside                                  |
+|--------------------------------------------------------|------------------------------------------------|
+| 🗺️ [Roadmap](Documentation/ROADMAP.md)                 | Versions, branches and their steps             |
+| 📖 [Game Design](Documentation/DESIGN.md)              | What the game is, and what is still open       |
+| 💥 [Enemies](Documentation/ENEMIES.md)                 | Every enemy, its numbers and behavior          |
+| 🎨 [Art Direction](Documentation/ART_DIRECTION.md)     | Style, colors, light and rules for models      |
+| 🏛️ [Architecture](Documentation/ARCHITECTURE.md)       | Modules, dependency rules, renderer, libraries |
+| ✍️ [Code Style](Documentation/CODE_STYLE.md)           | Naming, formatting and C++/HLSL conventions    |
+| 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions     |
+
+## 📜 License
+
+The source code is licensed under the
+**[PolyForm Noncommercial License 1.0.0](LICENSE.md)**: you are welcome to read,
+study and modify it for any noncommercial purpose.
+
+---
+
+<div align="center">
+
+Made by **Alone Bull**
+
+</div>
