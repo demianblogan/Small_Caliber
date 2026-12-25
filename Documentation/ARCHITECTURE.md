@@ -1,7 +1,7 @@
 # Architecture
 
 > **Draft.** Most of this is still **planned**. The document is updated in the
-> same branch as the code it describes. Already in the code: sections 3 and 10.
+> same branch as the code it describes. Already in the code: sections 3, 5 and 10.
 
 ## 1. Goals
 
@@ -83,8 +83,13 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-ProcessEvents → FixedUpdate (0..n times) → Update → Render
+ProcessEvents → FixedUpdate (0..n times) → Render
 ```
+
+- A step of the simulation is called a **tick**.
+- Time is counted in whole nanoseconds, so nothing is lost to rounding.
+- A frame counts as at most 100 ms: after a breakpoint or a hitch the game goes
+  on from where it was. Below 10 FPS it slows down instead of freezing.
 
 ## 6. Renderer
 

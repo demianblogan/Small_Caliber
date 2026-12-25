@@ -9,9 +9,17 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 
 # --- Library: all code of the game except the entry point --------------------
 add_library(SmallCaliberCore STATIC
+    Application/Application.cpp
+    Application/Application.h
+
     Core/BuildConfiguration.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
+    Core/Time/Clock.h
+    Core/Time/FixedTimestep.cpp
+    Core/Time/FixedTimestep.h
+    Core/Time/FrameTimer.cpp
+    Core/Time/FrameTimer.h
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 

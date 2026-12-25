@@ -1,3 +1,4 @@
+#include "Application/Application.h"
 #include "Core/BuildConfiguration.h"
 #include "Core/Logging/Log.h"
 #include "Core/Version.h"
@@ -15,6 +16,8 @@ int main()
 
     Log::Write(LogCategory::Core, LogLevel::Info, "Small Caliber {} ({})", GetGameVersionString(),
                IsDebugBuild ? "Debug" : "Release");
+
+    Application().Run();
 
     Log::Shutdown();
 }
