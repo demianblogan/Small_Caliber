@@ -144,6 +144,7 @@ nothing of Direct3D, so tests can check it.
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
+| Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth        | Scene depth                | The depth of the scene as the camera sees it  |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
@@ -192,6 +193,12 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
 | Soft, 8 + 12 places                 | 2.8 ms     |
 | Soft, 12 + 20 places (used)         | 3.2 ms     |
 | Soft, 16 + 32 places                | 3.8 ms     |
+
+**Shadows of clouds** are large soft spots that a calm wind moves over the level. They
+weaken only the sun. The pattern is calculated once per frame into a map of 128 × 128
+pixels that lies over the world like the shadow map, and the scene reads it: 0.1 ms
+instead of 0.8 ms for a calculation in every pixel of the picture. The level says how
+strong the shadows are; at 0 there is no map.
 
 **Ambient occlusion (GTAO).** Corners and places under things see less of the sky, so
 they are darker. `AmbientOcclusion.hlsl` finds this from the depth of the picture: in two

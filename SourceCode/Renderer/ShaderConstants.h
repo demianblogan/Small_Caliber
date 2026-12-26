@@ -45,6 +45,7 @@ namespace SmallCaliber::Renderer
     {
         // Stands for the shadow map when there are no shadows.
         static constexpr std::uint32_t NoShadowMap = 0xFFFFFFFF;
+        static constexpr std::uint32_t NoCloudMap = 0xFFFFFFFF;
 
         // Takes a point of the world to its place in the shadow map.
         glm::mat4 viewProjection{1.0f};
@@ -64,6 +65,9 @@ namespace SmallCaliber::Renderer
 
         // With the brightness.
         glm::vec3 color{0.0f};
+
+        // A place in the descriptor heap. The map lies over the world like the shadow map.
+        std::uint32_t cloudMap = NoCloudMap;
     };
 
     // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
@@ -77,6 +81,13 @@ namespace SmallCaliber::Renderer
         float unused2 = 0.0f;
         glm::vec3 groundColor{0.0f};
         float unused3 = 0.0f;
+
+        // How far the wind has moved the clouds along X and Z, in meters.
+        glm::vec2 cloudOffset{0.0f};
+
+        // The part of the sun that the clouds take away, from 0 to 1.
+        float cloudShadowStrength = 0.0f;
+        float unused4 = 0.0f;
     };
 
     // How much of the sky every pixel of the picture sees.

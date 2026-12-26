@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 namespace SmallCaliber::Renderer
@@ -36,15 +37,32 @@ namespace SmallCaliber::Renderer
         friend bool operator==(const SkyLight&, const SkyLight&) = default;
     };
 
+    // Large soft shadows that move slowly over the level.
+    struct CloudLight
+    {
+        // How much of the sun the clouds take away, in percent. 0 is a clear sky.
+        int shadowStrength = 0;
+
+        friend bool operator==(const CloudLight&, const CloudLight&) = default;
+    };
+
     // The light of a level. The time of day and the weather are seen in it.
     struct SceneLight
     {
         SunLight sun;
         SkyLight sky;
+        CloudLight clouds;
 
         friend bool operator==(const SceneLight&, const SceneLight&) = default;
     };
 
     // The result has the length 1.
     [[nodiscard]] glm::vec3 CalculateDirectionToSun(const SunLight& sun);
+
+    // The clouds repeat after this many meters, much more than a level is long. The shader has the same number.
+    constexpr float CloudPatternSize = 1536.0f;
+
+    // How far the wind has moved the clouds along X and Z, in meters. It starts again after the size of the pattern, so the
+    // numbers stay small and exact however long the level is played.
+    [[nodiscard]] glm::vec2 CalculateCloudOffset(double secondsSinceStart);
 }

@@ -48,6 +48,9 @@ struct SunConstants
 
     // With the brightness.
     float3 color;
+
+    // A place in the descriptor heap, or NoCloudMap.
+    uint cloudMap;
 };
 
 // The colors contain the brightness.
@@ -59,6 +62,13 @@ struct SkyConstants
     float unused2;
     float3 groundColor;
     float unused3;
+
+    // How far the wind has moved the clouds along X and Z, in meters.
+    float2 cloudOffset;
+
+    // The part of the sun that the clouds take away, from 0 to 1.
+    float cloudShadowStrength;
+    float unused4;
 };
 
 struct OcclusionConstants
@@ -71,6 +81,7 @@ struct OcclusionConstants
 };
 
 static const uint NoShadowMap = 0xFFFFFFFF;
+static const uint NoCloudMap = 0xFFFFFFFF;
 static const uint NoOcclusion = 0xFFFFFFFF;
 
 ConstantBuffer<BatchConstants> Batch : register(b0);
@@ -277,6 +288,18 @@ float ReadOcclusion(float4 position)
     return pow(saturate(visibility / weightSum), Occlusion.strength);
 }
 
+// The part of the sun that the clouds let through to a point.
+float ReadCloudVisibility(float3 worldPosition)
+{
+    if (Sun.cloudMap == NoCloudMap)
+        return 1.0;
+
+    const Texture2D<float> cloudMap = ResourceDescriptorHeap[Sun.cloudMap];
+    const float2 place = mul(Sun.viewProjection, float4(worldPosition, 1.0)).xy;
+
+    return cloudMap.SampleLevel(SurfaceSampler, place * float2(0.5, -0.5) + 0.5, 0.0);
+}
+
 // How much light a surface reflects like a mirror, the model that glTF uses (GGX). "Reflectance" is the part that is
 // reflected when one looks straight at the surface; at a flat angle everything reflects more.
 float3 CalculateReflection(float normalToLight, float normalToView, float normalToHalf, float roughness, float3 fresnel)
@@ -319,7 +342,8 @@ PixelOutput PixelMain(PixelInput input)
     const float3 sunFresnel = reflectance + (1.0 - reflectance) * pow(1.0 - saturate(dot(toView, halfway)), 5.0);
     const float3 sunReflection =
         CalculateReflection(normalToLight, normalToView, saturate(dot(normal, halfway)), roughness, sunFresnel);
-    const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy);
+    const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy) *
+                                ReadCloudVisibility(input.worldPosition);
     const float3 sunLight =
         ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * Sun.color * (normalToLight * sunVisibility);
 

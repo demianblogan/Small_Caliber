@@ -5,6 +5,8 @@
 #include <glm/vec3.hpp>
 #include <imgui.h>
 
+#include <limits>
+
 namespace SmallCaliber::UI
 {
     namespace
@@ -78,6 +80,13 @@ namespace SmallCaliber::UI
             DrawColor("From the Ground", sky.groundColor);
             ImGui::PopID();
         }
+
+        void DrawClouds(Renderer::CloudLight& clouds)
+        {
+            ImGui::SeparatorText("Clouds");
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Shadows", &clouds.shadowStrength, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+        }
     }
 
     void LightingWindow::Toggle() noexcept
@@ -98,8 +107,12 @@ namespace SmallCaliber::UI
 
         // At first at the left edge: at the right one it would hide the speed of the game.
         const float distance = ImGui::GetFontSize();
-        const float height = ImGui::GetMainViewport()->Size.y;
-        ImGui::SetNextWindowPos(ImVec2(distance, height * 0.5f), ImGuiCond_FirstUseEver, ImVec2(0.0f, 0.5f));
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(ImVec2(distance, viewport->WorkPos.y + distance * 0.5f), ImGuiCond_FirstUseEver);
+
+        // The window is long. Where it does not fit into the picture, it can be scrolled.
+        constexpr float NoLimit = std::numeric_limits<float>::max();
+        ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(NoLimit, viewport->WorkSize.y - distance));
 
         if (ImGui::Begin("Lighting", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
@@ -110,6 +123,7 @@ namespace SmallCaliber::UI
             ImGui::TextDisabled("The light of the level, not saved");
             DrawSun(light.sun);
             DrawSky(light.sky);
+            DrawClouds(light.clouds);
             ImGui::Separator();
 
             // The settings are saved by themselves, so there is only a way back. Gray if nothing is changed.

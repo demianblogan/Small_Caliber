@@ -57,6 +57,9 @@ namespace SmallCaliber::Renderer
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;
 
+        // Since the start of the level, in seconds. The wind moves the clouds with it.
+        double time = 0.0;
+
         SceneLight light;
         LightingSettings lighting;
         PostEffectSettings postEffects;

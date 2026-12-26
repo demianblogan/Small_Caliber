@@ -52,6 +52,10 @@ namespace SmallCaliber::Renderer
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
 
+        // Of the shadows of clouds, which have no sharp edges: one pixel is about half a meter.
+        constexpr int CloudMapSize = 128;
+        constexpr DXGI_FORMAT CloudMapFormat = DXGI_FORMAT_R16_UNORM;
+
         // The visible part of the sky and the distance from the camera, see AmbientOcclusion.hlsl.
         constexpr DXGI_FORMAT OcclusionFormat = DXGI_FORMAT_R16G16_FLOAT;
 
@@ -63,6 +67,7 @@ namespace SmallCaliber::Renderer
         enum class PipelineKind
         {
             Shadow,
+            CloudMap,
             Depth,
             AmbientOcclusion,
             AmbientOcclusionBlur,
@@ -80,6 +85,7 @@ namespace SmallCaliber::Renderer
                     .inputLayout = Mesh::GetInputLayout(),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
+                GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Depth",
                     .inputLayout = Mesh::GetInputLayout(),
@@ -264,6 +270,15 @@ namespace SmallCaliber::Renderer
             }
         }
 
+        void DrawCloudMap(const SunConstants& sunConstants) const
+        {
+            constexpr UINT VertexCount = 3;
+            BindPipeline(PipelineKind::CloudMap);
+            GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
+            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
+            commandList->DrawInstanced(VertexCount, 1, 0, 0);
+        }
+
         // For passes over the whole picture.
         template <typename Constants>
         void DrawPicture(PipelineKind pipeline, const Constants& constants) const
@@ -332,6 +347,15 @@ namespace SmallCaliber::Renderer
 
             const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
             const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
+            const SunConstants sunConstants{
+                .viewProjection = sunView.viewProjection,
+                .directionToSun = directionToSun,
+                .mapWidth = sunView.width,
+                .texelSize = sunView.texelSize,
+                .depthRange = sunView.depthRange,
+                .softness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                .color = scene.light.sun.color * scene.light.sun.brightness,
+            };
 
             // Before the pipelines, because their shaders take textures from the heap.
             descriptorHeap.Bind(commandList.Get());
@@ -355,6 +379,15 @@ namespace SmallCaliber::Renderer
                                     [&] { DrawDepth(PipelineKind::Shadow, sunView.viewProjection); });
             }
 
+            std::optional<GraphTexture> cloudMap;
+            if (scene.light.clouds.shadowStrength > 0)
+            {
+                cloudMap = renderGraph.AddTexture(
+                    "Cloud map", {.size = {.width = CloudMapSize, .height = CloudMapSize}, .format = CloudMapFormat});
+                scenePass.inputs.push_back(*cloudMap);
+                renderGraph.AddPass({.name = "Cloud map", .colorTarget = cloudMap}, [&] { DrawCloudMap(sunConstants); });
+            }
+
             // The scene fills it before the colors: the occlusion is found from it, and no light is calculated for what is
             // hidden in the end.
             renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
@@ -370,24 +403,17 @@ namespace SmallCaliber::Renderer
             renderGraph.AddPass(std::move(scenePass),
                                 [&]
                                 {
-                                    const SunConstants sunConstants{
-                                        .viewProjection = sunView.viewProjection,
-                                        .directionToSun = directionToSun,
-                                        .shadowMap = shadowMap.has_value() ? renderGraph.GetDescriptorIndex(*shadowMap)
-                                                                           : SunConstants::NoShadowMap,
-                                        .mapWidth = sunView.width,
-                                        .texelSize = sunView.texelSize,
-                                        .depthRange = sunView.depthRange,
-                                        .softness =
-                                            std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
-                                        .color = scene.light.sun.color * scene.light.sun.brightness,
-                                    };
+                                    SunConstants passConstants = sunConstants;
+                                    if (shadowMap.has_value())
+                                        passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
+                                    if (cloudMap.has_value())
+                                        passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
                                     const OcclusionConstants occlusionConstants{
                                         .occlusionTexture = occlusion.has_value() ? renderGraph.GetDescriptorIndex(*occlusion)
                                                                                   : OcclusionConstants::NoOcclusion,
                                         .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
                                     };
-                                    DrawScene(scene, cameraConstants, sunConstants, occlusionConstants);
+                                    DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
                                 });
 
             renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
@@ -451,6 +477,8 @@ namespace SmallCaliber::Renderer
                 .zenithColor = sky.zenithColor * sky.brightness,
                 .horizonColor = sky.horizonColor * sky.brightness,
                 .groundColor = sky.groundColor * sky.brightness,
+                .cloudOffset = CalculateCloudOffset(scene.time),
+                .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
