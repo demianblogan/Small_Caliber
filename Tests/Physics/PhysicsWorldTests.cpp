@@ -1,0 +1,77 @@
+#include "Physics/PhysicsWorld.h"
+
+#include <glm/geometric.hpp>
+#include <gtest/gtest.h>
+
+#include <utility>
+
+namespace SmallCaliber::Physics
+{
+    namespace
+    {
+        constexpr float TickSeconds = 1.0f / 60.0f;
+        constexpr float Tolerance = 0.001f;
+
+        // The order stays the same for one second.
+        void Move(PhysicsWorld& physics, BodyHandle body, const glm::vec3& velocity, float turnSpeed)
+        {
+            for (int tick = 0; tick < 60; ++tick)
+            {
+                physics.SetMovement(body, velocity, turnSpeed);
+                physics.Step(TickSeconds);
+            }
+        }
+    }
+
+    TEST(PhysicsWorldTests, FreeBoxMovesAsOrdered)
+    {
+        PhysicsWorld physics;
+        const BodyHandle body = physics.AddMovingBox(Box{.position = glm::vec3(1.0f, 0.0f, 2.0f), .heading = 0.5f});
+        EXPECT_NEAR(physics.GetState(body).heading, 0.5f, Tolerance);
+
+        Move(physics, body, glm::vec3(3.0f, 0.0f, -4.0f), 1.0f);
+
+        const BodyState state = physics.GetState(body);
+        EXPECT_NEAR(glm::distance(state.position, glm::vec3(4.0f, 0.0f, -2.0f)), 0.0f, Tolerance);
+        EXPECT_NEAR(state.heading, 1.5f, Tolerance);
+        EXPECT_NEAR(glm::distance(state.velocity, glm::vec3(3.0f, 0.0f, -4.0f)), 0.0f, Tolerance);
+    }
+
+    TEST(PhysicsWorldTests, SizeOfAnObstacleIsAlongXAndZ)
+    {
+        PhysicsWorld physics;
+        physics.AddObstacle(Box{.position = glm::vec3(10.0f, 0.0f, 0.0f), .size = glm::vec2(2.0f, 8.0f)});
+
+        // Close to the end of the long side, which is along Z.
+        const BodyHandle body = physics.AddMovingBox(Box{.position = glm::vec3(5.0f, 0.0f, 3.0f)});
+        Move(physics, body, glm::vec3(8.0f, 0.0f, 0.0f), 0.0f);
+
+        EXPECT_NEAR(physics.GetState(body).position.x, 8.5f, 0.05f);
+        EXPECT_NEAR(physics.GetState(body).velocity.x, 0.0f, 0.2f); // Obstacles give way a little, like hard rubber
+    }
+
+    TEST(PhysicsWorldTests, NothingLeavesTheBorder)
+    {
+        for (const glm::vec3& direction : {glm::vec3(1.0f, 0.0f, 1.0f), glm::vec3(-1.0f, 0.0f, -1.0f)})
+        {
+            PhysicsWorld physics;
+            physics.AddBorder(glm::vec2(12.0f, 6.0f));
+            const BodyHandle body = physics.AddMovingBox(Box{});
+            Move(physics, body, direction * 8.0f, 0.0f);
+
+            const glm::vec3 position = physics.GetState(body).position;
+            EXPECT_NEAR(position.x, direction.x * 5.5f, 0.05f);
+            EXPECT_NEAR(position.z, direction.z * 2.5f, 0.05f);
+        }
+    }
+
+    TEST(PhysicsWorldTests, WorldCanBeMovedToAnotherObject)
+    {
+        PhysicsWorld first;
+        const BodyHandle body = first.AddMovingBox(Box{});
+        PhysicsWorld second = std::move(first);
+
+        Move(second, body, glm::vec3(1.0f, 0.0f, 0.0f), 0.0f);
+        EXPECT_NEAR(second.GetState(body).position.x, 1.0f, Tolerance);
+    }
+}

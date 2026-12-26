@@ -1,9 +1,12 @@
 #include "Core/Math/Angle.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
+#include "Physics/PhysicsWorld.h"
 #include "World/Components.h"
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
@@ -17,7 +20,8 @@ namespace SmallCaliber::Gameplay
     {
         constexpr float Tolerance = 0.01f;
         constexpr float TickSeconds = 1.0f / 60.0f;
-        constexpr World::LevelSize Level{.width = 200.0f, .depth = 200.0f};
+        constexpr float LevelLength = 200.0f;
+        constexpr glm::vec2 HullSize(2.4f, 4.2f);
         constexpr float QuarterTurn = std::numbers::pi_v<float> / 2.0f;
 
         constexpr glm::vec2 Up(0.0f, 1.0f);
@@ -32,16 +36,38 @@ namespace SmallCaliber::Gameplay
     protected:
         TankDrivingTests()
         {
-            m_registry.emplace<World::Placement>(m_tank);
+            Restart(0.0f);
+        }
+
+        // A new level with nothing but a new tank in its middle.
+        void Restart(float heading)
+        {
+            m_registry.clear();
+            m_physics = Physics::PhysicsWorld();
+            m_physics.AddBorder(glm::vec2(LevelLength));
+
+            m_tank = m_registry.create();
+            m_registry.emplace<World::Placement>(m_tank).heading = heading;
             m_registry.emplace<TankDrive>(m_tank);
             m_registry.emplace<TankTracks>(m_tank);
+            m_registry.emplace<Physics::BodyHandle>(
+                m_tank, m_physics.AddMovingBox(Physics::Box{.size = HullSize, .heading = heading}));
+        }
+
+        void AddObstacle(const Physics::Box& box)
+        {
+            m_physics.AddObstacle(box);
         }
 
         void Drive(const glm::vec2& direction, int ticks)
         {
             GetDrive().moveDirection = direction;
             for (int tick = 0; tick < ticks; ++tick)
-                DriveTanks(m_registry, Level, TickSeconds);
+            {
+                DriveTanks(m_registry, m_physics, TickSeconds);
+                m_physics.Step(TickSeconds);
+                MoveTanks(m_registry, m_physics, TickSeconds);
+            }
         }
 
         TankDrive& GetDrive()
@@ -49,7 +75,7 @@ namespace SmallCaliber::Gameplay
             return m_registry.get<TankDrive>(m_tank);
         }
 
-        World::Placement& GetPlacement()
+        [[nodiscard]] const World::Placement& GetPlacement() const
         {
             return m_registry.get<World::Placement>(m_tank);
         }
@@ -61,15 +87,15 @@ namespace SmallCaliber::Gameplay
 
     private:
         entt::registry m_registry;
-        entt::entity m_tank = m_registry.create();
+        Physics::PhysicsWorld m_physics;
+        entt::entity m_tank = entt::null;
     };
 
     TEST_F(TankDrivingTests, DrivesWhereTheKeysPointOnTheScreen)
     {
         for (const glm::vec2& direction : {Up, Left, Right, glm::normalize(Up + Right)})
         {
-            GetPlacement() = World::Placement{};
-            GetDrive() = TankDrive{};
+            Restart(0.0f);
             Drive(direction, 120); // The turn is done by now
             const glm::vec3 start = GetPlacement().position;
             Drive(direction, 60);
@@ -100,10 +126,10 @@ namespace SmallCaliber::Gameplay
 
     TEST_F(TankDrivingTests, StandingTankKeepsItsHeading)
     {
-        GetPlacement().heading = 1.0f;
+        Restart(1.0f);
         Drive(glm::vec2(0.0f), 60);
 
-        EXPECT_EQ(GetPlacement().heading, 1.0f);
+        EXPECT_FLOAT_EQ(GetPlacement().heading, 1.0f);
         EXPECT_EQ(GetPlacement().position, glm::vec3(0.0f));
     }
 
@@ -179,18 +205,19 @@ namespace SmallCaliber::Gameplay
         Drive(calculateDirection(105.0f), 1);
         EXPECT_FALSE(GetDrive().isReversing);
 
-        GetPlacement().heading = 0.0f;
+        Restart(0.0f);
         Drive(calculateDirection(115.0f), 1);
         EXPECT_TRUE(GetDrive().isReversing);
 
-        GetPlacement().heading = 0.0f;
+        Restart(0.0f);
+        GetDrive().isReversing = true;
         Drive(calculateDirection(105.0f), 1);
         EXPECT_TRUE(GetDrive().isReversing);
     }
 
     TEST_F(TankDrivingTests, TurnTakesTheShortWay)
     {
-        GetPlacement().heading = glm::radians(170.0f);
+        Restart(glm::radians(170.0f));
         Drive(glm::vec2(std::sin(glm::radians(170.0f)), std::cos(glm::radians(170.0f))), 3); // To -170 degrees
 
         // The turn goes on through 180 degrees, and not back through 0.
@@ -207,10 +234,97 @@ namespace SmallCaliber::Gameplay
 
     TEST_F(TankDrivingTests, StaysInTheLevel)
     {
-        Drive(Right, 60 * 60);
+        Drive(Right, 60 * 30);
 
-        EXPECT_LT(GetPlacement().position.x, Level.width * 0.5f);
-        EXPECT_GT(GetPlacement().position.x, Level.width * 0.5f - 5.0f);
+        // The front touches the edge.
+        EXPECT_NEAR(GetPlacement().position.x, (LevelLength - HullSize.y) * 0.5f, 0.05f);
+    }
+
+    TEST_F(TankDrivingTests, WallStopsTheTank)
+    {
+        AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -20.0f), .size = glm::vec2(10.0f, 1.0f)});
+        Drive(Up, 300);
+
+        EXPECT_NEAR(GetPlacement().position.z, -19.5f + HullSize.y * 0.5f, 0.05f);
+        EXPECT_NEAR(GetPlacement().position.x, 0.0f, 0.05f);
+        EXPECT_NEAR(GetPlacement().heading, 0.0f, Tolerance);
+        EXPECT_LT(GetDrive().speed, 1.0f);
+
+        // Away from the wall, without losing time.
+        const float start = GetPlacement().position.z;
+        Drive(Down, 30);
+        EXPECT_GT(GetPlacement().position.z, start + 1.0f);
+    }
+
+    TEST_F(TankDrivingTests, DoesNotShakeAtAWall)
+    {
+        AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -10.0f), .size = glm::vec2(100.0f, 1.0f)});
+        Drive(Up, 180);
+
+        const glm::vec3 start = GetPlacement().position;
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            Drive(Up, 1);
+            EXPECT_NEAR(glm::distance(GetPlacement().position, start), 0.0f, 0.005f);
+            EXPECT_NEAR(GetPlacement().heading, 0.0f, 0.001f);
+        }
+    }
+
+    TEST_F(TankDrivingTests, SlidesAlongATurnedWall)
+    {
+        // From the lower left to the upper right.
+        AddObstacle(Physics::Box{
+            .position = glm::vec3(0.0f, 0.0f, -10.0f), .size = glm::vec2(40.0f, 1.0f), .heading = QuarterTurn / 2.0f});
+        Drive(Up, 120);
+        const glm::vec3 start = GetPlacement().position;
+        Drive(Up, 60);
+
+        const glm::vec3 way = GetPlacement().position - start;
+        EXPECT_NEAR(way.x, -way.z, 0.05f);
+        EXPECT_GT(glm::length(way), GetDrive().handling.maxSpeed * 0.4f);
+        EXPECT_LT(glm::length(way), GetDrive().handling.maxSpeed * 0.75f);
+        EXPECT_NEAR(GetPlacement().heading, 0.0f, 0.05f); // It still points to where the player wants to go
+    }
+
+    TEST_F(TankDrivingTests, TurnsNextToAWall)
+    {
+        AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -10.0f), .size = glm::vec2(100.0f, 1.0f)});
+        Drive(Up, 180);
+        Drive(Right, 120);
+
+        EXPECT_NEAR(GetPlacement().heading, -QuarterTurn, Tolerance);
+        EXPECT_GT(GetPlacement().position.x, 5.0f);
+        EXPECT_GT(GetPlacement().position.z, -9.5f + HullSize.x * 0.5f - 0.05f); // Not inside the wall
+    }
+
+    TEST_F(TankDrivingTests, GetsOutOfANarrowPlace)
+    {
+        // Three walls around the tank. The place is too narrow to turn in it.
+        AddObstacle(Physics::Box{.position = glm::vec3(-2.0f, 0.0f, -10.0f), .size = glm::vec2(1.0f, 12.0f)});
+        AddObstacle(Physics::Box{.position = glm::vec3(2.0f, 0.0f, -10.0f), .size = glm::vec2(1.0f, 12.0f)});
+        AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -16.0f), .size = glm::vec2(5.0f, 1.0f)});
+        Drive(Up, 180);
+        EXPECT_LT(GetPlacement().position.z, -12.0f);
+
+        for (const glm::vec2& direction : {Right, Left, glm::normalize(Up + Right), glm::normalize(Down + Left)})
+        {
+            Drive(direction, 90);
+            EXPECT_LT(std::abs(GetPlacement().position.x), 0.4f);
+            EXPECT_LT(std::abs(GetPlacement().heading), 0.4f);
+        }
+
+        Drive(Down, 240);
+        EXPECT_GT(GetPlacement().position.z, 0.0f);
+    }
+
+    TEST_F(TankDrivingTests, DoesNotCatchOnTheEdgeBetweenTwoWalls)
+    {
+        // The tank drives along two walls that stand in one line, and presses against them.
+        AddObstacle(Physics::Box{.position = glm::vec3(5.0f, 0.0f, -5.0f), .size = glm::vec2(20.0f, 1.0f)});
+        AddObstacle(Physics::Box{.position = glm::vec3(25.0f, 0.0f, -5.0f), .size = glm::vec2(20.0f, 1.0f)});
+        Drive(glm::normalize(Up + Right), 60 * 6);
+
+        EXPECT_GT(GetPlacement().position.x, 16.0f);
     }
 
     TEST_F(TankDrivingTests, TracksRunAsFarAsTheTankDrives)

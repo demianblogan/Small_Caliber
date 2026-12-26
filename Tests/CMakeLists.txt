@@ -28,6 +28,7 @@ add_executable(SmallCaliberTests
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
     Input/TankControlsTests.cpp
+    Physics/PhysicsWorldTests.cpp
     Platform/DisplayResolutionsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
     Platform/GamepadsTests.cpp

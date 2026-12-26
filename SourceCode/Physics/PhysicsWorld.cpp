@@ -1,0 +1,133 @@
+#include "Physics/PhysicsWorld.h"
+
+#include <box2d/box2d.h>
+
+#include <cassert>
+#include <cmath>
+#include <utility>
+
+namespace SmallCaliber::Physics
+{
+    namespace
+    {
+        // Box2D has Y instead of -Z. Seen from above, its angles then grow counter-clockwise, too.
+        b2Vec2 ToBox2D(const glm::vec3& vector)
+        {
+            return b2Vec2{vector.x, -vector.z};
+        }
+
+        glm::vec3 FromBox2D(b2Vec2 vector)
+        {
+            return glm::vec3(vector.x, 0.0f, -vector.y);
+        }
+
+        // The functions of Box2D for angles are faster, but less exact.
+        b2Rot ToRotation(float heading)
+        {
+            return b2Rot{.c = std::cos(heading), .s = std::sin(heading)};
+        }
+
+        b2BodyId AddBody(std::uint32_t world, const Box& box, b2BodyType type)
+        {
+            b2BodyDef definition = b2DefaultBodyDef();
+            definition.type = type;
+            definition.position = ToBox2D(box.position);
+            definition.rotation = ToRotation(box.heading);
+            definition.enableSleep = false; // Things that move get a new order in every tick
+
+            return b2CreateBody(b2LoadWorldId(world), &definition);
+        }
+    }
+
+    PhysicsWorld::PhysicsWorld()
+    {
+        b2WorldDef definition = b2DefaultWorldDef();
+        definition.gravity = b2Vec2{0.0f, 0.0f}; // Seen from above, nothing falls
+        m_world = b2StoreWorldId(b2CreateWorld(&definition));
+        assert(m_world != 0);
+    }
+
+    PhysicsWorld::PhysicsWorld(PhysicsWorld&& other) noexcept
+        : m_world(std::exchange(other.m_world, 0))
+    {}
+
+    PhysicsWorld& PhysicsWorld::operator=(PhysicsWorld&& other) noexcept
+    {
+        // The other object destroys what this one had.
+        std::swap(m_world, other.m_world);
+
+        return *this;
+    }
+
+    PhysicsWorld::~PhysicsWorld()
+    {
+        if (m_world != 0)
+            b2DestroyWorld(b2LoadWorldId(m_world));
+    }
+
+    void PhysicsWorld::AddObstacle(const Box& box)
+    {
+        const b2BodyId body = AddBody(m_world, box, b2_staticBody);
+        const b2ShapeDef definition = b2DefaultShapeDef();
+        const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
+        b2CreatePolygonShape(body, &definition, &shape);
+    }
+
+    void PhysicsWorld::AddBorder(const glm::vec2& size)
+    {
+        constexpr float Thickness = 10.0f;
+        const glm::vec2 distance = (size + Thickness) * 0.5f;
+        const glm::vec2 length = size + Thickness * 2.0f;
+
+        for (const float side : {-1.0f, 1.0f})
+        {
+            AddObstacle(Box{.position = glm::vec3(distance.x * side, 0.0f, 0.0f), .size = glm::vec2(Thickness, length.y)});
+            AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, distance.y * side), .size = glm::vec2(length.x, Thickness)});
+        }
+    }
+
+    BodyHandle PhysicsWorld::AddMovingBox(const Box& box)
+    {
+        // Round corners slip past the edges of obstacles instead of catching on them.
+        constexpr float CornerRadius = 0.15f;
+
+        // A collision turns the box this many times less than a real one.
+        constexpr float TurnResistance = 8.0f;
+
+        const b2BodyId body = AddBody(m_world, box, b2_dynamicBody);
+        b2ShapeDef definition = b2DefaultShapeDef();
+        definition.material.friction = 0.0f;
+        const b2Polygon shape =
+            b2MakeRoundedBox(box.size.x * 0.5f - CornerRadius, box.size.y * 0.5f - CornerRadius, CornerRadius);
+        b2CreatePolygonShape(body, &definition, &shape);
+
+        b2MassData mass = b2Body_GetMassData(body);
+        mass.rotationalInertia *= TurnResistance;
+        b2Body_SetMassData(body, mass);
+
+        return BodyHandle{b2StoreBodyId(body)};
+    }
+
+    void PhysicsWorld::SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed)
+    {
+        const b2BodyId id = b2LoadBodyId(body.value);
+        b2Body_SetLinearVelocity(id, ToBox2D(velocity));
+        b2Body_SetAngularVelocity(id, turnSpeed);
+    }
+
+    void PhysicsWorld::Step(float seconds)
+    {
+        constexpr int SubstepCount = 4; // Recommended by Box2D
+        b2World_Step(b2LoadWorldId(m_world), seconds, SubstepCount);
+    }
+
+    BodyState PhysicsWorld::GetState(BodyHandle body) const
+    {
+        const b2BodyId id = b2LoadBodyId(body.value);
+        const b2Rot rotation = b2Body_GetRotation(id);
+
+        return BodyState{.position = FromBox2D(b2Body_GetPosition(id)),
+                         .heading = std::atan2(rotation.s, rotation.c),
+                         .velocity = FromBox2D(b2Body_GetLinearVelocity(id))};
+    }
+}

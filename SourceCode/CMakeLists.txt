@@ -1,4 +1,5 @@
 # --- Dependencies ------------------------------------------------------------
+find_package(box2d CONFIG REQUIRED)
 find_package(directx-headers CONFIG REQUIRED)
 # The package looks for the library d3d12 of the Windows SDK, which CMake cannot find by itself for Visual Studio. The
 # linker of Visual Studio knows where it is, so the name is enough.
@@ -89,6 +90,9 @@ add_library(SmallCaliberCore STATIC
     Input/PressDetector.h
     Input/TankControls.cpp
     Input/TankControls.h
+
+    Physics/PhysicsWorld.cpp
+    Physics/PhysicsWorld.h
 
     Platform/DebugInterface.cpp
     Platform/DebugInterface.h
@@ -196,6 +200,7 @@ target_link_libraries(SmallCaliberCore
         GPUOpen::D3D12MemoryAllocator
         Microsoft::DirectX-Headers # Found before the older d3d12.h of the Windows SDK
         SDL3::SDL3
+        box2d::box2d
         d3d12
         dxgi
         imgui::imgui

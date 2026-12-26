@@ -31,6 +31,18 @@ namespace SmallCaliber::Gameplay
             return radius;
         }
 
+        // Zero if there is no hull. The middle of the tank is the middle of the rectangle, so that it turns on the spot.
+        glm::vec2 FindHullSize(const Renderer::ModelData& model)
+        {
+            glm::vec2 halfSize(0.0f);
+            const auto hull = std::ranges::find(model.nodes, "Hull", &Renderer::ModelNode::name);
+            if (hull != model.nodes.end() && hull->mesh.has_value())
+                for (const Renderer::Vertex& vertex : model.meshes[*hull->mesh].vertices)
+                    halfSize = glm::max(halfSize, glm::abs(glm::vec2(vertex.position.x, vertex.position.z)));
+
+            return halfSize * 2.0f;
+        }
+
         // Returns false if a part is missing.
         bool FindTurret(const Renderer::ModelData& model, TankRig& rig)
         {
@@ -130,6 +142,10 @@ namespace SmallCaliber::Gameplay
             !rig.wheels.empty() && std::ranges::all_of(rig.wheels, [](const auto& wheel) { return wheel.radius > 0.0f; });
         if (!hasGoodWheels)
             return std::unexpected("The model of the tank has no wheels");
+
+        rig.hullSize = FindHullSize(model);
+        if (rig.hullSize == glm::vec2(0.0f))
+            return std::unexpected("The model of the tank has no hull");
 
         if (!FindTurret(model, rig))
             return std::unexpected("The model of the tank has no turret with a barrel");

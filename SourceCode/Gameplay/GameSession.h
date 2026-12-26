@@ -3,6 +3,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
+#include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "World/LevelCamera.h"
@@ -37,9 +38,10 @@ namespace SmallCaliber::Gameplay
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
-        GameSession(entt::registry registry, const World::LevelCamera& camera);
+        GameSession(entt::registry registry, Physics::PhysicsWorld physics, const World::LevelCamera& camera);
 
         entt::registry m_registry;
+        Physics::PhysicsWorld m_physics;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
     };

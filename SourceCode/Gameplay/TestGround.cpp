@@ -4,6 +4,7 @@
 #include "World/Components.h"
 
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <array>
@@ -108,7 +109,8 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    std::expected<void, std::string> CreateTestGround(entt::registry& registry, Renderer::RenderSystem& renderSystem)
+    std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
+                                                      Renderer::RenderSystem& renderSystem)
     {
         // The texture shows two squares in each direction.
         constexpr float SquareLength = 5.0f;
@@ -145,10 +147,19 @@ namespace SmallCaliber::Gameplay
         addThing(World::Placement{.position = glm::vec3(0.0f, -0.05f, 0.0f)}, World::Appearance{.model = *outerGround});
 
         for (const Block& description : Blocks)
-            addThing(World::Placement{.position = glm::vec3(description.x, description.size.y * 0.5f, description.z),
-                                      .heading = glm::radians(description.headingInDegrees),
-                                      .scale = description.size},
-                     World::Appearance{.model = *block, .paintColor = description.color});
+        {
+            const World::Placement placement{
+                .position = glm::vec3(description.x, description.size.y * 0.5f, description.z),
+                .heading = glm::radians(description.headingInDegrees),
+                .scale = description.size,
+            };
+            addThing(placement, World::Appearance{.model = *block, .paintColor = description.color});
+            physics.AddObstacle(Physics::Box{.position = placement.position,
+                                             .size = glm::vec2(placement.scale.x, placement.scale.z),
+                                             .heading = placement.heading});
+        }
+
+        physics.AddBorder(glm::vec2(TestGroundSize.width, TestGroundSize.depth));
 
         return {};
     }

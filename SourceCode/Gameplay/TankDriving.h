@@ -1,6 +1,6 @@
 #pragma once
 
-#include "World/LevelCamera.h"
+#include "Physics/PhysicsWorld.h"
 
 #include <entt/entity/registry.hpp>
 #include <glm/trigonometric.hpp>
@@ -38,12 +38,18 @@ namespace SmallCaliber::Gameplay
         bool isReversing = false;
     };
 
-    // Moves every tank for one tick, and its TankTracks if it has them.
+    // Orders every tank with a Physics::BodyHandle how to move in the next step of the physics.
     //
     // The hull turns to the ordered direction at its own speed and drives only where it points. The farther it still has to
     // turn, the slower it drives. A small turn therefore becomes an arc, and before a sharp one the tank brakes hard.
     //
     // If the order points behind the tank, it drives backwards at once instead of turning around: a player who has looked
     // around a corner can hide again. An order to the side brings the front forward again.
-    void DriveTanks(entt::registry& registry, World::LevelSize levelSize, float seconds);
+    void DriveTanks(entt::registry& registry, Physics::PhysicsWorld& physics, float seconds);
+
+    // Called after the step of the physics: brings every tank to where it has got, and runs its TankTracks if it has them.
+    //
+    // A tank that drives into an obstacle slides along it. The more directly it drives into it, the slower it gets, so it can
+    // drive away at once and does not jump forward at the end of a wall.
+    void MoveTanks(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds);
 }

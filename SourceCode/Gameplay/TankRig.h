@@ -4,6 +4,7 @@
 
 #include <entt/entity/registry.hpp>
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <array>
@@ -58,6 +59,9 @@ namespace SmallCaliber::Gameplay
         std::vector<glm::mat4> restTransforms; // Of all nodes, relative to their parents
         std::vector<Wheel> wheels;
         std::array<Track, SideCount> tracks;
+
+        // How much ground the hull covers, along X and along Z. The barrel does not count.
+        glm::vec2 hullSize{0.0f};
 
         std::size_t turret = 0;
 

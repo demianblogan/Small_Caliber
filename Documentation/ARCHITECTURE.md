@@ -245,7 +245,11 @@ gain.
   bottom.
 - **Physics is flat.** Levels are played on the ground plane, so collisions are
   solved in 2D with **Box2D**: rotated hulls, walls, shells that bounce. Flying
-  debris is only visual.
+  debris is only visual. `PhysicsWorld` hides Box2D and knows nothing about tanks.
+- **A tick of a tank:** `DriveTanks` orders a speed and a turn, the physics moves
+  the hull as far as the obstacles allow, `MoveTanks` takes the result over. A
+  tank slides along a wall without friction, and the wall hardly turns it: the
+  player decides where the hull points.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.
