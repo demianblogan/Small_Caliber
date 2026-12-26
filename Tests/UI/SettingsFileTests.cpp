@@ -26,7 +26,7 @@ namespace SmallCaliber::UI
                          .isOcclusionOn = false,
                          .occlusionStrength = 90,
                          .occlusionRadius = 210},
-            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .isMotionShown = true},
+            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .vignette = 0},
             .gameplay =
                 {
                     .aim =
@@ -122,6 +122,14 @@ namespace SmallCaliber::UI
         EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Linear"}})"), Settings{});
         EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Neutral"}})"),
                   Settings{.postEffects = {.toneCurve = Renderer::ToneCurve::Neutral}});
+    }
+
+    TEST(SettingsFileTests, WrongStrengthOfAnEffectIsDefault)
+    {
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 101, "vignette_percent": -1}})"), Settings{});
+
+        const Settings limits{.postEffects = {.sharpness = 0, .vignette = 100}};
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 0, "vignette_percent": 100}})"), limits);
     }
 
     TEST(SettingsFileTests, WrongDeadZonesAreDefault)

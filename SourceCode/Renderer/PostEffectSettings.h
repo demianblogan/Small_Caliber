@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Renderer/AntiAliasing.h"
+
 #include <array>
 #include <string_view>
 
@@ -21,9 +23,20 @@ namespace SmallCaliber::Renderer
     {
         ToneCurve toneCurve = ToneCurve::ACES;
 
-        // For the developer: colors show how far every pixel has moved since the last frame.
-        bool isMotionShown = false;
+        // In percent. At 0 the picture stays as it is. Gives back what the anti-aliasing softens, so it is used only together
+        // with it, see GetUsedSharpness().
+        int sharpness = 90;
+
+        // In percent: how much of their light the corners of the picture lose.
+        int vignette = 50;
 
         bool operator==(const PostEffectSettings&) const = default;
     };
+
+    // Without anti-aliasing the picture is sharp enough, and sharpening would only show the steps at the edges more clearly.
+    // So the chosen value is kept, but not used: 0.
+    [[nodiscard]] constexpr int GetUsedSharpness(const PostEffectSettings& settings, AntiAliasing antiAliasing) noexcept
+    {
+        return antiAliasing == AntiAliasing::Off ? 0 : settings.sharpness;
+    }
 }

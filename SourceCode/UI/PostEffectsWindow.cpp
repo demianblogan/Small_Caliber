@@ -20,6 +20,19 @@ namespace SmallCaliber::UI
                     chosen = curve;
             }
         }
+
+        // A section with one slider. At 0 the effect is off.
+        void DrawStrength(const char* effect, int& strength)
+        {
+            constexpr int MaxStrength = 100;
+
+            // The sliders of all effects have the same name.
+            ImGui::PushID(effect);
+            ImGui::SeparatorText(effect);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Strength", &strength, 0, MaxStrength, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::PopID();
+        }
     }
 
     void PostEffectsWindow::Toggle() noexcept
@@ -32,7 +45,7 @@ namespace SmallCaliber::UI
         return m_isVisible;
     }
 
-    void PostEffectsWindow::Draw(Renderer::PostEffectSettings& settings)
+    void PostEffectsWindow::Draw(Renderer::PostEffectSettings& settings, Renderer::AntiAliasing antiAliasing)
     {
         if (!m_isVisible)
             return;
@@ -45,8 +58,13 @@ namespace SmallCaliber::UI
         if (ImGui::Begin("Post Effects", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             DrawToneCurves(settings.toneCurve);
-            ImGui::SeparatorText("Motion");
-            ImGui::Checkbox("Show Motion", &settings.isMotionShown);
+
+            // Gray while the sharpening is not used.
+            ImGui::BeginDisabled(antiAliasing == Renderer::AntiAliasing::Off);
+            DrawStrength("Sharpening", settings.sharpness);
+            ImGui::EndDisabled();
+
+            DrawStrength("Vignette", settings.vignette);
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.

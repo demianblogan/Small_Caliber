@@ -88,7 +88,6 @@ namespace SmallCaliber::Renderer
             Tape,
             TemporalAntiAliasing,
             ToneMapping,
-            MotionView,
             Mark,
         };
 
@@ -131,7 +130,6 @@ namespace SmallCaliber::Renderer
                 },
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
-                GraphicsPipelineDescription{.shaderName = "MotionView", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
             };
@@ -501,26 +499,19 @@ namespace SmallCaliber::Renderer
 
             const GraphTexture finishedScene =
                 scene.antiAliasing == AntiAliasing::TAA ? AddTemporalPass(sceneColor, motion, sceneDepth, size) : sceneColor;
-            if (scene.postEffects.isMotionShown)
-                renderGraph.AddPass({.name = "Motion view", .colorTarget = picture, .inputs = {finishedScene, motion}},
-                                    [&]
-                                    {
-                                        DrawPicture(PipelineKind::MotionView,
-                                                    MotionViewConstants{
-                                                        .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
-                                                        .motionTexture = renderGraph.GetDescriptorIndex(motion),
-                                                    });
-                                    });
-            else
-                renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
-                                    [&]
-                                    {
-                                        DrawPicture(PipelineKind::ToneMapping,
-                                                    ToneMappingConstants{
-                                                        .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
-                                                        .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
-                                                    });
-                                    });
+            renderGraph.AddPass(
+                {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
+                [&]
+                {
+                    DrawPicture(
+                        PipelineKind::ToneMapping,
+                        ToneMappingConstants{
+                            .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
+                            .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
+                            .sharpness = static_cast<float>(GetUsedSharpness(scene.postEffects, scene.antiAliasing)) / 100.0f,
+                            .vignette = static_cast<float>(scene.postEffects.vignette) / 100.0f,
+                        });
+                });
 
             // The marks and the interface go over the finished picture and need no depth.
             renderGraph.AddPass({.name = "Interface", .colorTarget = picture},

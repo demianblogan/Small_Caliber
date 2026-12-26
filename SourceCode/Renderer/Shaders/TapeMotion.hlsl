@@ -74,7 +74,7 @@ PixelOutput PixelMain(PixelInput input)
     if (input.opacity < 0.5)
         discard;
 
-    // From far outside of the picture, where there is no older color. The same number is in MotionView.hlsl.
+    // From far outside of the picture, where there is no older color.
     static const float2 NoHistory = 2.0;
 
     PixelOutput output;

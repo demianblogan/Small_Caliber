@@ -1,0 +1,14 @@
+#include "Renderer/PostEffectSettings.h"
+
+#include <gtest/gtest.h>
+
+namespace SmallCaliber::Renderer
+{
+    TEST(PostEffectSettingsTests, SharpeningIsUsedOnlyWithAntiAliasing)
+    {
+        constexpr PostEffectSettings Settings{.sharpness = 70};
+
+        EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::Off), 0);
+        EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::TAA), 70);
+    }
+}
