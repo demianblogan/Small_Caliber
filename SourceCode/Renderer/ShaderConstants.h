@@ -19,6 +19,9 @@ namespace SmallCaliber::Renderer
         // The color of the player, in linear numbers.
         glm::vec3 paintColor{1.0f};
         float unused = 0.0f; // The size stays a multiple of 16 bytes, which video cards read faster
+
+        // Takes a point of the mesh to its place in the previous picture.
+        glm::mat4 previousPicture{1.0f};
     };
 
     // The same for all copies that are drawn together.
@@ -121,6 +124,14 @@ namespace SmallCaliber::Renderer
     {
         // A place in the descriptor heap. The texture is as large as the target of the pass.
         std::uint32_t occlusionTexture = 0;
+    };
+
+    // Shows how far every pixel has moved.
+    struct MotionViewConstants
+    {
+        // Places in the descriptor heap. The textures are as large as the picture.
+        std::uint32_t sceneTexture = 0;
+        std::uint32_t motionTexture = 0;
     };
 
     struct ToneMappingConstants

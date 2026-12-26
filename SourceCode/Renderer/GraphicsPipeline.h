@@ -51,6 +51,7 @@ namespace SmallCaliber::Renderer
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const OcclusionConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const MotionViewConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants);
         static void SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address); // Of SkyConstants
         static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);

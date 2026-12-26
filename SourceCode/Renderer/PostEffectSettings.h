@@ -21,6 +21,9 @@ namespace SmallCaliber::Renderer
     {
         ToneCurve toneCurve = ToneCurve::ACES;
 
+        // For the developer: colors show how far every pixel has moved since the last frame.
+        bool isMotionShown = false;
+
         bool operator==(const PostEffectSettings&) const = default;
     };
 }

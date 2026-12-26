@@ -59,6 +59,9 @@ namespace SmallCaliber::Renderer
         // The visible part of the sky and the distance from the camera, see AmbientOcclusion.hlsl.
         constexpr DXGI_FORMAT OcclusionFormat = DXGI_FORMAT_R16G16_FLOAT;
 
+        // How far every pixel has moved, see Motion.hlsl.
+        constexpr DXGI_FORMAT MotionFormat = DXGI_FORMAT_R16G16_FLOAT;
+
         // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
         // edges would hardly look soft from the height of the camera.
         constexpr float SunSpread = glm::radians(1.5f);
@@ -68,12 +71,13 @@ namespace SmallCaliber::Renderer
         {
             Shadow,
             CloudMap,
-            Depth,
+            Motion,
             AmbientOcclusion,
             AmbientOcclusionBlur,
             Mesh,
             Tape,
             ToneMapping,
+            MotionView,
             Mark,
         };
 
@@ -81,14 +85,15 @@ namespace SmallCaliber::Renderer
         {
             const std::array descriptions{
                 GraphicsPipelineDescription{
-                    .shaderName = "Depth",
+                    .shaderName = "Shadow",
                     .inputLayout = Mesh::GetInputLayout(),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
                 GraphicsPipelineDescription{
-                    .shaderName = "Depth",
+                    .shaderName = "Motion",
                     .inputLayout = Mesh::GetInputLayout(),
+                    .renderTargetFormat = MotionFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "AmbientOcclusion", .renderTargetFormat = OcclusionFormat},
@@ -108,6 +113,7 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
+                GraphicsPipelineDescription{.shaderName = "MotionView", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
             };
@@ -169,7 +175,10 @@ namespace SmallCaliber::Renderer
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
         std::vector<Model> models; // ModelHandle is an index in this list and in the next one
         std::vector<std::vector<ModelNode>> nodesOfModels;
-        DrawList drawList; // Kept between frames, so that its memory is used again
+        DrawList drawList; // Kept between frames: it remembers where everything was
+
+        // Of the camera. Empty before the first frame.
+        std::optional<glm::mat4> previousViewProjection;
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
               std::vector<GraphicsPipeline> newPipelines, GPUTimer newTimer)
@@ -255,8 +264,8 @@ namespace SmallCaliber::Renderer
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
-        // Only the depth. The sun does not need everything: some things throw no shadow.
-        void DrawDepth(PipelineKind pipeline, const glm::mat4& viewProjection) const
+        // Without light. The sun does not need everything: some things throw no shadow.
+        void DrawShapes(PipelineKind pipeline, const glm::mat4& viewProjection) const
         {
             BindPipeline(pipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), CameraConstants{.viewProjection = viewProjection});
@@ -376,7 +385,7 @@ namespace SmallCaliber::Renderer
                                                                   .format = RenderTexture::SmallDepthFormat});
                 scenePass.inputs.push_back(*shadowMap);
                 renderGraph.AddPass({.name = "Shadows", .depthTarget = shadowMap},
-                                    [&] { DrawDepth(PipelineKind::Shadow, sunView.viewProjection); });
+                                    [&] { DrawShapes(PipelineKind::Shadow, sunView.viewProjection); });
             }
 
             std::optional<GraphTexture> cloudMap;
@@ -388,10 +397,11 @@ namespace SmallCaliber::Renderer
                 renderGraph.AddPass({.name = "Cloud map", .colorTarget = cloudMap}, [&] { DrawCloudMap(sunConstants); });
             }
 
-            // The scene fills it before the colors: the occlusion is found from it, and no light is calculated for what is
-            // hidden in the end.
-            renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
-                                [&] { DrawDepth(PipelineKind::Depth, cameraConstants.viewProjection); });
+            // The depth comes before the colors: the occlusion is found from it, and no light is calculated for what is hidden
+            // in the end.
+            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = size, .format = MotionFormat});
+            renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
+                                [&] { DrawShapes(PipelineKind::Motion, cameraConstants.viewProjection); });
 
             std::optional<GraphTexture> occlusion;
             if (scene.lighting.isOcclusionOn)
@@ -416,15 +426,26 @@ namespace SmallCaliber::Renderer
                                     DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
                                 });
 
-            renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
-                                [&]
-                                {
-                                    DrawPicture(PipelineKind::ToneMapping,
-                                                ToneMappingConstants{
-                                                    .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
-                                                    .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
-                                                });
-                                });
+            if (scene.postEffects.isMotionShown)
+                renderGraph.AddPass({.name = "Motion view", .colorTarget = picture, .inputs = {sceneColor, motion}},
+                                    [&]
+                                    {
+                                        DrawPicture(PipelineKind::MotionView,
+                                                    MotionViewConstants{
+                                                        .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
+                                                        .motionTexture = renderGraph.GetDescriptorIndex(motion),
+                                                    });
+                                    });
+            else
+                renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
+                                    [&]
+                                    {
+                                        DrawPicture(PipelineKind::ToneMapping,
+                                                    ToneMappingConstants{
+                                                        .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
+                                                        .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
+                                                    });
+                                    });
 
             // The marks and the interface go over the finished picture and need no depth.
             renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
@@ -463,7 +484,11 @@ namespace SmallCaliber::Renderer
             statistics.waitingTime = Clock::now() - waitStart;
             statistics.videoCardTime = timer.Read(frameIndex);
 
-            BuildDrawList(scene, nodesOfModels, drawList);
+            const Platform::WindowSize size = swapChain.GetSize();
+            const glm::mat4 viewProjection =
+                CalculateViewProjection(scene.camera, static_cast<float>(size.width) / static_cast<float>(size.height));
+            BuildDrawList(scene, nodesOfModels, previousViewProjection.value_or(viewProjection), drawList);
+            previousViewProjection = viewProjection;
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
                 !written.has_value())
                 return written;

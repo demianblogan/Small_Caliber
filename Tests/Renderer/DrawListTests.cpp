@@ -22,6 +22,14 @@ namespace SmallCaliber::Renderer
             {ModelNode{.name = "Block", .parent = std::nullopt, .mesh = 0}},
         };
 
+        // The picture has the same axes as the world.
+        constexpr glm::mat4 NoCamera(1.0f);
+
+        float GetPreviousX(const DrawList& drawList, std::size_t instance)
+        {
+            return drawList.instances.at(instance).previousPicture[3].x;
+        }
+
         float GetX(const DrawList& drawList, std::size_t instance)
         {
             return drawList.instances.at(instance).world[3].x;
@@ -33,7 +41,7 @@ namespace SmallCaliber::Renderer
         const Scene scene{.objects = {SceneObject{.model = {0}}, SceneObject{.model = {1}},
                                       SceneObject{.model = {0}, .transform = Move(100.0f), .paintColor = glm::vec3(0.5f)}}};
         DrawList drawList;
-        BuildDrawList(scene, Models, drawList);
+        BuildDrawList(scene, Models, NoCamera, drawList);
 
         // Two hulls, four wheels, one block.
         ASSERT_EQ(drawList.batches.size(), 3);
@@ -58,7 +66,7 @@ namespace SmallCaliber::Renderer
         const Scene scene{.objects = {SceneObject{.model = {0}, .firstNodeTransform = 1}},
                           .nodeTransforms = {Move(-1.0f), Move(20.0f), Move(3.0f), Move(4.0f)}};
         DrawList drawList;
-        BuildDrawList(scene, Models, drawList);
+        BuildDrawList(scene, Models, NoCamera, drawList);
 
         ASSERT_EQ(drawList.instances.size(), 3);
         EXPECT_FLOAT_EQ(GetX(drawList, 0), 20.0f);
@@ -73,7 +81,7 @@ namespace SmallCaliber::Renderer
                                       SceneObject{.model = {1}, .transform = Move(3.0f), .isThrowingShadow = false},
                                       SceneObject{.model = {1}, .transform = Move(4.0f)}}};
         DrawList drawList;
-        BuildDrawList(scene, Models, drawList);
+        BuildDrawList(scene, Models, NoCamera, drawList);
 
         ASSERT_EQ(drawList.batches.size(), 1);
         EXPECT_EQ(drawList.batches[0].instanceCount, 4);
@@ -83,10 +91,58 @@ namespace SmallCaliber::Renderer
         EXPECT_FLOAT_EQ(GetX(drawList, 1), 4.0f);
     }
 
+    TEST(DrawListTests, PreviousPlacesAreRemembered)
+    {
+        Scene scene{.objects = {SceneObject{.model = {1}, .id = 5, .transform = Move(1.0f)},
+                                SceneObject{.model = {1}, .id = 6, .transform = Move(2.0f)}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, NoCamera, drawList);
+
+        // Nothing is known about the time before the first frame, so nothing moves.
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 0), 1.0f);
+
+        // The first object is gone, the second one has moved, and there is a new one.
+        scene.objects = {SceneObject{.model = {1}, .id = 7, .transform = Move(9.0f)},
+                         SceneObject{.model = {1}, .id = 6, .transform = Move(3.0f)}};
+        BuildDrawList(scene, Models, NoCamera, drawList);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 0), 9.0f);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 1), 2.0f);
+
+        // Only the last frame counts.
+        BuildDrawList(scene, Models, NoCamera, drawList);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 1), 3.0f);
+    }
+
+    TEST(DrawListTests, PartsOfAnObjectMoveByThemselves)
+    {
+        Scene scene{
+            .objects = {SceneObject{.model = {1}, .id = 1}, SceneObject{.model = {0}, .id = 2, .firstNodeTransform = 0}},
+            .nodeTransforms = {Move(20.0f), Move(3.0f), Move(4.0f)}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, NoCamera, drawList);
+        scene.nodeTransforms[2] = Move(5.0f);
+        BuildDrawList(scene, Models, NoCamera, drawList);
+
+        // The hull, two wheels, then the block.
+        ASSERT_EQ(drawList.instances.size(), 4);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 1), 23.0f);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 2), 24.0f);
+        EXPECT_FLOAT_EQ(GetX(drawList, 2), 25.0f);
+    }
+
+    TEST(DrawListTests, MovementOfTheCameraIsSeenOnThingsThatStandStill)
+    {
+        const Scene scene{.objects = {SceneObject{.model = {1}, .transform = Move(1.0f)}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, Move(-4.0f), drawList);
+
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 0), -3.0f);
+    }
+
     TEST(DrawListTests, EmptySceneDrawsNothing)
     {
         DrawList drawList{.instances = std::vector<InstanceData>(5), .batches = std::vector<DrawBatch>(5)};
-        BuildDrawList(Scene{}, Models, drawList);
+        BuildDrawList(Scene{}, Models, NoCamera, drawList);
 
         EXPECT_TRUE(drawList.instances.empty());
         EXPECT_TRUE(drawList.batches.empty());

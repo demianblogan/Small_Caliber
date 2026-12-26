@@ -9,6 +9,9 @@ struct InstanceData
     // The color of the player.
     float3 paintColor;
     float unused;
+
+    // Takes a point of the mesh to its place in the previous picture.
+    float4x4 previousPicture;
 };
 
 struct BatchConstants
@@ -104,7 +107,7 @@ struct VertexInput
 
 struct PixelInput
 {
-    // Exactly the same as in Depth.hlsl, or the scene would not fit its own depth.
+    // Exactly the same as in Motion.hlsl, or the scene would not fit its own depth.
     precise float4 position : SV_Position;
     float3 worldPosition : WORLD_POSITION;
     float3 worldNormal : NORMAL;

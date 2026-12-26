@@ -153,6 +153,7 @@ namespace SmallCaliber::UI
         void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
         {
             ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
+            ReadFlag(object, "is_motion_shown", settings.isMotionShown);
         }
 
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
@@ -234,6 +235,7 @@ namespace SmallCaliber::UI
             {"post_effects",
              {
                  {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
+                 {"is_motion_shown", settings.postEffects.isMotionShown},
              }},
             {"gameplay",
              {

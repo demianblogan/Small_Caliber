@@ -145,10 +145,11 @@ nothing of Direct3D, so tests can check it.
 |--------------|----------------------------|----------------------------------------------|
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
-| Depth        | Scene depth                | The depth of the scene as the camera sees it  |
+| Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
+| Motion view  | The picture for the screen | Only for the developer, instead of the tone mapping |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
 **HDR.** The scene is drawn as light in linear numbers, which may be much brighter
@@ -219,6 +220,14 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 1 plane, 4 steps: dirty edges       | 4.6 ms     |
 | 2 planes, 4 steps (used)            | 5.0 ms     |
 | 3 planes, 5 steps                   | 5.6 ms     |
+
+**Motion of pixels.** The pass of the depth also writes how far every pixel has moved since
+the last picture, for the TAA and later for FSR and DLSS. `BuildDrawList()` keeps the
+matrices of all nodes from one frame to the next, so every link of a track and the turret
+have their own motion. An object is found again by its `id`; without one, or in its first
+frame, it counts as standing still. The movement of the camera is a part of the result.
+**Post Effects → Show Motion** in the developer console shows it: what stands still in the
+picture is gray, and the color says where a pixel goes.
 
 With shadows, ambient occlusion and clouds, a frame at 1920 × 1080 takes 7.5 ms. The limit
 is 10 ms together with TAA.

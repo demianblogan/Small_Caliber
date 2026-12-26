@@ -45,6 +45,8 @@ namespace SmallCaliber::UI
         if (ImGui::Begin("Post Effects", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             DrawToneCurves(settings.toneCurve);
+            ImGui::SeparatorText("Motion");
+            ImGui::Checkbox("Show Motion", &settings.isMotionShown);
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.

@@ -40,9 +40,9 @@ namespace SmallCaliber::Renderer
         constexpr UINT ValueCount = sizeof(Constants) / sizeof(UINT);
 
         // The place for b0 is as large as the largest struct that goes there.
-        constexpr UINT MaxDrawValueCount =
-            std::max({ValueCount<BatchConstants>, ValueCount<AmbientOcclusionConstants>,
-                      ValueCount<AmbientOcclusionBlurConstants>, ValueCount<ToneMappingConstants>});
+        constexpr UINT MaxDrawValueCount = std::max({ValueCount<BatchConstants>, ValueCount<AmbientOcclusionConstants>,
+                                                     ValueCount<AmbientOcclusionBlurConstants>,
+                                                     ValueCount<MotionViewConstants>, ValueCount<ToneMappingConstants>});
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -231,6 +231,11 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const MotionViewConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

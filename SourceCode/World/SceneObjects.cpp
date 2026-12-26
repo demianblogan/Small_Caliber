@@ -52,6 +52,7 @@ namespace SmallCaliber::World
 
             scene.objects.push_back(Renderer::SceneObject{
                 .model = appearance.model,
+                .id = entt::to_integral(entity),
                 .transform = glm::scale(turned, placement.scale),
                 .paintColor = appearance.paintColor,
                 .isThrowingShadow = appearance.isThrowingShadow,

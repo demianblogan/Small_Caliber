@@ -233,10 +233,12 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
+    Renderer/Shaders/Motion.hlsl
+    Renderer/Shaders/MotionView.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/ToneMapping.hlsl
     VERTEX_ONLY
-        Renderer/Shaders/Depth.hlsl
+        Renderer/Shaders/Shadow.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------
