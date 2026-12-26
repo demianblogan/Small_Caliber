@@ -9,13 +9,13 @@
 
 namespace SmallCaliber::Renderer
 {
-    // Memory that the processor writes in every frame and the vertex shader reads: what the copies of a thing do not share.
+    // Memory that the processor writes in every frame and the shaders read, such as what the copies of a thing do not share.
     // Every frame in flight needs its own.
-    class InstanceBuffer
+    class UploadBuffer
     {
     public:
         // Replaces the old content, which the video card must not need any more. The buffer grows when it is too small.
-        [[nodiscard]] std::expected<void, std::string> Write(const Device& device, std::span<const std::byte> instances);
+        [[nodiscard]] std::expected<void, std::string> Write(const Device& device, std::span<const std::byte> content);
 
         // 0 before the first writing.
         [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS GetAddress() const noexcept;

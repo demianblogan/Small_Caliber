@@ -46,8 +46,8 @@ The camera looks from above, never turns and is far from every object. So:
 - Color grading finishes the mood of a level: the heat of the desert, the cold of
   winter, an abandoned city. The presets are chosen by looking at them.
 - Bright light is turned into the colors of the screen with the curve *ACES*. *Khronos
-  PBR Neutral* and *AgX* can be compared with it in the window Post Effects of the
-  developer console; the choice is looked at again when the lighting is done.
+  PBR Neutral* and *AgX* were compared with it in the finished light: with Neutral grass
+  is darker and turns olive, with AgX everything looks faded.
 - Textures contain no painted light or shadow.
 
 ## Light
@@ -56,6 +56,8 @@ The camera looks from above, never turns and is far from every object. So:
   day.
 - Night levels are lit by lamps, headlights, fire and shots. They must stay
   readable.
+- A sunny day: the sun at 45°, a little warm, with weak shadows of clouds. The shadows are
+  long enough to show the shape of things from above.
 - The sun stands still during a level, and every level has its own direction.
 - Shadows have soft edges, and corners are darker (ambient occlusion).
 - Large soft shadows of clouds move over the ground. Every level sets how strong

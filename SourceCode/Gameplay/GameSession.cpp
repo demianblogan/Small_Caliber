@@ -96,6 +96,11 @@ namespace SmallCaliber::Gameplay
         m_tapeVisibility = visibility;
     }
 
+    const Renderer::SceneLight& GameSession::GetLevelLight() const noexcept
+    {
+        return TestGroundLight;
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);
@@ -120,6 +125,7 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)
     {
+        scene.time = glm::mix(m_previousTime, m_time, double{interpolationFactor});
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
@@ -129,8 +135,7 @@ namespace SmallCaliber::Gameplay
             playerPositions.push_back(World::InterpolatePlacement(m_registry, tank, interpolationFactor).position);
 
         scene.tape.clear();
-        AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility,
-                      glm::mix(m_previousTime, m_time, double{interpolationFactor}), scene.tape);
+        AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);
 
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())

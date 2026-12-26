@@ -138,8 +138,6 @@ add_library(SmallCaliberCore STATIC
     Renderer/GraphicsPipeline.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
-    Renderer/InstanceBuffer.cpp
-    Renderer/InstanceBuffer.h
     Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
@@ -160,6 +158,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/ResourceUploader.cpp
     Renderer/ResourceUploader.h
     Renderer/Scene.h
+    Renderer/SceneLight.cpp
+    Renderer/SceneLight.h
     Renderer/ShaderConstants.h
     Renderer/SunView.cpp
     Renderer/SunView.h
@@ -170,6 +170,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Texture.h
     Renderer/TextureTransitions.cpp
     Renderer/TextureTransitions.h
+    Renderer/UploadBuffer.cpp
+    Renderer/UploadBuffer.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
@@ -226,12 +228,15 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
+    Renderer/Shaders/AmbientOcclusion.hlsl
+    Renderer/Shaders/AmbientOcclusionBlur.hlsl
+    Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/ToneMapping.hlsl
     VERTEX_ONLY
-        Renderer/Shaders/Shadow.hlsl
+        Renderer/Shaders/Depth.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

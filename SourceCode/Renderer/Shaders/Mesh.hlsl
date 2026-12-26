@@ -45,13 +45,50 @@ struct SunConstants
 
     // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
     float softness;
+
+    // With the brightness.
+    float3 color;
+
+    // A place in the descriptor heap, or NoCloudMap.
+    uint cloudMap;
+};
+
+// The colors contain the brightness.
+struct SkyConstants
+{
+    float3 zenithColor;
+    float unused1;
+    float3 horizonColor;
+    float unused2;
+    float3 groundColor;
+    float unused3;
+
+    // How far the wind has moved the clouds along X and Z, in meters.
+    float2 cloudOffset;
+
+    // The part of the sun that the clouds take away, from 0 to 1.
+    float cloudShadowStrength;
+    float unused4;
+};
+
+struct OcclusionConstants
+{
+    // A place in the descriptor heap, or NoOcclusion.
+    uint occlusionTexture;
+
+    // 1 is as in nature, more is darker.
+    float strength;
 };
 
 static const uint NoShadowMap = 0xFFFFFFFF;
+static const uint NoCloudMap = 0xFFFFFFFF;
+static const uint NoOcclusion = 0xFFFFFFFF;
 
 ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
 ConstantBuffer<SunConstants> Sun : register(b2);
+ConstantBuffer<SkyConstants> Sky : register(b3);
+ConstantBuffer<OcclusionConstants> Occlusion : register(b4);
 StructuredBuffer<InstanceData> Instances : register(t0);
 SamplerState SurfaceSampler : register(s0);
 SamplerComparisonState ShadowSampler : register(s1);
@@ -67,7 +104,8 @@ struct VertexInput
 
 struct PixelInput
 {
-    float4 position : SV_Position;
+    // Exactly the same as in Depth.hlsl, or the scene would not fit its own depth.
+    precise float4 position : SV_Position;
     float3 worldPosition : WORLD_POSITION;
     float3 worldNormal : NORMAL;
     float4 worldTangent : TANGENT;
@@ -83,7 +121,7 @@ struct PixelOutput
 PixelInput VertexMain(VertexInput input)
 {
     const InstanceData instance = Instances[Batch.firstInstance + input.copy];
-    const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
+    precise const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);
@@ -112,15 +150,15 @@ float3 CalculateNormal(PixelInput input)
     return normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
 }
 
-// TODO(Renderer): the light of the level instead of constants (0.3).
-static const float3 SunColor = float3(3.5, 3.2, 2.75);
-static const float3 SkyColor = float3(0.27, 0.34, 0.46);
-static const float3 GroundColor = float3(0.08, 0.10, 0.04);
-
-// The light that comes from a direction when there is no sun in it.
-float3 CalculateSurroundings(float3 direction)
+// The light that comes from a direction when there is no sun in it. With the blur 0 it is what a mirror shows; with the blur 1
+// it is collected from the whole half of the world around the direction, as a surface without any gloss does it.
+float3 CalculateSky(float3 direction, float blur)
 {
-    return lerp(GroundColor, SkyColor, smoothstep(-0.3, 0.3, direction.y));
+    const float height = saturate(direction.y);
+    const float skyShare = lerp(smoothstep(-0.1, 0.1, direction.y), 0.5 + 0.5 * direction.y, blur);
+    const float zenithShare = lerp(height, lerp(0.42, 0.67, height), blur); // The averages for a wall and for the ground
+
+    return lerp(Sky.groundColor, lerp(Sky.horizonColor, Sky.zenithColor, zenithShare), skyShare);
 }
 
 // Points that are spread evenly over a circle with the radius 1, in a spiral.
@@ -216,6 +254,52 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
     return visibility / FilterPointCount;
 }
 
+// How much of the sky a pixel sees past the things around it, see AmbientOcclusion.hlsl. The texture has half the size of the
+// picture, so four of its pixels are put together, without those that belong to another surface.
+float ReadOcclusion(float4 position)
+{
+    if (Occlusion.occlusionTexture == NoOcclusion)
+        return 1.0;
+
+    const Texture2D<float2> occlusionTexture = ResourceDescriptorHeap[Occlusion.occlusionTexture];
+    int2 size;
+    occlusionTexture.GetDimensions(size.x, size.y);
+
+    // The smoothing has moved the middle of every pixel by half a pixel of the picture.
+    const float2 place = (position.xy - 1.5) * 0.5;
+    const int2 corner = int2(floor(place));
+    const float2 share = place - corner;
+    const float4 shares =
+        float4((1.0 - share.x) * (1.0 - share.y), share.x * (1.0 - share.y), (1.0 - share.x) * share.y, share.x * share.y);
+
+    float visibility = 0.0;
+    float weightSum = 0.0;
+    [unroll] for (int index = 0; index < 4; ++index)
+    {
+        const int2 texel = clamp(corner + int2(index & 1, index >> 1), 0, size - 1);
+        const float2 visibilityAndDistance = occlusionTexture.Load(int3(texel, 0));
+
+        // SV_Position.w is the distance from the camera in meters.
+        const float weight = (shares[index] + 0.001) * max(1.0 - abs(visibilityAndDistance.y - position.w) * 4.0, 0.001);
+        visibility += visibilityAndDistance.x * weight;
+        weightSum += weight;
+    }
+
+    return pow(saturate(visibility / weightSum), Occlusion.strength);
+}
+
+// The part of the sun that the clouds let through to a point.
+float ReadCloudVisibility(float3 worldPosition)
+{
+    if (Sun.cloudMap == NoCloudMap)
+        return 1.0;
+
+    const Texture2D<float> cloudMap = ResourceDescriptorHeap[Sun.cloudMap];
+    const float2 place = mul(Sun.viewProjection, float4(worldPosition, 1.0)).xy;
+
+    return cloudMap.SampleLevel(SurfaceSampler, place * float2(0.5, -0.5) + 0.5, 0.0);
+}
+
 // How much light a surface reflects like a mirror, the model that glTF uses (GGX). "Reflectance" is the part that is
 // reflected when one looks straight at the surface; at a flat angle everything reflects more.
 float3 CalculateReflection(float normalToLight, float normalToView, float normalToHalf, float roughness, float3 fresnel)
@@ -241,7 +325,7 @@ PixelOutput PixelMain(PixelInput input)
     const float4 color = colorTexture.Sample(SurfaceSampler, input.texCoord);
     const float3 baseColor = color.rgb + color.a * input.paintColor;
     const float3 surface = surfaceTexture.Sample(SurfaceSampler, input.texCoord).rgb;
-    const float occlusion = surface.r;
+    const float occlusion = surface.r * ReadOcclusion(input.position);
     const float roughness = max(surface.g, 0.08); // A perfect mirror would show the sun as a point smaller than a pixel
     const float metalness = surface.b;
 
@@ -258,15 +342,16 @@ PixelOutput PixelMain(PixelInput input)
     const float3 sunFresnel = reflectance + (1.0 - reflectance) * pow(1.0 - saturate(dot(toView, halfway)), 5.0);
     const float3 sunReflection =
         CalculateReflection(normalToLight, normalToView, saturate(dot(normal, halfway)), roughness, sunFresnel);
-    const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy);
+    const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy) *
+                                ReadCloudVisibility(input.worldPosition);
     const float3 sunLight =
-        ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * SunColor * (normalToLight * sunVisibility);
+        ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * Sun.color * (normalToLight * sunVisibility);
 
     // A rough surface does not become a mirror even at a flat angle.
     const float3 flatReflectance = max(1.0 - roughness, reflectance);
     const float3 skyFresnel = reflectance + (flatReflectance - reflectance) * pow(1.0 - normalToView, 5.0);
     const float3 skyLight =
-        (diffuseColor * CalculateSurroundings(normal) + skyFresnel * CalculateSurroundings(reflect(-toView, normal))) *
+        (diffuseColor * CalculateSky(normal, 1.0) + skyFresnel * CalculateSky(reflect(-toView, normal), roughness)) *
         occlusion;
 
     PixelOutput output;

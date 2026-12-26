@@ -29,6 +29,8 @@ namespace SmallCaliber::Renderer
             Draw,      // Register b0 in HLSL: a batch of meshes or a pass over the whole picture
             Camera,    // b1
             Sun,       // b2
+            Sky,       // b3
+            Occlusion, // b4
             Instances, // t0
             Count,
         };
@@ -38,7 +40,9 @@ namespace SmallCaliber::Renderer
         constexpr UINT ValueCount = sizeof(Constants) / sizeof(UINT);
 
         // The place for b0 is as large as the largest struct that goes there.
-        constexpr UINT MaxDrawValueCount = std::max(ValueCount<BatchConstants>, ValueCount<ToneMappingConstants>);
+        constexpr UINT MaxDrawValueCount =
+            std::max({ValueCount<BatchConstants>, ValueCount<AmbientOcclusionConstants>,
+                      ValueCount<AmbientOcclusionBlurConstants>, ValueCount<ToneMappingConstants>});
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -61,13 +65,17 @@ namespace SmallCaliber::Renderer
             constexpr UINT DrawIndex = std::to_underlying(RootParameter::Draw);
             constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
             constexpr UINT SunIndex = std::to_underlying(RootParameter::Sun);
+            constexpr UINT SkyIndex = std::to_underlying(RootParameter::Sky);
+            constexpr UINT OcclusionIndex = std::to_underlying(RootParameter::Occlusion);
             constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
             parameters[DrawIndex].InitAsConstants(MaxDrawValueCount, 0);
             parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, 1);
             parameters[SunIndex].InitAsConstants(ValueCount<SunConstants>, 2);
+            parameters[OcclusionIndex].InitAsConstants(ValueCount<OcclusionConstants>, 4);
 
             // A buffer needs only its address. It is written before the card starts with the frame.
+            parameters[SkyIndex].InitAsConstantBufferView(3, 0, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
             parameters[InstancesIndex].InitAsShaderResourceView(0, 0,
                                                                 D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
 
@@ -139,7 +147,9 @@ namespace SmallCaliber::Renderer
         CD3DX12_DEPTH_STENCIL_DESC depthStencil(D3D12_DEFAULT);
         depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
         depthStencil.DepthEnable = description.depthFormat != DXGI_FORMAT_UNKNOWN ? TRUE : FALSE;
-        if (description.isTransparent)
+        if (description.isDepthKnown)
+            depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+        if (description.isTransparent || description.isDepthKnown)
             depthStencil.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 
         // By default the new color replaces the old one.
@@ -210,9 +220,29 @@ namespace SmallCaliber::Renderer
         SetRootConstants(commandList, RootParameter::Sun, constants);
     }
 
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const OcclusionConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Occlusion, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
+    {
+        commandList->SetGraphicsRootConstantBufferView(std::to_underlying(RootParameter::Sky), address);
     }
 
     void GraphicsPipeline::SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)

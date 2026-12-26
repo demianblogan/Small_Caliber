@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cstdint>
@@ -44,6 +45,7 @@ namespace SmallCaliber::Renderer
     {
         // Stands for the shadow map when there are no shadows.
         static constexpr std::uint32_t NoShadowMap = 0xFFFFFFFF;
+        static constexpr std::uint32_t NoCloudMap = 0xFFFFFFFF;
 
         // Takes a point of the world to its place in the shadow map.
         glm::mat4 viewProjection{1.0f};
@@ -60,6 +62,65 @@ namespace SmallCaliber::Renderer
 
         // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
         float softness = 0.0f;
+
+        // With the brightness.
+        glm::vec3 color{0.0f};
+
+        // A place in the descriptor heap. The map lies over the world like the shadow map.
+        std::uint32_t cloudMap = NoCloudMap;
+    };
+
+    // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
+    //
+    // A vector must not cross a border of 16 bytes there, so every one is filled up. The colors contain the brightness.
+    struct SkyConstants
+    {
+        glm::vec3 zenithColor{0.0f};
+        float unused1 = 0.0f;
+        glm::vec3 horizonColor{0.0f};
+        float unused2 = 0.0f;
+        glm::vec3 groundColor{0.0f};
+        float unused3 = 0.0f;
+
+        // How far the wind has moved the clouds along X and Z, in meters.
+        glm::vec2 cloudOffset{0.0f};
+
+        // The part of the sun that the clouds take away, from 0 to 1.
+        float cloudShadowStrength = 0.0f;
+        float unused4 = 0.0f;
+    };
+
+    // How much of the sky every pixel of the picture sees.
+    struct OcclusionConstants
+    {
+        static constexpr std::uint32_t NoOcclusion = 0xFFFFFFFF;
+
+        // A place in the descriptor heap.
+        std::uint32_t occlusionTexture = NoOcclusion;
+
+        // 1 is as in nature, more is darker.
+        float strength = 1.0f;
+    };
+
+    struct AmbientOcclusionConstants
+    {
+        // A place in the descriptor heap. The texture is twice as large as the target of the pass.
+        std::uint32_t depthTexture = 0;
+
+        // Things farther away than that do not count. In meters.
+        float radius = 1.0f;
+
+        // How far the picture reaches from its middle to the right and up, at a distance of one meter.
+        glm::vec2 reach{1.0f};
+
+        // The result of CalculateDepthFactors().
+        glm::vec2 depthFactors{0.0f};
+    };
+
+    struct AmbientOcclusionBlurConstants
+    {
+        // A place in the descriptor heap. The texture is as large as the target of the pass.
+        std::uint32_t occlusionTexture = 0;
     };
 
     struct ToneMappingConstants

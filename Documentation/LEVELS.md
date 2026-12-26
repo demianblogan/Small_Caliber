@@ -86,6 +86,8 @@ Weather is also felt, not only seen. Ideas to try, none is decided:
 
 - **Fog, blizzard, dust storm, smoke:** enemies and the player see less far.
 - **Ice:** tanks slide. **Mud, deep snow, swamp:** tanks are slower.
+- **Before a storm:** shadows of clouds at full strength, as if rain or a storm were
+  coming.
 - **Night:** headlights show the tank to its enemies.
 - **Strong wind:** carries smoke and fire to one side.
 - **Rain:** puts fires out.

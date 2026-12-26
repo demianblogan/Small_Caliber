@@ -20,7 +20,11 @@ namespace SmallCaliber::UI
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
                     .consoleScale = 125,
                 },
-            .lighting = {.areShadowsOn = false, .shadowSoftness = 250},
+            .lighting = {.areShadowsOn = false,
+                         .shadowSoftness = 250,
+                         .isOcclusionOn = false,
+                         .occlusionStrength = 90,
+                         .occlusionRadius = 210},
             .postEffects = {.toneCurve = Renderer::ToneCurve::AgX},
             .gameplay =
                 {
@@ -109,6 +113,7 @@ namespace SmallCaliber::UI
         EXPECT_EQ(ParseSettings(R"({"lighting": {"are_shadows_on": "no", "shadow_softness_percent": 401}})"), Settings{});
         EXPECT_EQ(ParseSettings(R"({"lighting": {"shadow_softness_percent": 0}})"),
                   Settings{.lighting = {.shadowSoftness = 0}});
+        EXPECT_EQ(ParseSettings(R"({"lighting": {"occlusion_strength_percent": -1, "occlusion_radius_cm": 29}})"), Settings{});
     }
 
     TEST(SettingsFileTests, UnknownToneCurveIsDefault)

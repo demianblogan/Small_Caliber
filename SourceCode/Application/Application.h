@@ -17,6 +17,7 @@
 #include "Platform/Window.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
+#include "Renderer/SceneLight.h"
 #include "UI/DeveloperConsole.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
@@ -77,7 +78,8 @@ namespace SmallCaliber
         Gameplay::TankBalanceFile m_balanceFile;
         Gameplay::TankBalance m_balance;
         Gameplay::GameSession m_gameSession;
-        Renderer::Scene m_scene; // Kept between frames, so that the memory of its lists is used again
+        Renderer::SceneLight m_light; // At first the one of the level; the developer console can change it
+        Renderer::Scene m_scene;      // Kept between frames, so that the memory of its lists is used again
 
         Input::InputDevices m_inputDevices;
         Input::DeviceSelector m_deviceSelector;

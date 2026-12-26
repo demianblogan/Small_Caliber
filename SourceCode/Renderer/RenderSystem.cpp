@@ -10,7 +10,6 @@
 #include "Renderer/DrawList.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
-#include "Renderer/InstanceBuffer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
 #include "Renderer/RenderGraph.h"
@@ -18,8 +17,9 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
+#include "Renderer/UploadBuffer.h"
 
-#include <glm/geometric.hpp>
+#include <glm/mat4x4.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <array>
@@ -52,9 +52,84 @@ namespace SmallCaliber::Renderer
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
 
+        // Of the shadows of clouds, which have no sharp edges: one pixel is about half a meter.
+        constexpr int CloudMapSize = 128;
+        constexpr DXGI_FORMAT CloudMapFormat = DXGI_FORMAT_R16_UNORM;
+
+        // The visible part of the sky and the distance from the camera, see AmbientOcclusion.hlsl.
+        constexpr DXGI_FORMAT OcclusionFormat = DXGI_FORMAT_R16G16_FLOAT;
+
         // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
         // edges would hardly look soft from the height of the camera.
         constexpr float SunSpread = glm::radians(1.5f);
+
+        // The places in the list of CreatePipelines().
+        enum class PipelineKind
+        {
+            Shadow,
+            CloudMap,
+            Depth,
+            AmbientOcclusion,
+            AmbientOcclusionBlur,
+            Mesh,
+            Tape,
+            ToneMapping,
+            Mark,
+        };
+
+        std::expected<std::vector<GraphicsPipeline>, std::string> CreatePipelines(ID3D12Device* device)
+        {
+            const std::array descriptions{
+                GraphicsPipelineDescription{
+                    .shaderName = "Depth",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .depthFormat = RenderTexture::SmallDepthFormat,
+                },
+                GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
+                GraphicsPipelineDescription{
+                    .shaderName = "Depth",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{.shaderName = "AmbientOcclusion", .renderTargetFormat = OcclusionFormat},
+                GraphicsPipelineDescription{.shaderName = "AmbientOcclusionBlur", .renderTargetFormat = OcclusionFormat},
+                GraphicsPipelineDescription{
+                    .shaderName = "Mesh",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .isDepthKnown = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                // A part of the scene, so it has the targets of the meshes.
+                GraphicsPipelineDescription{
+                    .shaderName = "Tape",
+                    .isTransparent = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
+                GraphicsPipelineDescription{
+                    .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
+            };
+
+            std::vector<GraphicsPipeline> pipelines;
+            for (const GraphicsPipelineDescription& description : descriptions)
+            {
+                std::expected<GraphicsPipeline, std::string> pipeline = GraphicsPipeline::Create(device, description);
+                if (!pipeline.has_value())
+                    return std::unexpected(pipeline.error());
+
+                pipelines.push_back(std::move(*pipeline));
+            }
+
+            return pipelines;
+        }
+
+        // Rounded up, so that the last row and column are covered, too.
+        Platform::WindowSize CalculateHalfSize(Platform::WindowSize size)
+        {
+            return Platform::WindowSize{.width = (size.width + 1) / 2, .height = (size.height + 1) / 2};
+        }
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -63,9 +138,10 @@ namespace SmallCaliber::Renderer
             ComPtr<ID3D12CommandAllocator> commandAllocator;
 
             // Where the things of the frame are.
-            InstanceBuffer instances;
-            InstanceBuffer marks;
-            InstanceBuffer tape;
+            UploadBuffer instances;
+            UploadBuffer marks;
+            UploadBuffer tape;
+            UploadBuffer sky;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -78,11 +154,7 @@ namespace SmallCaliber::Renderer
         CommandQueue commandQueue;
         SwapChain swapChain;
         DescriptorHeap descriptorHeap;
-        GraphicsPipeline shadowPipeline;
-        GraphicsPipeline meshPipeline;
-        GraphicsPipeline markPipeline;
-        GraphicsPipeline tapePipeline;
-        GraphicsPipeline toneMappingPipeline;
+        std::vector<GraphicsPipeline> pipelines; // PipelineKind is an index in this list
         GPUTimer timer;
 
         RenderGraph renderGraph{FramesInFlight}; // After the descriptor heap, whose address it keeps
@@ -100,17 +172,12 @@ namespace SmallCaliber::Renderer
         DrawList drawList; // Kept between frames, so that its memory is used again
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
-              GraphicsPipeline newShadowPipeline, GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline,
-              GraphicsPipeline newTapePipeline, GraphicsPipeline newToneMappingPipeline, GPUTimer newTimer)
+              std::vector<GraphicsPipeline> newPipelines, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , descriptorHeap(std::move(newDescriptorHeap))
-            , shadowPipeline(std::move(newShadowPipeline))
-            , meshPipeline(std::move(newMeshPipeline))
-            , markPipeline(std::move(newMarkPipeline))
-            , tapePipeline(std::move(newTapePipeline))
-            , toneMappingPipeline(std::move(newToneMappingPipeline))
+            , pipelines(std::move(newPipelines))
             , timer(std::move(newTimer))
         {}
 
@@ -169,53 +236,104 @@ namespace SmallCaliber::Renderer
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
 
+        void BindPipeline(PipelineKind kind) const
+        {
+            pipelines[static_cast<std::size_t>(kind)].Bind(commandList.Get());
+        }
+
         // For figures whose shader makes two triangles out of every element of the buffer.
-        void DrawRectangles(const GraphicsPipeline& pipeline, const InstanceBuffer& buffer, std::size_t count,
+        void DrawRectangles(PipelineKind pipeline, const UploadBuffer& buffer, std::size_t count,
                             const CameraConstants& cameraConstants) const
         {
             if (count == 0)
                 return;
 
             constexpr UINT VertexCount = 6;
-            pipeline.Bind(commandList.Get());
+            BindPipeline(pipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), buffer.GetAddress());
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
-        // The depth of everything that throws a shadow, as the sun sees it.
-        void DrawShadowMap(const SunView& sunView) const
+        // Only the depth. The sun does not need everything: some things throw no shadow.
+        void DrawDepth(PipelineKind pipeline, const glm::mat4& viewProjection) const
         {
-            shadowPipeline.Bind(commandList.Get());
-            GraphicsPipeline::SetConstants(commandList.Get(), CameraConstants{.viewProjection = sunView.viewProjection});
+            BindPipeline(pipeline);
+            GraphicsPipeline::SetConstants(commandList.Get(), CameraConstants{.viewProjection = viewProjection});
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (DrawBatch batch : drawList.batches)
             {
-                batch.instanceCount = batch.shadowInstanceCount;
+                if (pipeline == PipelineKind::Shadow)
+                    batch.instanceCount = batch.shadowInstanceCount;
                 if (batch.instanceCount > 0)
                     models[batch.model].Draw(commandList.Get(), batch);
             }
         }
 
-        // Everything that has a place in the world, in linear numbers.
-        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants) const
+        void DrawCloudMap(const SunConstants& sunConstants) const
         {
-            meshPipeline.Bind(commandList.Get());
+            constexpr UINT VertexCount = 3;
+            BindPipeline(PipelineKind::CloudMap);
+            GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
+            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
+            commandList->DrawInstanced(VertexCount, 1, 0, 0);
+        }
+
+        // For passes over the whole picture.
+        template <typename Constants>
+        void DrawPicture(PipelineKind pipeline, const Constants& constants) const
+        {
+            constexpr UINT VertexCount = 3;
+            BindPipeline(pipeline);
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
+            commandList->DrawInstanced(VertexCount, 1, 0, 0);
+        }
+
+        // Everything that has a place in the world, in linear numbers.
+        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants,
+                       const OcclusionConstants& occlusionConstants) const
+        {
+            BindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
+            GraphicsPipeline::SetConstants(commandList.Get(), occlusionConstants);
+            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
-            DrawRectangles(tapePipeline, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
+            DrawRectangles(PipelineKind::Tape, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
         }
 
-        void MapTones(UINT sceneTexture, ToneCurve curve) const
+        // Finds how much of the sky every pixel sees. The passes work in half the size of the picture: the result is soft
+        // anyway.
+        GraphTexture AddOcclusionPasses(const Scene& scene, float aspectRatio, GraphTexture sceneDepth,
+                                        Platform::WindowSize pictureSize)
         {
-            constexpr UINT VertexCount = 3;
-            toneMappingPipeline.Bind(commandList.Get());
-            const ToneMappingConstants constants{.sceneTexture = sceneTexture, .curve = static_cast<std::uint32_t>(curve)};
-            GraphicsPipeline::SetConstants(commandList.Get(), constants);
-            commandList->DrawInstanced(VertexCount, 1, 0, 0);
+            const RenderTextureDescription description{.size = CalculateHalfSize(pictureSize), .format = OcclusionFormat};
+            const GraphTexture rawOcclusion = renderGraph.AddTexture("Raw occlusion", description);
+            const GraphTexture occlusion = renderGraph.AddTexture("Occlusion", description);
+
+            const AmbientOcclusionConstants constants{
+                .radius = static_cast<float>(scene.lighting.occlusionRadius) / 100.0f,
+                .reach = CalculateReach(scene.camera, aspectRatio),
+                .depthFactors = CalculateDepthFactors(scene.camera),
+            };
+            renderGraph.AddPass({.name = "Ambient occlusion", .colorTarget = rawOcclusion, .inputs = {sceneDepth}},
+                                [this, constants, sceneDepth]
+                                {
+                                    AmbientOcclusionConstants passConstants = constants;
+                                    passConstants.depthTexture = renderGraph.GetDescriptorIndex(sceneDepth);
+                                    DrawPicture(PipelineKind::AmbientOcclusion, passConstants);
+                                });
+            renderGraph.AddPass({.name = "Ambient occlusion blur", .colorTarget = occlusion, .inputs = {rawOcclusion}},
+                                [this, rawOcclusion]
+                                {
+                                    DrawPicture(PipelineKind::AmbientOcclusionBlur,
+                                                AmbientOcclusionBlurConstants{
+                                                    .occlusionTexture = renderGraph.GetDescriptorIndex(rawOcclusion)});
+                                });
+
+            return occlusion;
         }
 
         std::expected<void, std::string> RecordCommands(const Scene& scene)
@@ -227,9 +345,17 @@ namespace SmallCaliber::Renderer
                 .position = scene.camera.position,
             };
 
-            // TODO(Renderer): the light of the level instead of a constant (0.3).
-            const glm::vec3 directionToSun = glm::normalize(glm::vec3(0.45f, 0.95f, 0.35f));
+            const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
             const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
+            const SunConstants sunConstants{
+                .viewProjection = sunView.viewProjection,
+                .directionToSun = directionToSun,
+                .mapWidth = sunView.width,
+                .texelSize = sunView.texelSize,
+                .depthRange = sunView.depthRange,
+                .softness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                .color = scene.light.sun.color * scene.light.sun.brightness,
+            };
 
             // Before the pipelines, because their shaders take textures from the heap.
             descriptorHeap.Bind(commandList.Get());
@@ -237,8 +363,8 @@ namespace SmallCaliber::Renderer
             renderGraph.StartFrame();
             const GraphTexture sceneColor =
                 renderGraph.AddTexture("Scene color", {.size = size, .format = SceneFormat, .clearColor = BackgroundColor});
-            const GraphTexture sceneDepth = renderGraph.AddTexture(
-                "Scene depth", {.size = size, .format = RenderTexture::DepthFormat, .isShaderInput = false});
+            const GraphTexture sceneDepth =
+                renderGraph.AddTexture("Scene depth", {.size = size, .format = RenderTexture::DepthFormat});
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
@@ -249,34 +375,62 @@ namespace SmallCaliber::Renderer
                 shadowMap = renderGraph.AddTexture("Shadow map", {.size = {.width = ShadowMapSize, .height = ShadowMapSize},
                                                                   .format = RenderTexture::SmallDepthFormat});
                 scenePass.inputs.push_back(*shadowMap);
-                renderGraph.AddPass({.name = "Shadows", .depthTarget = shadowMap}, [&] { DrawShadowMap(sunView); });
+                renderGraph.AddPass({.name = "Shadows", .depthTarget = shadowMap},
+                                    [&] { DrawDepth(PipelineKind::Shadow, sunView.viewProjection); });
+            }
+
+            std::optional<GraphTexture> cloudMap;
+            if (scene.light.clouds.shadowStrength > 0)
+            {
+                cloudMap = renderGraph.AddTexture(
+                    "Cloud map", {.size = {.width = CloudMapSize, .height = CloudMapSize}, .format = CloudMapFormat});
+                scenePass.inputs.push_back(*cloudMap);
+                renderGraph.AddPass({.name = "Cloud map", .colorTarget = cloudMap}, [&] { DrawCloudMap(sunConstants); });
+            }
+
+            // The scene fills it before the colors: the occlusion is found from it, and no light is calculated for what is
+            // hidden in the end.
+            renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
+                                [&] { DrawDepth(PipelineKind::Depth, cameraConstants.viewProjection); });
+
+            std::optional<GraphTexture> occlusion;
+            if (scene.lighting.isOcclusionOn)
+            {
+                occlusion = AddOcclusionPasses(scene, aspectRatio, sceneDepth, size);
+                scenePass.inputs.push_back(*occlusion);
             }
 
             renderGraph.AddPass(std::move(scenePass),
                                 [&]
                                 {
-                                    const SunConstants sunConstants{
-                                        .viewProjection = sunView.viewProjection,
-                                        .directionToSun = directionToSun,
-                                        .shadowMap = shadowMap.has_value() ? renderGraph.GetDescriptorIndex(*shadowMap)
-                                                                           : SunConstants::NoShadowMap,
-                                        .mapWidth = sunView.width,
-                                        .texelSize = sunView.texelSize,
-                                        .depthRange = sunView.depthRange,
-                                        .softness =
-                                            std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                                    SunConstants passConstants = sunConstants;
+                                    if (shadowMap.has_value())
+                                        passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
+                                    if (cloudMap.has_value())
+                                        passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
+                                    const OcclusionConstants occlusionConstants{
+                                        .occlusionTexture = occlusion.has_value() ? renderGraph.GetDescriptorIndex(*occlusion)
+                                                                                  : OcclusionConstants::NoOcclusion,
+                                        .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
                                     };
-                                    DrawScene(scene, cameraConstants, sunConstants);
+                                    DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
                                 });
 
             renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
-                                [&] { MapTones(renderGraph.GetDescriptorIndex(sceneColor), scene.postEffects.toneCurve); });
+                                [&]
+                                {
+                                    DrawPicture(PipelineKind::ToneMapping,
+                                                ToneMappingConstants{
+                                                    .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
+                                                    .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
+                                                });
+                                });
 
             // The marks and the interface go over the finished picture and need no depth.
             renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
                                 [&]
                                 {
-                                    DrawRectangles(markPipeline, frames[frameIndex].marks, scene.marks.size(),
+                                    DrawRectangles(PipelineKind::Mark, frames[frameIndex].marks, scene.marks.size(),
                                                    cameraConstants);
                                     debugInterface->Draw(commandList.Get());
                                 });
@@ -316,6 +470,17 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
+                return written;
+
+            const SkyLight& sky = scene.light.sky;
+            const SkyConstants skyConstants{
+                .zenithColor = sky.zenithColor * sky.brightness,
+                .horizonColor = sky.horizonColor * sky.brightness,
+                .groundColor = sky.groundColor * sky.brightness,
+                .cloudOffset = CalculateCloudOffset(scene.time),
+                .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
+            };
+            if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
@@ -389,69 +554,16 @@ namespace SmallCaliber::Renderer
         if (!descriptorHeap.has_value())
             return std::unexpected(descriptorHeap.error());
 
-        const GraphicsPipelineDescription shadowPipelineDescription{
-            .shaderName = "Shadow",
-            .inputLayout = Mesh::GetInputLayout(),
-            .depthFormat = RenderTexture::SmallDepthFormat,
-        };
-        std::expected<GraphicsPipeline, std::string> shadowPipeline =
-            GraphicsPipeline::Create(device->GetDevice(), shadowPipelineDescription);
-        if (!shadowPipeline.has_value())
-            return std::unexpected(shadowPipeline.error());
-
-        const GraphicsPipelineDescription meshPipelineDescription{
-            .shaderName = "Mesh",
-            .inputLayout = Mesh::GetInputLayout(),
-            .renderTargetFormat = SceneFormat,
-            .depthFormat = RenderTexture::DepthFormat,
-        };
-        std::expected<GraphicsPipeline, std::string> meshPipeline =
-            GraphicsPipeline::Create(device->GetDevice(), meshPipelineDescription);
-        if (!meshPipeline.has_value())
-            return std::unexpected(meshPipeline.error());
-
-        const GraphicsPipelineDescription markPipelineDescription{
-            .shaderName = "Mark",
-            .inputLayout = {},
-            .isTransparent = true,
-            .renderTargetFormat = SwapChain::Format,
-        };
-        std::expected<GraphicsPipeline, std::string> markPipeline =
-            GraphicsPipeline::Create(device->GetDevice(), markPipelineDescription);
-        if (!markPipeline.has_value())
-            return std::unexpected(markPipeline.error());
-
-        // A part of the scene, so it has the targets of the meshes.
-        const GraphicsPipelineDescription tapePipelineDescription{
-            .shaderName = "Tape",
-            .inputLayout = {},
-            .isTransparent = true,
-            .renderTargetFormat = SceneFormat,
-            .depthFormat = RenderTexture::DepthFormat,
-        };
-        std::expected<GraphicsPipeline, std::string> tapePipeline =
-            GraphicsPipeline::Create(device->GetDevice(), tapePipelineDescription);
-        if (!tapePipeline.has_value())
-            return std::unexpected(tapePipeline.error());
-
-        const GraphicsPipelineDescription toneMappingPipelineDescription{
-            .shaderName = "ToneMapping",
-            .inputLayout = {},
-            .renderTargetFormat = SwapChain::Format,
-        };
-        std::expected<GraphicsPipeline, std::string> toneMappingPipeline =
-            GraphicsPipeline::Create(device->GetDevice(), toneMappingPipelineDescription);
-        if (!toneMappingPipeline.has_value())
-            return std::unexpected(toneMappingPipeline.error());
+        std::expected<std::vector<GraphicsPipeline>, std::string> pipelines = CreatePipelines(device->GetDevice());
+        if (!pipelines.has_value())
+            return std::unexpected(pipelines.error());
 
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*descriptorHeap), std::move(*shadowPipeline), std::move(*meshPipeline),
-                                             std::move(*markPipeline), std::move(*tapePipeline),
-                                             std::move(*toneMappingPipeline), std::move(*timer));
+                                             std::move(*descriptorHeap), std::move(*pipelines), std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

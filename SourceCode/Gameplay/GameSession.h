@@ -7,6 +7,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
+#include "Renderer/SceneLight.h"
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
@@ -28,6 +29,9 @@ namespace SmallCaliber::Gameplay
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
+
+        // The light that the designer of the level has chosen.
+        [[nodiscard]] const Renderer::SceneLight& GetLevelLight() const noexcept;
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);

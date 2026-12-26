@@ -93,6 +93,7 @@ namespace SmallCaliber
         , m_balanceFile(std::move(balanceFile))
         , m_balance(m_balanceFile.Load())
         , m_gameSession(std::move(gameSession))
+        , m_light(m_gameSession.GetLevelLight())
     {}
 
     std::expected<void, std::string> Application::Run()
@@ -124,6 +125,7 @@ namespace SmallCaliber
                                                                                     : Gameplay::TapeVisibility::NearPlayers);
             m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
+            m_scene.light = m_light;
             m_scene.lighting = m_settings.lighting;
             m_scene.postEffects = m_settings.postEffects;
 
@@ -200,8 +202,8 @@ namespace SmallCaliber
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, m_inputDevices.gamepad,
-                       *m_logHistory);
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_light, m_gameSession.GetLevelLight(), m_balance,
+                       m_balanceFile, m_inputDevices.gamepad, *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

@@ -142,6 +142,7 @@ namespace SmallCaliber::UI
     }
 
     void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
+                                Renderer::SceneLight& light, const Renderer::SceneLight& levelLight,
                                 Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
                                 const Input::Gamepad& gamepad, Core::LogHistory& logHistory)
     {
@@ -172,7 +173,7 @@ namespace SmallCaliber::UI
                 ImGui::EndMainMenuBar();
             }
 
-            m_lightingWindow.Draw(settings.lighting);
+            m_lightingWindow.Draw(settings.lighting, light, levelLight);
             m_postEffectsWindow.Draw(settings.postEffects);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);

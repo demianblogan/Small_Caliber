@@ -112,7 +112,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | GPU memory       | D3D12 Memory Allocator                                            |
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
-| Lighting         | Decided in 0.3                                                    |
+| Lighting         | One main light with shadows and the light of the sky; both belong to the level |
 | Anti-aliasing    | Planned for 0.3: TAA, FSR or DLSS, see below                      |
 
 **Development machine.** The game is developed on an integrated Intel UHD
@@ -144,7 +144,10 @@ nothing of Direct3D, so tests can check it.
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
-| Scene        | Scene color, scene depth   | Everything that has a place in the world      |
+| Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
+| Depth        | Scene depth                | The depth of the scene as the camera sees it  |
+| Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
+| Scene        | Scene color                | Everything that has a place in the world      |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -157,6 +160,14 @@ colors stay exactly as they were chosen.
 There are three tone curves: ACES (the default), Neutral and AgX. The window **Post
 Effects** of the developer console switches between them while the game runs. The tape
 has no light of its own, so its colors are matched to ACES.
+
+**The light** belongs to the level: a `SceneLight` says where the sun or the moon stands,
+how bright it is and which color it has, and the same for the sky. The sky has three
+colors, above, at the horizon and from the ground. A smooth surface shows the one that it
+reflects, a rough one collects the light of the whole half of the world in front of it. The
+window **Lighting** of the developer console changes the light for a try. That is not
+saved, unlike the settings in the same window: a saved sun would replace the one of every
+level.
 
 **Shadows of the sun.** The scene is first drawn from the side of the sun into the
 shadow map, 2048 × 2048 pixels that hold only the depth. A point that is farther from
@@ -182,6 +193,35 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
 | Soft, 8 + 12 places                 | 2.8 ms     |
 | Soft, 12 + 20 places (used)         | 3.2 ms     |
 | Soft, 16 + 32 places                | 3.8 ms     |
+
+**Shadows of clouds** are large soft spots that a calm wind moves over the level. They
+weaken only the sun. The pattern is calculated once per frame into a map of 128 × 128
+pixels that lies over the world like the shadow map, and the scene reads it: 0.1 ms
+instead of 0.8 ms for a calculation in every pixel of the picture. The level says how
+strong the shadows are; at 0 there is no map.
+
+**Ambient occlusion (GTAO).** Corners and places under things see less of the sky, so
+they are darker. `AmbientOcclusion.hlsl` finds this from the depth of the picture: in two
+planes through every point it looks for the highest things on both sides, four steps far.
+It works in half the size of the picture, and a blur that stops at the edges of things
+smooths the result. Only the light of the sky becomes weaker, never the sun.
+
+The depth is therefore drawn before the colors. This also means that light is calculated
+only for what is seen in the end. On the test ground, where few things hide each other, it
+costs more than it saves: 0.4 ms.
+
+What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with shadows:
+
+| Ambient occlusion                   | Video card |
+|-------------------------------------|------------|
+| None, without the depth pass        | 3.2 ms     |
+| None                                | 3.6 ms     |
+| 1 plane, 4 steps: dirty edges       | 4.6 ms     |
+| 2 planes, 4 steps (used)            | 5.0 ms     |
+| 3 planes, 5 steps                   | 5.6 ms     |
+
+With shadows, ambient occlusion and clouds, a frame at 1920 × 1080 takes 7.5 ms. The limit
+is 10 ms together with TAA.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -220,8 +260,7 @@ wheels) and share three textures. What the textures hold is described in
 are averaged as light and not as the numbers in the file. Shaders take textures
 from the descriptor heap by index, so nothing is bound for a single object.
 
-**The material** is the one of glTF (metalness and roughness, GGX). The sun and
-the sky are constants in the shader until the lighting of 0.3.
+**The material** is the one of glTF (metalness and roughness, GGX).
 
 **Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
 numbers. Distant surfaces are then told apart about as well as near ones.

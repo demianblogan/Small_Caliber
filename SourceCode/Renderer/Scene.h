@@ -4,6 +4,7 @@
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
 #include "Renderer/PostEffectSettings.h"
+#include "Renderer/SceneLight.h"
 #include "Renderer/Tape.h"
 
 #include <glm/mat4x4.hpp>
@@ -56,6 +57,10 @@ namespace SmallCaliber::Renderer
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;
 
+        // Since the start of the level, in seconds. The wind moves the clouds with it.
+        double time = 0.0;
+
+        SceneLight light;
         LightingSettings lighting;
         PostEffectSettings postEffects;
     };

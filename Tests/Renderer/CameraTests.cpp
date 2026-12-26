@@ -46,6 +46,22 @@ namespace SmallCaliber::Renderer
         EXPECT_NEAR(Project(camera, 1.0f, camera.position + forward * camera.farDistance).z, 0.0f, Tolerance);
     }
 
+    TEST(CameraTests, DepthTurnsBackIntoMeters)
+    {
+        const Camera camera;
+        const CameraAxes axes = CalculateAxes(camera);
+        const glm::vec2 factors = CalculateDepthFactors(camera);
+
+        for (const float distance : {0.1f, 1.0f, 15.0f, 41.0f, 100.0f})
+        {
+            const glm::vec3 point = camera.position + axes.forward * distance + axes.right * 0.3f;
+            const glm::vec4 projected = CalculateViewProjection(camera, 1.5f) * glm::vec4(point, 1.0f);
+            const float depth = projected.z / projected.w;
+
+            EXPECT_NEAR(factors.x / (depth + factors.y), distance, distance * 0.001f);
+        }
+    }
+
     TEST(CameraTests, ShapesKeepTheirProportionsInAnyWindow)
     {
         const glm::vec3 point(1.0f, 0.0f, -1.0f);

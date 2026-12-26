@@ -2,6 +2,7 @@
 
 #include "Input/Gamepad.h"
 #include "Platform/DisplayResolutions.h"
+#include "Renderer/SceneLight.h"
 #include "UI/ControlsWindow.h"
 #include "UI/GameplayWindow.h"
 #include "UI/LightingWindow.h"
@@ -21,9 +22,11 @@ namespace SmallCaliber::UI
         void Toggle() noexcept;
         [[nodiscard]] bool IsVisible() const noexcept;
 
-        // Changes the settings and the balance when something is chosen. Called between Platform::DebugInterface::StartFrame()
+        // Changes the settings, the light and the balance when something is chosen. The light of the level is the one to go
+        // back to. Called between Platform::DebugInterface::StartFrame()
         // and the drawing of the frame.
-        void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, Gameplay::TankBalance& balance,
+        void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, Renderer::SceneLight& light,
+                  const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, Core::LogHistory& logHistory);
 
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.
