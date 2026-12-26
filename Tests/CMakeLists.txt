@@ -38,6 +38,7 @@ add_executable(SmallCaliberTests
     Renderer/DirectXErrorTests.cpp
     Renderer/DrawListTests.cpp
     Renderer/ImageDataTests.cpp
+    Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp
     Renderer/ModelDataTests.cpp
     Renderer/SceneLightTests.cpp

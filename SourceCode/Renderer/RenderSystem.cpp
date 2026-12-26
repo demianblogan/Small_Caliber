@@ -10,6 +10,7 @@
 #include "Renderer/DrawList.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/Jitter.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
 #include "Renderer/RenderGraph.h"
@@ -59,6 +60,17 @@ namespace SmallCaliber::Renderer
         // The visible part of the sky and the distance from the camera, see AmbientOcclusion.hlsl.
         constexpr DXGI_FORMAT OcclusionFormat = DXGI_FORMAT_R16G16_FLOAT;
 
+        // How far every pixel has moved, see Motion.hlsl.
+        constexpr DXGI_FORMAT MotionFormat = DXGI_FORMAT_R16G16_FLOAT;
+
+        // Of the picture that the TAA keeps for the next frame. The three small numbers of SceneFormat are too rough: the old
+        // color would stop a little before the new one, and trails would stay.
+        constexpr DXGI_FORMAT HistoryFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+
+        // With the TAA, textures are read from larger copies than the size in the picture asks for: half a step of the mip
+        // levels. Several frames together show more details than one, and the flicker of fine patterns is smoothed.
+        constexpr float TemporalTextureBias = -0.5f;
+
         // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
         // edges would hardly look soft from the height of the camera.
         constexpr float SunSpread = glm::radians(1.5f);
@@ -68,12 +80,15 @@ namespace SmallCaliber::Renderer
         {
             Shadow,
             CloudMap,
-            Depth,
+            Motion,
+            TapeMotion,
             AmbientOcclusion,
             AmbientOcclusionBlur,
             Mesh,
             Tape,
+            TemporalAntiAliasing,
             ToneMapping,
+            MotionView,
             Mark,
         };
 
@@ -81,14 +96,21 @@ namespace SmallCaliber::Renderer
         {
             const std::array descriptions{
                 GraphicsPipelineDescription{
-                    .shaderName = "Depth",
+                    .shaderName = "Shadow",
                     .inputLayout = Mesh::GetInputLayout(),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
                 GraphicsPipelineDescription{
-                    .shaderName = "Depth",
+                    .shaderName = "Motion",
                     .inputLayout = Mesh::GetInputLayout(),
+                    .renderTargetFormat = MotionFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "TapeMotion",
+                    .isDepthKnown = true,
+                    .renderTargetFormat = MotionFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "AmbientOcclusion", .renderTargetFormat = OcclusionFormat},
@@ -107,7 +129,9 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
+                GraphicsPipelineDescription{.shaderName = "MotionView", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
             };
@@ -169,7 +193,10 @@ namespace SmallCaliber::Renderer
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
         std::vector<Model> models; // ModelHandle is an index in this list and in the next one
         std::vector<std::vector<ModelNode>> nodesOfModels;
-        DrawList drawList; // Kept between frames, so that its memory is used again
+        DrawList drawList; // Kept between frames: it remembers where everything was
+
+        // Of the camera in the last frame, without the jitter. Empty before the first frame.
+        std::optional<glm::mat4> previousViewProjection;
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
               std::vector<GraphicsPipeline> newPipelines, GPUTimer newTimer)
@@ -255,11 +282,11 @@ namespace SmallCaliber::Renderer
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
-        // Only the depth. The sun does not need everything: some things throw no shadow.
-        void DrawDepth(PipelineKind pipeline, const glm::mat4& viewProjection) const
+        // Without light. The sun does not need everything: some things throw no shadow.
+        void DrawShapes(PipelineKind pipeline, const CameraConstants& cameraConstants) const
         {
             BindPipeline(pipeline);
-            GraphicsPipeline::SetConstants(commandList.Get(), CameraConstants{.viewProjection = viewProjection});
+            GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (DrawBatch batch : drawList.batches)
             {
@@ -290,8 +317,10 @@ namespace SmallCaliber::Renderer
         }
 
         // Everything that has a place in the world, in linear numbers.
-        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants,
-                       const OcclusionConstants& occlusionConstants) const
+        //
+        // The edges of the tape are smooth by themselves, so it is drawn with the steady camera, without the jitter.
+        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const CameraConstants& steadyCamera,
+                       const SunConstants& sunConstants, const OcclusionConstants& occlusionConstants) const
         {
             BindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
@@ -301,7 +330,44 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
-            DrawRectangles(PipelineKind::Tape, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
+            DrawRectangles(PipelineKind::Tape, frames[frameIndex].tape, scene.tape.size(), steadyCamera);
+        }
+
+        // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
+        // takes the new one, and in the next frame they change places.
+        GraphTexture AddTemporalPass(GraphTexture sceneColor, GraphTexture motion, GraphTexture sceneDepth,
+                                     Platform::WindowSize size)
+        {
+            constexpr std::array<std::string_view, 2> Names{"Even smooth scene", "Odd smooth scene"};
+            const RenderTextureDescription description{.size = size, .format = HistoryFormat};
+            const std::string_view lastName = Names[(frameNumber + 1) % Names.size()];
+
+            RenderPassDescription pass{.name = "Temporal anti-aliasing", .inputs = {sceneColor, motion, sceneDepth}};
+            const GraphTexture result = renderGraph.AddTexture(Names[frameNumber % Names.size()], description);
+            pass.colorTarget = result;
+
+            // Nothing is there in the first frame, after a change of the size and when the TAA was off.
+            std::optional<GraphTexture> history;
+            if (renderGraph.HasLastContent(lastName, description))
+            {
+                history = renderGraph.AddTexture(lastName, description);
+                pass.inputs.push_back(*history);
+            }
+
+            renderGraph.AddPass(std::move(pass),
+                                [=, this]
+                                {
+                                    TemporalAntiAliasingConstants constants{
+                                        .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
+                                        .motionTexture = renderGraph.GetDescriptorIndex(motion),
+                                        .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth),
+                                    };
+                                    if (history.has_value())
+                                        constants.historyTexture = renderGraph.GetDescriptorIndex(*history);
+                                    DrawPicture(PipelineKind::TemporalAntiAliasing, constants);
+                                });
+
+            return result;
         }
 
         // Finds how much of the sky every pixel sees. The passes work in half the size of the picture: the result is soft
@@ -313,10 +379,14 @@ namespace SmallCaliber::Renderer
             const GraphTexture rawOcclusion = renderGraph.AddTexture("Raw occlusion", description);
             const GraphTexture occlusion = renderGraph.AddTexture("Occlusion", description);
 
+            // The TAA puts the planes of several frames together, so a frame needs fewer.
+            const bool areFramesMixed = scene.antiAliasing == AntiAliasing::TAA;
             const AmbientOcclusionConstants constants{
                 .radius = static_cast<float>(scene.lighting.occlusionRadius) / 100.0f,
                 .reach = CalculateReach(scene.camera, aspectRatio),
                 .depthFactors = CalculateDepthFactors(scene.camera),
+                .sliceCount = areFramesMixed ? 1u : 2u,
+                .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
             };
             renderGraph.AddPass({.name = "Ambient occlusion", .colorTarget = rawOcclusion, .inputs = {sceneDepth}},
                                 [this, constants, sceneDepth]
@@ -340,10 +410,16 @@ namespace SmallCaliber::Renderer
         {
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
-            const CameraConstants cameraConstants{
+            const glm::vec2 jitter = scene.antiAliasing == AntiAliasing::TAA ? CalculateJitter(frameNumber) : glm::vec2(0.0f);
+            const CameraConstants steadyCamera{
                 .viewProjection = CalculateViewProjection(scene.camera, aspectRatio),
                 .position = scene.camera.position,
             };
+            CameraConstants cameraConstants = steadyCamera;
+            if (scene.antiAliasing == AntiAliasing::TAA)
+                cameraConstants.textureBias = TemporalTextureBias;
+            cameraConstants.jitter = ConvertJitter(jitter, size);
+            cameraConstants.viewProjection = MovePicture(steadyCamera.viewProjection, cameraConstants.jitter);
 
             const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
             const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
@@ -375,8 +451,9 @@ namespace SmallCaliber::Renderer
                 shadowMap = renderGraph.AddTexture("Shadow map", {.size = {.width = ShadowMapSize, .height = ShadowMapSize},
                                                                   .format = RenderTexture::SmallDepthFormat});
                 scenePass.inputs.push_back(*shadowMap);
-                renderGraph.AddPass({.name = "Shadows", .depthTarget = shadowMap},
-                                    [&] { DrawDepth(PipelineKind::Shadow, sunView.viewProjection); });
+                renderGraph.AddPass(
+                    {.name = "Shadows", .depthTarget = shadowMap},
+                    [&] { DrawShapes(PipelineKind::Shadow, CameraConstants{.viewProjection = sunView.viewProjection}); });
             }
 
             std::optional<GraphTexture> cloudMap;
@@ -388,10 +465,16 @@ namespace SmallCaliber::Renderer
                 renderGraph.AddPass({.name = "Cloud map", .colorTarget = cloudMap}, [&] { DrawCloudMap(sunConstants); });
             }
 
-            // The scene fills it before the colors: the occlusion is found from it, and no light is calculated for what is
-            // hidden in the end.
-            renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
-                                [&] { DrawDepth(PipelineKind::Depth, cameraConstants.viewProjection); });
+            // The depth comes before the colors: the occlusion is found from it, and no light is calculated for what is hidden
+            // in the end.
+            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = size, .format = MotionFormat});
+            renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
+                                [&]
+                                {
+                                    DrawShapes(PipelineKind::Motion, cameraConstants);
+                                    DrawRectangles(PipelineKind::TapeMotion, frames[frameIndex].tape, scene.tape.size(),
+                                                   steadyCamera);
+                                });
 
             std::optional<GraphTexture> occlusion;
             if (scene.lighting.isOcclusionOn)
@@ -413,25 +496,38 @@ namespace SmallCaliber::Renderer
                                                                                   : OcclusionConstants::NoOcclusion,
                                         .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
                                     };
-                                    DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
+                                    DrawScene(scene, cameraConstants, steadyCamera, passConstants, occlusionConstants);
                                 });
 
-            renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
-                                [&]
-                                {
-                                    DrawPicture(PipelineKind::ToneMapping,
-                                                ToneMappingConstants{
-                                                    .sceneTexture = renderGraph.GetDescriptorIndex(sceneColor),
-                                                    .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
-                                                });
-                                });
+            const GraphTexture finishedScene =
+                scene.antiAliasing == AntiAliasing::TAA ? AddTemporalPass(sceneColor, motion, sceneDepth, size) : sceneColor;
+            if (scene.postEffects.isMotionShown)
+                renderGraph.AddPass({.name = "Motion view", .colorTarget = picture, .inputs = {finishedScene, motion}},
+                                    [&]
+                                    {
+                                        DrawPicture(PipelineKind::MotionView,
+                                                    MotionViewConstants{
+                                                        .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
+                                                        .motionTexture = renderGraph.GetDescriptorIndex(motion),
+                                                    });
+                                    });
+            else
+                renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
+                                    [&]
+                                    {
+                                        DrawPicture(PipelineKind::ToneMapping,
+                                                    ToneMappingConstants{
+                                                        .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
+                                                        .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
+                                                    });
+                                    });
 
             // The marks and the interface go over the finished picture and need no depth.
             renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
                                 [&]
                                 {
                                     DrawRectangles(PipelineKind::Mark, frames[frameIndex].marks, scene.marks.size(),
-                                                   cameraConstants);
+                                                   steadyCamera);
                                     debugInterface->Draw(commandList.Get());
                                 });
 
@@ -463,7 +559,11 @@ namespace SmallCaliber::Renderer
             statistics.waitingTime = Clock::now() - waitStart;
             statistics.videoCardTime = timer.Read(frameIndex);
 
-            BuildDrawList(scene, nodesOfModels, drawList);
+            const Platform::WindowSize size = swapChain.GetSize();
+            const glm::mat4 viewProjection =
+                CalculateViewProjection(scene.camera, static_cast<float>(size.width) / static_cast<float>(size.height));
+            BuildDrawList(scene, nodesOfModels, previousViewProjection.value_or(viewProjection), drawList);
+            previousViewProjection = viewProjection;
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
                 !written.has_value())
                 return written;
@@ -473,12 +573,15 @@ namespace SmallCaliber::Renderer
                 return written;
 
             const SkyLight& sky = scene.light.sky;
+            const bool areFramesMixed = scene.antiAliasing == AntiAliasing::TAA;
             const SkyConstants skyConstants{
                 .zenithColor = sky.zenithColor * sky.brightness,
                 .horizonColor = sky.horizonColor * sky.brightness,
                 .groundColor = sky.groundColor * sky.brightness,
                 .cloudOffset = CalculateCloudOffset(scene.time),
                 .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
+                .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
+                .areFramesMixed = areFramesMixed ? 1u : 0u,
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;

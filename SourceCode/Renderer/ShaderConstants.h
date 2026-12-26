@@ -19,6 +19,9 @@ namespace SmallCaliber::Renderer
         // The color of the player, in linear numbers.
         glm::vec3 paintColor{1.0f};
         float unused = 0.0f; // The size stays a multiple of 16 bytes, which video cards read faster
+
+        // Takes a point of the mesh to its place in the previous picture.
+        glm::mat4 previousPicture{1.0f};
     };
 
     // The same for all copies that are drawn together.
@@ -38,6 +41,12 @@ namespace SmallCaliber::Renderer
         // Takes a point of the world to its place in the picture.
         glm::mat4 viewProjection{1.0f};
         glm::vec3 position{0.0f};
+
+        // Added to the mip level of textures: below 0 they are sharper.
+        float textureBias = 0.0f;
+
+        // By how much the matrix moves the picture, see ConvertJitter().
+        glm::vec2 jitter{0.0f};
     };
 
     // The sun and its shadows.
@@ -87,7 +96,13 @@ namespace SmallCaliber::Renderer
 
         // The part of the sun that the clouds take away, from 0 to 1.
         float cloudShadowStrength = 0.0f;
-        float unused4 = 0.0f;
+
+        // The samples of the shadows are turned by this part of a full turn, see CalculateSampleTurn().
+        float sampleTurn = 0.0f;
+
+        // 1 if the TAA puts several frames together, otherwise 0.
+        std::uint32_t areFramesMixed = 0;
+        float unused4[3] = {};
     };
 
     // How much of the sky every pixel of the picture sees.
@@ -115,12 +130,36 @@ namespace SmallCaliber::Renderer
 
         // The result of CalculateDepthFactors().
         glm::vec2 depthFactors{0.0f};
+
+        // In how many planes the shader looks for things, and by which part of a full turn they are turned, see
+        // CalculateSampleTurn().
+        std::uint32_t sliceCount = 2;
+        float sampleTurn = 0.0f;
     };
 
     struct AmbientOcclusionBlurConstants
     {
         // A place in the descriptor heap. The texture is as large as the target of the pass.
         std::uint32_t occlusionTexture = 0;
+    };
+
+    struct TemporalAntiAliasingConstants
+    {
+        static constexpr std::uint32_t NoHistory = 0xFFFFFFFF;
+
+        // Places in the descriptor heap. All textures are as large as the picture.
+        std::uint32_t sceneTexture = 0;
+        std::uint32_t motionTexture = 0;
+        std::uint32_t depthTexture = 0;
+        std::uint32_t historyTexture = NoHistory;
+    };
+
+    // Shows how far every pixel has moved.
+    struct MotionViewConstants
+    {
+        // Places in the descriptor heap. The textures are as large as the picture.
+        std::uint32_t sceneTexture = 0;
+        std::uint32_t motionTexture = 0;
     };
 
     struct ToneMappingConstants

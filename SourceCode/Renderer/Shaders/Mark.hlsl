@@ -17,6 +17,12 @@ struct CameraConstants
     // Takes a point of the world to its place in the picture.
     float4x4 viewProjection;
     float3 position;
+
+    // Added to the mip level of textures: below 0 they are sharper.
+    float textureBias;
+
+    // By how much the picture is moved, see Jitter.h.
+    float2 jitter;
 };
 
 ConstantBuffer<CameraConstants> Camera : register(b1);

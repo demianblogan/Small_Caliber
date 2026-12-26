@@ -28,6 +28,7 @@ namespace SmallCaliber::World
 
         ASSERT_EQ(scene.objects.size(), 1);
         EXPECT_EQ(scene.objects[0].model.index, 7);
+        EXPECT_EQ(scene.objects[0].id, entt::to_integral(visible));
         EXPECT_EQ(scene.objects[0].paintColor, glm::vec3(0.5f));
     }
 

@@ -54,6 +54,21 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
+        void DrawAntiAliasingMenu(DisplaySettings& settings)
+        {
+            if (!ImGui::BeginMenu("Anti-Aliasing"))
+                return;
+
+            for (std::size_t index = 0; index < Renderer::AntiAliasingNames.size(); ++index)
+            {
+                const auto kind = static_cast<Renderer::AntiAliasing>(index);
+                if (ImGui::MenuItem(Renderer::AntiAliasingNames[index].data(), nullptr, settings.antiAliasing == kind))
+                    settings.antiAliasing = kind;
+            }
+
+            ImGui::EndMenu();
+        }
+
         void DrawVSyncMenu(DisplaySettings& settings)
         {
             if (!ImGui::BeginMenu("V-Sync"))
@@ -122,6 +137,7 @@ namespace SmallCaliber::UI
 
             DrawScreenModeMenu(settings);
             DrawResolutionMenu(settings, resolutions);
+            DrawAntiAliasingMenu(settings);
             DrawVSyncMenu(settings);
             DrawFPSLimitMenu(settings);
             DrawPerformanceMenu(settings);

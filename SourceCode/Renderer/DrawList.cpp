@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <optional>
+#include <utility>
 
 namespace SmallCaliber::Renderer
 {
@@ -29,6 +31,19 @@ namespace SmallCaliber::Renderer
             }
         }
 
+        // The place in the list of the previous transforms where the ones of the object start. Empty if the object is new.
+        std::optional<std::size_t> FindPreviousPlace(const NodePlaces& previousPlaces, const SceneObject& object)
+        {
+            if (!object.id.has_value())
+                return std::nullopt;
+
+            const auto found = previousPlaces.objects.find(*object.id);
+            if (found == previousPlaces.objects.end() || found->second.model != object.model.index)
+                return std::nullopt;
+
+            return found->second.firstTransform;
+        }
+
         std::size_t CountMeshes(std::span<const ModelNode> nodes)
         {
             std::size_t count = 0;
@@ -40,19 +55,26 @@ namespace SmallCaliber::Renderer
         }
     }
 
-    void BuildDrawList(const Scene& scene, std::span<const std::vector<ModelNode>> nodesOfModels, DrawList& drawList)
+    void BuildDrawList(const Scene& scene, std::span<const std::vector<ModelNode>> nodesOfModels,
+                       const glm::mat4& previousViewProjection, DrawList& drawList)
     {
         drawList.instances.clear();
         drawList.batches.clear();
 
+        std::swap(drawList.places, drawList.previousPlaces);
+        drawList.places.transforms.clear();
+        drawList.places.objects.clear();
+
         std::vector<const SceneObject*> objects;
-        std::vector<glm::mat4> transforms;
+        std::vector<std::optional<std::size_t>> previousPlaces;
+        std::vector<glm::mat4>& transforms = drawList.places.transforms;
         for (std::size_t model = 0; model < nodesOfModels.size(); ++model)
         {
             const std::vector<ModelNode>& nodes = nodesOfModels[model];
 
             objects.clear();
-            transforms.clear();
+            previousPlaces.clear();
+            const std::size_t firstTransform = transforms.size();
             for (const SceneObject& object : scene.objects)
             {
                 assert(object.model.index < nodesOfModels.size());
@@ -66,7 +88,13 @@ namespace SmallCaliber::Renderer
                 static_cast<std::size_t>(std::ranges::count(objects, true, &SceneObject::isThrowingShadow));
 
             for (const SceneObject* object : objects)
+            {
+                if (object->id.has_value())
+                    drawList.places.objects[*object->id] =
+                        NodePlaces::Object{.model = object->model.index, .firstTransform = transforms.size()};
+                previousPlaces.push_back(FindPreviousPlace(drawList.previousPlaces, *object));
                 AppendWorldTransforms(scene, *object, nodes, transforms);
+            }
 
             for (std::size_t mesh = 0; mesh < CountMeshes(nodes); ++mesh)
             {
@@ -75,11 +103,21 @@ namespace SmallCaliber::Renderer
                 for (std::size_t object = 0; object < objects.size(); ++object)
                 {
                     for (std::size_t node = 0; node < nodes.size(); ++node)
-                        if (nodes[node].mesh == mesh)
-                            drawList.instances.push_back(InstanceData{
-                                .world = transforms[object * nodes.size() + node],
-                                .paintColor = objects[object]->paintColor,
-                            });
+                    {
+                        if (nodes[node].mesh != mesh)
+                            continue;
+
+                        const glm::mat4& world = transforms[firstTransform + object * nodes.size() + node];
+                        const glm::mat4& previousWorld =
+                            previousPlaces[object].has_value()
+                                ? drawList.previousPlaces.transforms[*previousPlaces[object] + node]
+                                : world;
+                        drawList.instances.push_back(InstanceData{
+                            .world = world,
+                            .paintColor = objects[object]->paintColor,
+                            .previousPicture = previousViewProjection * previousWorld,
+                        });
+                    }
 
                     if (object < throwingCount)
                         shadowInstanceCount = drawList.instances.size() - firstInstance;

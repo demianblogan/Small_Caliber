@@ -2,6 +2,7 @@
 
 #include "Platform/DisplayResolutions.h"
 #include "Platform/ScreenMode.h"
+#include "Renderer/AntiAliasing.h"
 
 #include <array>
 #include <string_view>
@@ -28,6 +29,8 @@ namespace SmallCaliber::UI
         // own. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
         Platform::WindowSize windowedResolution;
         Platform::WindowSize borderlessResolution;
+
+        Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::TAA;
 
         bool isVSyncOn = true;
 

@@ -41,7 +41,14 @@ struct SkyConstants
 
     // The part of the sun that the clouds take away, from 0 to 1.
     float cloudShadowStrength;
-    float unused4;
+
+    // The samples of the shadows and of the ambient occlusion are turned by this part of a full turn. With the TAA it differs
+    // in every frame, so that fewer samples are enough.
+    float sampleTurn;
+
+    // 1 if the TAA puts several frames together, otherwise 0.
+    uint areFramesMixed;
+    float3 unused4;
 };
 
 ConstantBuffer<SunConstants> Sun : register(b2);

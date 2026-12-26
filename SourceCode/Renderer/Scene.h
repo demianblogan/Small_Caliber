@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Renderer/AntiAliasing.h"
 #include "Renderer/Camera.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
@@ -27,6 +28,10 @@ namespace SmallCaliber::Renderer
     struct SceneObject
     {
         ModelHandle model;
+
+        // Different for every object and the same in every frame, so that the renderer knows how far the object has moved.
+        // Without it, the object counts as standing still.
+        std::optional<std::uint32_t> id;
 
         // Takes a point of the model to its place in the world.
         glm::mat4 transform{1.0f};
@@ -62,6 +67,7 @@ namespace SmallCaliber::Renderer
 
         SceneLight light;
         LightingSettings lighting;
+        AntiAliasing antiAliasing = AntiAliasing::TAA;
         PostEffectSettings postEffects;
     };
 }
