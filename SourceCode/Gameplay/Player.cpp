@@ -1,6 +1,5 @@
 #include "Gameplay/Player.h"
 
-#include "Gameplay/TankDriving.h"
 #include "World/Components.h"
 
 namespace SmallCaliber::Gameplay
@@ -10,6 +9,12 @@ namespace SmallCaliber::Gameplay
         for (const auto [entity, player, drive] : registry.view<const Player, TankDrive>().each())
             if (player.number == playerNumber)
                 drive.moveDirection = controls.moveDirection;
+    }
+
+    void SetPlayerHandling(entt::registry& registry, const TankHandling& handling)
+    {
+        for (const auto [entity, player, drive] : registry.view<const Player, TankDrive>().each())
+            drive.handling = handling;
     }
 
     glm::vec3 FindMiddleOfPlayers(const entt::registry& registry)

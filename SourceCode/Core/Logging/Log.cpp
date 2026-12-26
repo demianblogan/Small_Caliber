@@ -31,6 +31,8 @@ namespace SmallCaliber::Core::Log
             {
                 case LogCategory::Core:
                     return "Core";
+                case LogCategory::Gameplay:
+                    return "Gameplay";
                 case LogCategory::Input:
                     return "Input";
                 case LogCategory::Platform:

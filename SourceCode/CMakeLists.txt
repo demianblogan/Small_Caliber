@@ -33,6 +33,8 @@ add_library(SmallCaliberCore STATIC
     Core/Files/BinaryFile.h
     Core/Files/Path.cpp
     Core/Files/Path.h
+    Core/Files/ProjectDirectory.cpp
+    Core/Files/ProjectDirectory.h
     Core/Files/TextFile.cpp
     Core/Files/TextFile.h
     Core/Logging/Log.cpp
@@ -55,6 +57,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/GameSession.h
     Gameplay/Player.cpp
     Gameplay/Player.h
+    Gameplay/TankBalance.cpp
+    Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
     Gameplay/TankDriving.h
     Gameplay/TestGround.cpp
@@ -138,6 +142,8 @@ add_library(SmallCaliberCore STATIC
     UI/DisplaySettings.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
+    UI/PlayerWindow.cpp
+    UI/PlayerWindow.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h
 

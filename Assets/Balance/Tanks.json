@@ -1,0 +1,9 @@
+{
+    "player": {
+        "max_speed": 8.0,
+        "reverse_speed": 5.5,
+        "acceleration": 14.0,
+        "braking": 22.0,
+        "turn_speed_degrees": 160.0
+    }
+}

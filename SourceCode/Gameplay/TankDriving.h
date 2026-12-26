@@ -8,7 +8,7 @@
 
 namespace SmallCaliber::Gameplay
 {
-    // How a tank drives. Every kind of tank has its own numbers.
+    // How a tank drives. Every kind of tank has its own numbers. The game takes them from a file, see TankBalance.
     struct TankHandling
     {
         float maxSpeed = 8.0f;                  // In meters per second
@@ -16,6 +16,8 @@ namespace SmallCaliber::Gameplay
         float acceleration = 14.0f;             // In meters per second, gained in each second
         float braking = 22.0f;                  // The same for slowing down
         float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
+
+        [[nodiscard]] bool operator==(const TankHandling&) const = default;
     };
 
     // A component of everything that drives on tracks. It does not matter who gives the orders: a player or, later, an enemy

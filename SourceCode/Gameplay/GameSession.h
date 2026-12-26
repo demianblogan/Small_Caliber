@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
@@ -19,6 +20,9 @@ namespace SmallCaliber::Gameplay
         // Brings the models of the level to the renderer. The aspect ratio of the picture is width / height.
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
                                                                             float aspectRatio);
+
+        // May be called at any time: the numbers can be changed while the game runs.
+        void SetBalance(const TankBalance& balance);
 
         // One step of the simulation. The controls are those of the first player.
         void FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds);

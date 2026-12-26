@@ -241,6 +241,11 @@ gain.
   default and reported in the log.
 - `SmallCaliber.exe --settings <file>` uses another file, for example for a test
   in a special mode. The settings of the player stay as they are.
+- **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
+  window **Player** of the developer console changes `Tanks.json` while the game
+  runs. *Save* writes to the copy next to the game and, if the game runs from
+  the build folder, also to the project; *Reset* goes back to what was saved
+  last.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.
 
 ## 9. Libraries

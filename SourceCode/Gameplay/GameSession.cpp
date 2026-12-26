@@ -53,6 +53,11 @@ namespace SmallCaliber::Gameplay
         , m_camera(camera)
     {}
 
+    void GameSession::SetBalance(const TankBalance& balance)
+    {
+        SetPlayerHandling(m_registry, balance.player);
+    }
+
     void GameSession::FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds)
     {
         World::RememberPlacements(m_registry);
