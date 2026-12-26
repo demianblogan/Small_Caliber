@@ -14,6 +14,14 @@ namespace SmallCaliber::Renderer
         constexpr glm::vec3 WorldUp(0.0f, 1.0f, 0.0f);
     }
 
+    CameraAxes CalculateAxes(const Camera& camera)
+    {
+        const glm::vec3 forward = glm::normalize(camera.target - camera.position);
+        const glm::vec3 right = glm::normalize(glm::cross(forward, WorldUp));
+
+        return CameraAxes{.right = right, .up = glm::cross(right, forward), .forward = forward};
+    }
+
     glm::mat4 CalculateViewProjection(const Camera& camera, float aspectRatio)
     {
         assert(aspectRatio > 0.0f);
@@ -30,15 +38,13 @@ namespace SmallCaliber::Renderer
 
     glm::vec3 FindPointAtHeight(const Camera& camera, float aspectRatio, const glm::vec2& place, float height)
     {
-        const glm::vec3 forward = glm::normalize(camera.target - camera.position);
-        const glm::vec3 right = glm::normalize(glm::cross(forward, WorldUp));
-        const glm::vec3 up = glm::cross(right, forward);
+        const CameraAxes axes = CalculateAxes(camera);
 
         // How far the picture reaches from its middle at a distance of 1.
         const float reachUp = std::tan(camera.verticalFieldOfView * 0.5f);
         const float reachRight = reachUp * aspectRatio;
 
-        const glm::vec3 direction = forward + right * (place.x * reachRight) + up * (place.y * reachUp);
+        const glm::vec3 direction = axes.forward + axes.right * (place.x * reachRight) + axes.up * (place.y * reachUp);
         assert(direction.y < 0.0f && camera.position.y > height);
 
         return camera.position + direction * ((height - camera.position.y) / direction.y);

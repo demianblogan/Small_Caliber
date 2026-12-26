@@ -119,6 +119,7 @@ namespace SmallCaliber
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(controls, aspectRatio);
 
+            m_gameSession.SetAimSettings(m_settings.gameplay.aim);
             m_gameSession.UpdateScene(m_scene, controls, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);
@@ -177,7 +178,7 @@ namespace SmallCaliber
 
     void Application::UpdatePointer()
     {
-        m_window.KeepPointerInside(!m_console.IsVisible());
+        m_window.KeepPointerInside(m_settings.gameplay.isPointerKept && !m_console.IsVisible());
         if (m_window.HasFocus())
             m_debugInterface.HidePointer();
     }

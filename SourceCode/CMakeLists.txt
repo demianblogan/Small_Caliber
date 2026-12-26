@@ -57,6 +57,7 @@ add_library(SmallCaliberCore STATIC
 
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
+    Gameplay/AimSettings.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Player.cpp
@@ -153,6 +154,9 @@ add_library(SmallCaliberCore STATIC
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
+    UI/GameplaySettings.h
+    UI/GameplayWindow.cpp
+    UI/GameplayWindow.h
     UI/LogWindow.cpp
     UI/LogWindow.h
     UI/PerformanceView.cpp

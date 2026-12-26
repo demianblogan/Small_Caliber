@@ -84,6 +84,11 @@ namespace SmallCaliber::Gameplay
         SetPlayerHandling(m_registry, balance.player);
     }
 
+    void GameSession::SetAimSettings(const AimSettings& settings) noexcept
+    {
+        m_aimSettings = settings;
+    }
+
     void GameSession::FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds)
     {
         World::RememberPlacements(m_registry);
@@ -108,6 +113,6 @@ namespace SmallCaliber::Gameplay
         const glm::vec3 aimPoint = Renderer::FindPointAtHeight(scene.camera, aspectRatio, controls.aimPlace, m_aimHeight);
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
-            AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), scene.marks);
+            AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings, scene.camera, scene.marks);
     }
 }

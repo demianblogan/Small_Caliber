@@ -138,6 +138,19 @@ namespace SmallCaliber::UI
                 WarnAboutValue("fps_limit");
         }
 
+        void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
+        {
+            using Gameplay::AimSettings;
+
+            AimSettings& aim = settings.aim;
+            ReadEnum(object, "aim_shape", Gameplay::AimShapeNames, aim.shape);
+            ReadEnum(object, "aim_position", Gameplay::AimPositionNames, aim.position);
+            ReadEnum(object, "aim_color", Gameplay::AimColorNames, aim.color);
+            ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
+            ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
+            ReadFlag(object, "is_pointer_kept", settings.isPointerKept);
+        }
+
         void ReadLogWindowSettings(const JSON& object, LogWindowSettings& settings)
         {
             ReadFlag(object, "is_visible", settings.isVisible);
@@ -172,6 +185,7 @@ namespace SmallCaliber::UI
     std::string ConvertToJSON(const Settings& settings)
     {
         const DisplaySettings& display = settings.display;
+        const Gameplay::AimSettings& aim = settings.gameplay.aim;
         const LogWindowSettings& logWindow = settings.logWindow;
         const JSON root{
             {"display",
@@ -183,6 +197,15 @@ namespace SmallCaliber::UI
                  {"fps_limit", display.FPSLimit},
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
                  {"console_scale_percent", display.consoleScale},
+             }},
+            {"gameplay",
+             {
+                 {"aim_shape", Gameplay::AimShapeNames[static_cast<std::size_t>(aim.shape)]},
+                 {"aim_position", Gameplay::AimPositionNames[static_cast<std::size_t>(aim.position)]},
+                 {"aim_color", Gameplay::AimColorNames[static_cast<std::size_t>(aim.color)]},
+                 {"aim_size_percent", aim.size},
+                 {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
+                 {"is_pointer_kept", settings.gameplay.isPointerKept},
              }},
             {"console",
              {
@@ -210,6 +233,8 @@ namespace SmallCaliber::UI
         Settings settings;
         if (const auto display = root.find("display"); display != root.end() && display->is_object())
             ReadDisplaySettings(*display, settings.display);
+        if (const auto gameplay = root.find("gameplay"); gameplay != root.end() && gameplay->is_object())
+            ReadGameplaySettings(*gameplay, settings.gameplay);
         if (const auto console = root.find("console"); console != root.end() && console->is_object())
             ReadLogWindowSettings(*console, settings.logWindow);
 

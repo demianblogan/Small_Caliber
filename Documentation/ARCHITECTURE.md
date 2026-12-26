@@ -336,6 +336,6 @@ Window (SDL events) → InputDevices → ReadTankControls → TankControls → t
   layout.
 - **The pointer stays in the window** while the game is played: with two monitors,
   a shot at the edge would otherwise become a click in another program. The
-  developer console and `Alt+Tab` set it free.
+  developer console and `Alt+Tab` set it free, and the player can turn it off.
 - When the window loses focus or is minimized, everything held is released: a
   tank does not drive on by itself after `Alt+Tab`.

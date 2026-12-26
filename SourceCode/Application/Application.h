@@ -54,8 +54,8 @@ namespace SmallCaliber
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
 
-        // The aim of the game takes the place of the arrow of the mouse, which cannot leave the window. The developer console
-        // sets it free.
+        // The aim of the game takes the place of the arrow of the mouse, which cannot leave the window unless the
+        // player wants it so. The developer console sets it free.
         void UpdatePointer();
 
         // Shows and hides the developer console and the log and draws everything that lies over the game.

@@ -1,89 +1,214 @@
 #include "Gameplay/AimMarks.h"
 
 #include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <span>
+#include <utility>
 
 namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        // TODO(UI): the player chooses the shape, the size, the color and the line in the settings.
-        constexpr glm::vec3 AimColor(1.0f);
-        constexpr float AimRadius = 1.1f; // In meters, like everything here
+        // Half of the height of the aim at a size of 100%. In meters, like everything here.
+        constexpr float FullRadius = 1.1f;
         constexpr float LineWidth = 0.085f;
 
         constexpr glm::vec3 EdgeColor(0.0f);
         constexpr float EdgeOpacity = 0.7f;
 
-        // Called twice: for the dark edge, which makes every part larger, and for the color.
-        void AddCross(const glm::vec3& point, const glm::vec4& color, float edgeWidth, std::vector<Renderer::Mark>& marks)
+        // --- Figures ---------------------------------------------------------------------------------------------------
+
+        // Goes along one of the two axes. The aim reaches from -1 to 1, Y points up.
+        struct Stroke
         {
-            constexpr float LineStart = AimRadius * 0.42f;
-            constexpr float DotRadius = AimRadius * 0.1f;
-            constexpr std::array Directions{glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, -1.0f),
-                                            glm::vec3(-1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f)};
+            glm::vec2 from{0.0f};
+            glm::vec2 to{0.0f};
+        };
 
-            for (const glm::vec3& direction : Directions)
-                marks.push_back(Renderer::Mark{
-                    .position = point + direction * ((LineStart + AimRadius) * 0.5f),
-                    .right = glm::vec3(-direction.z, 0.0f, direction.x),
-                    .halfWidth = LineWidth * 0.5f + edgeWidth,
-                    .up = direction,
-                    .halfHeight = (AimRadius - LineStart + LineWidth) * 0.5f + edgeWidth,
-                    .color = color,
-                });
+        struct Figure
+        {
+            std::span<const Stroke> strokes;
+            float ringRadius = 0.0f; // 0 for no ring
+            float dotRadius = 0.0f;
+        };
 
-            // A line as wide as the radius fills the ring.
-            const float radius = DotRadius + edgeWidth;
-            marks.push_back(Renderer::Mark{
-                .position = point, .ringWidth = radius, .halfWidth = radius, .halfHeight = radius, .color = color});
+        constexpr std::array CrossStrokes{
+            Stroke{.from = {0.0f, 0.42f}, .to = {0.0f, 1.0f}},
+            Stroke{.from = {0.0f, -1.0f}, .to = {0.0f, -0.42f}},
+            Stroke{.from = {0.42f, 0.0f}, .to = {1.0f, 0.0f}},
+            Stroke{.from = {-1.0f, 0.0f}, .to = {-0.42f, 0.0f}},
+        };
+        constexpr std::array SightStrokes{
+            Stroke{.from = {0.0f, 0.42f}, .to = {0.0f, 1.05f}},
+            Stroke{.from = {0.0f, -1.05f}, .to = {0.0f, -0.42f}},
+            Stroke{.from = {0.42f, 0.0f}, .to = {1.05f, 0.0f}},
+            Stroke{.from = {-1.05f, 0.0f}, .to = {-0.42f, 0.0f}},
+        };
+        constexpr std::array CornerStrokes{
+            Stroke{.from = {-0.85f, 0.4f}, .to = {-0.85f, 0.85f}},   Stroke{.from = {-0.85f, 0.85f}, .to = {-0.4f, 0.85f}},
+            Stroke{.from = {0.85f, 0.4f}, .to = {0.85f, 0.85f}},     Stroke{.from = {0.4f, 0.85f}, .to = {0.85f, 0.85f}},
+            Stroke{.from = {-0.85f, -0.85f}, .to = {-0.85f, -0.4f}}, Stroke{.from = {-0.85f, -0.85f}, .to = {-0.4f, -0.85f}},
+            Stroke{.from = {0.85f, -0.85f}, .to = {0.85f, -0.4f}},   Stroke{.from = {0.4f, -0.85f}, .to = {0.85f, -0.85f}},
+        };
+
+        // In the order of AimShape.
+        constexpr std::array Figures{
+            Figure{.strokes = CrossStrokes, .dotRadius = 0.1f},
+            Figure{.ringRadius = 0.85f, .dotRadius = 0.12f},
+            Figure{.strokes = SightStrokes, .ringRadius = 0.68f, .dotRadius = 0.09f},
+            Figure{.strokes = CornerStrokes, .dotRadius = 0.12f},
+        };
+        static_assert(Figures.size() == AimShapeNames.size());
+
+        // The plane the figure is drawn on.
+        struct Sheet
+        {
+            glm::vec3 middle{0.0f};
+            glm::vec3 right{1.0f, 0.0f, 0.0f};
+            glm::vec3 up{0.0f, 0.0f, -1.0f};
+        };
+
+        Renderer::Mark CreateRing(const Sheet& sheet, float outerRadius, float width, const glm::vec4& color)
+        {
+            return Renderer::Mark{.position = sheet.middle,
+                                  .ringWidth = width,
+                                  .right = sheet.right,
+                                  .halfWidth = outerRadius,
+                                  .up = sheet.up,
+                                  .halfHeight = outerRadius,
+                                  .color = color};
         }
 
-        void AddDottedLine(const BarrelView& barrel, float end, std::vector<Renderer::Mark>& marks)
+        // Called twice: for the dark edge, which makes every part larger, and for the color.
+        void AddFigure(const Figure& figure, const Sheet& sheet, float radius, const glm::vec4& color, float edgeWidth,
+                       std::vector<Renderer::Mark>& marks)
+        {
+            const float halfLineWidth = LineWidth * 0.5f + edgeWidth;
+            for (const Stroke& stroke : figure.strokes)
+            {
+                // The ends reach half a line farther, so that two strokes meet in a sharp corner.
+                const glm::vec2 middle = (stroke.from + stroke.to) * (0.5f * radius);
+                const glm::vec2 halfSize = (stroke.to - stroke.from) * (0.5f * radius) + halfLineWidth;
+                marks.push_back(Renderer::Mark{.position = sheet.middle + sheet.right * middle.x + sheet.up * middle.y,
+                                               .right = sheet.right,
+                                               .halfWidth = halfSize.x,
+                                               .up = sheet.up,
+                                               .halfHeight = halfSize.y,
+                                               .color = color});
+            }
+
+            if (figure.ringRadius > 0.0f)
+                marks.push_back(CreateRing(sheet, figure.ringRadius * radius + halfLineWidth, halfLineWidth * 2.0f, color));
+
+            // A line as wide as the radius fills the ring.
+            const float dotRadius = figure.dotRadius * radius + edgeWidth;
+            marks.push_back(CreateRing(sheet, dotRadius, dotRadius, color));
+        }
+
+        // --- The line --------------------------------------------------------------------------------------------------
+
+        struct LineStyle
+        {
+            float width = 0.0f;
+            float edgeWidth = 0.0f;
+            float opacity = 1.0f;
+            float endOpacity = 1.0f; // At the far end, as a part of the opacity
+        };
+
+        // A piece of the line between two distances from the axis of the turret.
+        void AddLinePiece(const BarrelView& barrel, float start, float end, const LineStyle& style, const glm::vec3& color,
+                          std::vector<Renderer::Mark>& marks)
+        {
+            // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
+            const glm::vec3 forward(-std::sin(barrel.heading), 0.0f, -std::cos(barrel.heading));
+            Renderer::Mark piece{
+                .position = barrel.position + forward * ((start + end) * 0.5f),
+                .right = glm::vec3(-forward.z, 0.0f, forward.x),
+                .halfWidth = style.width * 0.5f + style.edgeWidth,
+                .up = forward,
+                .halfHeight = (end - start) * 0.5f,
+                .color = glm::vec4(EdgeColor, EdgeOpacity * style.opacity),
+                .endOpacity = style.endOpacity,
+            };
+            marks.push_back(piece);
+
+            piece.halfWidth = style.width * 0.5f;
+            piece.color = glm::vec4(color, style.opacity);
+            marks.push_back(piece);
+        }
+
+        void AddLine(BarrelLine line, const BarrelView& barrel, float end, const glm::vec3& color,
+                     std::vector<Renderer::Mark>& marks)
         {
             constexpr float DashLength = 0.4f;
             constexpr float DashDistance = 0.9f; // From the start of a dash to the start of the next one
-            constexpr float DashWidth = LineWidth * 0.8f;
-            constexpr float EdgeWidth = LineWidth * 0.45f;
-            constexpr float Opacity = 0.8f;
+            constexpr LineStyle Dotted{.width = LineWidth * 0.8f, .edgeWidth = LineWidth * 0.45f, .opacity = 0.8f};
+            constexpr LineStyle Solid{.width = LineWidth, .edgeWidth = LineWidth * 0.35f, .opacity = 0.8f};
+            constexpr LineStyle Fading{
+                .width = LineWidth, .edgeWidth = LineWidth * 0.35f, .opacity = 0.9f, .endOpacity = 0.0f};
 
-            // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
-            const glm::vec3 forward(-std::sin(barrel.heading), 0.0f, -std::cos(barrel.heading));
-            const glm::vec3 right(-forward.z, 0.0f, forward.x);
+            const float muzzle = barrel.muzzleDistance;
+            if (end <= muzzle)
+                return;
 
-            for (float start = barrel.muzzleDistance + DashLength; start < end; start += DashDistance)
+            switch (line)
             {
-                const float length = std::min(DashLength, end - start);
-                Renderer::Mark dash{
-                    .position = barrel.position + forward * (start + length * 0.5f),
-                    .right = right,
-                    .halfWidth = DashWidth * 0.5f + EdgeWidth,
-                    .up = forward,
-                    .halfHeight = length * 0.5f,
-                    .color = glm::vec4(EdgeColor, EdgeOpacity * Opacity),
-                };
-                marks.push_back(dash);
-
-                dash.halfWidth = DashWidth * 0.5f;
-                dash.color = glm::vec4(AimColor, Opacity);
-                marks.push_back(dash);
+                case BarrelLine::None:
+                    break;
+                case BarrelLine::Dotted:
+                    for (float start = muzzle + DashLength; start < end; start += DashDistance)
+                        AddLinePiece(barrel, start, std::min(start + DashLength, end), Dotted, color, marks);
+                    break;
+                case BarrelLine::Solid:
+                    AddLinePiece(barrel, muzzle, end, Solid, color, marks);
+                    break;
+                case BarrelLine::Fading:
+                    AddLinePiece(barrel, muzzle, end, Fading, color, marks);
+                    break;
             }
         }
     }
 
-    void AddAimMarks(const glm::vec3& aimPoint, const BarrelView& barrel, std::vector<Renderer::Mark>& marks)
+    glm::vec3 GetColor(AimColor color)
     {
-        // The line stops before the cross and does not cover it.
-        constexpr float DistanceToAim = AimRadius * 1.05f;
-        AddDottedLine(barrel, glm::distance(aimPoint, barrel.position) - DistanceToAim, marks);
+        // In the order of AimColor.
+        constexpr std::array Colors{
+            glm::vec3(1.0f, 1.0f, 1.0f),   glm::vec3(0.43f, 1.0f, 0.29f), glm::vec3(1.0f, 0.88f, 0.22f),
+            glm::vec3(1.0f, 0.60f, 0.12f), glm::vec3(1.0f, 0.23f, 0.17f), glm::vec3(0.31f, 0.85f, 1.0f),
+        };
+        static_assert(Colors.size() == AimColorNames.size());
 
-        // First the dark edge of the whole cross, so that no part of it lies over the color.
+        return Colors.at(static_cast<std::size_t>(std::to_underlying(color)));
+    }
+
+    void AddAimMarks(const glm::vec3& aimPoint, const BarrelView& barrel, const AimSettings& settings,
+                     const Renderer::Camera& camera, std::vector<Renderer::Mark>& marks)
+    {
+        const glm::vec3 color = GetColor(settings.color);
+        const float radius = FullRadius * static_cast<float>(settings.size) / 100.0f;
+
+        // The line stops before the figure and does not cover it.
+        const float distanceToAim = radius * 1.15f;
+        AddLine(settings.line, barrel, glm::distance(aimPoint, barrel.position) - distanceToAim, color, marks);
+
+        Sheet sheet{.middle = aimPoint};
+        if (settings.position == AimPosition::FacingScreen)
+        {
+            const Renderer::CameraAxes axes = Renderer::CalculateAxes(camera);
+            sheet.right = axes.right;
+            sheet.up = axes.up;
+        }
+
+        // First the dark edge of the whole figure, so that no part of it lies over the color.
         constexpr float EdgeWidth = LineWidth * 0.55f;
-        AddCross(aimPoint, glm::vec4(EdgeColor, EdgeOpacity), EdgeWidth, marks);
-        AddCross(aimPoint, glm::vec4(AimColor, 1.0f), 0.0f, marks);
+        const Figure& figure = Figures.at(static_cast<std::size_t>(std::to_underlying(settings.shape)));
+        AddFigure(figure, sheet, radius, glm::vec4(EdgeColor, EdgeOpacity), EdgeWidth, marks);
+        AddFigure(figure, sheet, radius, glm::vec4(color, 1.0f), 0.0f, marks);
     }
 }

@@ -150,6 +150,8 @@ namespace SmallCaliber::UI
             if (ImGui::BeginMainMenuBar())
             {
                 DrawDisplayMenu(settings.display, resolutions);
+                if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
+                    m_gameplayWindow.Toggle();
                 if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
                     m_playerWindow.Toggle();
                 ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
@@ -157,6 +159,7 @@ namespace SmallCaliber::UI
                 ImGui::EndMainMenuBar();
             }
 
+            m_gameplayWindow.Draw(settings.gameplay);
             m_playerWindow.Draw(balance, balanceFile);
         }
 

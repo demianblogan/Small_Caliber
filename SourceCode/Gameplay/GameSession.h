@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/AimSettings.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
 #include "Renderer/RenderSystem.h"
@@ -21,8 +22,9 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
                                                                             float aspectRatio);
 
-        // May be called at any time: the numbers can be changed while the game runs.
+        // May be called at any time: both can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
+        void SetAimSettings(const AimSettings& settings) noexcept;
 
         // One step of the simulation. The controls are those of the first player.
         void FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds);
@@ -41,5 +43,6 @@ namespace SmallCaliber::Gameplay
         // Shells fly at the height of the barrel. The player aims at a point there and not on the ground, or the shell would
         // miss what is seen under the aim.
         float m_aimHeight = 0.0f;
+        AimSettings m_aimSettings;
     };
 }

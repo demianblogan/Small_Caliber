@@ -8,6 +8,7 @@ struct Mark
     float3 up;
     float halfHeight;
     float4 color;
+    float endOpacity; // At the upper side, as a part of the one of the color
 };
 
 // The same struct is in ShaderConstants.h.
@@ -27,7 +28,7 @@ struct PixelInput
     float2 place : PLACE; // On the mark, in meters from its middle
     nointerpolation float2 halfSize : HALF_SIZE;
     nointerpolation float ringWidth : RING_WIDTH;
-    nointerpolation float4 color : COLOR;
+    float4 color : COLOR;
 };
 
 struct PixelOutput
@@ -56,6 +57,10 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
     output.ringWidth = mark.ringWidth;
     output.color = mark.color;
 
+    // 0 at the lower side and 1 at the upper one. The margin lies outside of both.
+    const float way = place.y / (2.0 * halfSize.y) + 0.5;
+    output.color.a *= lerp(1.0, mark.endOpacity, way);
+
     return output;
 }
 
@@ -82,7 +87,7 @@ PixelOutput PixelMain(PixelInput input)
     const float coverage = saturate(0.5 - edgeDistance / pixelSize);
 
     PixelOutput output;
-    output.color = float4(input.color.rgb, input.color.a * coverage);
+    output.color = float4(input.color.rgb, saturate(input.color.a) * coverage);
 
     return output;
 }

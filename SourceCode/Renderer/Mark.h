@@ -26,5 +26,8 @@ namespace SmallCaliber::Renderer
 
         // As on the screen (sRGB) and not in linear numbers. The last number is the opacity.
         glm::vec4 color{1.0f};
+
+        // The opacity at the upper side as a part of the one above: 0 lets the mark fade out from the lower side to the upper.
+        float endOpacity = 1.0f;
     };
 }

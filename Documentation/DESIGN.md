@@ -66,6 +66,8 @@ Gameplay settings:
 | Size               | 100%               | 50% to 200%                      |
 | Line of the barrel | Dotted             | Solid, fading, none              |
 
+The settings also decide whether the pointer stays in the window.
+
 ## Levels
 
 About 40 levels. They get their variety from three things that are combined:

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Platform/DisplayResolutions.h"
+#include "UI/GameplayWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
 #include "UI/Settings.h"
@@ -26,6 +27,7 @@ namespace SmallCaliber::UI
 
     private:
         bool m_isVisible = false;
+        GameplayWindow m_gameplayWindow;
         PlayerWindow m_playerWindow;
         LogWindow m_logWindow;
     };

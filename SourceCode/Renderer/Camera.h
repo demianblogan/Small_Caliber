@@ -23,6 +23,16 @@ namespace SmallCaliber::Renderer
         float farDistance = 100.0f;
     };
 
+    // The directions of the picture in the world, with the length 1.
+    struct CameraAxes
+    {
+        glm::vec3 right{1.0f, 0.0f, 0.0f};
+        glm::vec3 up{0.0f, 1.0f, 0.0f};
+        glm::vec3 forward{0.0f, 0.0f, -1.0f}; // Into the picture
+    };
+
+    [[nodiscard]] CameraAxes CalculateAxes(const Camera& camera);
+
     // The matrix that takes a point of the world to its place in the picture. The aspect ratio is width / height.
     //
     // Depth is reversed: 1 at the near distance and 0 at the far one. Floating-point numbers are the most exact near 0, and
