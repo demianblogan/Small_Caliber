@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cstdint>
@@ -76,6 +77,39 @@ namespace SmallCaliber::Renderer
         float unused2 = 0.0f;
         glm::vec3 groundColor{0.0f};
         float unused3 = 0.0f;
+    };
+
+    // How much of the sky every pixel of the picture sees.
+    struct OcclusionConstants
+    {
+        static constexpr std::uint32_t NoOcclusion = 0xFFFFFFFF;
+
+        // A place in the descriptor heap.
+        std::uint32_t occlusionTexture = NoOcclusion;
+
+        // 1 is as in nature, more is darker.
+        float strength = 1.0f;
+    };
+
+    struct AmbientOcclusionConstants
+    {
+        // A place in the descriptor heap. The texture is twice as large as the target of the pass.
+        std::uint32_t depthTexture = 0;
+
+        // Things farther away than that do not count. In meters.
+        float radius = 1.0f;
+
+        // How far the picture reaches from its middle to the right and up, at a distance of one meter.
+        glm::vec2 reach{1.0f};
+
+        // The result of CalculateDepthFactors().
+        glm::vec2 depthFactors{0.0f};
+    };
+
+    struct AmbientOcclusionBlurConstants
+    {
+        // A place in the descriptor heap. The texture is as large as the target of the pass.
+        std::uint32_t occlusionTexture = 0;
     };
 
     struct ToneMappingConstants

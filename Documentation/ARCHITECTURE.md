@@ -144,7 +144,9 @@ nothing of Direct3D, so tests can check it.
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
-| Scene        | Scene color, scene depth   | Everything that has a place in the world      |
+| Depth        | Scene depth                | The depth of the scene as the camera sees it  |
+| Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
+| Scene        | Scene color                | Everything that has a place in the world      |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -190,6 +192,26 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
 | Soft, 8 + 12 places                 | 2.8 ms     |
 | Soft, 12 + 20 places (used)         | 3.2 ms     |
 | Soft, 16 + 32 places                | 3.8 ms     |
+
+**Ambient occlusion (GTAO).** Corners and places under things see less of the sky, so
+they are darker. `AmbientOcclusion.hlsl` finds this from the depth of the picture: in two
+planes through every point it looks for the highest things on both sides, four steps far.
+It works in half the size of the picture, and a blur that stops at the edges of things
+smooths the result. Only the light of the sky becomes weaker, never the sun.
+
+The depth is therefore drawn before the colors. This also means that light is calculated
+only for what is seen in the end. On the test ground, where few things hide each other, it
+costs more than it saves: 0.4 ms.
+
+What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with shadows:
+
+| Ambient occlusion                   | Video card |
+|-------------------------------------|------------|
+| None, without the depth pass        | 3.2 ms     |
+| None                                | 3.6 ms     |
+| 1 plane, 4 steps: dirty edges       | 4.6 ms     |
+| 2 planes, 4 steps (used)            | 5.0 ms     |
+| 3 planes, 5 steps                   | 5.6 ms     |
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

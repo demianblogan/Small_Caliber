@@ -36,15 +36,25 @@ namespace SmallCaliber::Renderer
         return projection * view;
     }
 
+    glm::vec2 CalculateReach(const Camera& camera, float aspectRatio)
+    {
+        const float reachUp = std::tan(camera.verticalFieldOfView * 0.5f);
+
+        return glm::vec2(reachUp * aspectRatio, reachUp);
+    }
+
+    glm::vec2 CalculateDepthFactors(const Camera& camera)
+    {
+        const float range = camera.farDistance - camera.nearDistance;
+
+        return glm::vec2(camera.nearDistance * camera.farDistance / range, camera.nearDistance / range);
+    }
+
     glm::vec3 FindPointAtHeight(const Camera& camera, float aspectRatio, const glm::vec2& place, float height)
     {
         const CameraAxes axes = CalculateAxes(camera);
-
-        // How far the picture reaches from its middle at a distance of 1.
-        const float reachUp = std::tan(camera.verticalFieldOfView * 0.5f);
-        const float reachRight = reachUp * aspectRatio;
-
-        const glm::vec3 direction = axes.forward + axes.right * (place.x * reachRight) + axes.up * (place.y * reachUp);
+        const glm::vec2 reach = CalculateReach(camera, aspectRatio) * place;
+        const glm::vec3 direction = axes.forward + axes.right * reach.x + axes.up * reach.y;
         assert(direction.y < 0.0f && camera.position.y > height);
 
         return camera.position + direction * ((height - camera.position.y) / direction.y);

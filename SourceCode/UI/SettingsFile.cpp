@@ -143,6 +143,11 @@ namespace SmallCaliber::UI
             ReadFlag(object, "are_shadows_on", settings.areShadowsOn);
             ReadNumberInRange(object, "shadow_softness_percent", 0, Renderer::LightingSettings::MaxShadowSoftness,
                               settings.shadowSoftness);
+            ReadFlag(object, "is_occlusion_on", settings.isOcclusionOn);
+            ReadNumberInRange(object, "occlusion_strength_percent", 0, Renderer::LightingSettings::MaxOcclusionStrength,
+                              settings.occlusionStrength);
+            ReadNumberInRange(object, "occlusion_radius_cm", Renderer::LightingSettings::MinOcclusionRadius,
+                              Renderer::LightingSettings::MaxOcclusionRadius, settings.occlusionRadius);
         }
 
         void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
@@ -222,6 +227,9 @@ namespace SmallCaliber::UI
              {
                  {"are_shadows_on", settings.lighting.areShadowsOn},
                  {"shadow_softness_percent", settings.lighting.shadowSoftness},
+                 {"is_occlusion_on", settings.lighting.isOcclusionOn},
+                 {"occlusion_strength_percent", settings.lighting.occlusionStrength},
+                 {"occlusion_radius_cm", settings.lighting.occlusionRadius},
              }},
             {"post_effects",
              {

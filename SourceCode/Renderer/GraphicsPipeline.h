@@ -23,6 +23,9 @@ namespace SmallCaliber::Renderer
         // The new color covers the old one only as much as its alpha says, and nothing is hidden behind it.
         bool isTransparent = false;
 
+        // The depth of the same things was drawn before. Only what is seen in the end is drawn, and the depth stays as it is.
+        bool isDepthKnown = false;
+
         // The formats of the views that are drawn into. Without a format of the depth, everything is drawn over what is there.
         // Without a format of the colors only the depth is drawn, and the shader has no pixel stage.
         DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
@@ -45,6 +48,9 @@ namespace SmallCaliber::Renderer
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const SunConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const OcclusionConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants);
         static void SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address); // Of SkyConstants
         static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);

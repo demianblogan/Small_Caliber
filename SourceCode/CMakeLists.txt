@@ -228,12 +228,14 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
+    Renderer/Shaders/AmbientOcclusion.hlsl
+    Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/ToneMapping.hlsl
     VERTEX_ONLY
-        Renderer/Shaders/Shadow.hlsl
+        Renderer/Shaders/Depth.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

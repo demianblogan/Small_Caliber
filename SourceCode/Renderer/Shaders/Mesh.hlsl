@@ -61,12 +61,23 @@ struct SkyConstants
     float unused3;
 };
 
+struct OcclusionConstants
+{
+    // A place in the descriptor heap, or NoOcclusion.
+    uint occlusionTexture;
+
+    // 1 is as in nature, more is darker.
+    float strength;
+};
+
 static const uint NoShadowMap = 0xFFFFFFFF;
+static const uint NoOcclusion = 0xFFFFFFFF;
 
 ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
 ConstantBuffer<SunConstants> Sun : register(b2);
 ConstantBuffer<SkyConstants> Sky : register(b3);
+ConstantBuffer<OcclusionConstants> Occlusion : register(b4);
 StructuredBuffer<InstanceData> Instances : register(t0);
 SamplerState SurfaceSampler : register(s0);
 SamplerComparisonState ShadowSampler : register(s1);
@@ -82,7 +93,8 @@ struct VertexInput
 
 struct PixelInput
 {
-    float4 position : SV_Position;
+    // Exactly the same as in Depth.hlsl, or the scene would not fit its own depth.
+    precise float4 position : SV_Position;
     float3 worldPosition : WORLD_POSITION;
     float3 worldNormal : NORMAL;
     float4 worldTangent : TANGENT;
@@ -98,7 +110,7 @@ struct PixelOutput
 PixelInput VertexMain(VertexInput input)
 {
     const InstanceData instance = Instances[Batch.firstInstance + input.copy];
-    const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
+    precise const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);
@@ -231,6 +243,40 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
     return visibility / FilterPointCount;
 }
 
+// How much of the sky a pixel sees past the things around it, see AmbientOcclusion.hlsl. The texture has half the size of the
+// picture, so four of its pixels are put together, without those that belong to another surface.
+float ReadOcclusion(float4 position)
+{
+    if (Occlusion.occlusionTexture == NoOcclusion)
+        return 1.0;
+
+    const Texture2D<float2> occlusionTexture = ResourceDescriptorHeap[Occlusion.occlusionTexture];
+    int2 size;
+    occlusionTexture.GetDimensions(size.x, size.y);
+
+    // The smoothing has moved the middle of every pixel by half a pixel of the picture.
+    const float2 place = (position.xy - 1.5) * 0.5;
+    const int2 corner = int2(floor(place));
+    const float2 share = place - corner;
+    const float4 shares =
+        float4((1.0 - share.x) * (1.0 - share.y), share.x * (1.0 - share.y), (1.0 - share.x) * share.y, share.x * share.y);
+
+    float visibility = 0.0;
+    float weightSum = 0.0;
+    [unroll] for (int index = 0; index < 4; ++index)
+    {
+        const int2 texel = clamp(corner + int2(index & 1, index >> 1), 0, size - 1);
+        const float2 visibilityAndDistance = occlusionTexture.Load(int3(texel, 0));
+
+        // SV_Position.w is the distance from the camera in meters.
+        const float weight = (shares[index] + 0.001) * max(1.0 - abs(visibilityAndDistance.y - position.w) * 4.0, 0.001);
+        visibility += visibilityAndDistance.x * weight;
+        weightSum += weight;
+    }
+
+    return pow(saturate(visibility / weightSum), Occlusion.strength);
+}
+
 // How much light a surface reflects like a mirror, the model that glTF uses (GGX). "Reflectance" is the part that is
 // reflected when one looks straight at the surface; at a flat angle everything reflects more.
 float3 CalculateReflection(float normalToLight, float normalToView, float normalToHalf, float roughness, float3 fresnel)
@@ -256,7 +302,7 @@ PixelOutput PixelMain(PixelInput input)
     const float4 color = colorTexture.Sample(SurfaceSampler, input.texCoord);
     const float3 baseColor = color.rgb + color.a * input.paintColor;
     const float3 surface = surfaceTexture.Sample(SurfaceSampler, input.texCoord).rgb;
-    const float occlusion = surface.r;
+    const float occlusion = surface.r * ReadOcclusion(input.position);
     const float roughness = max(surface.g, 0.08); // A perfect mirror would show the sun as a point smaller than a pixel
     const float metalness = surface.b;
 

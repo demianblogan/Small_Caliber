@@ -35,6 +35,22 @@ namespace SmallCaliber::UI
             ImGui::EndDisabled();
         }
 
+        void DrawOcclusion(Renderer::LightingSettings& settings)
+        {
+            using Renderer::LightingSettings;
+
+            ImGui::SeparatorText("Ambient Occlusion");
+            ImGui::Checkbox("GTAO", &settings.isOcclusionOn);
+            ImGui::BeginDisabled(!settings.isOcclusionOn);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Strength", &settings.occlusionStrength, 0, LightingSettings::MaxOcclusionStrength, "%d%%",
+                             ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Radius", &settings.occlusionRadius, LightingSettings::MinOcclusionRadius,
+                             LightingSettings::MaxOcclusionRadius, "%d cm", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::EndDisabled();
+        }
+
         void DrawSun(Renderer::SunLight& sun)
         {
             constexpr float MaxBrightness = 10.0f;
@@ -88,6 +104,7 @@ namespace SmallCaliber::UI
         if (ImGui::Begin("Lighting", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             DrawShadows(settings);
+            DrawOcclusion(settings);
 
             ImGui::Spacing();
             ImGui::TextDisabled("The light of the level, not saved");
