@@ -290,7 +290,11 @@ Every message has a level and the category of the module it comes from:
 ```
 
 - **Where:** `SmallCaliber.log` next to the executable (started anew by every
-  run), the console, and the Output window of Visual Studio under a debugger.
+  run), the console inside the game, and the Output window of Visual Studio
+  under a debugger.
+- **In the game:** `~` or **Console** in the developer console opens the log as a
+  strip along the lower edge. `LogHistory` keeps the last 2000 lines for it, so
+  it also shows what came before it was opened. The tank can be driven meanwhile.
 - **Levels:** Debug builds write from `Debug`, Release builds from `Info`.
 - `Info` and higher reach the disk at once, so they survive a crash.
 
@@ -305,7 +309,7 @@ Every message has a level and the category of the module it comes from:
 - All sizes are in real pixels, whatever scale is set in Windows.
 - While the window is minimized the main loop waits for the next event: the game
   stands still and uses no processor time.
-- Only Debug builds open a console.
+- Windows opens no console beside the game, not even in Debug.
 
 ## 12. Input
 

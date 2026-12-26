@@ -10,26 +10,38 @@ namespace SmallCaliber::UI
 {
     namespace
     {
-        constexpr DisplaySettings ChangedSettings{
-            .screenMode = Platform::ScreenMode::Windowed,
-            .windowedResolution = {.width = 1600, .height = 900},
-            .isVSyncOn = false,
-            .FPSLimit = 120,
-            .performanceDisplay = PerformanceDisplay::FPSOnly,
-            .consoleScale = 125,
+        const Settings ChangedSettings{
+            .display =
+                {
+                    .screenMode = Platform::ScreenMode::Windowed,
+                    .windowedResolution = {.width = 1600, .height = 900},
+                    .isVSyncOn = false,
+                    .FPSLimit = 120,
+                    .performanceDisplay = PerformanceDisplay::FPSOnly,
+                    .consoleScale = 125,
+                },
+            .logWindow =
+                {
+                    .isVisible = true,
+                    .isAutoScrollOn = false,
+                    .opacity = 60,
+                    .height = 25,
+                    .hiddenLevels = {true, true},
+                    .hiddenCategories = {false, false, true},
+                },
         };
     }
 
     TEST(SettingsFileTests, WrittenSettingsAreReadUnchanged)
     {
         EXPECT_EQ(ParseSettings(ConvertToJSON(ChangedSettings)), ChangedSettings);
-        EXPECT_EQ(ParseSettings(ConvertToJSON(DisplaySettings{})), DisplaySettings{});
+        EXPECT_EQ(ParseSettings(ConvertToJSON(Settings{})), Settings{});
     }
 
     TEST(SettingsFileTests, MissingValuesAreDefault)
     {
-        EXPECT_EQ(ParseSettings("{}"), DisplaySettings{});
-        EXPECT_EQ(ParseSettings(R"({"display": {"fps_limit": 60}})"), DisplaySettings{.FPSLimit = 60});
+        EXPECT_EQ(ParseSettings("{}"), Settings{});
+        EXPECT_EQ(ParseSettings(R"({"display": {"fps_limit": 60}})"), Settings{.display = {.FPSLimit = 60}});
     }
 
     TEST(SettingsFileTests, WrongValuesAreDefaultAndTheOthersAreKept)
@@ -44,7 +56,23 @@ namespace SmallCaliber::UI
             "console_scale_percent": 150
         }})");
 
-        EXPECT_EQ(settings, DisplaySettings{.consoleScale = 150});
+        EXPECT_EQ(settings, Settings{.display = {.consoleScale = 150}});
+    }
+
+    TEST(SettingsFileTests, WrongValuesOfTheConsoleAreDefault)
+    {
+        // A module that does not exist any more does no harm.
+        const auto settings = ParseSettings(R"({"console": {
+            "is_visible": "yes",
+            "opacity_percent": 0,
+            "height_percent": 50,
+            "hidden_levels": 3,
+            "hidden_modules": ["Audio", 5, "UI"]
+        }})");
+
+        Settings expected{.logWindow = {.height = 50}};
+        expected.logWindow.hiddenCategories.back() = true;
+        EXPECT_EQ(settings, expected);
     }
 
     TEST(SettingsFileTests, HugeNumbersAreRejected)
@@ -54,7 +82,7 @@ namespace SmallCaliber::UI
             "console_scale_percent": 1e300
         }})");
 
-        EXPECT_EQ(settings, DisplaySettings{});
+        EXPECT_EQ(settings, Settings{});
     }
 
     TEST(SettingsFileTests, TextThatIsNotJSONIsReported)
@@ -82,7 +110,7 @@ namespace SmallCaliber::UI
     TEST_F(SettingsFileOnDiskTests, SettingsOutliveTheGame)
     {
         SettingsFile firstRun(m_path);
-        EXPECT_EQ(firstRun.Load(), DisplaySettings{});
+        EXPECT_EQ(firstRun.Load(), Settings{});
         firstRun.SaveIfChanged(ChangedSettings);
 
         SettingsFile secondRun(m_path);
@@ -94,8 +122,8 @@ namespace SmallCaliber::UI
         ASSERT_TRUE(Core::WriteTextFile(m_path, "broken").has_value());
 
         SettingsFile file(m_path);
-        const DisplaySettings settings = file.Load();
-        EXPECT_EQ(settings, DisplaySettings{});
+        const Settings settings = file.Load();
+        EXPECT_EQ(settings, Settings{});
 
         file.SaveIfChanged(settings);
         EXPECT_EQ(Core::ReadTextFile(m_path), "broken");

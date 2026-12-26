@@ -39,6 +39,8 @@ add_library(SmallCaliberCore STATIC
     Core/Files/TextFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
+    Core/Logging/LogHistory.cpp
+    Core/Logging/LogHistory.h
     Core/Math/Angle.cpp
     Core/Math/Angle.h
     Core/Time/Clock.h
@@ -146,10 +148,13 @@ add_library(SmallCaliberCore STATIC
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
+    UI/LogWindow.cpp
+    UI/LogWindow.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
     UI/PlayerWindow.cpp
     UI/PlayerWindow.h
+    UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h
 
@@ -208,9 +213,9 @@ small_caliber_set_compiler_options(SmallCaliber)
 # Building the game also compiles the shaders and copies the assets.
 add_dependencies(SmallCaliber SmallCaliberShaders SmallCaliberAssets)
 
-# Release opens no console beside the game. Such a program would start in WinMain() instead of wmain(), which the linker
+# Windows opens no console beside the game: the game shows its log itself. Such a program would start in WinMain() instead of wmain(), which the linker
 # option changes back.
-set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
+set_target_properties(SmallCaliber PROPERTIES WIN32_EXECUTABLE TRUE)
 target_link_options(SmallCaliber PRIVATE /ENTRY:wmainCRTStartup)
 
 # Direct3D 12 of the Agility SDK goes next to the game, see AgilitySDK.cpp. The debug layer is needed only in Debug.

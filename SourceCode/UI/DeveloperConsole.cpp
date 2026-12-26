@@ -136,21 +136,30 @@ namespace SmallCaliber::UI
         m_isVisible = !m_isVisible;
     }
 
-    void DeveloperConsole::Draw(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions,
-                                Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile)
+    void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
+                                Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
+                                Core::LogHistory& logHistory)
     {
-        if (!m_isVisible)
-            return;
-
-        if (ImGui::BeginMainMenuBar())
+        if (m_isVisible)
         {
-            DrawDisplayMenu(settings, resolutions);
-            if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
-                m_playerWindow.Toggle();
+            if (ImGui::BeginMainMenuBar())
+            {
+                DrawDisplayMenu(settings.display, resolutions);
+                if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
+                    m_playerWindow.Toggle();
+                ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
 
-            ImGui::EndMainMenuBar();
+                ImGui::EndMainMenuBar();
+            }
+
+            m_playerWindow.Draw(balance, balanceFile);
         }
 
-        m_playerWindow.Draw(balance, balanceFile);
+        m_logWindow.Draw(settings.logWindow, logHistory);
+    }
+
+    bool DeveloperConsole::IsChanging() const
+    {
+        return ImGui::IsAnyItemActive();
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <format>
 #include <string_view>
@@ -7,6 +8,8 @@
 
 namespace SmallCaliber::Core
 {
+    class LogHistory;
+
     // From the least to the most important. Messages below LogSettings::minimumLevel are not written.
     enum class LogLevel
     {
@@ -17,6 +20,9 @@ namespace SmallCaliber::Core
         Error,    // An operation failed, the game keeps running
         Critical, // The game cannot continue
     };
+
+    // In the order of the values.
+    inline constexpr std::array<std::string_view, 6> LogLevelNames{"trace", "debug", "info", "warning", "error", "critical"};
 
     // The module a message comes from. A new module adds its own value.
     enum class LogCategory
@@ -29,11 +35,17 @@ namespace SmallCaliber::Core
         UI,
     };
 
+    // In the order of the values.
+    inline constexpr std::array<std::string_view, 6> LogCategoryNames{"Core",     "Gameplay", "Input",
+                                                                      "Platform", "Renderer", "UI"};
+
     struct LogSettings
     {
         std::filesystem::path filePath;
         LogLevel minimumLevel = LogLevel::Info;
-        bool isConsoleEnabled = true;
+
+        // Gets every message, too, and must live until Shutdown(). nullptr if it is not needed.
+        LogHistory* history = nullptr;
     };
 }
 
@@ -45,7 +57,8 @@ namespace SmallCaliber::Core::Log::Internal
     void WriteMessage(LogCategory category, LogLevel level, std::string_view message);
 }
 
-// The log of the whole game: a file, the console and, under a debugger, the Output window of Visual Studio.
+// The log of the whole game: a file, the history that the game shows itself and, under a debugger, the Output window of
+// Visual Studio.
 // Write() may be called from any thread, Initialize() and Shutdown() only while no other thread writes.
 // Messages written before Initialize() or after Shutdown() are ignored.
 namespace SmallCaliber::Core::Log
