@@ -57,6 +57,11 @@ namespace SmallCaliber::Renderer
         const glm::mat4 projection = glm::ortho(middle.x - halfSize, middle.x + halfSize, middle.y - halfSize,
                                                 middle.y + halfSize, farDistance, nearDistance);
 
-        return SunView{.viewProjection = projection * view, .texelSize = texelSize};
+        return SunView{
+            .viewProjection = projection * view,
+            .width = size,
+            .texelSize = texelSize,
+            .depthRange = farDistance - nearDistance,
+        };
     }
 }

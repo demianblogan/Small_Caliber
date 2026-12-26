@@ -85,6 +85,23 @@ namespace SmallCaliber::Renderer
         EXPECT_GT(projectedThing.z, projectedShadow.z);
     }
 
+    TEST(SunViewTests, SizesAreInMeters)
+    {
+        const glm::vec3& directionToSun = DirectionsToSun.front();
+        const SunView view = CalculateSunView(GameCamera, AspectRatio, directionToSun, MapSize);
+        const glm::vec3 place = Project(view, glm::vec3(0.0f));
+
+        // Two meters to the sun, then two meters to the side.
+        const glm::vec3 nearer = Project(view, directionToSun * 2.0f);
+        const glm::vec3 side = glm::normalize(glm::cross(directionToSun, glm::vec3(0.0f, 1.0f, 0.0f)));
+        const glm::vec3 beside = Project(view, side * 2.0f);
+
+        constexpr float Tolerance = 1e-3f;
+        EXPECT_NEAR((nearer.z - place.z) * view.depthRange, 2.0f, Tolerance);
+        EXPECT_NEAR(glm::length(glm::vec2(beside - place)) * view.width * 0.5f, 2.0f, Tolerance);
+        EXPECT_FLOAT_EQ(view.texelSize * static_cast<float>(MapSize), view.width);
+    }
+
     TEST(SunViewTests, MovesByWholePixels)
     {
         const glm::vec3& directionToSun = DirectionsToSun.front();

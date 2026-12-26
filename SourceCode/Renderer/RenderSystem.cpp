@@ -20,8 +20,10 @@
 #include "Renderer/SwapChain.h"
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -49,6 +51,10 @@ namespace SmallCaliber::Renderer
 
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
+
+        // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
+        // edges would hardly look soft from the height of the camera.
+        constexpr float SunSpread = glm::radians(1.5f);
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -254,7 +260,11 @@ namespace SmallCaliber::Renderer
                                         .directionToSun = directionToSun,
                                         .shadowMap = shadowMap.has_value() ? renderGraph.GetDescriptorIndex(*shadowMap)
                                                                            : SunConstants::NoShadowMap,
+                                        .mapWidth = sunView.width,
                                         .texelSize = sunView.texelSize,
+                                        .depthRange = sunView.depthRange,
+                                        .softness =
+                                            std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
                                     };
                                     DrawScene(scene, cameraConstants, sunConstants);
                                 });

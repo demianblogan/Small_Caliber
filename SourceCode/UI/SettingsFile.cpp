@@ -141,6 +141,8 @@ namespace SmallCaliber::UI
         void ReadLightingSettings(const JSON& object, Renderer::LightingSettings& settings)
         {
             ReadFlag(object, "are_shadows_on", settings.areShadowsOn);
+            ReadNumberInRange(object, "shadow_softness_percent", 0, Renderer::LightingSettings::MaxShadowSoftness,
+                              settings.shadowSoftness);
         }
 
         void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
@@ -219,6 +221,7 @@ namespace SmallCaliber::UI
             {"lighting",
              {
                  {"are_shadows_on", settings.lighting.areShadowsOn},
+                 {"shadow_softness_percent", settings.lighting.shadowSoftness},
              }},
             {"post_effects",
              {

@@ -28,6 +28,11 @@ namespace SmallCaliber::UI
         {
             ImGui::SeparatorText("Shadows");
             ImGui::Checkbox("Sun Shadows", &settings.areShadowsOn);
+            ImGui::BeginDisabled(!settings.areShadowsOn);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Softness", &settings.shadowSoftness, 0, Renderer::LightingSettings::MaxShadowSoftness, "%d%%",
+                             ImGuiSliderFlags_AlwaysClamp);
+            ImGui::EndDisabled();
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.

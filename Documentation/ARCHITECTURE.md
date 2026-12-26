@@ -166,7 +166,22 @@ only by whole pixels: otherwise the edges would flicker while the camera moves. 
 is drawn anew in every frame, because tanks drive and trees will sway. The ground is not
 drawn into it: there is nothing below it, and it would cover the whole map. That and
 16 bits per pixel instead of 32 took the video card from 4.6 ms to 2.0 ms per frame.
-The window **Lighting** of the developer console switches the shadows off.
+
+The sun is not a point, so the edge of a shadow is sharp next to the thing that throws
+it and becomes softer with the distance. The shader first looks at 12 places of the map
+to find this distance and then averages 20 places in a circle that grows with it. The
+circle is turned differently in every pixel, which leaves a fine grain at very soft edges
+until the TAA smooths it. The window **Lighting** of the developer console switches the
+shadows off and changes their softness.
+
+What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
+
+| Shadows                             | Video card |
+|-------------------------------------|------------|
+| None                                | 1.8 ms     |
+| Soft, 8 + 12 places                 | 2.8 ms     |
+| Soft, 12 + 20 places (used)         | 3.2 ms     |
+| Soft, 16 + 32 places                | 3.8 ms     |
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
