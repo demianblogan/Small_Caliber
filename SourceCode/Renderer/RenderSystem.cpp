@@ -16,12 +16,16 @@
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
+#include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
+
+#include <glm/geometric.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -42,6 +46,9 @@ namespace SmallCaliber::Renderer
         // Of the scene before the tone mapping. Light can be much brighter than the white of the screen, and these numbers
         // reach up to 65000 in the same four bytes per pixel that an ordinary picture has.
         constexpr DXGI_FORMAT SceneFormat = DXGI_FORMAT_R11G11B10_FLOAT;
+
+        // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
+        constexpr int ShadowMapSize = 2048;
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -65,6 +72,7 @@ namespace SmallCaliber::Renderer
         CommandQueue commandQueue;
         SwapChain swapChain;
         DescriptorHeap descriptorHeap;
+        GraphicsPipeline shadowPipeline;
         GraphicsPipeline meshPipeline;
         GraphicsPipeline markPipeline;
         GraphicsPipeline tapePipeline;
@@ -86,12 +94,13 @@ namespace SmallCaliber::Renderer
         DrawList drawList; // Kept between frames, so that its memory is used again
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
-              GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline, GraphicsPipeline newTapePipeline,
-              GraphicsPipeline newToneMappingPipeline, GPUTimer newTimer)
+              GraphicsPipeline newShadowPipeline, GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline,
+              GraphicsPipeline newTapePipeline, GraphicsPipeline newToneMappingPipeline, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , descriptorHeap(std::move(newDescriptorHeap))
+            , shadowPipeline(std::move(newShadowPipeline))
             , meshPipeline(std::move(newMeshPipeline))
             , markPipeline(std::move(newMarkPipeline))
             , tapePipeline(std::move(newTapePipeline))
@@ -168,11 +177,26 @@ namespace SmallCaliber::Renderer
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
+        // The depth of everything that throws a shadow, as the sun sees it.
+        void DrawShadowMap(const SunView& sunView) const
+        {
+            shadowPipeline.Bind(commandList.Get());
+            GraphicsPipeline::SetConstants(commandList.Get(), CameraConstants{.viewProjection = sunView.viewProjection});
+            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
+            for (DrawBatch batch : drawList.batches)
+            {
+                batch.instanceCount = batch.shadowInstanceCount;
+                if (batch.instanceCount > 0)
+                    models[batch.model].Draw(commandList.Get(), batch);
+            }
+        }
+
         // Everything that has a place in the world, in linear numbers.
-        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants) const
+        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants) const
         {
             meshPipeline.Bind(commandList.Get());
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
+            GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
@@ -197,19 +221,43 @@ namespace SmallCaliber::Renderer
                 .position = scene.camera.position,
             };
 
+            // TODO(Renderer): the light of the level instead of a constant (0.3).
+            const glm::vec3 directionToSun = glm::normalize(glm::vec3(0.45f, 0.95f, 0.35f));
+            const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
+
             // Before the pipelines, because their shaders take textures from the heap.
             descriptorHeap.Bind(commandList.Get());
 
             renderGraph.StartFrame();
             const GraphTexture sceneColor =
                 renderGraph.AddTexture("Scene color", {.size = size, .format = SceneFormat, .clearColor = BackgroundColor});
-            const GraphTexture sceneDepth =
-                renderGraph.AddTexture("Scene depth", {.size = size, .format = RenderTexture::DepthFormat});
+            const GraphTexture sceneDepth = renderGraph.AddTexture(
+                "Scene depth", {.size = size, .format = RenderTexture::DepthFormat, .isShaderInput = false});
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
-            renderGraph.AddPass({.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth},
-                                [&] { DrawScene(scene, cameraConstants); });
+            RenderPassDescription scenePass{.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth};
+            std::optional<GraphTexture> shadowMap;
+            if (scene.lighting.areShadowsOn)
+            {
+                shadowMap = renderGraph.AddTexture("Shadow map", {.size = {.width = ShadowMapSize, .height = ShadowMapSize},
+                                                                  .format = RenderTexture::SmallDepthFormat});
+                scenePass.inputs.push_back(*shadowMap);
+                renderGraph.AddPass({.name = "Shadows", .depthTarget = shadowMap}, [&] { DrawShadowMap(sunView); });
+            }
+
+            renderGraph.AddPass(std::move(scenePass),
+                                [&]
+                                {
+                                    const SunConstants sunConstants{
+                                        .viewProjection = sunView.viewProjection,
+                                        .directionToSun = directionToSun,
+                                        .shadowMap = shadowMap.has_value() ? renderGraph.GetDescriptorIndex(*shadowMap)
+                                                                           : SunConstants::NoShadowMap,
+                                        .texelSize = sunView.texelSize,
+                                    };
+                                    DrawScene(scene, cameraConstants, sunConstants);
+                                });
 
             renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
                                 [&] { MapTones(renderGraph.GetDescriptorIndex(sceneColor), scene.postEffects.toneCurve); });
@@ -331,6 +379,16 @@ namespace SmallCaliber::Renderer
         if (!descriptorHeap.has_value())
             return std::unexpected(descriptorHeap.error());
 
+        const GraphicsPipelineDescription shadowPipelineDescription{
+            .shaderName = "Shadow",
+            .inputLayout = Mesh::GetInputLayout(),
+            .depthFormat = RenderTexture::SmallDepthFormat,
+        };
+        std::expected<GraphicsPipeline, std::string> shadowPipeline =
+            GraphicsPipeline::Create(device->GetDevice(), shadowPipelineDescription);
+        if (!shadowPipeline.has_value())
+            return std::unexpected(shadowPipeline.error());
+
         const GraphicsPipelineDescription meshPipelineDescription{
             .shaderName = "Mesh",
             .inputLayout = Mesh::GetInputLayout(),
@@ -381,8 +439,9 @@ namespace SmallCaliber::Renderer
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*descriptorHeap), std::move(*meshPipeline), std::move(*markPipeline),
-                                             std::move(*tapePipeline), std::move(*toneMappingPipeline), std::move(*timer));
+                                             std::move(*descriptorHeap), std::move(*shadowPipeline), std::move(*meshPipeline),
+                                             std::move(*markPipeline), std::move(*tapePipeline),
+                                             std::move(*toneMappingPipeline), std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

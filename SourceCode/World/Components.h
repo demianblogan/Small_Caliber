@@ -44,5 +44,6 @@ namespace SmallCaliber::World
     {
         Renderer::ModelHandle model;
         glm::vec3 paintColor{1.0f}; // In linear numbers
+        bool isThrowingShadow = true;
     };
 }

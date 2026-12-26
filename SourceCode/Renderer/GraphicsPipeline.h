@@ -24,6 +24,7 @@ namespace SmallCaliber::Renderer
         bool isTransparent = false;
 
         // The formats of the views that are drawn into. Without a format of the depth, everything is drawn over what is there.
+        // Without a format of the colors only the depth is drawn, and the shader has no pixel stage.
         DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
         DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
     };
@@ -43,6 +44,7 @@ namespace SmallCaliber::Renderer
         // These give values to the shaders for everything drawn after the call. The pipeline must be bound.
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const SunConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants);
         static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);
 

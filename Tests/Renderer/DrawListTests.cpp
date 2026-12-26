@@ -66,6 +66,23 @@ namespace SmallCaliber::Renderer
         EXPECT_FLOAT_EQ(GetX(drawList, 2), 24.0f);
     }
 
+    TEST(DrawListTests, CopiesThatThrowShadowsComeFirst)
+    {
+        const Scene scene{.objects = {SceneObject{.model = {1}, .transform = Move(1.0f), .isThrowingShadow = false},
+                                      SceneObject{.model = {1}, .transform = Move(2.0f)},
+                                      SceneObject{.model = {1}, .transform = Move(3.0f), .isThrowingShadow = false},
+                                      SceneObject{.model = {1}, .transform = Move(4.0f)}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, drawList);
+
+        ASSERT_EQ(drawList.batches.size(), 1);
+        EXPECT_EQ(drawList.batches[0].instanceCount, 4);
+        EXPECT_EQ(drawList.batches[0].shadowInstanceCount, 2);
+        ASSERT_EQ(drawList.instances.size(), 4);
+        EXPECT_FLOAT_EQ(GetX(drawList, 0), 2.0f);
+        EXPECT_FLOAT_EQ(GetX(drawList, 1), 4.0f);
+    }
+
     TEST(DrawListTests, EmptySceneDrawsNothing)
     {
         DrawList drawList{.instances = std::vector<InstanceData>(5), .batches = std::vector<DrawBatch>(5)};

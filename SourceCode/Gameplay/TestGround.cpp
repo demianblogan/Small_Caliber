@@ -142,9 +142,10 @@ namespace SmallCaliber::Gameplay
             registry.emplace<World::Appearance>(thing, appearance);
         };
 
-        addThing(World::Placement{}, World::Appearance{.model = *ground});
+        addThing(World::Placement{}, World::Appearance{.model = *ground, .isThrowingShadow = false});
         // A little lower, otherwise the two surfaces would flicker through each other.
-        addThing(World::Placement{.position = glm::vec3(0.0f, -0.05f, 0.0f)}, World::Appearance{.model = *outerGround});
+        addThing(World::Placement{.position = glm::vec3(0.0f, -0.05f, 0.0f)},
+                 World::Appearance{.model = *outerGround, .isThrowingShadow = false});
 
         for (const Block& description : Blocks)
         {

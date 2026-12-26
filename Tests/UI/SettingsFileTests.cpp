@@ -20,6 +20,7 @@ namespace SmallCaliber::UI
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
                     .consoleScale = 125,
                 },
+            .lighting = {.areShadowsOn = false},
             .postEffects = {.toneCurve = Renderer::ToneCurve::AgX},
             .gameplay =
                 {
@@ -101,6 +102,11 @@ namespace SmallCaliber::UI
         }})");
 
         EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});
+    }
+
+    TEST(SettingsFileTests, WrongLightingIsDefault)
+    {
+        EXPECT_EQ(ParseSettings(R"({"lighting": {"are_shadows_on": "no"}})"), Settings{});
     }
 
     TEST(SettingsFileTests, UnknownToneCurveIsDefault)

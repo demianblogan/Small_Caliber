@@ -138,6 +138,11 @@ namespace SmallCaliber::UI
                 WarnAboutValue("fps_limit");
         }
 
+        void ReadLightingSettings(const JSON& object, Renderer::LightingSettings& settings)
+        {
+            ReadFlag(object, "are_shadows_on", settings.areShadowsOn);
+        }
+
         void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
         {
             ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
@@ -211,6 +216,10 @@ namespace SmallCaliber::UI
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
                  {"console_scale_percent", display.consoleScale},
              }},
+            {"lighting",
+             {
+                 {"are_shadows_on", settings.lighting.areShadowsOn},
+             }},
             {"post_effects",
              {
                  {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
@@ -255,6 +264,8 @@ namespace SmallCaliber::UI
         Settings settings;
         if (const auto display = root.find("display"); display != root.end() && display->is_object())
             ReadDisplaySettings(*display, settings.display);
+        if (const auto lighting = root.find("lighting"); lighting != root.end() && lighting->is_object())
+            ReadLightingSettings(*lighting, settings.lighting);
         if (const auto postEffects = root.find("post_effects"); postEffects != root.end() && postEffects->is_object())
             ReadPostEffectSettings(*postEffects, settings.postEffects);
         if (const auto gameplay = root.find("gameplay"); gameplay != root.end() && gameplay->is_object())

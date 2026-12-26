@@ -140,6 +140,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ImageData.h
     Renderer/InstanceBuffer.cpp
     Renderer/InstanceBuffer.h
+    Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
     Renderer/Mesh.h
@@ -160,6 +161,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/ResourceUploader.h
     Renderer/Scene.h
     Renderer/ShaderConstants.h
+    Renderer/SunView.cpp
+    Renderer/SunView.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
     Renderer/Tape.h
@@ -179,6 +182,8 @@ add_library(SmallCaliberCore STATIC
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
+    UI/LightingWindow.cpp
+    UI/LightingWindow.h
     UI/LogWindow.cpp
     UI/LogWindow.h
     UI/PerformanceView.cpp
@@ -225,6 +230,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/ToneMapping.hlsl
+    VERTEX_ONLY
+        Renderer/Shaders/Shadow.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

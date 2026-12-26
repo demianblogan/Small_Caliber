@@ -56,23 +56,34 @@ namespace SmallCaliber::Renderer
             for (const SceneObject& object : scene.objects)
             {
                 assert(object.model.index < nodesOfModels.size());
-                if (object.model.index != model)
-                    continue;
-
-                objects.push_back(&object);
-                AppendWorldTransforms(scene, object, nodes, transforms);
+                if (object.model.index == model)
+                    objects.push_back(&object);
             }
+
+            // The shadow map draws only the first ones.
+            std::ranges::stable_partition(objects, &SceneObject::isThrowingShadow);
+            const auto throwingCount =
+                static_cast<std::size_t>(std::ranges::count(objects, true, &SceneObject::isThrowingShadow));
+
+            for (const SceneObject* object : objects)
+                AppendWorldTransforms(scene, *object, nodes, transforms);
 
             for (std::size_t mesh = 0; mesh < CountMeshes(nodes); ++mesh)
             {
                 const std::size_t firstInstance = drawList.instances.size();
+                std::size_t shadowInstanceCount = 0;
                 for (std::size_t object = 0; object < objects.size(); ++object)
+                {
                     for (std::size_t node = 0; node < nodes.size(); ++node)
                         if (nodes[node].mesh == mesh)
                             drawList.instances.push_back(InstanceData{
                                 .world = transforms[object * nodes.size() + node],
                                 .paintColor = objects[object]->paintColor,
                             });
+
+                    if (object < throwingCount)
+                        shadowInstanceCount = drawList.instances.size() - firstInstance;
+                }
 
                 const std::size_t instanceCount = drawList.instances.size() - firstInstance;
                 if (instanceCount > 0)
@@ -81,6 +92,7 @@ namespace SmallCaliber::Renderer
                         .mesh = static_cast<std::uint32_t>(mesh),
                         .firstInstance = static_cast<std::uint32_t>(firstInstance),
                         .instanceCount = static_cast<std::uint32_t>(instanceCount),
+                        .shadowInstanceCount = static_cast<std::uint32_t>(shadowInstanceCount),
                     });
             }
         }

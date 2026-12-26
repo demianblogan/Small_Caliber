@@ -4,6 +4,7 @@
 #include "Platform/DisplayResolutions.h"
 #include "UI/ControlsWindow.h"
 #include "UI/GameplayWindow.h"
+#include "UI/LightingWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
 #include "UI/PostEffectsWindow.h"
@@ -30,6 +31,7 @@ namespace SmallCaliber::UI
 
     private:
         bool m_isVisible = false;
+        LightingWindow m_lightingWindow;
         PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
