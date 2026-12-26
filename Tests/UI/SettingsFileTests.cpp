@@ -31,7 +31,6 @@ namespace SmallCaliber::UI
                             .line = Gameplay::BarrelLine::Fading,
                         },
                     .isTapeAlwaysVisible = true,
-                    .isPointerKept = false,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
             .logWindow =
@@ -97,8 +96,7 @@ namespace SmallCaliber::UI
             "aim_color": "Red",
             "aim_size_percent": 1000,
             "barrel_line": null,
-            "is_tape_always_visible": 1,
-            "is_pointer_kept": "no"
+            "is_tape_always_visible": 1
         }})");
 
         EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});

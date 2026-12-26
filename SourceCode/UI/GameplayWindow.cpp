@@ -102,7 +102,6 @@ namespace SmallCaliber::UI
             DrawAimSettings(settings.aim);
             ImGui::Separator();
             ImGui::Checkbox("Always Show Border Tape", &settings.isTapeAlwaysVisible);
-            ImGui::Checkbox("Keep Pointer in Window", &settings.isPointerKept);
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.

@@ -149,7 +149,6 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
             ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
-            ReadFlag(object, "is_pointer_kept", settings.isPointerKept);
         }
 
         void ReadControlSettings(const JSON& object, ControlSettings& settings)
@@ -215,7 +214,6 @@ namespace SmallCaliber::UI
                  {"aim_size_percent", aim.size},
                  {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
-                 {"is_pointer_kept", settings.gameplay.isPointerKept},
              }},
             {"controls",
              {
