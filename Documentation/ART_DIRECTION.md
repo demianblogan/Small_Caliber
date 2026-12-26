@@ -43,8 +43,11 @@ The camera looks from above, never turns and is far from every object. So:
 - The two players and the enemies have their own colors, which stay different
   at night, in fog and for color-blind players. Shape helps as well as color.
 - Every landscape has its own palette, made when the landscape is built.
-- Color grading finishes the mood of a level; textures contain no painted light
-  or shadow.
+- Color grading finishes the mood of a level: the heat of the desert, the cold of
+  winter, an abandoned city. The presets are chosen by looking at them.
+- Bright light is turned into the colors of the screen with the curve *Khronos PBR
+  Neutral*. ACES makes the colors too strong, AgX too pale for this game.
+- Textures contain no painted light or shadow.
 
 ## Light
 
@@ -52,8 +55,15 @@ The camera looks from above, never turns and is far from every object. So:
   day.
 - Night levels are lit by lamps, headlights, fire and shots. They must stay
   readable.
-- A light blur at the top and the bottom of the picture (tilt-shift) makes the
-  world look small. It never touches the area where the fight is.
+- The sun stands still during a level, and every level has its own direction.
+- Shadows have soft edges, and corners are darker (ambient occlusion).
+- Large soft shadows of clouds move over the ground. Every level sets how strong
+  they are, because the weather is different.
+- The edges of the picture are slightly darker (vignette), and small details are
+  sharpened a little.
+- *To be tried:* a light blur at the top and the bottom of the picture (tilt-shift)
+  makes the world look small. If it stays, it never touches the area where the
+  fight is.
 
 ## Making models
 
