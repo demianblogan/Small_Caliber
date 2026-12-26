@@ -122,8 +122,6 @@ add_library(SmallCaliberCore STATIC
     Renderer/CommandQueue.h
     Renderer/DebugInterfaceRenderer.cpp
     Renderer/DebugInterfaceRenderer.h
-    Renderer/DepthBuffer.cpp
-    Renderer/DepthBuffer.h
     Renderer/DescriptorHeap.cpp
     Renderer/DescriptorHeap.h
     Renderer/Device.cpp
@@ -151,8 +149,13 @@ add_library(SmallCaliberCore STATIC
     Renderer/Model.h
     Renderer/ModelData.cpp
     Renderer/ModelData.h
+    Renderer/PostEffectSettings.h
+    Renderer/RenderGraph.cpp
+    Renderer/RenderGraph.h
     Renderer/RenderSystem.cpp
     Renderer/RenderSystem.h
+    Renderer/RenderTexture.cpp
+    Renderer/RenderTexture.h
     Renderer/ResourceUploader.cpp
     Renderer/ResourceUploader.h
     Renderer/Scene.h
@@ -162,6 +165,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Tape.h
     Renderer/Texture.cpp
     Renderer/Texture.h
+    Renderer/TextureTransitions.cpp
+    Renderer/TextureTransitions.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
@@ -180,6 +185,8 @@ add_library(SmallCaliberCore STATIC
     UI/PerformanceView.h
     UI/PlayerWindow.cpp
     UI/PlayerWindow.h
+    UI/PostEffectsWindow.cpp
+    UI/PostEffectsWindow.h
     UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h
@@ -217,6 +224,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Tape.hlsl
+    Renderer/Shaders/ToneMapping.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

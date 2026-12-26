@@ -2,6 +2,7 @@
 
 #include "Renderer/Camera.h"
 #include "Renderer/Mark.h"
+#include "Renderer/PostEffectSettings.h"
 #include "Renderer/Tape.h"
 
 #include <glm/mat4x4.hpp>
@@ -50,5 +51,7 @@ namespace SmallCaliber::Renderer
 
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;
+
+        PostEffectSettings postEffects;
     };
 }

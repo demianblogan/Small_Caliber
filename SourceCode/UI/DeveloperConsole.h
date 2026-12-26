@@ -6,6 +6,7 @@
 #include "UI/GameplayWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
+#include "UI/PostEffectsWindow.h"
 #include "UI/Settings.h"
 
 namespace SmallCaliber::UI
@@ -29,6 +30,7 @@ namespace SmallCaliber::UI
 
     private:
         bool m_isVisible = false;
+        PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
         PlayerWindow m_playerWindow;

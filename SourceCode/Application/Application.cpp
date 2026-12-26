@@ -124,6 +124,8 @@ namespace SmallCaliber
                                                                                     : Gameplay::TapeVisibility::NearPlayers);
             m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
+            m_scene.postEffects = m_settings.postEffects;
+
             UpdateInterface(pictureSize);
             UpdatePointer();
             if (!m_console.IsChanging())
@@ -185,7 +187,7 @@ namespace SmallCaliber
 
     void Application::UpdatePointer()
     {
-        m_window.KeepPointerInside(m_settings.gameplay.isPointerKept && !m_console.IsVisible());
+        m_window.KeepPointerInside(!m_console.IsVisible());
         if (m_window.HasFocus())
             m_debugInterface.HidePointer();
     }

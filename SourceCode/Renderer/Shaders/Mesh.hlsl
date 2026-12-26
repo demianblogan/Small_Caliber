@@ -118,12 +118,6 @@ float3 CalculateReflection(float normalToLight, float normalToView, float normal
     return distribution * visibility * fresnel;
 }
 
-// Bright light fades softly into white instead of being cut off (the ACES curve, fitted by Krzysztof Narkowicz).
-float3 CompressBrightness(float3 light)
-{
-    return saturate(light * (2.51 * light + 0.03) / (light * (2.43 * light + 0.59) + 0.14));
-}
-
 PixelOutput PixelMain(PixelInput input)
 {
     const Texture2D<float4> colorTexture = ResourceDescriptorHeap[Batch.colorTexture];
@@ -160,7 +154,7 @@ PixelOutput PixelMain(PixelInput input)
         occlusion;
 
     PixelOutput output;
-    output.color = float4(CompressBrightness(sunLight + skyLight), 1.0);
+    output.color = float4(sunLight + skyLight, 1.0);
 
     return output;
 }

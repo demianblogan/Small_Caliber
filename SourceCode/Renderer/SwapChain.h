@@ -17,12 +17,9 @@ namespace SmallCaliber::Renderer
     class SwapChain
     {
     public:
-        // Monitors expect sRGB, where the numbers grow like the eye sees brightness, but light is calculated in linear
-        // numbers. A view with this format makes the card convert on writing.
-        static constexpr DXGI_FORMAT RenderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-
-        // The same without the conversion: Dear ImGui gives colors that are in sRGB already.
-        static constexpr DXGI_FORMAT InterfaceTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+        // Monitors expect sRGB, where the numbers grow like the eye sees brightness. The card does not convert anything: the
+        // tone mapping does it for the scene, and the colors of the interface are in sRGB already.
+        static constexpr DXGI_FORMAT Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 
         [[nodiscard]] static std::expected<SwapChain, std::string> Create(IDXGIFactory6* factory, ID3D12Device* device,
                                                                           ID3D12CommandQueue* queue, HWND window,
@@ -47,9 +44,6 @@ namespace SmallCaliber::Renderer
 
         // Where drawing commands find this picture: its render target view.
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRenderTarget() const;
-
-        // The view of the same picture for the interface.
-        [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetInterfaceTarget() const;
 
     private:
         // One picture on the screen, one waiting for it and one being drawn.

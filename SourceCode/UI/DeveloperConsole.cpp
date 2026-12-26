@@ -152,6 +152,9 @@ namespace SmallCaliber::UI
                 // In a menu bar a separator is a vertical line.
                 DrawDisplayMenu(settings.display, resolutions);
                 ImGui::Separator();
+                if (ImGui::MenuItem("Post Effects", nullptr, m_postEffectsWindow.IsVisible()))
+                    m_postEffectsWindow.Toggle();
+                ImGui::Separator();
                 if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
                     m_gameplayWindow.Toggle();
                 ImGui::Separator();
@@ -166,6 +169,7 @@ namespace SmallCaliber::UI
                 ImGui::EndMainMenuBar();
             }
 
+            m_postEffectsWindow.Draw(settings.postEffects);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
             m_playerWindow.Draw(balance, balanceFile);

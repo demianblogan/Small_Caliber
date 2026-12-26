@@ -8,7 +8,7 @@ next*. It is reviewed after every release.
 - **The graphics engine is the heart of the project.** Visual work comes first,
   game rules follow it.
 - **Every version adds something to see.**
-- **Only the next versions are fixed.** 0.1 and 0.2 are agreed; the later ones
+- **Only the next versions are fixed.** 0.1 to 0.3 are agreed; the later ones
   are sketches, and their branches are planned when they start.
 - **Architecture grows with need.** No speculative systems, but refactoring is
   done as soon as a need appears.
@@ -22,8 +22,8 @@ next*. It is reviewed after every release.
 | Version | Name          | Status | Content                                                        |
 |---------|---------------|--------|----------------------------------------------------------------|
 | 0.1     | Foundation    | ✅     | Window, Direct3D 12, developer console, the first 3D model     |
-| 0.2     | First Drive   | 🔨     | A tank to drive, its turret, gamepad, collisions with walls    |
-| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
+| 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
+| 0.3     | Light         | 🔨     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
 | 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
 | 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |
@@ -79,3 +79,26 @@ tests every PR.
 
 **Done when:** the tank is driven with the keyboard and mouse or with a gamepad,
 collides with walls without getting stuck, and moves the same at any frame rate.
+
+## 0.3: Light 🔨
+
+**Goal:** the test ground looks like a sunny place and not like a drawing, and
+the picture is smooth on every video card.
+
+| # | Branch                       | Status | Steps                                                            |
+|---|------------------------------|--------|------------------------------------------------------------------|
+| 1 | `feat/hdr-rendering`         | ✅     | The pointer always stays in the window; the render graph; the scene in a texture of its own with HDR; tone mapping with three curves to compare; the aim and the developer console over it in the full size |
+| 2 | `feat/sun-shadows`           | ⏳     | Soft shadows of the sun, drawn anew in every frame, because trees sway and tanks drive |
+| 3 | `feat/scene-lighting`        | ⏳     | The game describes the light instead of constants in the shader; light and reflections of the sky; ambient occlusion (GTAO); shadows of clouds; a window for the light in the developer console |
+| 4 | `feat/temporal-antialiasing` | ⏳     | How far every pixel has moved; TAA                               |
+| 5 | `feat/post-processing`       | ⏳     | Vignette, sharpening, presets of color grading; trying tilt-shift and bloom |
+| 6 | `feat/fsr-upscaling`         | ⏳     | A scene smaller than the screen; FSR with its presets; the choice of the anti-aliasing in Display; Resolution is disabled in Borderless |
+| 7 | `feat/dlss-upscaling`        | ⏳     | DLSS and DLAA with their presets, tried on a GeForce RTX 3060    |
+| 8 | `perf/texture-compression`   | ⏳     | Compressed textures; the speed of the game, written down for comparison; release 0.3.0 |
+
+The light and the effects were compared on a page with variants before the code.
+A frame may take the video card at most 10 ms on the development machine, at
+1920 × 1080 with TAA.
+
+**Done when:** the tank drives through soft shadows, the player can choose
+between TAA, FSR and DLSS, and the interface stays sharp with all of them.

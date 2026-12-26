@@ -71,8 +71,12 @@ Gameplay settings:
 | Size               | 100%               | 50% to 200%                      |
 | Line of the barrel | Dotted             | Solid, fading, none              |
 
-The settings also decide whether the pointer stays in the window and whether the
-tape at the edge of the level is always visible.
+The settings also decide whether the tape at the edge of the level is always
+visible.
+
+**The pointer stays in the window** while the game is played, and this is not a
+setting: a click beside the window would interrupt a fight. It is free while the
+developer console is open, later also in the pause menu.
 
 ## Levels
 

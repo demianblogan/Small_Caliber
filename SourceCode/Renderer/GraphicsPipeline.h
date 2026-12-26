@@ -43,6 +43,7 @@ namespace SmallCaliber::Renderer
         // These give values to the shaders for everything drawn after the call. The pipeline must be bound.
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants);
         static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);
 
     private:

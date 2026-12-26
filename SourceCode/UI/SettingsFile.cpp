@@ -138,6 +138,11 @@ namespace SmallCaliber::UI
                 WarnAboutValue("fps_limit");
         }
 
+        void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
+        {
+            ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
+        }
+
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
         {
             using Gameplay::AimSettings;
@@ -149,7 +154,6 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
             ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
-            ReadFlag(object, "is_pointer_kept", settings.isPointerKept);
         }
 
         void ReadControlSettings(const JSON& object, ControlSettings& settings)
@@ -207,6 +211,10 @@ namespace SmallCaliber::UI
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
                  {"console_scale_percent", display.consoleScale},
              }},
+            {"post_effects",
+             {
+                 {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
+             }},
             {"gameplay",
              {
                  {"aim_shape", Gameplay::AimShapeNames[static_cast<std::size_t>(aim.shape)]},
@@ -215,7 +223,6 @@ namespace SmallCaliber::UI
                  {"aim_size_percent", aim.size},
                  {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
-                 {"is_pointer_kept", settings.gameplay.isPointerKept},
              }},
             {"controls",
              {
@@ -248,6 +255,8 @@ namespace SmallCaliber::UI
         Settings settings;
         if (const auto display = root.find("display"); display != root.end() && display->is_object())
             ReadDisplaySettings(*display, settings.display);
+        if (const auto postEffects = root.find("post_effects"); postEffects != root.end() && postEffects->is_object())
+            ReadPostEffectSettings(*postEffects, settings.postEffects);
         if (const auto gameplay = root.find("gameplay"); gameplay != root.end() && gameplay->is_object())
             ReadGameplaySettings(*gameplay, settings.gameplay);
         if (const auto controls = root.find("controls"); controls != root.end() && controls->is_object())

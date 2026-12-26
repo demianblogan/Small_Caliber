@@ -1,0 +1,26 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+namespace SmallCaliber::Renderer
+{
+    // How bright light is turned into the colors of the screen. The numbers are used in ToneMapping.hlsl, too.
+    enum class ToneCurve
+    {
+        ACES,    // Like a film: strong colors and contrast
+        Neutral, // Keeps the colors of surfaces as they are
+        AgX,     // Soft: bright colors become pale early
+    };
+
+    // In the order of the values.
+    inline constexpr std::array<std::string_view, 3> ToneCurveNames{"ACES", "Neutral", "AgX"};
+
+    // What is done with the finished picture of the scene.
+    struct PostEffectSettings
+    {
+        ToneCurve toneCurve = ToneCurve::ACES;
+
+        bool operator==(const PostEffectSettings&) const = default;
+    };
+}

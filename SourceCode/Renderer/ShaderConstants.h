@@ -38,4 +38,13 @@ namespace SmallCaliber::Renderer
         glm::mat4 viewProjection{1.0f};
         glm::vec3 position{0.0f};
     };
+
+    struct ToneMappingConstants
+    {
+        // A place in the descriptor heap. The texture is as large as the picture.
+        std::uint32_t sceneTexture = 0;
+
+        // The number of a ToneCurve.
+        std::uint32_t curve = 0;
+    };
 }
