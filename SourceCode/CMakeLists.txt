@@ -59,6 +59,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
     Gameplay/AimSettings.h
+    Gameplay/BorderTape.cpp
+    Gameplay/BorderTape.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Player.cpp
@@ -157,6 +159,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
+    Renderer/Tape.h
     Renderer/Texture.cpp
     Renderer/Texture.h
 
@@ -213,6 +216,7 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
+    Renderer/Shaders/Tape.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

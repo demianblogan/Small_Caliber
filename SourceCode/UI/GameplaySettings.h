@@ -9,6 +9,9 @@ namespace SmallCaliber::UI
     {
         Gameplay::AimSettings aim;
 
+        // Otherwise the tape at the edge of the level is seen only near a player.
+        bool isTapeAlwaysVisible = false;
+
         // The pointer of the mouse cannot leave the window while the game is played.
         bool isPointerKept = true;
 

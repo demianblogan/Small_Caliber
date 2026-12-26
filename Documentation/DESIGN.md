@@ -71,7 +71,8 @@ Gameplay settings:
 | Size               | 100%               | 50% to 200%                      |
 | Line of the barrel | Dotted             | Solid, fading, none              |
 
-The settings also decide whether the pointer stays in the window.
+The settings also decide whether the pointer stays in the window and whether the
+tape at the edge of the level is always visible.
 
 ## Levels
 
@@ -86,9 +87,9 @@ fields, the desert, snow, a ruined city and four more. The places and the
 weather of every level are collected in [LEVELS.md](LEVELS.md).
 
 **Borders.** A level ends where its designer says, without walls and without
-landscape made for that purpose. A tank that comes close sees a moving tape with
-red stripes and the words "NO ENTRY", as in a racing game. Between the stripes the
-tape is transparent. The landscape goes on
+landscape made for that purpose. A tank that comes close sees a moving tape on
+the ground with red and white stripes and the words "NO ENTRY", as in a racing game.
+The stripes go straight across: slanted ones make a flat tape look bent. The landscape goes on
 behind it to the edges of the screen, so a level never looks like a board with an
 end.
 
@@ -97,8 +98,9 @@ end.
 missions with several tasks, one after another, and needs a hint where enemies
 outside of the picture are.
 
-**Settings of the game** (the page "Gameplay", later): the tape is always visible
-or only near; the hints to enemies outside of the picture are shown or not.
+**Settings of the game** (the page "Gameplay"): the tape is always visible or, at the
+first start, only near a tank. Later: the hints to enemies outside of the picture
+are shown or not.
 
 **Weather in play.** Examples to try: ice makes tanks slide, mud slows them
 down, fog shortens the sight of enemies.

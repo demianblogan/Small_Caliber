@@ -146,6 +146,13 @@ the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of
 the picture, also when the scene is smaller later.
 
+**The tape** at the edge of the level is drawn in a similar way, but as a part of the
+scene: tanks and walls in front of it hide it. The game describes it in pieces of one
+meter with an opacity at both ends, so it can fade out around any number of players.
+The pieces form a closed ring: at a corner two of them are cut along the same line, and
+the pattern bends around it. The shader draws the stripes and the letters without a
+texture.
+
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.

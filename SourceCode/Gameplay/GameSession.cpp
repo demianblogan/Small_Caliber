@@ -11,9 +11,11 @@
 #include "World/Components.h"
 #include "World/SceneObjects.h"
 
+#include <glm/common.hpp>
 #include <glm/vec3.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -89,6 +91,11 @@ namespace SmallCaliber::Gameplay
         m_aimSettings = settings;
     }
 
+    void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
+    {
+        m_tapeVisibility = visibility;
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);
@@ -96,6 +103,9 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::FixedUpdate(float aspectRatio, float seconds)
     {
+        m_previousTime = m_time;
+        m_time += double{seconds};
+
         World::RememberPlacements(m_registry);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
@@ -113,6 +123,14 @@ namespace SmallCaliber::Gameplay
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
+
+        std::vector<glm::vec3> playerPositions;
+        for (const entt::entity tank : m_registry.view<const Player>())
+            playerPositions.push_back(World::InterpolatePlacement(m_registry, tank, interpolationFactor).position);
+
+        scene.tape.clear();
+        AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility,
+                      glm::mix(m_previousTime, m_time, double{interpolationFactor}), scene.tape);
 
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
