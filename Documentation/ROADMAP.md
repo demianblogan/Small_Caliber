@@ -39,6 +39,12 @@ does not have to make them all.
 sway in the wind. Tanks press it down and leave a trail of flattened grass
 behind them. From 0.5 on, the weather decides how strong the wind is.
 
+**Help with aiming (0.7, an idea).** A stick gives only a direction, so hitting a
+distant tank with it is harder than with the mouse. When there are enemies to shoot
+at, we try a weak help: only with a gamepad, only when an enemy is within about 5° of the
+line of the barrel, never through walls and without aiming ahead of a moving tank. It
+stays only if it feels right, and the player can turn it off in Gameplay.
+
 ## 0.1: Foundation ✅
 
 **Goal:** a professional project skeleton and the first 3D model on the screen,
