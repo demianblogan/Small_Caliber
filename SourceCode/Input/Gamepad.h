@@ -42,10 +42,9 @@ namespace SmallCaliber::Input
     // How far a stick has to be moved before the game notices it, as a part of its full way.
     struct DeadZones
     {
-        float left = 0.2f;
+        float left = 0.0f;
 
-        // Larger: when a stick is let go, it swings a little past the middle, which would turn the aim around.
-        float right = 0.3f;
+        float right = 0.0f;
     };
 
     // Returns zero inside of the dead zone. From its edge on, the length grows smoothly from 0 to 1, so the stick still gives

@@ -82,7 +82,6 @@ namespace SmallCaliber
         Input::InputDevices m_inputDevices;
         Input::DeviceSelector m_deviceSelector;
         Input::TankBindings m_tankBindings;
-        Input::DeadZones m_deadZones;
 
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;

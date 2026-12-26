@@ -74,7 +74,7 @@ tests every PR.
 | 2 | `feat/tank-driving`    | ✅     | The hull drives and turns to the direction of the keys, and the camera follows; smooth movement at any frame rate; the window Player in the developer console with sliders, Save and Reset; turning wheels and moving tracks |
 | 3 | `feat/log-console`     | ✅     | The log inside the game, opened with `~`: filters by level and module, opacity, height; no separate console window any more |
 | 4 | `feat/turret-aiming`   | ✅     | The aim under the mouse, chosen on a page with variants, and a line from the barrel; the turret follows at its own speed; the pointer stays in the window; the settings Gameplay: shape, position, color and size of the aim, the line, keeping the pointer |
-| 5 | `feat/gamepad-support` | 🔨     | Gamepads, connected at any time; driving and aiming with the sticks; changing between the devices without a setting; Controls → Gamepad: dead zones and a live picture of the sticks |
+| 5 | `feat/gamepad-support` | ✅     | Gamepads, connected at any time; driving and aiming with the sticks; changing between the devices without a setting; Controls → Gamepad: dead zones and a live picture of the sticks |
 | 6 | `feat/wall-collisions` | ⏳     | Box2D; the tank stops at obstacles and slides along them; the tape at the edge of the level and its setting in Gameplay; measurements on two computers; release 0.2.0 |
 
 **Done when:** the tank is driven with the keyboard and mouse or with a gamepad,

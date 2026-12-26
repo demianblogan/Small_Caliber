@@ -32,6 +32,7 @@ namespace SmallCaliber::UI
                         },
                     .isPointerKept = false,
                 },
+            .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
             .logWindow =
                 {
                     .isVisible = true,
@@ -99,6 +100,16 @@ namespace SmallCaliber::UI
         }})");
 
         EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});
+    }
+
+    TEST(SettingsFileTests, WrongDeadZonesAreDefault)
+    {
+        const auto settings = ParseSettings(R"({"controls": {
+            "left_dead_zone_percent": 100,
+            "right_dead_zone_percent": 10
+        }})");
+
+        EXPECT_EQ(settings, Settings{.controls = {.rightDeadZone = 10}});
     }
 
     TEST(SettingsFileTests, HugeNumbersAreRejected)

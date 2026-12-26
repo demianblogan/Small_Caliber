@@ -15,7 +15,7 @@ namespace SmallCaliber::Input
 
         Device Update()
         {
-            m_selector.Update(m_devices, DeadZones{});
+            m_selector.Update(m_devices, DeadZones{.left = 0.2f, .right = 0.3f});
 
             return m_selector.GetDevice();
         }

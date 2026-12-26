@@ -156,6 +156,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/Texture.cpp
     Renderer/Texture.h
 
+    UI/ControlSettings.cpp
+    UI/ControlSettings.h
+    UI/ControlsWindow.cpp
+    UI/ControlsWindow.h
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp

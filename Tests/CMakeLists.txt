@@ -38,6 +38,7 @@ add_executable(SmallCaliberTests
     Renderer/ImageDataTests.cpp
     Renderer/MeshDataTests.cpp
     Renderer/ModelDataTests.cpp
+    UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
     World/LevelCameraTests.cpp

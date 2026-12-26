@@ -329,6 +329,8 @@ Gamepads            ↗              ↘ ReadGamepadControls ↗
 
 - `DeviceSelector` decides which of the two readers is used: the device that was
   touched last. Small movements of the mouse and of the sticks do not count.
+- **The dead zones** of the sticks are settings of the player. The window Controls
+  shows the sticks live, so a worn stick is seen at once.
 - Gamepads can be connected and removed at any time. If there are several, the
   one on which a button is pressed is used.
 

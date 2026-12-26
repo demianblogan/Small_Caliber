@@ -146,9 +146,10 @@ namespace SmallCaliber
 
     Input::TankControls Application::ReadControls()
     {
-        m_deviceSelector.Update(m_inputDevices, m_deadZones);
+        const Input::DeadZones deadZones = UI::GetDeadZones(m_settings.controls);
+        m_deviceSelector.Update(m_inputDevices, deadZones);
         if (m_deviceSelector.GetDevice() == Input::Device::Gamepad)
-            return Input::ReadGamepadControls(m_inputDevices, m_tankBindings, m_deadZones);
+            return Input::ReadGamepadControls(m_inputDevices, m_tankBindings, deadZones);
 
         const Platform::WindowSize size = m_window.GetSizeInPixels();
 
@@ -194,7 +195,8 @@ namespace SmallCaliber
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, *m_logHistory);
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, m_inputDevices.gamepad,
+                       *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }
