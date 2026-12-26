@@ -35,6 +35,10 @@ next*. It is reviewed after every release.
 From 0.6 on, every version also adds a landscape where possible, so that 0.9
 does not have to make them all.
 
+**Grass (0.4).** Where a landscape has grass, it consists of real blades that
+sway in the wind. Tanks press it down and leave a trail of flattened grass
+behind them. From 0.5 on, the weather decides how strong the wind is.
+
 ## 0.1: Foundation ✅
 
 **Goal:** a professional project skeleton and the first 3D model on the screen,
@@ -61,7 +65,7 @@ tests every PR.
 | # | Branch                 | Status | Steps                                                                  |
 |---|------------------------|--------|------------------------------------------------------------------------|
 | 1 | `feat/test-ground`     | ✅     | The view and the size of a level, chosen on a page that can be driven on; the game tells the renderer what to draw; a test ground with obstacles; a camera that can follow and stops at the edge |
-| 2 | `feat/tank-driving`    | ⏳     | The hull drives and turns to the direction of the keys, and the camera follows; smooth movement at any frame rate; the window Player in the developer console with sliders, Save and Reset; turning wheels and moving tracks |
+| 2 | `feat/tank-driving`    | 🔨     | The hull drives and turns to the direction of the keys, and the camera follows; smooth movement at any frame rate; the window Player in the developer console with sliders, Save and Reset; turning wheels and moving tracks |
 | 3 | `feat/turret-aiming`   | ⏳     | The aim on the ground under the mouse; the turret follows it at its own speed; Controls → Mouse: size and color of the aim, a line from the barrel, keeping the pointer in the window |
 | 4 | `feat/gamepad-support` | ⏳     | Gamepads, connected at any time; driving and aiming with the sticks; changing between the devices without a setting; Controls → Gamepad: dead zones and a live picture of the sticks |
 | 5 | `feat/wall-collisions` | ⏳     | Box2D; the tank stops at obstacles and slides along them; the tape at the edge of the level; measurements on two computers; release 0.2.0 |

@@ -1,0 +1,40 @@
+#pragma once
+
+#include "World/LevelCamera.h"
+
+#include <entt/entity/registry.hpp>
+#include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
+
+namespace SmallCaliber::Gameplay
+{
+    // How a tank drives. Every kind of tank has its own numbers.
+    struct TankHandling
+    {
+        float maxSpeed = 8.0f;                  // In meters per second
+        float acceleration = 14.0f;             // In meters per second, gained in each second
+        float braking = 22.0f;                  // The same for slowing down
+        float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
+    };
+
+    // A component of everything that drives on tracks. It does not matter who gives the orders: a player or, later, an enemy
+    // that decides for itself.
+    struct TankDrive
+    {
+        TankHandling handling;
+
+        // The order: where to drive on the screen, +X is right, +Y is up. The length is 1, or 0 to stop. A stick of a gamepad
+        // gives lengths between them, for driving slowly.
+        glm::vec2 moveDirection{0.0f};
+
+        // Forward, in meters per second. Tanks do not drive backwards.
+        float speed = 0.0f;
+    };
+
+    // Moves every tank for one tick.
+    //
+    // The hull turns to the ordered direction at its own speed and drives only where it points. The farther it still has to
+    // turn, the slower it drives. A small turn therefore becomes an arc, and before a sharp one the tank almost stops and
+    // turns in place.
+    void DriveTanks(entt::registry& registry, World::LevelSize levelSize, float seconds);
+}

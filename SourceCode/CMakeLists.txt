@@ -37,6 +37,8 @@ add_library(SmallCaliberCore STATIC
     Core/Files/TextFile.h
     Core/Logging/Log.cpp
     Core/Logging/Log.h
+    Core/Math/Angle.cpp
+    Core/Math/Angle.h
     Core/Time/Clock.h
     Core/Time/DurationHistory.cpp
     Core/Time/DurationHistory.h
@@ -51,6 +53,10 @@ add_library(SmallCaliberCore STATIC
 
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/Player.cpp
+    Gameplay/Player.h
+    Gameplay/TankDriving.cpp
+    Gameplay/TankDriving.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
 

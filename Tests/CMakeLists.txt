@@ -7,11 +7,14 @@ add_executable(SmallCaliberTests
     Core/Files/BinaryFileTests.cpp
     Core/Files/TextFileTests.cpp
     Core/Logging/LogTests.cpp
+    Core/Math/AngleTests.cpp
     Core/Time/DurationHistoryTests.cpp
     Core/Time/FixedTimestepTests.cpp
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Gameplay/PlayerTests.cpp
+    Gameplay/TankDrivingTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp

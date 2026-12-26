@@ -216,6 +216,11 @@ gain.
   functions.
 - `GameSession` is one level that is being played. It owns the entities and the
   camera and describes them for the renderer.
+- **Driving** (`DriveTanks`) works on every entity with a `TankDrive`. It gets only
+  a direction and does not know whether a player or an enemy gives it. The hull
+  drives only where it points and slows down while it turns.
+- **Smooth movement.** The simulation runs in ticks of 1/60 s. What moves also
+  remembers its place one tick earlier and is drawn between the two.
 - **`LevelCamera`** follows a point softly, in ticks like everything else, and
   stops at the edge of the level. Every picture shows at least what a 16:9 one
   shows: a wider one more at the sides, a narrower one more at the top and the

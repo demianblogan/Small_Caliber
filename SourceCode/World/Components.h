@@ -21,6 +21,14 @@ namespace SmallCaliber::World
         glm::vec3 scale{1.0f};
     };
 
+    // Where a moving thing was one tick earlier. It is drawn between its last two places, so its movement is smooth at any
+    // frame rate. Things without this component stand still.
+    struct PreviousPlacement
+    {
+        glm::vec3 position{0.0f};
+        float heading = 0.0f;
+    };
+
     // How a thing looks.
     struct Appearance
     {

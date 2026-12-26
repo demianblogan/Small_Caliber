@@ -20,7 +20,7 @@ namespace SmallCaliber::World
         registry.emplace<Appearance>(visible, Appearance{.model = {.index = 7}, .paintColor = glm::vec3(0.5f)});
 
         std::vector<Renderer::SceneObject> objects(3); // The old content must go
-        CollectSceneObjects(registry, objects);
+        CollectSceneObjects(registry, 1.0f, objects);
 
         ASSERT_EQ(objects.size(), 1);
         EXPECT_EQ(objects[0].model.index, 7);
@@ -37,11 +37,32 @@ namespace SmallCaliber::World
                                                      .scale = glm::vec3(1.0f, 1.0f, 3.0f)});
 
         std::vector<Renderer::SceneObject> objects;
-        CollectSceneObjects(registry, objects);
+        CollectSceneObjects(registry, 1.0f, objects);
         ASSERT_EQ(objects.size(), 1);
 
         // The front, at first 1 m to -Z, is 3 m away after the scaling. A quarter turn to the left brings it to -X.
         const glm::vec3 front(objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
         EXPECT_NEAR(glm::distance(front, glm::vec3(7.0f, 0.0f, 20.0f)), 0.0f, 1e-4f);
+    }
+
+    TEST(SceneObjectsTests, MovingThingIsDrawnBetweenItsLastTwoPlaces)
+    {
+        entt::registry registry;
+        const entt::entity thing = registry.create();
+        registry.emplace<Appearance>(thing);
+        registry.emplace<PreviousPlacement>(thing);
+        Placement& placement = registry.emplace<Placement>(
+            thing, Placement{.position = glm::vec3(2.0f, 0.0f, 0.0f), .heading = glm::radians(170.0f)});
+        RememberPlacements(registry);
+        placement.position.x = 4.0f;
+        placement.heading = glm::radians(-170.0f);
+
+        std::vector<Renderer::SceneObject> objects;
+        CollectSceneObjects(registry, 0.5f, objects);
+        ASSERT_EQ(objects.size(), 1);
+
+        // The short way from 170 to -170 degrees goes through 180: the front points to +Z.
+        const glm::vec3 front(objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
+        EXPECT_NEAR(glm::distance(front, glm::vec3(3.0f, 0.0f, 1.0f)), 0.0f, 1e-4f);
     }
 }
