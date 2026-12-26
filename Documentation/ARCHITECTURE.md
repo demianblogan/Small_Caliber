@@ -218,7 +218,8 @@ gain.
   camera and describes them for the renderer.
 - **Driving** (`DriveTanks`) works on every entity with a `TankDrive`. It gets only
   a direction and does not know whether a player or an enemy gives it. The hull
-  drives only where it points and slows down while it turns.
+  drives only where it points and slows down while it turns. A direction behind
+  the tank makes it drive backwards at once, without turning around.
 - **Smooth movement.** The simulation runs in ticks of 1/60 s. What moves also
   remembers its place one tick earlier and is drawn between the two.
 - **`LevelCamera`** follows a point softly, in ticks like everything else, and

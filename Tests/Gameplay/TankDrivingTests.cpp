@@ -59,10 +59,10 @@ namespace SmallCaliber::Gameplay
 
     TEST_F(TankDrivingTests, DrivesWhereTheKeysPointOnTheScreen)
     {
-        for (const glm::vec2& direction : {Up, Down, Left, Right, glm::normalize(Up + Right)})
+        for (const glm::vec2& direction : {Up, Left, Right, glm::normalize(Up + Right)})
         {
             GetPlacement() = World::Placement{};
-            GetDrive().speed = 0.0f;
+            GetDrive() = TankDrive{};
             Drive(direction, 120); // The turn is done by now
             const glm::vec3 start = GetPlacement().position;
             Drive(direction, 60);
@@ -114,18 +114,71 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(GetPlacement().heading, -QuarterTurn / 2.0f, Tolerance);
     }
 
-    TEST_F(TankDrivingTests, SharpTurnAlmostStopsTheTank)
+    TEST_F(TankDrivingTests, SharpTurnBrakesTheTank)
     {
         Drive(Up, 120);
         float lowestSpeed = GetDrive().speed;
         for (int tick = 0; tick < 120; ++tick)
         {
-            Drive(Down, 1);
+            Drive(Right, 1);
             lowestSpeed = std::min(lowestSpeed, GetDrive().speed);
         }
 
-        EXPECT_LT(lowestSpeed, GetDrive().handling.maxSpeed * 0.1f);
-        EXPECT_NEAR(std::abs(GetPlacement().heading), 2.0f * QuarterTurn, Tolerance);
+        EXPECT_LT(lowestSpeed, GetDrive().handling.maxSpeed * 0.4f);
+        EXPECT_GE(lowestSpeed, 0.0f);
+        EXPECT_NEAR(GetPlacement().heading, -QuarterTurn, Tolerance);
+    }
+
+    TEST_F(TankDrivingTests, DrivesBackwardsWithoutTurningAround)
+    {
+        Drive(Up, 120);
+        const float farthest = GetPlacement().position.z;
+        Drive(Down, 60);
+
+        EXPECT_EQ(GetPlacement().heading, 0.0f);
+        EXPECT_FLOAT_EQ(GetDrive().speed, -GetDrive().handling.reverseSpeed);
+        EXPECT_GT(GetPlacement().position.z, farthest + 1.0f);
+    }
+
+    TEST_F(TankDrivingTests, DrivesBackwardsInAnArc)
+    {
+        Drive(glm::normalize(Down + Right), 120);
+        const glm::vec3 start = GetPlacement().position;
+        Drive(glm::normalize(Down + Right), 60);
+
+        // The rear points down and to the right, so the front points up and to the left.
+        const glm::vec3 way = GetPlacement().position - start;
+        EXPECT_NEAR(GetPlacement().heading, QuarterTurn / 2.0f, Tolerance);
+        EXPECT_NEAR(glm::length(way), GetDrive().handling.reverseSpeed, Tolerance);
+        EXPECT_NEAR(way.x, way.z, Tolerance);
+        EXPECT_GT(way.x, 0.0f);
+    }
+
+    TEST_F(TankDrivingTests, OrderToTheSideBringsTheFrontForwardAgain)
+    {
+        Drive(Down, 60);
+        ASSERT_LT(GetDrive().speed, 0.0f);
+
+        Drive(Right, 120);
+        EXPECT_NEAR(GetPlacement().heading, -QuarterTurn, Tolerance);
+        EXPECT_FLOAT_EQ(GetDrive().speed, GetDrive().handling.maxSpeed);
+    }
+
+    TEST_F(TankDrivingTests, KeepsItsMindAtTheLimitOfReversing)
+    {
+        const auto calculateDirection = [](float degrees)
+        { return glm::vec2(-std::sin(glm::radians(degrees)), std::cos(glm::radians(degrees))); };
+
+        Drive(calculateDirection(105.0f), 1);
+        EXPECT_FALSE(GetDrive().isReversing);
+
+        GetPlacement().heading = 0.0f;
+        Drive(calculateDirection(115.0f), 1);
+        EXPECT_TRUE(GetDrive().isReversing);
+
+        GetPlacement().heading = 0.0f;
+        Drive(calculateDirection(105.0f), 1);
+        EXPECT_TRUE(GetDrive().isReversing);
     }
 
     TEST_F(TankDrivingTests, TurnTakesTheShortWay)
