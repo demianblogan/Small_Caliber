@@ -23,7 +23,7 @@ next*. It is reviewed after every release.
 |---------|---------------|--------|----------------------------------------------------------------|
 | 0.1     | Foundation    | ✅     | Window, Direct3D 12, developer console, the first 3D model     |
 | 0.2     | First Drive   | ⏳     | A tank to drive, its turret, gamepad, collisions with walls    |
-| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, anti-aliasing, post-processing |
+| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
 | 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
 | 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |

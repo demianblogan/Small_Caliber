@@ -74,6 +74,7 @@ console.
 ### 🎨 Presentation
 - **Detailed models in bright colors**
 - **Modern lighting**: HDR, physically based materials, soft shadows
+- **Smooth edges**: TAA, FSR or DLSS
 - **Different landscapes**, each with its own look
 - **Time of day**: morning, day, evening and night
 - **Weather** that is seen and also changes how tanks drive and see
