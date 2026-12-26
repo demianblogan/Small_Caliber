@@ -136,6 +136,11 @@ with a model, a place and a color. The game fills it anew for every frame, so th
 renderer knows nothing about tanks or levels. A model is given to the renderer
 once with `AddModel()`, which returns a handle for the list.
 
+**Drawing many equal things.** Before drawing, the list is sorted by meshes, and
+all copies of a mesh are drawn with one command. The matrices of the copies are
+in a buffer that is written anew for every frame. The 128 links of the tracks
+take four commands.
+
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
@@ -216,6 +221,15 @@ gain.
   functions.
 - `GameSession` is one level that is being played. It owns the entities and the
   camera and describes them for the renderer.
+- **Driving** (`DriveTanks`) works on every entity with a `TankDrive`. It gets only
+  a direction and does not know whether a player or an enemy gives it. The hull
+  drives only where it points and slows down while it turns. A direction behind
+  the tank makes it drive backwards at once, without turning around.
+- **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
+  of the tracks, `TankTracks` how far each side has run. From these, every frame
+  gets a `Pose`: a matrix for every node.
+- **Smooth movement.** The simulation runs in ticks of 1/60 s. What moves also
+  remembers its place one tick earlier and is drawn between the two.
 - **`LevelCamera`** follows a point softly, in ticks like everything else, and
   stops at the edge of the level. Every picture shows at least what a 16:9 one
   shows: a wider one more at the sides, a narrower one more at the top and the
@@ -235,6 +249,11 @@ gain.
   default and reported in the log.
 - `SmallCaliber.exe --settings <file>` uses another file, for example for a test
   in a special mode. The settings of the player stay as they are.
+- **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
+  window **Player** of the developer console changes `Tanks.json` while the game
+  runs. *Save* writes to the copy next to the game and, if the game runs from
+  the build folder, also to the project; *Reset* goes back to what was saved
+  last.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.
 
 ## 9. Libraries

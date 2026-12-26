@@ -1,13 +1,15 @@
 #include "Gameplay/GameSession.h"
 
+#include "Gameplay/Player.h"
+#include "Gameplay/TankDriving.h"
+#include "Gameplay/TankRig.h"
 #include "Gameplay/TestGround.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
 #include "World/SceneObjects.h"
 
-#include <glm/common.hpp>
-#include <glm/trigonometric.hpp>
+#include <glm/vec3.hpp>
 
 #include <utility>
 
@@ -29,17 +31,27 @@ namespace SmallCaliber::Gameplay
         if (!tankData.has_value())
             return std::unexpected(tankData.error());
 
+        std::expected<TankRig, std::string> rig = CreateTankRig(*tankData);
+        if (!rig.has_value())
+            return std::unexpected(rig.error());
+
         const std::expected<Renderer::ModelHandle, std::string> tankModel =
             renderSystem.AddModel(std::move(*tankData), "PlayerTank");
         if (!tankModel.has_value())
             return std::unexpected(tankModel.error());
 
         const entt::entity tank = registry.create();
-        registry.emplace<World::Placement>(tank, World::Placement{.heading = glm::radians(-35.0f)});
+        registry.emplace<World::Placement>(tank);
         registry.emplace<World::Appearance>(tank, World::Appearance{.model = *tankModel, .paintColor = PlayerColor});
+        registry.emplace<World::PreviousPlacement>(tank);
+        registry.emplace<World::Pose>(tank);
+        registry.emplace<TankRig>(tank, std::move(*rig));
+        registry.emplace<TankTracks>(tank);
+        registry.emplace<TankDrive>(tank);
+        registry.emplace<Player>(tank, Player{.number = 0});
 
         World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
-        camera.Reset(glm::vec3(0.0f), aspectRatio);
+        camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
         return GameSession(std::move(registry), camera);
     }
@@ -49,21 +61,24 @@ namespace SmallCaliber::Gameplay
         , m_camera(camera)
     {}
 
-    void GameSession::FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds)
+    void GameSession::SetBalance(const TankBalance& balance)
     {
-        constexpr float Speed = 20.0f; // In meters per second
-        const glm::vec3 halfLevel(TestGroundSize.width * 0.5f, 0.0f, TestGroundSize.depth * 0.5f);
-
-        // Up on the screen is -Z.
-        const glm::vec3 direction(controls.moveDirection.x, 0.0f, -controls.moveDirection.y);
-        m_viewPoint = glm::clamp(m_viewPoint + direction * (Speed * seconds), -halfLevel, halfLevel);
-
-        m_camera.Update(m_viewPoint, aspectRatio, seconds);
+        SetPlayerHandling(m_registry, balance.player);
     }
 
-    void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor) const
+    void GameSession::FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds)
+    {
+        World::RememberPlacements(m_registry);
+        ApplyControls(m_registry, 0, controls);
+        DriveTanks(m_registry, TestGroundSize, seconds);
+
+        m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
+    }
+
+    void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)
     {
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
-        World::CollectSceneObjects(m_registry, scene.objects);
+        PoseTanks(m_registry, interpolationFactor);
+        World::CollectSceneObjects(m_registry, interpolationFactor, scene);
     }
 }

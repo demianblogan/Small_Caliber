@@ -5,13 +5,19 @@ find_package(GTest CONFIG REQUIRED)
 add_executable(SmallCaliberTests
     Application/LaunchOptionsTests.cpp
     Core/Files/BinaryFileTests.cpp
+    Core/Files/ProjectDirectoryTests.cpp
     Core/Files/TextFileTests.cpp
     Core/Logging/LogTests.cpp
+    Core/Math/AngleTests.cpp
     Core/Time/DurationHistoryTests.cpp
     Core/Time/FixedTimestepTests.cpp
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Gameplay/PlayerTests.cpp
+    Gameplay/TankBalanceTests.cpp
+    Gameplay/TankDrivingTests.cpp
+    Gameplay/TankRigTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
@@ -21,6 +27,7 @@ add_executable(SmallCaliberTests
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
+    Renderer/DrawListTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/MeshDataTests.cpp
     Renderer/ModelDataTests.cpp
@@ -36,7 +43,7 @@ target_link_libraries(SmallCaliberTests PRIVATE
     GTest::gtest_main # main() that runs all tests
     Microsoft::DirectX-Headers
 )
-# Models are tested as they are in the repository.
+# Assets are tested as they are in the repository.
 target_compile_definitions(SmallCaliberTests PRIVATE ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets")
 small_caliber_set_compiler_options(SmallCaliberTests)
 

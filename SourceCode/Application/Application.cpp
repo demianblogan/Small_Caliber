@@ -1,7 +1,9 @@
 #include "Application/Application.h"
 
+#include "Core/Files/ProjectDirectory.h"
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
+#include "Platform/ExecutableDirectory.h"
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 
@@ -24,6 +26,17 @@ namespace SmallCaliber
             const std::filesystem::path directory = Platform::GetUserDirectory();
 
             return directory.empty() ? directory : directory / "Settings.json";
+        }
+
+        Gameplay::TankBalanceFile FindBalanceFile()
+        {
+            const std::filesystem::path relativePath = std::filesystem::path("Assets") / "Balance" / "Tanks.json";
+            const std::filesystem::path gameDirectory = Platform::GetExecutableDirectory();
+            const std::filesystem::path projectDirectory = FindProjectDirectory(gameDirectory);
+
+            return Gameplay::TankBalanceFile(gameDirectory / relativePath, projectDirectory.empty()
+                                                                               ? std::filesystem::path()
+                                                                               : projectDirectory / relativePath);
         }
 
         // Width / height. A minimized window has no size, but its picture still needs a shape.
@@ -61,18 +74,21 @@ namespace SmallCaliber
             return std::unexpected(gameSession.error());
 
         return Application(std::move(settingsFile), displaySettings, std::move(*SDLLibrary), std::move(*window),
-                           std::move(*debugInterface), std::move(*renderSystem), std::move(*gameSession));
+                           std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(), std::move(*gameSession));
     }
 
     Application::Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                             Renderer::RenderSystem renderSystem, Gameplay::GameSession gameSession)
+                             Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
+                             Gameplay::GameSession gameSession)
         : m_settingsFile(std::move(settingsFile))
         , m_displaySettings(displaySettings)
         , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
+        , m_balanceFile(std::move(balanceFile))
+        , m_balance(m_balanceFile.Load())
         , m_gameSession(std::move(gameSession))
     {}
 
@@ -93,6 +109,7 @@ namespace SmallCaliber
             const Platform::WindowSize pictureSize = ApplyDisplaySettings();
             m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
 
+            m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
@@ -151,7 +168,7 @@ namespace SmallCaliber
         if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
             m_console.Toggle();
 
-        m_console.Draw(m_displaySettings, m_window.GetDisplayResolutions());
+        m_console.Draw(m_displaySettings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile);
         m_performanceView.Draw(m_displaySettings.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

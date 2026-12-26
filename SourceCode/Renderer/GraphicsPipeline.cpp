@@ -22,11 +22,12 @@ namespace SmallCaliber::Renderer
     {
         using Bytecode = std::vector<std::byte>;
 
-        // The parameters of the shaders. Their numbers are also the registers in HLSL: b0, b1.
+        // The parameters of the shaders.
         enum class RootParameter : UINT
         {
-            Object,
-            Camera,
+            Batch,     // Register b0 in HLSL
+            Camera,    // b1
+            Instances, // t0
             Count,
         };
 
@@ -52,11 +53,16 @@ namespace SmallCaliber::Renderer
         std::expected<ComPtr<ID3D12RootSignature>, std::string> CreateRootSignature(ID3D12Device* device)
         {
             // Root constants are written right into the command list: the simplest way for a few numbers that change often.
-            constexpr UINT ObjectIndex = std::to_underlying(RootParameter::Object);
+            constexpr UINT BatchIndex = std::to_underlying(RootParameter::Batch);
             constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
+            constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
-            parameters[ObjectIndex].InitAsConstants(ValueCount<ObjectConstants>, ObjectIndex);
-            parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, CameraIndex);
+            parameters[BatchIndex].InitAsConstants(ValueCount<BatchConstants>, 0);
+            parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, 1);
+
+            // A buffer needs only its address. It is written before the card starts with the frame.
+            parameters[InstancesIndex].InitAsShaderResourceView(
+                0, 0, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE, D3D12_SHADER_VISIBILITY_VERTEX);
 
             // How textures are read. Anisotropic: a surface seen at a flat angle stays sharp.
             constexpr UINT MaxAnisotropy = 8;
@@ -154,13 +160,18 @@ namespace SmallCaliber::Renderer
         commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     }
 
-    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ObjectConstants& constants)
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants)
     {
-        SetRootConstants(commandList, RootParameter::Object, constants);
+        SetRootConstants(commandList, RootParameter::Batch, constants);
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Camera, constants);
+    }
+
+    void GraphicsPipeline::SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
+    {
+        commandList->SetGraphicsRootShaderResourceView(std::to_underlying(RootParameter::Instances), address);
     }
 }

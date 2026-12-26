@@ -136,13 +136,21 @@ namespace SmallCaliber::UI
         m_isVisible = !m_isVisible;
     }
 
-    void DeveloperConsole::Draw(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions) const
+    void DeveloperConsole::Draw(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions,
+                                Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile)
     {
-        if (!m_isVisible || !ImGui::BeginMainMenuBar())
+        if (!m_isVisible)
             return;
 
-        DrawDisplayMenu(settings, resolutions);
+        if (ImGui::BeginMainMenuBar())
+        {
+            DrawDisplayMenu(settings, resolutions);
+            if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
+                m_playerWindow.Toggle();
 
-        ImGui::EndMainMenuBar();
+            ImGui::EndMainMenuBar();
+        }
+
+        m_playerWindow.Draw(balance, balanceFile);
     }
 }

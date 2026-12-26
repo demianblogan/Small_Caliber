@@ -1,18 +1,25 @@
 static const float Pi = 3.14159265;
 
 // The same structs are in ShaderConstants.h.
-struct ObjectConstants
+struct InstanceData
 {
     // Takes a point of the mesh to its place in the world.
     float4x4 world;
 
     // The color of the player.
     float3 paintColor;
+    float unused;
+};
 
+struct BatchConstants
+{
     // Places in the descriptor heap.
     uint colorTexture;
     uint surfaceTexture;
     uint normalTexture;
+
+    // Where the copies start in the buffer of instances.
+    uint firstInstance;
 };
 
 struct CameraConstants
@@ -22,8 +29,9 @@ struct CameraConstants
     float3 position;
 };
 
-ConstantBuffer<ObjectConstants> Object : register(b0);
+ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
+StructuredBuffer<InstanceData> Instances : register(t0);
 SamplerState SurfaceSampler : register(s0);
 
 struct VertexInput
@@ -32,6 +40,7 @@ struct VertexInput
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
     float2 texCoord : TEXCOORD;
+    uint copy : SV_InstanceID; // Counts from 0 in every batch
 };
 
 struct PixelInput
@@ -41,6 +50,7 @@ struct PixelInput
     float3 worldNormal : NORMAL;
     float4 worldTangent : TANGENT;
     float2 texCoord : TEXCOORD;
+    nointerpolation float3 paintColor : PAINT_COLOR;
 };
 
 struct PixelOutput
@@ -50,15 +60,17 @@ struct PixelOutput
 
 PixelInput VertexMain(VertexInput input)
 {
-    const float4 worldPosition = mul(Object.world, float4(input.position, 1.0));
+    const InstanceData instance = Instances[Batch.firstInstance + input.copy];
+    const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);
     output.worldPosition = worldPosition.xyz;
     // TODO(Renderer): a mesh that is stretched and turned at once needs its own matrix for normals.
-    output.worldNormal = mul((float3x3)Object.world, input.normal);
-    output.worldTangent = float4(mul((float3x3)Object.world, input.tangent.xyz), input.tangent.w);
+    output.worldNormal = mul((float3x3)instance.world, input.normal);
+    output.worldTangent = float4(mul((float3x3)instance.world, input.tangent.xyz), input.tangent.w);
     output.texCoord = input.texCoord;
+    output.paintColor = instance.paintColor;
 
     return output;
 }
@@ -67,7 +79,7 @@ PixelInput VertexMain(VertexInput input)
 // bitangent and blue straight out.
 float3 CalculateNormal(PixelInput input)
 {
-    const Texture2D<float4> normalTexture = ResourceDescriptorHeap[Object.normalTexture];
+    const Texture2D<float4> normalTexture = ResourceDescriptorHeap[Batch.normalTexture];
     const float3 detail = normalTexture.Sample(SurfaceSampler, input.texCoord).xyz * 2.0 - 1.0;
 
     const float3 normal = normalize(input.worldNormal);
@@ -114,12 +126,12 @@ float3 CompressBrightness(float3 light)
 
 PixelOutput PixelMain(PixelInput input)
 {
-    const Texture2D<float4> colorTexture = ResourceDescriptorHeap[Object.colorTexture];
-    const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Object.surfaceTexture];
+    const Texture2D<float4> colorTexture = ResourceDescriptorHeap[Batch.colorTexture];
+    const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Batch.surfaceTexture];
 
     // The color texture holds everything that is not paint, its alpha is the amount of paint.
     const float4 color = colorTexture.Sample(SurfaceSampler, input.texCoord);
-    const float3 baseColor = color.rgb + color.a * Object.paintColor;
+    const float3 baseColor = color.rgb + color.a * input.paintColor;
     const float3 surface = surfaceTexture.Sample(SurfaceSampler, input.texCoord).rgb;
     const float occlusion = surface.r;
     const float roughness = max(surface.g, 0.08); // A perfect mirror would show the sun as a point smaller than a pixel

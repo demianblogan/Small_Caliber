@@ -10,7 +10,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Matrix
-from ModelBuilder import ClearScene, Mirror, Node, FinishNodes, JoinCopies
+from ModelBuilder import ClearScene, Mirror, Node, FinishNodes, PlaceObjects
 from SurfaceBaker import SurfaceBaker, Surface
 
 
@@ -61,7 +61,9 @@ def MakeLinks(m, width, length):
 
 
 def PlaceLinks(x, circles, pitch):
-    """Where the links of a track lie around its wheels: matrices of the same distance along the track."""
+    """Where the links of a track lie around its wheels: matrices of the same distance along the track.
+
+    They follow each other in the direction in which the links move when the tank drives forward."""
     path = FindTrackPath(circles, 0.025)
     lengths = [math.dist(a, b) for a, b in zip(path, path[1:] + path[:1])]
     count = round(sum(lengths) / pitch / 4) * 4
@@ -75,7 +77,7 @@ def PlaceLinks(x, circles, pitch):
         t = (i * step - passed) / lengths[segment]
         place = (x, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
         places.append(Matrix.Translation(place) @ Matrix.Rotation(math.atan2(b[1] - a[1], b[0] - a[0]), 4, "X"))
-    return places
+    return places[::-1]
 
 
 def MakeWheels(nodes, m, x, width, wheels, ends):
@@ -285,7 +287,7 @@ def Main():
 
     linkObjects = [objects.pop(link.name) for link in links]
     for side, sideName in ((1, "Right"), (-1, "Left")):
-        JoinCopies(f"Track{sideName}", linkObjects, PlaceLinks(side * TrackX, circles, TrackPitch))
+        PlaceObjects(f"Link{sideName}", linkObjects, PlaceLinks(side * TrackX, circles, TrackPitch))
     for node in nodes:
         node.PlaceCopies(objects)
 

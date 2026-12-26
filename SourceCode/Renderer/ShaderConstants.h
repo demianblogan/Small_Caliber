@@ -9,18 +9,27 @@ namespace SmallCaliber::Renderer
 {
     // What the program gives to the shaders. Every struct has a twin with the same name and the same fields in HLSL.
 
-    struct ObjectConstants
+    // One copy of a mesh. The vertex shader finds it in a buffer by its number.
+    struct InstanceData
     {
         // Takes a point of the mesh to its place in the world.
         glm::mat4 world{1.0f};
 
         // The color of the player, in linear numbers.
         glm::vec3 paintColor{1.0f};
+        float unused = 0.0f; // The size stays a multiple of 16 bytes, which video cards read faster
+    };
 
+    // The same for all copies that are drawn together.
+    struct BatchConstants
+    {
         // Places in the descriptor heap.
         std::uint32_t colorTexture = 0;
         std::uint32_t surfaceTexture = 0;
         std::uint32_t normalTexture = 0;
+
+        // Where the copies start in the buffer of instances.
+        std::uint32_t firstInstance = 0;
     };
 
     struct CameraConstants

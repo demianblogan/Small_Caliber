@@ -4,6 +4,7 @@
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameSession.h"
+#include "Gameplay/TankBalance.h"
 #include "Input/Binding.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
@@ -39,7 +40,7 @@ namespace SmallCaliber
 
         Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings, Platform::SDLLibrary SDLLibrary,
                     Platform::Window window, Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem,
-                    Gameplay::GameSession gameSession);
+                    Gameplay::TankBalanceFile balanceFile, Gameplay::GameSession gameSession);
 
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
@@ -59,6 +60,8 @@ namespace SmallCaliber
         Platform::DebugInterface m_debugInterface;
         Renderer::RenderSystem m_renderSystem;
 
+        Gameplay::TankBalanceFile m_balanceFile;
+        Gameplay::TankBalance m_balance;
         Gameplay::GameSession m_gameSession;
         Renderer::Scene m_scene; // Kept between frames, so that the memory of its lists is used again
 

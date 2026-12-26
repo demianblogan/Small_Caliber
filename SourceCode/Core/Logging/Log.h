@@ -22,6 +22,7 @@ namespace SmallCaliber::Core
     enum class LogCategory
     {
         Core,
+        Gameplay,
         Input,
         Platform,
         Renderer,

@@ -73,7 +73,9 @@ The camera looks from above, never turns and is far from every object. So:
 
   The color of a tank is `RGB + alpha × color of the player`, so one model
   serves every player.
-- Moving parts are separate named nodes: hull, turret, barrel, wheels.
+- Moving parts are separate named nodes: `Hull`, `Turret`, `Barrel`,
+  `WheelLeft1`, `LinkLeft1` and so on. The numbers of the links follow the way
+  they move when the tank drives forward.
 - Scale is in meters. The origin is on the ground in the middle of the model;
   the origin of a turret is on its axis of rotation.
 - The front faces −Z in the game.

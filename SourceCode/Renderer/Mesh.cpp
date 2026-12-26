@@ -69,10 +69,10 @@ namespace SmallCaliber::Renderer
         , m_indexCount(static_cast<UINT>(data.indices.size()))
     {}
 
-    void Mesh::Draw(ID3D12GraphicsCommandList* commandList) const
+    void Mesh::Draw(ID3D12GraphicsCommandList* commandList, UINT instanceCount) const
     {
         commandList->IASetVertexBuffers(0, 1, &m_vertexBufferView);
         commandList->IASetIndexBuffer(&m_indexBufferView);
-        commandList->DrawIndexedInstanced(m_indexCount, 1, 0, 0, 0);
+        commandList->DrawIndexedInstanced(m_indexCount, instanceCount, 0, 0, 0);
     }
 }

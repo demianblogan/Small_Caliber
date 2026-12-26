@@ -1,0 +1,48 @@
+#pragma once
+
+#include "World/LevelCamera.h"
+
+#include <entt/entity/registry.hpp>
+#include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
+
+namespace SmallCaliber::Gameplay
+{
+    // How a tank drives. Every kind of tank has its own numbers. The game takes them from a file, see TankBalance.
+    struct TankHandling
+    {
+        float maxSpeed = 8.0f;                  // In meters per second
+        float reverseSpeed = 5.5f;              // The same for driving backwards
+        float acceleration = 14.0f;             // In meters per second, gained in each second
+        float braking = 22.0f;                  // The same for slowing down
+        float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
+
+        [[nodiscard]] bool operator==(const TankHandling&) const = default;
+    };
+
+    // A component of everything that drives on tracks. It does not matter who gives the orders: a player or, later, an enemy
+    // that decides for itself.
+    struct TankDrive
+    {
+        TankHandling handling;
+
+        // The order: where to drive on the screen, +X is right, +Y is up. The length is 1, or 0 to stop. A stick of a gamepad
+        // gives lengths between them, for driving slowly.
+        glm::vec2 moveDirection{0.0f};
+
+        // In meters per second, negative when the tank drives backwards.
+        float speed = 0.0f;
+
+        // The tank follows the order with its rear in front, see DriveTanks().
+        bool isReversing = false;
+    };
+
+    // Moves every tank for one tick, and its TankTracks if it has them.
+    //
+    // The hull turns to the ordered direction at its own speed and drives only where it points. The farther it still has to
+    // turn, the slower it drives. A small turn therefore becomes an arc, and before a sharp one the tank brakes hard.
+    //
+    // If the order points behind the tank, it drives backwards at once instead of turning around: a player who has looked
+    // around a corner can hide again. An order to the side brings the front forward again.
+    void DriveTanks(entt::registry& registry, World::LevelSize levelSize, float seconds);
+}
