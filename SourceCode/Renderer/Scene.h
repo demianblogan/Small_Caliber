@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/Camera.h"
+#include "Renderer/Mark.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -42,5 +43,8 @@ namespace SmallCaliber::Renderer
 
         // Take a point of a node to its place in the parent, in the same way as ModelNode::transform.
         std::vector<glm::mat4> nodeTransforms;
+
+        // Drawn in this order, a later one over the earlier ones.
+        std::vector<Mark> marks;
     };
 }

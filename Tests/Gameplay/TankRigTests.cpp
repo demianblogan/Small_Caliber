@@ -25,10 +25,10 @@ namespace SmallCaliber::Gameplay
             m_rig = std::move(*rig);
         }
 
-        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right) const
+        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right, float turretTurn = 0.0f) const
         {
             std::vector<glm::mat4> transforms;
-            PoseTank(m_rig, {left, right}, transforms);
+            PoseTank(m_rig, {left, right}, turretTurn, transforms);
 
             return transforms;
         }
@@ -115,6 +115,23 @@ namespace SmallCaliber::Gameplay
         // The top of the wheel has moved to the front, which is -Z. The axle has not moved.
         EXPECT_NEAR(glm::distance(glm::vec3(transform[1]), glm::vec3(0.0f, 0.0f, -1.0f)), 0.0f, 1e-4f);
         EXPECT_EQ(transform[3], m_rig.restTransforms[wheel.node][3]);
+    }
+
+    TEST_F(TankRigTests, TurretTurnsOnItsAxis)
+    {
+        const std::vector<glm::mat4> transforms = Pose(0.0f, 0.0f, glm::radians(90.0f));
+
+        // The front has gone from -Z to the left, the turret has not moved.
+        EXPECT_NEAR(glm::distance(glm::vec3(transforms[m_rig.turret] * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)),
+                                  glm::vec3(-1.0f, 0.0f, 0.0f)),
+                    0.0f, 1e-4f);
+        EXPECT_EQ(transforms[m_rig.turret][3], m_rig.restTransforms[m_rig.turret][3]);
+    }
+
+    TEST_F(TankRigTests, EndOfTheBarrelIsFound)
+    {
+        EXPECT_NEAR(m_rig.muzzleHeight, 1.46f, 0.01f);
+        EXPECT_NEAR(m_rig.muzzleDistance, 2.28f, 0.01f);
     }
 
     TEST_F(TankRigTests, ModelWithoutTracksIsRefused)

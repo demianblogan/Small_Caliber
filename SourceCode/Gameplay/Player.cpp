@@ -1,5 +1,6 @@
 #include "Gameplay/Player.h"
 
+#include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 
 namespace SmallCaliber::Gameplay
@@ -9,6 +10,13 @@ namespace SmallCaliber::Gameplay
         for (const auto [entity, player, drive] : registry.view<const Player, TankDrive>().each())
             if (player.number == playerNumber)
                 drive.moveDirection = controls.moveDirection;
+    }
+
+    void AimTurret(entt::registry& registry, int playerNumber, const glm::vec3& point)
+    {
+        for (const auto [entity, player, turret] : registry.view<const Player, TankTurret>().each())
+            if (player.number == playerNumber)
+                turret.aimPoint = point;
     }
 
     void SetPlayerHandling(entt::registry& registry, const TankHandling& handling)

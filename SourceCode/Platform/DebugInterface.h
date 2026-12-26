@@ -28,6 +28,9 @@ namespace SmallCaliber::Platform
         // the frame is drawn, ImGui::Begin() and the other functions of the library may be called.
         void StartFrame(const Window& window, WindowSize pictureSize, float scale);
 
+        // Hides the arrow of the mouse in this frame, unless it is over a window of the library. Called after StartFrame().
+        void HidePointer() const;
+
     private:
         DebugInterface() = default;
 

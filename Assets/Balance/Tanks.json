@@ -4,6 +4,7 @@
         "reverse_speed": 5.5,
         "acceleration": 14.0,
         "braking": 22.0,
-        "turn_speed_degrees": 160.0
+        "turn_speed_degrees": 160.0,
+        "turret_turn_speed_degrees": 360.0
     }
 }

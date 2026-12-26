@@ -17,9 +17,12 @@ namespace SmallCaliber::UI
 
         // In the order of Gameplay::HandlingProperties.
         constexpr std::array Sliders{
-            Slider{.name = "Max Speed", .format = "%.1f m/s"},          Slider{.name = "Reverse Speed", .format = "%.1f m/s"},
-            Slider{.name = "Acceleration", .format = "%.1f m/s\u00B2"}, Slider{.name = "Braking", .format = "%.1f m/s\u00B2"},
+            Slider{.name = "Max Speed", .format = "%.1f m/s"},
+            Slider{.name = "Reverse Speed", .format = "%.1f m/s"},
+            Slider{.name = "Acceleration", .format = "%.1f m/s\u00B2"},
+            Slider{.name = "Braking", .format = "%.1f m/s\u00B2"},
             Slider{.name = "Hull Turning", .format = "%.0f\u00B0/s"},
+            Slider{.name = "Turret Turning", .format = "%.0f\u00B0/s"},
         };
         static_assert(Sliders.size() == Gameplay::HandlingProperties.size());
 

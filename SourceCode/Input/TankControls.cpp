@@ -1,5 +1,6 @@
 #include "Input/TankControls.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
 namespace SmallCaliber::Input
@@ -17,9 +18,18 @@ namespace SmallCaliber::Input
 
             return value;
         }
+
+        glm::vec2 FindPlaceInPicture(const glm::vec2& pixel, const glm::vec2& windowSize)
+        {
+            // A minimized window has no size.
+            const glm::vec2 part = pixel / glm::max(windowSize, glm::vec2(1.0f));
+
+            // While a button is held, the mouse is followed outside the window, too.
+            return glm::clamp(glm::vec2(part.x * 2.0f - 1.0f, 1.0f - part.y * 2.0f), -1.0f, 1.0f);
+        }
     }
 
-    TankControls ReadTankControls(const InputDevices& devices, const TankBindings& bindings)
+    TankControls ReadTankControls(const InputDevices& devices, const TankBindings& bindings, const glm::vec2& windowSize)
     {
         const glm::vec2 direction(ReadAxis(devices, bindings.moveLeft, bindings.moveRight),
                                   ReadAxis(devices, bindings.moveDown, bindings.moveUp));
@@ -30,7 +40,7 @@ namespace SmallCaliber::Input
 
         return TankControls{
             .moveDirection = isMoving ? glm::normalize(direction) : glm::vec2(0.0f),
-            .aimPosition = devices.mouse.GetPosition(),
+            .aimPlace = FindPlaceInPicture(devices.mouse.GetPosition(), windowSize),
             .isFiring = devices.IsHeld(bindings.fire),
         };
     }

@@ -57,4 +57,21 @@ namespace SmallCaliber::Renderer
         EXPECT_NEAR(wide.x, square.x / 2.0f, Tolerance);
         EXPECT_NEAR(wide.y, square.y, Tolerance);
     }
+
+    TEST(CameraTests, PointAtAHeightIsSeenAtItsPlace)
+    {
+        const Camera camera{.position = glm::vec3(3.0f, 40.0f, 20.0f), .target = glm::vec3(3.0f, 0.0f, 0.0f)};
+        constexpr float WideAspectRatio = 16.0f / 9.0f;
+        constexpr float Height = 1.5f;
+
+        for (const glm::vec2& place : {glm::vec2(0.0f), glm::vec2(1.0f, 1.0f), glm::vec2(-0.7f, -0.4f)})
+        {
+            const glm::vec3 point = FindPointAtHeight(camera, WideAspectRatio, place, Height);
+            const glm::vec4 projected = CalculateViewProjection(camera, WideAspectRatio) * glm::vec4(point, 1.0f);
+
+            EXPECT_NEAR(point.y, Height, 1e-3f);
+            EXPECT_NEAR(projected.x / projected.w, place.x, 1e-3f);
+            EXPECT_NEAR(projected.y / projected.w, place.y, 1e-3f);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Platform/DisplayResolutions.h"
+#include "UI/GameplayWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
 #include "UI/Settings.h"
@@ -14,6 +15,7 @@ namespace SmallCaliber::UI
     {
     public:
         void Toggle() noexcept;
+        [[nodiscard]] bool IsVisible() const noexcept;
 
         // Changes the settings and the balance when something is chosen. Called between Platform::DebugInterface::StartFrame()
         // and the drawing of the frame.
@@ -25,6 +27,7 @@ namespace SmallCaliber::UI
 
     private:
         bool m_isVisible = false;
+        GameplayWindow m_gameplayWindow;
         PlayerWindow m_playerWindow;
         LogWindow m_logWindow;
     };

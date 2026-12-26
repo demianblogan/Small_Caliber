@@ -1,7 +1,6 @@
 #include "World/SceneObjects.h"
 
 #include "Core/Math/Angle.h"
-#include "World/Components.h"
 
 #include <glm/common.hpp>
 #include <glm/ext/matrix_transform.hpp>
@@ -17,24 +16,32 @@ namespace SmallCaliber::World
             previous = PreviousPlacement{.position = placement.position, .heading = placement.heading};
     }
 
+    Placement InterpolatePlacement(const entt::registry& registry, entt::entity entity, float interpolationFactor)
+    {
+        Placement placement = registry.get<Placement>(entity);
+        if (const PreviousPlacement* previous = registry.try_get<PreviousPlacement>(entity); previous != nullptr)
+        {
+            placement.position = glm::mix(previous->position, placement.position, interpolationFactor);
+            placement.heading =
+                previous->heading + Core::CalculateTurn(previous->heading, placement.heading) * interpolationFactor;
+        }
+
+        return placement;
+    }
+
     void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene)
     {
         constexpr glm::vec3 VerticalAxis(0.0f, 1.0f, 0.0f);
 
         scene.objects.clear();
         scene.nodeTransforms.clear();
-        for (const auto [entity, placement, appearance] : registry.view<const Placement, const Appearance>().each())
+        for (const entt::entity entity : registry.view<const Placement, const Appearance>())
         {
-            glm::vec3 position = placement.position;
-            float heading = placement.heading;
-            if (const PreviousPlacement* previous = registry.try_get<PreviousPlacement>(entity); previous != nullptr)
-            {
-                position = glm::mix(previous->position, position, interpolationFactor);
-                heading = previous->heading + Core::CalculateTurn(previous->heading, heading) * interpolationFactor;
-            }
+            const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
+            const Appearance& appearance = registry.get<Appearance>(entity);
 
-            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), position);
-            const glm::mat4 turned = glm::rotate(placed, heading, VerticalAxis);
+            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), placement.position);
+            const glm::mat4 turned = glm::rotate(placed, placement.heading, VerticalAxis);
 
             std::optional<std::size_t> firstNodeTransform;
             if (const Pose* pose = registry.try_get<Pose>(entity); pose != nullptr)

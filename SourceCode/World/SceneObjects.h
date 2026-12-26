@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/Scene.h"
+#include "World/Components.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -10,7 +11,11 @@ namespace SmallCaliber::World
     // moves.
     void RememberPlacements(entt::registry& registry);
 
-    // Lists every entity that has a Placement and an Appearance, and its Pose. The old objects are replaced. The factor says
-    // how much of the time between the last two ticks has passed, see Core::FixedTimestep.
+    // Where a thing with a Placement is drawn. The factor says how much of the time between the last two ticks has passed, see
+    // Core::FixedTimestep.
+    [[nodiscard]] Placement InterpolatePlacement(const entt::registry& registry, entt::entity entity,
+                                                 float interpolationFactor);
+
+    // Lists every entity that has a Placement and an Appearance, and its Pose. The old objects are replaced.
     void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene);
 }

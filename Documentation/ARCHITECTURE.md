@@ -141,6 +141,11 @@ all copies of a mesh are drawn with one command. The matrices of the copies are
 in a buffer that is written anew for every frame. The 128 links of the tracks
 take four commands.
 
+**Marks** are flat figures over the scene, such as the aim. The shader calculates
+the distance to their edge, so they are smooth at any size and need neither
+textures nor anti-aliasing. They are drawn with the interface, in the full size of
+the picture, also when the scene is smaller later.
+
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
@@ -225,6 +230,10 @@ gain.
   a direction and does not know whether a player or an enemy gives it. The hull
   drives only where it points and slows down while it turns. A direction behind
   the tank makes it drive backwards at once, without turning around.
+- **Aiming.** The point under the mouse is looked for at the height of the barrel
+  and not on the ground: a shell flies at this height, so it hits what is seen
+  under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it
+  in ticks. A turret keeps its direction in the world while the hull turns.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
   gets a `Pose`: a matrix for every node.
@@ -325,5 +334,8 @@ Window (SDL events) → InputDevices → ReadTankControls → TankControls → t
   `Binding` per action. Code of the game never asks for a key directly.
 - Keys are named by their **place on the keyboard**, so WASD work in every
   layout.
+- **The pointer stays in the window** while the game is played: with two monitors,
+  a shot at the edge would otherwise become a click in another program. The
+  developer console and `Alt+Tab` set it free, and the player can turn it off.
 - When the window loses focus or is minimized, everything held is released: a
   tank does not drive on by itself after `Alt+Tab`.

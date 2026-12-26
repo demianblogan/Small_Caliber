@@ -9,13 +9,15 @@ namespace SmallCaliber::Input
 {
     namespace
     {
+        constexpr glm::vec2 WindowSize(1280.0f, 720.0f);
+
         glm::vec2 ReadDirection(std::initializer_list<Key> heldKeys)
         {
             InputDevices devices;
             for (const Key key : heldKeys)
                 devices.keyboard.PressKey(key);
 
-            return ReadTankControls(devices, TankBindings{}).moveDirection;
+            return ReadTankControls(devices, TankBindings{}, WindowSize).moveDirection;
         }
     }
 
@@ -47,13 +49,28 @@ namespace SmallCaliber::Input
     {
         InputDevices devices;
         devices.mouse.MoveTo(glm::vec2(640.0f, 360.0f));
-        EXPECT_FALSE(ReadTankControls(devices, TankBindings{}).isFiring);
+        EXPECT_FALSE(ReadTankControls(devices, TankBindings{}, WindowSize).isFiring);
 
         devices.mouse.PressButton(MouseButton::Left);
-        const TankControls controls = ReadTankControls(devices, TankBindings{});
+        const TankControls controls = ReadTankControls(devices, TankBindings{}, WindowSize);
 
         EXPECT_TRUE(controls.isFiring);
-        EXPECT_EQ(controls.aimPosition, glm::vec2(640.0f, 360.0f));
+        EXPECT_EQ(controls.aimPlace, glm::vec2(0.0f));
+    }
+
+    TEST(TankControls, AimIsAPlaceInThePicture)
+    {
+        const auto readAim = [](const glm::vec2& pixel)
+        {
+            InputDevices devices;
+            devices.mouse.MoveTo(pixel);
+
+            return ReadTankControls(devices, TankBindings{}, WindowSize).aimPlace;
+        };
+
+        EXPECT_EQ(readAim({0.0f, 0.0f}), glm::vec2(-1.0f, 1.0f));
+        EXPECT_EQ(readAim({960.0f, 540.0f}), glm::vec2(0.5f, -0.5f));
+        EXPECT_EQ(readAim({5000.0f, -300.0f}), glm::vec2(1.0f, 1.0f)); // Outside the window
     }
 
     TEST(TankControls, UsesChangedBindings)
@@ -64,11 +81,11 @@ namespace SmallCaliber::Input
 
         InputDevices devices;
         devices.keyboard.PressKey(Key::W);
-        EXPECT_EQ(ReadTankControls(devices, bindings).moveDirection, glm::vec2(0.0f));
-        EXPECT_TRUE(ReadTankControls(devices, bindings).isFiring);
+        EXPECT_EQ(ReadTankControls(devices, bindings, WindowSize).moveDirection, glm::vec2(0.0f));
+        EXPECT_TRUE(ReadTankControls(devices, bindings, WindowSize).isFiring);
 
         devices.mouse.PressButton(MouseButton::Right);
-        EXPECT_EQ(ReadTankControls(devices, bindings).moveDirection, glm::vec2(0.0f, 1.0f));
+        EXPECT_EQ(ReadTankControls(devices, bindings, WindowSize).moveDirection, glm::vec2(0.0f, 1.0f));
     }
 
     TEST(TankControls, AlternativeButtonWorksLikePrimary)
@@ -78,12 +95,12 @@ namespace SmallCaliber::Input
 
         InputDevices devices;
         devices.mouse.PressButton(MouseButton::Right);
-        EXPECT_TRUE(ReadTankControls(devices, bindings).isFiring);
+        EXPECT_TRUE(ReadTankControls(devices, bindings, WindowSize).isFiring);
 
         // Releasing one of two held buttons changes nothing.
         devices.mouse.PressButton(MouseButton::Left);
         devices.mouse.ReleaseButton(MouseButton::Right);
-        EXPECT_TRUE(ReadTankControls(devices, bindings).isFiring);
+        EXPECT_TRUE(ReadTankControls(devices, bindings, WindowSize).isFiring);
     }
 
     TEST(TankControls, ActionWithoutButtonsDoesNothing)
@@ -94,6 +111,6 @@ namespace SmallCaliber::Input
         InputDevices devices;
         devices.keyboard.PressKey(Key::W);
 
-        EXPECT_EQ(ReadTankControls(devices, bindings).moveDirection, glm::vec2(0.0f));
+        EXPECT_EQ(ReadTankControls(devices, bindings, WindowSize).moveDirection, glm::vec2(0.0f));
     }
 }

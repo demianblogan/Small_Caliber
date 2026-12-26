@@ -55,6 +55,9 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Gameplay/AimMarks.cpp
+    Gameplay/AimMarks.h
+    Gameplay/AimSettings.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Player.cpp
@@ -65,6 +68,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankDriving.h
     Gameplay/TankRig.cpp
     Gameplay/TankRig.h
+    Gameplay/TankTurret.cpp
+    Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
 
@@ -125,6 +130,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ImageData.h
     Renderer/InstanceBuffer.cpp
     Renderer/InstanceBuffer.h
+    Renderer/Mark.h
     Renderer/Mesh.cpp
     Renderer/Mesh.h
     Renderer/MeshData.cpp
@@ -148,6 +154,9 @@ add_library(SmallCaliberCore STATIC
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
+    UI/GameplaySettings.h
+    UI/GameplayWindow.cpp
+    UI/GameplayWindow.h
     UI/LogWindow.cpp
     UI/LogWindow.h
     UI/PerformanceView.cpp
@@ -187,6 +196,7 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
+    Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
 )
 

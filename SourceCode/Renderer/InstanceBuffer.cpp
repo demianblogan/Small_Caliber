@@ -10,16 +10,16 @@
 
 namespace SmallCaliber::Renderer
 {
-    std::expected<void, std::string> InstanceBuffer::Write(const Device& device, std::span<const InstanceData> instances)
+    std::expected<void, std::string> InstanceBuffer::Write(const Device& device, std::span<const std::byte> instances)
     {
-        constexpr std::size_t MinCapacity = 1024;
+        constexpr std::size_t MinCapacity = 65536;
         const std::size_t neededCapacity = std::max(instances.size(), MinCapacity);
         if (neededCapacity > m_capacity)
         {
             // Twice as much as needed, so that a scene that grows slowly does not get a new buffer in every frame.
             const std::size_t newCapacity = neededCapacity * 2;
             const D3D12MA::CALLOCATION_DESC allocationDescription(D3D12_HEAP_TYPE_UPLOAD);
-            const CD3DX12_RESOURCE_DESC description = CD3DX12_RESOURCE_DESC::Buffer(newCapacity * sizeof(InstanceData));
+            const CD3DX12_RESOURCE_DESC description = CD3DX12_RESOURCE_DESC::Buffer(newCapacity);
 
             Microsoft::WRL::ComPtr<D3D12MA::Allocation> buffer;
             const HRESULT result = device.GetAllocator()->CreateResource(

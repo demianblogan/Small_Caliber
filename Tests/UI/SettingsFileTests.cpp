@@ -20,6 +20,18 @@ namespace SmallCaliber::UI
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
                     .consoleScale = 125,
                 },
+            .gameplay =
+                {
+                    .aim =
+                        {
+                            .shape = Gameplay::AimShape::Corners,
+                            .position = Gameplay::AimPosition::FacingScreen,
+                            .color = Gameplay::AimColor::Blue,
+                            .size = 150,
+                            .line = Gameplay::BarrelLine::Fading,
+                        },
+                    .isPointerKept = false,
+                },
             .logWindow =
                 {
                     .isVisible = true,
@@ -73,6 +85,20 @@ namespace SmallCaliber::UI
         Settings expected{.logWindow = {.height = 50}};
         expected.logWindow.hiddenCategories.back() = true;
         EXPECT_EQ(settings, expected);
+    }
+
+    TEST(SettingsFileTests, WrongValuesOfTheAimAreDefault)
+    {
+        const auto settings = ParseSettings(R"({"gameplay": {
+            "aim_shape": "Dot",
+            "aim_position": 1,
+            "aim_color": "Red",
+            "aim_size_percent": 1000,
+            "barrel_line": null,
+            "is_pointer_kept": "no"
+        }})");
+
+        EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});
     }
 
     TEST(SettingsFileTests, HugeNumbersAreRejected)

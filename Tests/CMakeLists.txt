@@ -15,10 +15,12 @@ add_executable(SmallCaliberTests
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Gameplay/AimMarksTests.cpp
     Gameplay/PlayerTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
     Gameplay/TankRigTests.cpp
+    Gameplay/TankTurretTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
