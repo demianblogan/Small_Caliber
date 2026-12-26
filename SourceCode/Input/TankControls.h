@@ -13,8 +13,9 @@ namespace SmallCaliber::Input
         // Where to drive on the screen: +X is right, +Y is up. The length is 1, or 0 to stand still.
         glm::vec2 moveDirection{0.0f};
 
-        // The point the turret looks at, in pixels from the upper left corner of the window, Y points down.
-        glm::vec2 aimPosition{0.0f};
+        // The place in the picture that the player aims at: (0, 0) is the middle, (1, 1) the upper right corner. Never outside
+        // the picture.
+        glm::vec2 aimPlace{0.0f};
 
         bool isFiring = false;
     };
@@ -29,5 +30,7 @@ namespace SmallCaliber::Input
         Binding fire{.primary = MouseButton::Left, .alternative = std::nullopt};
     };
 
-    [[nodiscard]] TankControls ReadTankControls(const InputDevices& devices, const TankBindings& bindings);
+    // The size of the window is in pixels, like the place of the mouse.
+    [[nodiscard]] TankControls ReadTankControls(const InputDevices& devices, const TankBindings& bindings,
+                                                const glm::vec2& windowSize);
 }

@@ -20,7 +20,10 @@ namespace SmallCaliber::Renderer
         // What a vertex consists of. Empty if the vertex shader needs no buffer.
         std::span<const D3D12_INPUT_ELEMENT_DESC> inputLayout;
 
-        // The formats of the views that are drawn into.
+        // The new color covers the old one only as much as its alpha says.
+        bool isTransparent = false;
+
+        // The formats of the views that are drawn into. Without a format of the depth, everything is drawn over what is there.
         DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
         DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
     };

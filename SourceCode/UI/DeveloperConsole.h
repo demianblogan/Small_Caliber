@@ -14,6 +14,7 @@ namespace SmallCaliber::UI
     {
     public:
         void Toggle() noexcept;
+        [[nodiscard]] bool IsVisible() const noexcept;
 
         // Changes the settings and the balance when something is chosen. Called between Platform::DebugInterface::StartFrame()
         // and the drawing of the frame.

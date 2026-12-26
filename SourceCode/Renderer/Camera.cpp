@@ -2,17 +2,23 @@
 
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
 
 #include <cassert>
+#include <cmath>
 
 namespace SmallCaliber::Renderer
 {
+    namespace
+    {
+        constexpr glm::vec3 WorldUp(0.0f, 1.0f, 0.0f);
+    }
+
     glm::mat4 CalculateViewProjection(const Camera& camera, float aspectRatio)
     {
         assert(aspectRatio > 0.0f);
         assert(camera.nearDistance > 0.0f && camera.nearDistance < camera.farDistance);
 
-        constexpr glm::vec3 WorldUp(0.0f, 1.0f, 0.0f);
         const glm::mat4 view = glm::lookAt(camera.position, camera.target, WorldUp);
 
         // The far distance is given in place of the near one and the other way round: this reverses the depth.
@@ -20,5 +26,21 @@ namespace SmallCaliber::Renderer
             glm::perspective(camera.verticalFieldOfView, aspectRatio, camera.farDistance, camera.nearDistance);
 
         return projection * view;
+    }
+
+    glm::vec3 FindPointAtHeight(const Camera& camera, float aspectRatio, const glm::vec2& place, float height)
+    {
+        const glm::vec3 forward = glm::normalize(camera.target - camera.position);
+        const glm::vec3 right = glm::normalize(glm::cross(forward, WorldUp));
+        const glm::vec3 up = glm::cross(right, forward);
+
+        // How far the picture reaches from its middle at a distance of 1.
+        const float reachUp = std::tan(camera.verticalFieldOfView * 0.5f);
+        const float reachRight = reachUp * aspectRatio;
+
+        const glm::vec3 direction = forward + right * (place.x * reachRight) + up * (place.y * reachUp);
+        assert(direction.y < 0.0f && camera.position.y > height);
+
+        return camera.position + direction * ((height - camera.position.y) / direction.y);
     }
 }

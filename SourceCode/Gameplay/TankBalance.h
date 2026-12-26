@@ -43,6 +43,11 @@ namespace SmallCaliber::Gameplay
                          .min = 30.0f,
                          .max = 720.0f,
                          .unit = glm::radians(1.0f)},
+        HandlingProperty{.key = "turret_turn_speed_degrees",
+                         .value = &TankHandling::turretTurnSpeed,
+                         .min = 30.0f,
+                         .max = 1080.0f,
+                         .unit = glm::radians(1.0f)},
     };
 
     // The balance as JSON and back. A value that is missing or makes no sense becomes the default one and is reported in the

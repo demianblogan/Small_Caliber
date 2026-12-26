@@ -146,6 +146,24 @@ namespace SmallCaliber::Platform
         Log::Write(LogCategory::Platform, LogLevel::Info, "Screen mode: {}", ScreenModeNames[static_cast<std::size_t>(mode)]);
     }
 
+    void Window::KeepPointerInside(bool isKept)
+    {
+        if (isKept == m_isPointerKept)
+            return;
+
+        // Remembered even after a failure, as in SetScreenMode(). SDL lets the pointer go when the focus is lost and takes it
+        // again when the focus comes back.
+        m_isPointerKept = isKept;
+        if (!SDL_SetWindowMouseGrab(m_window.get(), isKept))
+            Log::Write(LogCategory::Platform, LogLevel::Warning, "The pointer cannot be kept in the window: {}",
+                       SDL_GetError());
+    }
+
+    bool Window::HasFocus() const
+    {
+        return (SDL_GetWindowFlags(m_window.get()) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    }
+
     const DisplayResolutions& Window::GetDisplayResolutions() const noexcept
     {
         return m_displayResolutions;

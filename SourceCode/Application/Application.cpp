@@ -7,6 +7,8 @@
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 
+#include <glm/vec2.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -112,13 +114,15 @@ namespace SmallCaliber
 
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
+            const Input::TankControls controls = ReadControls();
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
-                FixedUpdate(aspectRatio);
+                FixedUpdate(controls, aspectRatio);
 
-            m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
+            m_gameSession.UpdateScene(m_scene, controls, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);
+            UpdatePointer();
             if (!m_console.IsChanging())
                 m_settingsFile.SaveIfChanged(m_settings);
 
@@ -139,9 +143,15 @@ namespace SmallCaliber
         return {};
     }
 
-    void Application::FixedUpdate(float aspectRatio)
+    Input::TankControls Application::ReadControls() const
     {
-        const Input::TankControls controls = Input::ReadTankControls(m_inputDevices, m_tankBindings);
+        const Platform::WindowSize size = m_window.GetSizeInPixels();
+
+        return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
+    }
+
+    void Application::FixedUpdate(const Input::TankControls& controls, float aspectRatio)
+    {
         const float seconds = std::chrono::duration<float>(m_fixedTimestep.GetTickDuration()).count();
         m_gameSession.FixedUpdate(controls, aspectRatio, seconds);
         ++m_tickCount;
@@ -163,6 +173,13 @@ namespace SmallCaliber
             return m_window.GetSizeInPixels();
 
         return Platform::ChooseResolution(resolutions.borderless, m_settings.display.borderlessResolution, resolutions.screen);
+    }
+
+    void Application::UpdatePointer()
+    {
+        m_window.KeepPointerInside(!m_console.IsVisible());
+        if (m_window.HasFocus())
+            m_debugInterface.HidePointer();
     }
 
     void Application::UpdateInterface(Platform::WindowSize pictureSize)

@@ -136,6 +136,11 @@ namespace SmallCaliber::UI
         m_isVisible = !m_isVisible;
     }
 
+    bool DeveloperConsole::IsVisible() const noexcept
+    {
+        return m_isVisible;
+    }
+
     void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
                                 Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
                                 Core::LogHistory& logHistory)

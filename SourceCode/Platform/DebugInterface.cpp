@@ -139,4 +139,11 @@ namespace SmallCaliber::Platform
 
         ImGui::NewFrame();
     }
+
+    void DebugInterface::HidePointer() const
+    {
+        // The library sets the pointer of SDL in every frame, so it has to be asked and not SDL.
+        if (!ImGui::GetIO().WantCaptureMouse)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+    }
 }

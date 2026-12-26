@@ -1,7 +1,9 @@
 #include "Gameplay/TankRig.h"
 
 #include "Core/Math/Angle.h"
+#include "Gameplay/TankTurret.h"
 #include "World/Components.h"
+#include "World/SceneObjects.h"
 
 #include <glm/common.hpp>
 #include <glm/ext/matrix_transform.hpp>
@@ -27,6 +29,27 @@ namespace SmallCaliber::Gameplay
                 radius = std::max(radius, glm::length(glm::vec2(vertex.position.y, vertex.position.z)));
 
             return radius;
+        }
+
+        // Returns false if a part is missing.
+        bool FindTurret(const Renderer::ModelData& model, TankRig& rig)
+        {
+            const auto turret = std::ranges::find(model.nodes, "Turret", &Renderer::ModelNode::name);
+            const auto barrel = std::ranges::find(model.nodes, "Barrel", &Renderer::ModelNode::name);
+            if (turret == model.nodes.end() || barrel == model.nodes.end() || !barrel->mesh.has_value())
+                return false;
+
+            // Forward is -Z, so the end of the barrel is its smallest Z.
+            float end = 0.0f;
+            for (const Renderer::Vertex& vertex : model.meshes[*barrel->mesh].vertices)
+                end = std::min(end, vertex.position.z);
+
+            // The barrel is a child of the turret.
+            rig.turret = static_cast<std::size_t>(turret - model.nodes.begin());
+            rig.muzzleHeight = turret->transform[3].y + barrel->transform[3].y;
+            rig.muzzleDistance = -(barrel->transform[3].z + end);
+
+            return true;
         }
 
         TankRig::LinkPlace FindPlace(const glm::mat4& transform)
@@ -108,12 +131,19 @@ namespace SmallCaliber::Gameplay
         if (!hasGoodWheels)
             return std::unexpected("The model of the tank has no wheels");
 
+        if (!FindTurret(model, rig))
+            return std::unexpected("The model of the tank has no turret with a barrel");
+
         return rig;
     }
 
-    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, std::vector<glm::mat4>& nodeTransforms)
+    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn,
+                  std::vector<glm::mat4>& nodeTransforms)
     {
+        constexpr glm::vec3 VerticalAxis(0.0f, 1.0f, 0.0f);
+
         nodeTransforms = rig.restTransforms;
+        nodeTransforms[rig.turret] = glm::rotate(nodeTransforms[rig.turret], turretTurn, VerticalAxis);
 
         // Forward is -Z: the upper side of a wheel moves there, which is a negative turn around the X axis.
         for (const TankRig::Wheel& wheel : rig.wheels)
@@ -126,13 +156,18 @@ namespace SmallCaliber::Gameplay
 
     void PoseTanks(entt::registry& registry, float interpolationFactor)
     {
-        for (const auto [entity, rig, tracks, pose] : registry.view<const TankRig, const TankTracks, World::Pose>().each())
+        for (const auto [entity, rig, tracks, turret, pose] :
+             registry.view<const TankRig, const TankTracks, const TankTurret, World::Pose>().each())
         {
             std::array<float, SideCount> distances{};
             for (std::size_t side = 0; side < SideCount; ++side)
                 distances[side] = glm::mix(tracks.previousDistances[side], tracks.distances[side], interpolationFactor);
 
-            PoseTank(rig, distances, pose.nodeTransforms);
+            // The turret stands on the hull, which has its own heading.
+            const float hullHeading = World::InterpolatePlacement(registry, entity, interpolationFactor).heading;
+            const float turretTurn = InterpolateHeading(turret, interpolationFactor) - hullHeading;
+
+            PoseTank(rig, distances, turretTurn, pose.nodeTransforms);
         }
     }
 }

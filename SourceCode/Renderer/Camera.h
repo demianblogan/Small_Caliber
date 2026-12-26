@@ -2,6 +2,7 @@
 
 #include <glm/mat4x4.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 namespace SmallCaliber::Renderer
@@ -27,4 +28,9 @@ namespace SmallCaliber::Renderer
     // Depth is reversed: 1 at the near distance and 0 at the far one. Floating-point numbers are the most exact near 0, and
     // perspective is the least exact far away, so the two even out, and distant surfaces do not flicker through each other.
     [[nodiscard]] glm::mat4 CalculateViewProjection(const Camera& camera, float aspectRatio);
+
+    // The other way round: the point of the world that is seen at a place of the picture and lies at this height. The place
+    // (0, 0) is the middle of the picture, (1, 1) its upper right corner. The camera must be above that height and must not
+    // see the horizon.
+    [[nodiscard]] glm::vec3 FindPointAtHeight(const Camera& camera, float aspectRatio, const glm::vec2& place, float height);
 }

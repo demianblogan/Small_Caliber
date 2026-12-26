@@ -16,6 +16,7 @@ namespace SmallCaliber::Gameplay
         float acceleration = 14.0f;             // In meters per second, gained in each second
         float braking = 22.0f;                  // The same for slowing down
         float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
+        float turretTurnSpeed = glm::radians(360.0f);
 
         [[nodiscard]] bool operator==(const TankHandling&) const = default;
     };

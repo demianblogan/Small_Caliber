@@ -17,6 +17,9 @@ namespace SmallCaliber::Gameplay
     // Gives the orders of a player to their tank.
     void ApplyControls(entt::registry& registry, int playerNumber, const Input::TankControls& controls);
 
+    // Tells the turret of a player's tank which point of the world to look at.
+    void AimTurret(entt::registry& registry, int playerNumber, const glm::vec3& point);
+
     // Gives the tanks of all players these numbers.
     void SetPlayerHandling(entt::registry& registry, const TankHandling& handling);
 

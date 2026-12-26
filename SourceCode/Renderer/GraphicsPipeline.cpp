@@ -115,12 +115,22 @@ namespace SmallCaliber::Renderer
         // Only what is nearer than the surface drawn before is drawn. Depth is reversed: nearer means greater.
         CD3DX12_DEPTH_STENCIL_DESC depthStencil(D3D12_DEFAULT);
         depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
+        depthStencil.DepthEnable = description.depthFormat != DXGI_FORMAT_UNKNOWN ? TRUE : FALSE;
+
+        // By default the new color replaces the old one.
+        CD3DX12_BLEND_DESC blend(D3D12_DEFAULT);
+        if (description.isTransparent)
+        {
+            blend.RenderTarget[0].BlendEnable = TRUE;
+            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
+            blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        }
 
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
             .pRootSignature = rootSignature->Get(),
             .VS = {.pShaderBytecode = vertexShader->data(), .BytecodeLength = vertexShader->size()},
             .PS = {.pShaderBytecode = pixelShader->data(), .BytecodeLength = pixelShader->size()},
-            .BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT), // The new color replaces the old one
+            .BlendState = blend,
             .SampleMask = D3D12_DEFAULT_SAMPLE_MASK,
             .RasterizerState = rasterizer,
             .DepthStencilState = depthStencil,

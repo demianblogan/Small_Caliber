@@ -52,7 +52,19 @@ turret turn) is found by trying it in version 0.2, with
 sliders in the developer console. The numbers are kept in a file of the game.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
-feels direct and still has weight.
+feels direct and still has weight. A dotted line from the barrel shows where a
+shot would go now.
+
+**The look of the aim is a matter of taste**, so the player chooses it in the
+Gameplay settings:
+
+| Setting            | At the first start | Other choices                    |
+|--------------------|--------------------|----------------------------------|
+| Shape              | Cross              | Ring, sight, corners             |
+| Position           | Flat               | Facing the screen                |
+| Color              | White              | Green, yellow, orange, red, blue |
+| Size               | 100%               | 50% to 200%                      |
+| Line of the barrel | Dotted             | Solid, fading, none              |
 
 ## Levels
 

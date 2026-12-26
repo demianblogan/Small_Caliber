@@ -45,11 +45,18 @@ namespace SmallCaliber
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
                     Gameplay::GameSession gameSession);
 
+        // What the first player wants in this frame.
+        [[nodiscard]] Input::TankControls ReadControls() const;
+
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
-        void FixedUpdate(float aspectRatio);
+        void FixedUpdate(const Input::TankControls& controls, float aspectRatio);
 
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
+
+        // The aim of the game takes the place of the arrow of the mouse, which cannot leave the window. The developer console
+        // sets it free.
+        void UpdatePointer();
 
         // Shows and hides the developer console and the log and draws everything that lies over the game.
         void UpdateInterface(Platform::WindowSize pictureSize);

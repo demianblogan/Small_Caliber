@@ -43,6 +43,13 @@ namespace SmallCaliber::Platform
         // ordinary window; without a border the window is always as large as the screen.
         void SetScreenMode(ScreenMode mode, WindowSize windowedSize);
 
+        // Keeps the pointer of the mouse inside of the window while the window has the focus, so that a click at the edge does
+        // not go to another program. Does nothing if this has been asked for already.
+        void KeepPointerInside(bool isKept);
+
+        // Input goes to this window and not to another program.
+        [[nodiscard]] bool HasFocus() const;
+
         // What can be chosen on the monitor where the window is now.
         [[nodiscard]] const DisplayResolutions& GetDisplayResolutions() const noexcept;
 
@@ -72,6 +79,7 @@ namespace SmallCaliber::Platform
         ScreenMode m_screenMode = ScreenMode::Borderless;
         WindowSize m_windowedSize;
         DisplayResolutions m_displayResolutions;
+        bool m_isPointerKept = false;
         bool m_isScreenModeToggled = false;
         bool m_isMinimized = false;
         bool m_isCloseRequested = false;
