@@ -26,15 +26,15 @@ the game itself.*
 
 ## What the camera means for the art
 
-The camera is fixed, looks from above and is far from every object. So:
+The camera looks from above, never turns and is far from every object. So:
 
 - **The silhouette from above comes first.** A tank is recognized by the shape
   of its hull and turret before anything else.
 - **Tops matter most**: roofs, turrets, tree crowns. Undersides are not modeled.
 - **Detail stops at what can be seen** at 1920 × 1080 from the game camera. The
   main menu may show a tank closer.
-- **Nothing hides a tank.** Tall objects stand at the far side of a level or
-  are kept low.
+- **Nothing hides a tank.** Tall objects are kept low or stand where nobody
+  drives behind them.
 
 ## Color
 

@@ -17,6 +17,7 @@ line there too.
 | Dear ImGui                | 1.93.1     | MIT                    | The developer console                       | https://github.com/ocornut/imgui                                 |
 | DirectX 12 Agility SDK    | 1.621.0    | Microsoft license      | Direct3D 12 itself, `D3D12/D3D12Core.dll`   | https://devblogs.microsoft.com/directx/directx12agility/         |
 | DirectX-Headers           | 1.621.0    | MIT                    | Declarations and helpers of Direct3D 12     | https://github.com/microsoft/DirectX-Headers                     |
+| EnTT                      | 4.0.0      | MIT                    | Entities and components of a level          | https://github.com/skypjack/entt                                 |
 | fmt                       | 12.2.1     | MIT                    | Formatting of text inside spdlog            | https://github.com/fmtlib/fmt                                    |
 | glm                       | 1.0.3      | MIT                    | Vectors and matrices                        | https://github.com/g-truc/glm                                    |
 | JSON for Modern C++       | 3.12.0     | MIT                    | Reading and writing settings                | https://github.com/nlohmann/json                                 |

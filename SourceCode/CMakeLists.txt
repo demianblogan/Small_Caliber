@@ -6,6 +6,7 @@ set(D3D12_LIB d3d12.lib)
 find_package(directx-dxc CONFIG REQUIRED) # Sets DIRECTX_DXC_TOOL, the shader compiler
 find_package(directx12-agility CONFIG REQUIRED)
 find_package(D3D12MemoryAllocator CONFIG REQUIRED)
+find_package(EnTT CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
@@ -47,6 +48,11 @@ add_library(SmallCaliberCore STATIC
     Core/Time/FrameTimer.h
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
+
+    Gameplay/GameSession.cpp
+    Gameplay/GameSession.h
+    Gameplay/TestGround.cpp
+    Gameplay/TestGround.h
 
     Input/Binding.h
     Input/InputDevices.cpp
@@ -113,6 +119,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/RenderSystem.h
     Renderer/ResourceUploader.cpp
     Renderer/ResourceUploader.h
+    Renderer/Scene.h
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
@@ -127,6 +134,12 @@ add_library(SmallCaliberCore STATIC
     UI/PerformanceView.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h
+
+    World/Components.h
+    World/LevelCamera.cpp
+    World/LevelCamera.h
+    World/SceneObjects.cpp
+    World/SceneObjects.h
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -135,6 +148,7 @@ target_include_directories(SmallCaliberCore SYSTEM PRIVATE ${CGLTF_INCLUDE_DIR} 
 target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
     PUBLIC
+        EnTT::EnTT
         glm::glm
     PRIVATE
         GPUOpen::D3D12MemoryAllocator

@@ -61,4 +61,24 @@ namespace SmallCaliber::Renderer
             EXPECT_EQ(upperRight.textureCoordinates, glm::vec2(1.0f, 0.0f));
         }
     }
+
+    TEST(MeshDataTests, PlaneFacesUpAndRepeatsItsTexture)
+    {
+        const MeshData plane = CreatePlane(20.0f, 10.0f, 5.0f);
+        ASSERT_EQ(plane.vertices.size(), 4);
+        ASSERT_EQ(plane.indices.size(), 6);
+
+        for (std::size_t index = 0; index < plane.indices.size(); index += 3)
+        {
+            const glm::vec3& first = plane.vertices.at(plane.indices[index]).position;
+            const glm::vec3& second = plane.vertices.at(plane.indices[index + 1]).position;
+            const glm::vec3& third = plane.vertices.at(plane.indices[index + 2]).position;
+
+            EXPECT_EQ(glm::normalize(glm::cross(second - first, third - first)), glm::vec3(0.0f, 1.0f, 0.0f));
+        }
+
+        // From the lower left corner to the upper right one: four repeats along the width, two along the depth.
+        EXPECT_EQ(plane.vertices[2].textureCoordinates - plane.vertices[0].textureCoordinates, glm::vec2(4.0f, -2.0f));
+        EXPECT_EQ(plane.vertices[2].position, glm::vec3(10.0f, 0.0f, -5.0f));
+    }
 }

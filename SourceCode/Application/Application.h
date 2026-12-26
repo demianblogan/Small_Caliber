@@ -3,6 +3,7 @@
 #include "Application/LaunchOptions.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
+#include "Gameplay/GameSession.h"
 #include "Input/Binding.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
@@ -11,6 +12,7 @@
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
 #include "Renderer/RenderSystem.h"
+#include "Renderer/Scene.h"
 #include "UI/DeveloperConsole.h"
 #include "UI/DisplaySettings.h"
 #include "UI/PerformanceView.h"
@@ -36,10 +38,11 @@ namespace SmallCaliber
         static constexpr int TicksPerSecond = 60;
 
         Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings, Platform::SDLLibrary SDLLibrary,
-                    Platform::Window window, Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem);
+                    Platform::Window window, Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem,
+                    Gameplay::GameSession gameSession);
 
-        // One step of the simulation. All steps have the same length.
-        void FixedUpdate();
+        // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
+        void FixedUpdate(float aspectRatio);
 
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
@@ -56,9 +59,11 @@ namespace SmallCaliber
         Platform::DebugInterface m_debugInterface;
         Renderer::RenderSystem m_renderSystem;
 
+        Gameplay::GameSession m_gameSession;
+        Renderer::Scene m_scene; // Kept between frames, so that the memory of its lists is used again
+
         Input::InputDevices m_inputDevices;
         Input::TankBindings m_tankBindings;
-        Input::TankControls m_tankControls;
 
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;

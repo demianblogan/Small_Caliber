@@ -8,6 +8,7 @@
     "d3d12-memory-allocator",
     "directx-dxc",
     "directx12-agility",
+    "entt",
     "glm",
     "gtest",
     {

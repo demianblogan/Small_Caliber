@@ -5,6 +5,8 @@
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <utility>
 
@@ -22,6 +24,12 @@ namespace SmallCaliber
             const std::filesystem::path directory = Platform::GetUserDirectory();
 
             return directory.empty() ? directory : directory / "Settings.json";
+        }
+
+        // Width / height. A minimized window has no size, but its picture still needs a shape.
+        float CalculateAspectRatio(Platform::WindowSize size)
+        {
+            return static_cast<float>(std::max(size.width, 1)) / static_cast<float>(std::max(size.height, 1));
         }
     }
 
@@ -47,19 +55,25 @@ namespace SmallCaliber
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
+        std::expected<Gameplay::GameSession, std::string> gameSession =
+            Gameplay::GameSession::Create(*renderSystem, CalculateAspectRatio(window->GetSizeInPixels()));
+        if (!gameSession.has_value())
+            return std::unexpected(gameSession.error());
+
         return Application(std::move(settingsFile), displaySettings, std::move(*SDLLibrary), std::move(*window),
-                           std::move(*debugInterface), std::move(*renderSystem));
+                           std::move(*debugInterface), std::move(*renderSystem), std::move(*gameSession));
     }
 
     Application::Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                             Renderer::RenderSystem renderSystem)
+                             Renderer::RenderSystem renderSystem, Gameplay::GameSession gameSession)
         : m_settingsFile(std::move(settingsFile))
         , m_displaySettings(displaySettings)
         , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
+        , m_gameSession(std::move(gameSession))
     {}
 
     std::expected<void, std::string> Application::Run()
@@ -79,14 +93,18 @@ namespace SmallCaliber
             const Platform::WindowSize pictureSize = ApplyDisplaySettings();
             m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
 
+            const float aspectRatio = CalculateAspectRatio(pictureSize);
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
-                FixedUpdate();
+                FixedUpdate(aspectRatio);
+
+            m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);
             m_settingsFile.SaveIfChanged(m_displaySettings);
 
-            if (const auto drawn = m_renderSystem.DrawFrame(pictureSize, m_displaySettings.isVSyncOn); !drawn.has_value())
+            if (const auto drawn = m_renderSystem.DrawFrame(m_scene, pictureSize, m_displaySettings.isVSyncOn);
+                !drawn.has_value())
                 return drawn;
 
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
@@ -102,17 +120,11 @@ namespace SmallCaliber
         return {};
     }
 
-    void Application::FixedUpdate()
+    void Application::FixedUpdate(float aspectRatio)
     {
         const Input::TankControls controls = Input::ReadTankControls(m_inputDevices, m_tankBindings);
-
-        // TODO(Application): the controls drive a tank instead of being written to the log.
-        if (controls.moveDirection != m_tankControls.moveDirection || controls.isFiring != m_tankControls.isFiring)
-            Log::Write(LogCategory::Input, LogLevel::Debug, "Move ({:.2f}, {:.2f}), aim ({:.0f}, {:.0f}){}",
-                       controls.moveDirection.x, controls.moveDirection.y, controls.aimPosition.x, controls.aimPosition.y,
-                       controls.isFiring ? ", fire" : "");
-
-        m_tankControls = controls;
+        const float seconds = std::chrono::duration<float>(m_fixedTimestep.GetTickDuration()).count();
+        m_gameSession.FixedUpdate(controls, aspectRatio, seconds);
         ++m_tickCount;
     }
 

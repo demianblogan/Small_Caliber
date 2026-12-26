@@ -1,7 +1,6 @@
 #include "Renderer/RenderSystem.h"
 
 #include "Core/Logging/Log.h"
-#include "Platform/ExecutableDirectory.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
 #include "Renderer/DebugInterfaceRenderer.h"
@@ -18,14 +17,12 @@
 
 #include <directx/d3dx12_barriers.h>
 #include <directx/d3dx12_core.h>
-#include <glm/ext/matrix_transform.hpp>
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <optional>
-#include <span>
 #include <utility>
 #include <vector>
 
@@ -41,34 +38,6 @@ namespace SmallCaliber::Renderer
 
         // In linear numbers. On the screen this is the color (60, 110, 160).
         constexpr std::array BackgroundColor{0.045f, 0.156f, 0.352f, 1.0f};
-
-        // TODO(Renderer): the game tells what to draw. Until then, the tank stands on a piece of ground.
-        constexpr glm::vec3 PlayerColor(0.020f, 0.150f, 0.620f);
-        constexpr glm::vec3 GrassColor(0.080f, 0.190f, 0.030f);
-
-        ImageData CreatePixel(const std::array<std::uint8_t, 4>& color)
-        {
-            const auto bytes = std::as_bytes(std::span(color));
-
-            return ImageData{.width = 1, .height = 1, .pixels = std::vector(bytes.begin(), bytes.end())};
-        }
-
-        // A flat plate that is all paint and does not shine.
-        ModelData CreateGround()
-        {
-            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.1f, 0.0f));
-
-            return ModelData{
-                .nodes = {ModelNode{.name = "Ground",
-                                    .parent = std::nullopt,
-                                    .transform = glm::scale(placed, glm::vec3(12.0f, 0.2f, 7.0f)),
-                                    .mesh = 0}},
-                .meshes = {CreateCube(1.0f)},
-                .colorImage = CreatePixel({0, 0, 0, 255}),
-                .surfaceImage = CreatePixel({255, 240, 0, 255}),
-                .normalImage = CreatePixel({128, 128, 255, 255}),
-            };
-        }
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -91,9 +60,6 @@ namespace SmallCaliber::Renderer
         GraphicsPipeline meshPipeline;
         GPUTimer timer;
 
-        Camera camera;
-        glm::mat4 tankTransform = glm::rotate(glm::mat4(1.0f), glm::radians(-35.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
         ComPtr<ID3D12GraphicsCommandList> commandList;
@@ -102,8 +68,7 @@ namespace SmallCaliber::Renderer
 
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
-        std::optional<Model> ground;
-        std::optional<Model> tank;
+        std::vector<Model> models; // ModelHandle is an index in this list
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
               DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, GPUTimer newTimer)
@@ -150,34 +115,26 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
-        std::expected<void, std::string> LoadModels()
+        std::expected<ModelHandle, std::string> AddModel(ModelData data, std::string_view name)
         {
-            std::expected<ModelData, std::string> tankData =
-                LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
-            if (!tankData.has_value())
-                return std::unexpected(tankData.error());
-
             std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
             if (!uploader.has_value())
                 return std::unexpected(uploader.error());
 
-            std::expected<Model, std::string> newTank =
-                Model::Create(device.GetDevice(), *uploader, descriptorHeap, std::move(*tankData), "PlayerTank");
-            if (!newTank.has_value())
-                return std::unexpected(newTank.error());
+            std::expected<Model, std::string> model =
+                Model::Create(device.GetDevice(), *uploader, descriptorHeap, std::move(data), name);
+            if (!model.has_value())
+                return std::unexpected(model.error());
 
-            std::expected<Model, std::string> newGround =
-                Model::Create(device.GetDevice(), *uploader, descriptorHeap, CreateGround(), "Ground");
-            if (!newGround.has_value())
-                return std::unexpected(newGround.error());
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return std::unexpected(uploaded.error());
 
-            tank = std::move(*newTank);
-            ground = std::move(*newGround);
+            models.push_back(std::move(*model));
 
-            return uploader->Finish(commandQueue);
+            return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
 
-        void RecordCommands() const
+        void RecordCommands(const Scene& scene) const
         {
             // A resource is always in one state, which says what it is used for. The card is told about every change.
             const CD3DX12_RESOURCE_BARRIER startDrawing = CD3DX12_RESOURCE_BARRIER::Transition(
@@ -202,12 +159,15 @@ namespace SmallCaliber::Renderer
             descriptorHeap.Bind(commandList.Get());
             meshPipeline.Bind(commandList.Get());
             const CameraConstants cameraConstants{
-                .viewProjection = CalculateViewProjection(camera, viewport.Width / viewport.Height),
-                .position = camera.position,
+                .viewProjection = CalculateViewProjection(scene.camera, viewport.Width / viewport.Height),
+                .position = scene.camera.position,
             };
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            tank->Draw(commandList.Get(), tankTransform, PlayerColor);
-            ground->Draw(commandList.Get(), glm::mat4(1.0f), GrassColor);
+            for (const SceneObject& object : scene.objects)
+            {
+                assert(object.model.index < models.size());
+                models[object.model.index].Draw(commandList.Get(), object.transform, object.paintColor);
+            }
 
             // The interface goes over the scene and needs no depth.
             const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
@@ -242,7 +202,7 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
-        std::expected<void, std::string> DrawFrame(bool isVSyncOn)
+        std::expected<void, std::string> DrawFrame(const Scene& scene, bool isVSyncOn)
         {
             Frame& frame = frames[frameIndex];
 
@@ -264,7 +224,7 @@ namespace SmallCaliber::Renderer
                 return reset;
 
             timer.Start(commandList.Get(), frameIndex);
-            RecordCommands();
+            RecordCommands(scene);
             timer.Stop(commandList.Get(), frameIndex);
 
             if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
@@ -356,8 +316,6 @@ namespace SmallCaliber::Renderer
             return std::unexpected(debugInterface.error());
 
         state->debugInterface = std::move(*debugInterface);
-        if (const auto loaded = state->LoadModels(); !loaded.has_value())
-            return std::unexpected(loaded.error());
 
         return RenderSystem(std::move(state));
     }
@@ -376,11 +334,21 @@ namespace SmallCaliber::Renderer
         m_state->swapChain.WaitUntilReady();
     }
 
-    std::expected<void, std::string> RenderSystem::DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn)
+    std::expected<ModelHandle, std::string> RenderSystem::AddModel(ModelData data, std::string_view name)
+    {
+        std::expected<ModelHandle, std::string> model = m_state->AddModel(std::move(data), name);
+        if (!model.has_value())
+            return std::unexpected(m_state->ExplainFailure(model.error()));
+
+        return model;
+    }
+
+    std::expected<void, std::string> RenderSystem::DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
+                                                             bool isVSyncOn)
     {
         std::expected<void, std::string> drawn = m_state->SetPictureSize(pictureSize);
         if (drawn.has_value())
-            drawn = m_state->DrawFrame(isVSyncOn);
+            drawn = m_state->DrawFrame(scene, isVSyncOn);
 
         if (!drawn.has_value())
             return std::unexpected(m_state->ExplainFailure(drawn.error()));

@@ -89,7 +89,7 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
+WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene → DrawFrame
 ```
 
 - The game waits for the screen **before** it reads the input, so every frame
@@ -113,6 +113,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers. Comes in 0.3 with the first frame of several passes; until then barriers are written by hand |
 | Lighting         | Decided in 0.3                                                    |
+| Anti-aliasing    | Planned for 0.3: TAA, FSR or DLSS, see below                      |
 
 **Development machine.** The game is developed on an integrated Intel UHD
 Graphics (11th generation), so it has to run well there. It has feature level
@@ -129,6 +130,11 @@ of the game, and under a debugger the program stops at the wrong call.
 mistake stops the build and not the running game. Every stage becomes a file:
 `Mesh.hlsl` gives `Mesh.Vertex.cso` and `Mesh.Pixel.cso`. In Debug they hold
 their source code for RenderDoc and PIX. The compiler itself is not shipped.
+
+**What is drawn** is described by a `Scene`: the camera and a list of objects, each
+with a model, a place and a color. The game fills it anew for every frame, so the
+renderer knows nothing about tanks or levels. A model is given to the renderer
+once with `AddModel()`, which returns a handle for the list.
 
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
@@ -172,17 +178,48 @@ before every frame, so nothing else has to know that it has changed.
 goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
+**Anti-aliasing and upscaling** (planned for 0.3). The player chooses one of
+three; other kinds of anti-aliasing are not planned:
+
+| Choice   | Works on                      | What it does                                   |
+|----------|-------------------------------|------------------------------------------------|
+| **TAA**  | every card                    | Our own; smooths the picture in its full size  |
+| **FSR**  | every card; the version with machine learning only on the Radeon cards it supports | Smooths and stretches a smaller picture |
+| **DLSS** | GeForce RTX                   | The same with machine learning                 |
+
+- FSR and DLSS have presets of quality, from the full size (native, called DLAA
+  in DLSS) to the fastest. DLSS is not offered on a card that cannot run it.
+- The newest version of each is taken when the work starts. In December 2026
+  these are the FSR SDK 2.4.0 and DLSS 310.9.
+- All three need the same from the renderer: a camera that moves by a part of a
+  pixel every frame, the depth, and a texture that says how far every pixel has
+  moved. So they stand behind one interface and share one pass.
+- The interface of the game is drawn after them, in the full size of the screen.
+- **No generation of frames:** the game is light enough without it.
+- DLSS cannot be tried on the development machine, which has an Intel card. It is
+  tested on a second computer with a GeForce RTX 3060, where the load of the
+  processor and the video card is measured too.
+- DLSS is not open source: its files may be given to others only as a part of the
+  game, so they do not go into the repository.
+
 **Not used: ray tracing and mesh shaders.** The game has to be light on the
 video card, and small levels do not need them.
 
-**The fixed camera helps.** The view never changes during a level, so work that
-other games repeat every frame (such as shadows of things that do not move) can
-be done once and kept. Used where measurements show a gain.
+**The camera helps.** It never turns and shows a small part of the level, so only
+what is near the picture has to be drawn, and most things in it do not move. Work
+such as their shadows can be done once and kept. Used where measurements show a
+gain.
 
 ## 7. Game world
 
 - Entities and components with **EnTT**. Components are plain data, systems are
   functions.
+- `GameSession` is one level that is being played. It owns the entities and the
+  camera and describes them for the renderer.
+- **`LevelCamera`** follows a point softly, in ticks like everything else, and
+  stops at the edge of the level. Every picture shows at least what a 16:9 one
+  shows: a wider one more at the sides, a narrower one more at the top and the
+  bottom.
 - **Physics is flat.** Levels are played on the ground plane, so collisions are
   solved in 2D with **Box2D**: rotated hulls, walls, shells that bounce. Flying
   debris is only visual.

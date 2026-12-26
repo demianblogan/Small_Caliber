@@ -2,11 +2,14 @@
 
 #include "Core/Time/Clock.h"
 #include "Platform/Window.h"
+#include "Renderer/ModelData.h"
+#include "Renderer/Scene.h"
 
 #include <cstdint>
 #include <expected>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace SmallCaliber::Renderer
 {
@@ -43,9 +46,14 @@ namespace SmallCaliber::Renderer
         // Waits until the screen can take the next frame. Called first in a frame, before the input is read.
         void WaitForNextFrame() const;
 
+        // Brings a model to the video card, where it stays as long as the renderer. Waits until it is there. The name (ASCII)
+        // is shown in messages of the debug layer and in RenderDoc.
+        [[nodiscard]] std::expected<ModelHandle, std::string> AddModel(ModelData data, std::string_view name);
+
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
-        [[nodiscard]] std::expected<void, std::string> DrawFrame(Platform::WindowSize pictureSize, bool isVSyncOn);
+        [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
+                                                                 bool isVSyncOn);
 
         [[nodiscard]] FrameStatistics GetStatistics() const;
 

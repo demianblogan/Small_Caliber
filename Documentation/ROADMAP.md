@@ -22,8 +22,8 @@ next*. It is reviewed after every release.
 | Version | Name          | Status | Content                                                        |
 |---------|---------------|--------|----------------------------------------------------------------|
 | 0.1     | Foundation    | ✅     | Window, Direct3D 12, developer console, the first 3D model     |
-| 0.2     | First Drive   | ⏳     | A tank to drive, its turret, gamepad, collisions with walls    |
-| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, anti-aliasing, post-processing |
+| 0.2     | First Drive   | 🔨     | A tank to drive, its turret, gamepad, collisions with walls    |
+| 0.3     | Light         | 💭     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
 | 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
 | 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |
@@ -54,16 +54,17 @@ drawn with Direct3D 12.
 developer console shows the frame time, the debug layer is silent, and CI builds and
 tests every PR.
 
-## 0.2: First Drive ⏳
+## 0.2: First Drive 🔨
 
 **Goal:** the first tank is fun to drive around a test floor.
 
-- The hull drives and turns freely, controlled with the keyboard.
-- The turret follows the mouse, independently of the hull.
-- The same with a gamepad.
-- The tank collides with plain walls and slides along them.
-
-The branches are planned when 0.1 is released.
+| # | Branch                 | Status | Steps                                                                  |
+|---|------------------------|--------|------------------------------------------------------------------------|
+| 1 | `feat/test-ground`     | ✅     | The view and the size of a level, chosen on a page that can be driven on; the game tells the renderer what to draw; a test ground with obstacles; a camera that can follow and stops at the edge |
+| 2 | `feat/tank-driving`    | ⏳     | The hull drives and turns to the direction of the keys, and the camera follows; smooth movement at any frame rate; the window Player in the developer console with sliders, Save and Reset; turning wheels and moving tracks |
+| 3 | `feat/turret-aiming`   | ⏳     | The aim on the ground under the mouse; the turret follows it at its own speed; Controls → Mouse: size and color of the aim, a line from the barrel, keeping the pointer in the window |
+| 4 | `feat/gamepad-support` | ⏳     | Gamepads, connected at any time; driving and aiming with the sticks; changing between the devices without a setting; Controls → Gamepad: dead zones and a live picture of the sticks |
+| 5 | `feat/wall-collisions` | ⏳     | Box2D; the tank stops at obstacles and slides along them; the tape at the edge of the level; measurements on two computers; release 0.2.0 |
 
 **Done when:** the tank is driven with the keyboard and mouse or with a gamepad,
 collides with walls without getting stuck, and moves the same at any frame rate.

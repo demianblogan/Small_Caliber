@@ -26,6 +26,8 @@ add_executable(SmallCaliberTests
     Renderer/ModelDataTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
+    World/LevelCameraTests.cpp
+    World/SceneObjectsTests.cpp
 )
 
 target_link_libraries(SmallCaliberTests PRIVATE

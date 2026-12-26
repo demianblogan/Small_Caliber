@@ -1,0 +1,117 @@
+#include "World/LevelCamera.h"
+
+#include <glm/geometric.hpp>
+#include <glm/matrix.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
+#include <gtest/gtest.h>
+
+#include <initializer_list>
+
+namespace SmallCaliber::World
+{
+    namespace
+    {
+        constexpr float Tolerance = 0.01f;
+        constexpr float Wide = 16.0f / 9.0f;
+        constexpr float TickSeconds = 1.0f / 60.0f;
+        constexpr LevelSize LargeLevel{.width = 116.0f, .depth = 60.0f};
+
+        // The point of the ground that is seen at a place of the picture: (0, 0) is its middle, (1, 1) the upper right corner.
+        glm::vec3 FindGroundPoint(const LevelCamera& levelCamera, float aspectRatio, const glm::vec2& place)
+        {
+            const Renderer::Camera camera = levelCamera.GetCamera(aspectRatio, 1.0f);
+            const glm::mat4 toWorld = glm::inverse(Renderer::CalculateViewProjection(camera, aspectRatio));
+            const glm::vec4 point = toWorld * glm::vec4(place, 0.5f, 1.0f);
+            const glm::vec3 direction = glm::vec3(point) / point.w - camera.position;
+
+            return camera.position - direction * (camera.position.y / direction.y);
+        }
+
+        LevelCamera CreateCameraAt(const glm::vec3& point, float aspectRatio, LevelSize levelSize = LargeLevel)
+        {
+            LevelCamera camera(ViewSettings{}, levelSize);
+            camera.Reset(point, aspectRatio);
+
+            return camera;
+        }
+    }
+
+    TEST(LevelCameraTests, MiddleOfThePictureHasTheAskedWidth)
+    {
+        const LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+
+        EXPECT_NEAR(FindGroundPoint(camera, Wide, {-1.0f, 0.0f}).x, -23.0f, Tolerance);
+        EXPECT_NEAR(FindGroundPoint(camera, Wide, {1.0f, 0.0f}).x, 23.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, EveryPictureShowsAtLeastAsMuchAsAWideOne)
+    {
+        const LevelCamera wideCamera = CreateCameraAt(glm::vec3(0.0f), Wide);
+        const float top = FindGroundPoint(wideCamera, Wide, {0.0f, 1.0f}).z;
+        const float bottom = FindGroundPoint(wideCamera, Wide, {0.0f, -1.0f}).z;
+
+        for (const float aspectRatio : {1.0f, 4.0f / 3.0f, 21.0f / 9.0f, 32.0f / 9.0f})
+        {
+            const LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), aspectRatio);
+
+            EXPECT_GE(FindGroundPoint(camera, aspectRatio, {1.0f, 0.0f}).x, 23.0f - Tolerance) << aspectRatio;
+            EXPECT_LE(FindGroundPoint(camera, aspectRatio, {0.0f, 1.0f}).z, top + Tolerance) << aspectRatio;
+            EXPECT_GE(FindGroundPoint(camera, aspectRatio, {0.0f, -1.0f}).z, bottom - Tolerance) << aspectRatio;
+        }
+    }
+
+    TEST(LevelCameraTests, StopsAtTheEdgesOfTheLevel)
+    {
+        const float border = ViewSettings{}.visibleBorder;
+        const LevelCamera upperLeft = CreateCameraAt(glm::vec3(-58.0f, 0.0f, -30.0f), Wide);
+        const LevelCamera lowerRight = CreateCameraAt(glm::vec3(58.0f, 0.0f, 30.0f), Wide);
+
+        EXPECT_NEAR(FindGroundPoint(upperLeft, Wide, {-1.0f, 0.0f}).x, -58.0f - border, Tolerance);
+        EXPECT_NEAR(FindGroundPoint(upperLeft, Wide, {0.0f, 1.0f}).z, -30.0f - border, Tolerance);
+        EXPECT_NEAR(FindGroundPoint(lowerRight, Wide, {1.0f, 0.0f}).x, 58.0f + border, Tolerance);
+        EXPECT_NEAR(FindGroundPoint(lowerRight, Wide, {0.0f, -1.0f}).z, 30.0f + border, Tolerance);
+    }
+
+    TEST(LevelCameraTests, StandsStillWhenTheLevelFitsIntoThePicture)
+    {
+        constexpr LevelSize SmallLevel{.width = 30.0f, .depth = 16.0f};
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide, SmallLevel);
+        const glm::vec3 start = camera.GetCamera(Wide, 1.0f).position;
+
+        for (int tick = 0; tick < 60; ++tick)
+            camera.Update(glm::vec3(15.0f, 0.0f, -8.0f), Wide, TickSeconds);
+
+        EXPECT_EQ(camera.GetCamera(Wide, 1.0f).position, start);
+
+        // The level is in the middle: the same amount of landscape is seen above it and below it.
+        EXPECT_NEAR(FindGroundPoint(camera, Wide, {0.0f, 1.0f}).z, -FindGroundPoint(camera, Wide, {0.0f, -1.0f}).z, Tolerance);
+    }
+
+    TEST(LevelCameraTests, FollowsSoftlyAndArrives)
+    {
+        const glm::vec3 goal(10.0f, 0.0f, 5.0f);
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+
+        camera.Update(goal, Wide, TickSeconds);
+        const float firstStep = camera.GetCamera(Wide, 1.0f).target.x;
+        EXPECT_GT(firstStep, 0.0f);
+        EXPECT_LT(firstStep, 2.0f);
+
+        // Between two ticks the picture is between their two places.
+        EXPECT_NEAR(camera.GetCamera(Wide, 0.5f).target.x, firstStep * 0.5f, Tolerance);
+
+        for (int tick = 0; tick < 120; ++tick)
+            camera.Update(goal, Wide, TickSeconds);
+
+        EXPECT_NEAR(glm::distance(camera.GetCamera(Wide, 1.0f).target, goal), 0.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, NeverTurns)
+    {
+        const Renderer::Camera middle = CreateCameraAt(glm::vec3(0.0f), Wide).GetCamera(Wide, 1.0f);
+        const Renderer::Camera corner = CreateCameraAt(glm::vec3(58.0f, 0.0f, -30.0f), Wide).GetCamera(Wide, 1.0f);
+
+        EXPECT_NEAR(glm::distance(middle.target - middle.position, corner.target - corner.position), 0.0f, Tolerance);
+    }
+}

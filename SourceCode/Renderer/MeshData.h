@@ -36,4 +36,8 @@ namespace SmallCaliber::Renderer
 
     // A cube around the origin; the length of its edge is in meters. Every side shows the whole texture.
     [[nodiscard]] MeshData CreateCube(float edgeLength);
+
+    // A flat piece of ground around the origin that faces up. The texture is repeated and has this length on the ground, in
+    // meters. One of its corners is at the origin.
+    [[nodiscard]] MeshData CreatePlane(float width, float depth, float textureLength);
 }

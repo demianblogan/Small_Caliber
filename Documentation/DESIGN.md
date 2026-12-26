@@ -22,9 +22,14 @@ tanks and destroys their buildings.
 
 ## Camera
 
-The camera does not move. It looks from above at a slight tilt, and the whole
-level fits on the screen. This keeps levels small, and two players never need
-a split screen.
+The camera looks from above at a slight tilt and never turns, so `W` always means
+up on the screen. The picture is **46 m wide** and the tilt is **60°** on every
+level. The camera follows the tank softly and stops at the edge of the level. A
+level that fits on the screen therefore has a camera that stands still: small
+first levels and large later ones need no different rules.
+
+Two players share one picture: the camera keeps both of them in it and moves away
+up to a limit, beyond which they cannot drive apart.
 
 ## Controls
 
@@ -43,13 +48,17 @@ diagonally is not faster.
 second, alternative button. The table shows the values at the first start.
 
 The exact feel (whether the tank turns in place, how fast the hull and the
-turret turn) is found by trying it in version 0.2.
+turret turn) is found by trying it in version 0.2, with
+sliders in the developer console. The numbers are kept in a file of the game.
+
+The aim follows the mouse at once, the turret follows the aim a little later: this
+feels direct and still has weight.
 
 ## Levels
 
 About 40 levels. They get their variety from three things that are combined:
 
-1. **Landscape**: the ground, the plants, the objects and the borders.
+1. **Landscape**: the ground, the plants and the objects.
 2. **Time of day**: morning, day, evening, night.
 3. **Weather**: it is seen and it also affects play.
 
@@ -57,9 +66,20 @@ The levels come in blocks of five, and every block is a different place: summer
 fields, the desert, snow, a ruined city and four more. The places and the
 weather of every level are collected in [LEVELS.md](LEVELS.md).
 
-**Borders.** A level is closed off by its landscape: rocks, dense forest,
-water, ruins. The world goes on behind them to the edges of the screen, so a
-level never looks like a board with an end.
+**Borders.** A level ends where its designer says, without walls and without
+landscape made for that purpose. A tank that comes close sees a moving tape with
+red stripes and the words "NO ENTRY", as in a racing game. Between the stripes the
+tape is transparent. The landscape goes on
+behind it to the edges of the screen, so a level never looks like a board with an
+end.
+
+**Large levels.** A level may be larger than the screen; the test ground of 0.2 is
+116 × 60 m, about 2.5 × 2 screens. That gives room for
+missions with several tasks, one after another, and needs a hint where enemies
+outside of the picture are.
+
+**Settings of the game** (the page "Gameplay", later): the tape is always visible
+or only near; the hints to enemies outside of the picture are shown or not.
 
 **Weather in play.** Examples to try: ice makes tanks slide, mud slows them
 down, fog shortens the sight of enemies.
@@ -104,6 +124,8 @@ Local co-op for two on one screen, part of version 1.0.
 | Question | Decided in |
 |----------|------------|
 | The places of levels 21–40, and the weather of levels 6–20 | 0.4 |
+| How many levels there are: about 40 small ones or fewer large ones | 0.4 |
+| The hint where enemies outside of the picture are: arrows or a small map | 0.7 |
 | How many upgrades there are, and what each of them changes | 0.7 |
 | The final list of enemies | 0.7, one by one |
 | The list of bonuses | 0.7 |
