@@ -186,6 +186,17 @@ only or in detail: the time of the processor without waiting, the time of the
 video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
 
+The numbers of every version are kept here, so that the price of new things can be
+seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
+(Core i3-1115G4), a slow card that is built into the processor:
+
+| Version | What is seen                       | FPS | Processor | Video card |
+|---------|------------------------------------|-----|-----------|------------|
+| 0.2.0   | The test ground, the tank drives   | 510 | 0.36 ms   | 1.9 ms     |
+| 0.2.0   | The same at the edge with the tape | 470 | 0.40 ms   | 2.0 ms     |
+
+At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
+
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it can be smaller than the screen, which is faster:
 Windows stretches it, the video mode of the monitor stays. The size is checked

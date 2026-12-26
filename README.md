@@ -38,8 +38,8 @@ from the ground up, without a game engine or a graphics framework, and meant to
 be read and learned from.
 
 > [!NOTE]
-> The game is at an early stage: the engine shows the first tank, which cannot be
-> driven yet. The [roadmap](Documentation/ROADMAP.md) shows what comes next.
+> The game is at an early stage: the first tank drives and aims on a test ground,
+> but there are no enemies and no shooting yet. The [roadmap](Documentation/ROADMAP.md) shows what comes next.
 
 **Try it:** download the archive from
 [Releases](https://github.com/demianblogan/Small_Caliber/releases), unpack it and
@@ -47,7 +47,17 @@ start `SmallCaliber.exe`. It needs Windows 10 or 11 and a video card with
 Direct3D 12 (feature level 12_0, Shader Model 6.6). F1 opens the developer
 console.
 
+| Action          | Keyboard and mouse | Gamepad     |
+|-----------------|--------------------|-------------|
+| Drive           | W, A, S, D         | Left stick  |
+| Aim the turret  | Mouse              | Right stick |
+| Window / screen | Alt+Enter          |             |
+
 ## 📸 Screenshots
+
+**0.2 First Drive**: the tank drives and aims, stops at walls and at the edge of the level
+
+![The blue tank at a red and white tape with the words NO ENTRY, aiming past a brick block](Documentation/Screenshots/v0.2.0/TestGround.png)
 
 **0.1 Foundation**: the first tank, drawn by the new Direct3D 12 renderer
 
@@ -107,7 +117,7 @@ The planned technologies; each is added when it is first needed.
 | Version | Milestone         | Status |
 |:-------:|-------------------|:------:|
 | **0.1** | **Foundation**    | ✅     |
-| **0.2** | **First Drive**   | 🔨     |
+| **0.2** | **First Drive**   | ✅     |
 | 0.3     | Light             | 💭     |
 | 0.4     | Living World      | 💭     |
 | 0.5     | Weather           | 💭     |
