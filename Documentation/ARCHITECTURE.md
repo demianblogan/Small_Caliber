@@ -184,7 +184,7 @@ The sun is not a point, so the edge of a shadow is sharp next to the thing that 
 it and becomes softer with the distance. The shader first looks at 12 places of the map
 to find this distance and then averages 20 places in a circle that grows with it. The
 circle is turned differently in every pixel, which leaves a fine grain at very soft edges
-until the TAA smooths it. The window **Lighting** of the developer console switches the
+without the TAA. The window **Lighting** of the developer console switches the
 shadows off and changes their softness.
 
 What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
@@ -251,8 +251,19 @@ What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
 | TAA (used)                                                | 11.0 ms    |
 | TAA with five colors instead of nine                      | 10.7 ms    |
 
-The limit is 10 ms, so the shadows and the ambient occlusion have to become cheaper: the TAA
-can put their samples of several frames together.
+**Fewer samples with the TAA.** It also puts the samples of the shadows and of the ambient
+occlusion together: they are turned by another angle in every frame
+(`CalculateSampleTurn()`), so a single frame needs fewer, and the grain at soft edges is
+gone. Without the TAA the samples stand still and there are as many as before. At
+1920 × 1080 with the TAA:
+
+| Places for the shadows | Planes for the ambient occlusion | Video card |
+|------------------------|----------------------------------|------------|
+| 12 + 20                | 2                                | 11.3 ms    |
+| 6 + 8 (used)           | 1                                | 9.8 ms     |
+| 4 + 6                  | 1                                | 9.5 ms     |
+
+The limit is 10 ms.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

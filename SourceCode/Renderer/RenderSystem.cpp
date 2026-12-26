@@ -379,10 +379,14 @@ namespace SmallCaliber::Renderer
             const GraphTexture rawOcclusion = renderGraph.AddTexture("Raw occlusion", description);
             const GraphTexture occlusion = renderGraph.AddTexture("Occlusion", description);
 
+            // The TAA puts the planes of several frames together, so a frame needs fewer.
+            const bool areFramesMixed = scene.antiAliasing == AntiAliasing::TAA;
             const AmbientOcclusionConstants constants{
                 .radius = static_cast<float>(scene.lighting.occlusionRadius) / 100.0f,
                 .reach = CalculateReach(scene.camera, aspectRatio),
                 .depthFactors = CalculateDepthFactors(scene.camera),
+                .sliceCount = areFramesMixed ? 1u : 2u,
+                .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
             };
             renderGraph.AddPass({.name = "Ambient occlusion", .colorTarget = rawOcclusion, .inputs = {sceneDepth}},
                                 [this, constants, sceneDepth]
@@ -569,12 +573,15 @@ namespace SmallCaliber::Renderer
                 return written;
 
             const SkyLight& sky = scene.light.sky;
+            const bool areFramesMixed = scene.antiAliasing == AntiAliasing::TAA;
             const SkyConstants skyConstants{
                 .zenithColor = sky.zenithColor * sky.brightness,
                 .horizonColor = sky.horizonColor * sky.brightness,
                 .groundColor = sky.groundColor * sky.brightness,
                 .cloudOffset = CalculateCloudOffset(scene.time),
                 .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
+                .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
+                .areFramesMixed = areFramesMixed ? 1u : 0u,
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;

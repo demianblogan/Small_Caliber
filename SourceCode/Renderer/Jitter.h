@@ -16,6 +16,10 @@ namespace SmallCaliber::Renderer
     // can hold. By how much the picture is moved, in pixels: to the right and down, at most half a pixel.
     [[nodiscard]] glm::vec2 CalculateJitter(std::uint32_t frameNumber) noexcept;
 
+    // Effects that look around a pixel in a few directions can turn them in every frame: several frames together then know as
+    // much as one with many directions. From 0 to 1, a part of a full turn.
+    [[nodiscard]] float CalculateSampleTurn(std::uint32_t frameNumber) noexcept;
+
     // The same way in the numbers of the video card, where the whole picture reaches from -1 to 1 and Y points up.
     [[nodiscard]] glm::vec2 ConvertJitter(const glm::vec2& jitter, Platform::WindowSize pictureSize) noexcept;
 

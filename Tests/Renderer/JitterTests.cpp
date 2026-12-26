@@ -4,6 +4,9 @@
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace SmallCaliber::Renderer
@@ -30,6 +33,24 @@ namespace SmallCaliber::Renderer
             EXPECT_NE(CalculateJitter(frame), CalculateJitter(0));
 
         EXPECT_EQ(CalculateJitter(JitterLength), CalculateJitter(0));
+    }
+
+    TEST(JitterTests, SamplesOfNeighboringFramesLeaveNoLargeGap)
+    {
+        constexpr std::uint32_t FrameCount = 10;
+        std::array<float, FrameCount> turns{};
+        for (std::uint32_t frame = 0; frame < FrameCount; ++frame)
+            turns[frame] = CalculateSampleTurn(500 + frame);
+
+        std::ranges::sort(turns);
+        EXPECT_GE(turns.front(), 0.0f);
+        EXPECT_LT(turns.back(), 1.0f);
+
+        // Evenly spread they would have gaps of 0.1.
+        float largestGap = turns.front() + 1.0f - turns.back();
+        for (std::size_t index = 1; index < turns.size(); ++index)
+            largestGap = std::max(largestGap, turns[index] - turns[index - 1]);
+        EXPECT_LT(largestGap, 0.2f);
     }
 
     TEST(JitterTests, PictureMovesByPixelsAtAnyDistance)

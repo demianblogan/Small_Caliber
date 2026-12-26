@@ -77,7 +77,14 @@ struct SkyConstants
 
     // The part of the sun that the clouds take away, from 0 to 1.
     float cloudShadowStrength;
-    float unused4;
+
+    // The samples of the shadows and of the ambient occlusion are turned by this part of a full turn. With the TAA it differs
+    // in every frame, so that fewer samples are enough.
+    float sampleTurn;
+
+    // 1 if the TAA puts several frames together, otherwise 0.
+    uint areFramesMixed;
+    float3 unused4;
 };
 
 struct OcclusionConstants
@@ -179,10 +186,12 @@ float2 GetDiskPoint(int index, int count)
     return float2(cos(angle), sin(angle)) * sqrt((index + 0.5) / count);
 }
 
-// Turns the points by another angle in every pixel. A few points then give fine grain instead of visible steps.
+// Turns the points by another angle in every pixel. A few points then give fine grain instead of visible steps. With the TAA
+// the angle also changes in every frame, and the grain disappears.
 float2x2 CalculateDiskTurn(float2 pixel)
 {
-    const float angle = 2.0 * Pi * frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
+    const float noise = 52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715)));
+    const float angle = 2.0 * Pi * frac(noise + Sky.sampleTurn);
     float sine;
     float cosine;
     sincos(angle, sine, cosine);
@@ -194,11 +203,10 @@ float2x2 CalculateDiskTurn(float2 pixel)
 //
 // The sun is not a point, so the edge of a shadow is the softer, the farther away is the thing that throws it. First we look
 // how far that is, then the shadow map is averaged over a circle that grows with this distance.
-float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
+//
+// The numbers of points must be known when the shader is compiled.
+float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, int searchPointCount, int filterPointCount)
 {
-    static const int SearchPointCount = 12;
-    static const int FilterPointCount = 20;
-
     // In meters. The edges of things that are farther away than that do not become softer any more.
     static const float MaxDistance = 6.0;
     static const float Bias = 0.03;
@@ -234,9 +242,9 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
     const float searchRadius = max(MaxDistance * Sun.softness, Sun.texelSize * 1.5);
     float distanceSum = 0.0;
     int blockerCount = 0;
-    [unroll] for (int searchIndex = 0; searchIndex < SearchPointCount; ++searchIndex)
+    [unroll] for (int searchIndex = 0; searchIndex < searchPointCount; ++searchIndex)
     {
-        const float2 offset = mul(turn, GetDiskPoint(searchIndex, SearchPointCount)) * searchRadius;
+        const float2 offset = mul(turn, GetDiskPoint(searchIndex, searchPointCount)) * searchRadius;
         const float2 texel = (texCoord + offset * mapScale) * (Sun.mapWidth / Sun.texelSize);
         const float blockerDepth = shadowMap.Load(int3(texel, 0));
         const float blockerDistance = (blockerDepth - place.z) * Sun.depthRange - dot(offset, slope);
@@ -252,15 +260,24 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
 
     const float filterRadius = clamp(distanceSum / blockerCount * Sun.softness, Sun.texelSize * 1.2, searchRadius);
     float visibility = 0.0;
-    [unroll] for (int filterIndex = 0; filterIndex < FilterPointCount; ++filterIndex)
+    [unroll] for (int filterIndex = 0; filterIndex < filterPointCount; ++filterIndex)
     {
-        const float2 offset = mul(turn, GetDiskPoint(filterIndex, FilterPointCount)) * filterRadius;
+        const float2 offset = mul(turn, GetDiskPoint(filterIndex, filterPointCount)) * filterRadius;
         const float step = Bias + length(offset) * MinSteepness + dot(offset, slope);
         visibility +=
             shadowMap.SampleCmpLevelZero(ShadowSampler, texCoord + offset * mapScale, place.z + step / Sun.depthRange);
     }
 
-    return visibility / FilterPointCount;
+    return visibility / filterPointCount;
+}
+
+// The TAA puts the points of several frames together, so a frame needs fewer.
+float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
+{
+    if (Sky.areFramesMixed != 0)
+        return CalculateSunVisibility(worldPosition, normal, pixel, 6, 8);
+
+    return CalculateSunVisibility(worldPosition, normal, pixel, 12, 20);
 }
 
 // How much of the sky a pixel sees past the things around it, see AmbientOcclusion.hlsl. The texture has half the size of the

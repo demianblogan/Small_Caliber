@@ -1,5 +1,6 @@
 #include "Renderer/Jitter.h"
 
+#include <glm/common.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/vec3.hpp>
 
@@ -28,6 +29,16 @@ namespace SmallCaliber::Renderer
         const std::uint32_t index = frameNumber % JitterLength + 1;
 
         return glm::vec2(CalculateHalton(index, 2), CalculateHalton(index, 3)) - 0.5f;
+    }
+
+    float CalculateSampleTurn(std::uint32_t frameNumber) noexcept
+    {
+        // The golden ratio: every turn falls into the largest gap between the earlier ones. The number of the frame starts
+        // anew now and then, because a large one would leave no digits for the fraction.
+        constexpr float GoldenRatio = 0.61803399f;
+        constexpr std::uint32_t Length = 1024;
+
+        return glm::fract(static_cast<float>(frameNumber % Length) * GoldenRatio);
     }
 
     glm::vec2 ConvertJitter(const glm::vec2& jitter, Platform::WindowSize pictureSize) noexcept
