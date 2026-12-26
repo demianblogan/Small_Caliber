@@ -1,5 +1,6 @@
 #include "Core/Math/Angle.h"
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/TankRig.h"
 #include "World/Components.h"
 
 #include <glm/geometric.hpp>
@@ -33,6 +34,7 @@ namespace SmallCaliber::Gameplay
         {
             m_registry.emplace<World::Placement>(m_tank);
             m_registry.emplace<TankDrive>(m_tank);
+            m_registry.emplace<TankTracks>(m_tank);
         }
 
         void Drive(const glm::vec2& direction, int ticks)
@@ -50,6 +52,11 @@ namespace SmallCaliber::Gameplay
         World::Placement& GetPlacement()
         {
             return m_registry.get<World::Placement>(m_tank);
+        }
+
+        [[nodiscard]] const TankTracks& GetTracks() const
+        {
+            return m_registry.get<TankTracks>(m_tank);
         }
 
     private:
@@ -204,5 +211,28 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_LT(GetPlacement().position.x, Level.width * 0.5f);
         EXPECT_GT(GetPlacement().position.x, Level.width * 0.5f - 5.0f);
+    }
+
+    TEST_F(TankDrivingTests, TracksRunAsFarAsTheTankDrives)
+    {
+        Drive(Up, 60);
+        EXPECT_NEAR(GetTracks().distances[LeftSide], -GetPlacement().position.z, Tolerance);
+        EXPECT_EQ(GetTracks().distances[LeftSide], GetTracks().distances[RightSide]);
+        EXPECT_LT(GetTracks().previousDistances[LeftSide], GetTracks().distances[LeftSide]);
+
+        Drive(glm::vec2(0.0f), 60);
+        EXPECT_EQ(GetTracks().previousDistances, GetTracks().distances);
+    }
+
+    TEST_F(TankDrivingTests, TracksRunAgainstEachOtherInATurn)
+    {
+        Drive(Right, 6);
+
+        // The tank turns clockwise and hardly drives yet: the left side goes forward, the right one backwards.
+        EXPECT_GT(GetTracks().distances[LeftSide], 0.0f);
+        EXPECT_LT(GetTracks().distances[RightSide], 0.0f);
+
+        const float difference = GetTracks().distances[LeftSide] - GetTracks().distances[RightSide];
+        EXPECT_NEAR(difference, -GetPlacement().heading * 2.0f * GetTracks().distanceFromMiddle, Tolerance);
     }
 }

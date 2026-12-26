@@ -8,8 +8,10 @@
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
+#include "Renderer/DrawList.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/InstanceBuffer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
 #include "Renderer/ResourceUploader.h"
@@ -19,7 +21,6 @@
 #include <directx/d3dx12_core.h>
 
 #include <array>
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -45,6 +46,9 @@ namespace SmallCaliber::Renderer
             // The memory of the recorded commands. It may be cleared only when the card has run them.
             ComPtr<ID3D12CommandAllocator> commandAllocator;
 
+            // Where the things of the frame are.
+            InstanceBuffer instances;
+
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
         };
@@ -68,7 +72,9 @@ namespace SmallCaliber::Renderer
 
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
-        std::vector<Model> models; // ModelHandle is an index in this list
+        std::vector<Model> models; // ModelHandle is an index in this list and in the next one
+        std::vector<std::vector<ModelNode>> nodesOfModels;
+        DrawList drawList; // Kept between frames, so that its memory is used again
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
               DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, GPUTimer newTimer)
@@ -121,6 +127,7 @@ namespace SmallCaliber::Renderer
             if (!uploader.has_value())
                 return std::unexpected(uploader.error());
 
+            std::vector<ModelNode> nodes = std::move(data.nodes);
             std::expected<Model, std::string> model =
                 Model::Create(device.GetDevice(), *uploader, descriptorHeap, std::move(data), name);
             if (!model.has_value())
@@ -130,6 +137,7 @@ namespace SmallCaliber::Renderer
                 return std::unexpected(uploaded.error());
 
             models.push_back(std::move(*model));
+            nodesOfModels.push_back(std::move(nodes));
 
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
@@ -163,11 +171,9 @@ namespace SmallCaliber::Renderer
                 .position = scene.camera.position,
             };
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            for (const SceneObject& object : scene.objects)
-            {
-                assert(object.model.index < models.size());
-                models[object.model.index].Draw(commandList.Get(), object.transform, object.paintColor);
-            }
+            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
+            for (const DrawBatch& batch : drawList.batches)
+                models[batch.model].Draw(commandList.Get(), batch);
 
             // The interface goes over the scene and needs no depth.
             const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
@@ -213,6 +219,10 @@ namespace SmallCaliber::Renderer
 
             statistics.waitingTime = Clock::now() - waitStart;
             statistics.videoCardTime = timer.Read(frameIndex);
+
+            BuildDrawList(scene, nodesOfModels, drawList);
+            if (const auto written = frame.instances.Write(device, drawList.instances); !written.has_value())
+                return written;
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
                 !reset.has_value())

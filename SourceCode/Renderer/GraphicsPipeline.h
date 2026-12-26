@@ -37,9 +37,10 @@ namespace SmallCaliber::Renderer
         // Everything drawn after this call is drawn with the pipeline. The descriptor heap must be bound before.
         void Bind(ID3D12GraphicsCommandList* commandList) const;
 
-        // These give constants to the shaders for everything drawn after the call. The pipeline must be bound.
-        static void SetConstants(ID3D12GraphicsCommandList* commandList, const ObjectConstants& constants);
+        // These give values to the shaders for everything drawn after the call. The pipeline must be bound.
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
+        static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);
 
     private:
         GraphicsPipeline(Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,

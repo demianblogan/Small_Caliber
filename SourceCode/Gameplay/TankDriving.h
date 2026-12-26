@@ -37,7 +37,7 @@ namespace SmallCaliber::Gameplay
         bool isReversing = false;
     };
 
-    // Moves every tank for one tick.
+    // Moves every tank for one tick, and its TankTracks if it has them.
     //
     // The hull turns to the ordered direction at its own speed and drives only where it points. The farther it still has to
     // turn, the slower it drives. A small turn therefore becomes an arc, and before a sharp one the tank brakes hard.

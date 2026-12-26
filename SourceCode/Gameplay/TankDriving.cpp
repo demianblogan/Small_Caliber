@@ -1,6 +1,7 @@
 #include "Gameplay/TankDriving.h"
 
 #include "Core/Math/Angle.h"
+#include "Gameplay/TankRig.h"
 #include "World/Components.h"
 
 #include <glm/common.hpp>
@@ -67,6 +68,15 @@ namespace SmallCaliber::Gameplay
 
             return Approach(speed, wantedSpeed, (isFaster ? handling.acceleration : handling.braking) * seconds);
         }
+
+        // Counter-clockwise, the right side is outside and runs farther.
+        void RunTracks(TankTracks& tracks, float way, float turn)
+        {
+            const float difference = turn * tracks.distanceFromMiddle;
+            tracks.previousDistances = tracks.distances;
+            tracks.distances[LeftSide] += way - difference;
+            tracks.distances[RightSide] += way + difference;
+        }
     }
 
     void DriveTanks(entt::registry& registry, World::LevelSize levelSize, float seconds)
@@ -77,8 +87,12 @@ namespace SmallCaliber::Gameplay
 
         for (const auto [entity, drive, placement] : registry.view<TankDrive, World::Placement>().each())
         {
+            const float oldHeading = placement.heading;
             const float wantedSpeed = TurnHull(drive, placement.heading, seconds);
             drive.speed = ChangeSpeed(drive.speed, wantedSpeed, drive.handling, seconds);
+
+            if (TankTracks* tracks = registry.try_get<TankTracks>(entity); tracks != nullptr)
+                RunTracks(*tracks, drive.speed * seconds, Core::CalculateTurn(oldHeading, placement.heading));
 
             // Up on the screen is -Z.
             const glm::vec3 forward(-std::sin(placement.heading), 0.0f, -std::cos(placement.heading));

@@ -6,6 +6,9 @@
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace SmallCaliber::World
@@ -19,12 +22,13 @@ namespace SmallCaliber::World
         registry.emplace<Placement>(visible);
         registry.emplace<Appearance>(visible, Appearance{.model = {.index = 7}, .paintColor = glm::vec3(0.5f)});
 
-        std::vector<Renderer::SceneObject> objects(3); // The old content must go
-        CollectSceneObjects(registry, 1.0f, objects);
+        Renderer::Scene scene;
+        scene.objects.resize(3); // The old content must go
+        CollectSceneObjects(registry, 1.0f, scene);
 
-        ASSERT_EQ(objects.size(), 1);
-        EXPECT_EQ(objects[0].model.index, 7);
-        EXPECT_EQ(objects[0].paintColor, glm::vec3(0.5f));
+        ASSERT_EQ(scene.objects.size(), 1);
+        EXPECT_EQ(scene.objects[0].model.index, 7);
+        EXPECT_EQ(scene.objects[0].paintColor, glm::vec3(0.5f));
     }
 
     TEST(SceneObjectsTests, ThingIsScaledThenTurnedThenMoved)
@@ -36,12 +40,12 @@ namespace SmallCaliber::World
                                                      .heading = glm::radians(90.0f),
                                                      .scale = glm::vec3(1.0f, 1.0f, 3.0f)});
 
-        std::vector<Renderer::SceneObject> objects;
-        CollectSceneObjects(registry, 1.0f, objects);
-        ASSERT_EQ(objects.size(), 1);
+        Renderer::Scene scene;
+        CollectSceneObjects(registry, 1.0f, scene);
+        ASSERT_EQ(scene.objects.size(), 1);
 
         // The front, at first 1 m to -Z, is 3 m away after the scaling. A quarter turn to the left brings it to -X.
-        const glm::vec3 front(objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
+        const glm::vec3 front(scene.objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
         EXPECT_NEAR(glm::distance(front, glm::vec3(7.0f, 0.0f, 20.0f)), 0.0f, 1e-4f);
     }
 
@@ -57,12 +61,38 @@ namespace SmallCaliber::World
         placement.position.x = 4.0f;
         placement.heading = glm::radians(-170.0f);
 
-        std::vector<Renderer::SceneObject> objects;
-        CollectSceneObjects(registry, 0.5f, objects);
-        ASSERT_EQ(objects.size(), 1);
+        Renderer::Scene scene;
+        CollectSceneObjects(registry, 0.5f, scene);
+        ASSERT_EQ(scene.objects.size(), 1);
 
         // The short way from 170 to -170 degrees goes through 180: the front points to +Z.
-        const glm::vec3 front(objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
+        const glm::vec3 front(scene.objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
         EXPECT_NEAR(glm::distance(front, glm::vec3(3.0f, 0.0f, 1.0f)), 0.0f, 1e-4f);
+    }
+
+    TEST(SceneObjectsTests, PosesAreKeptApart)
+    {
+        entt::registry registry;
+        for (const std::size_t nodeCount : {std::size_t{2}, std::size_t{0}, std::size_t{3}})
+        {
+            const entt::entity thing = registry.create();
+            registry.emplace<Placement>(thing);
+            registry.emplace<Appearance>(thing);
+            if (nodeCount > 0)
+                registry.emplace<Pose>(thing, std::vector(nodeCount, glm::mat4(static_cast<float>(nodeCount))));
+        }
+
+        Renderer::Scene scene;
+        CollectSceneObjects(registry, 1.0f, scene);
+
+        ASSERT_EQ(scene.nodeTransforms.size(), 5);
+        for (const Renderer::SceneObject& object : scene.objects)
+            if (object.firstNodeTransform.has_value())
+            {
+                const float nodeCount = scene.nodeTransforms[*object.firstNodeTransform][0][0];
+                EXPECT_EQ(scene.nodeTransforms.at(*object.firstNodeTransform + static_cast<std::size_t>(nodeCount) - 1),
+                          glm::mat4(nodeCount));
+            }
+        EXPECT_EQ(std::ranges::count(scene.objects, std::nullopt, &Renderer::SceneObject::firstNodeTransform), 1);
     }
 }

@@ -5,7 +5,9 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace SmallCaliber::Renderer
@@ -26,6 +28,10 @@ namespace SmallCaliber::Renderer
 
         // In linear numbers. Only the painted parts of the model take it.
         glm::vec3 paintColor{1.0f};
+
+        // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
+        // nodes stay as they are in the model.
+        std::optional<std::size_t> firstNodeTransform;
     };
 
     // Everything that one frame shows. The game fills it, the renderer draws it and knows nothing about tanks or levels.
@@ -33,5 +39,8 @@ namespace SmallCaliber::Renderer
     {
         Camera camera;
         std::vector<SceneObject> objects;
+
+        // Take a point of a node to its place in the parent, in the same way as ModelNode::transform.
+        std::vector<glm::mat4> nodeTransforms;
     };
 }

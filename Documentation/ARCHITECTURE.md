@@ -136,6 +136,11 @@ with a model, a place and a color. The game fills it anew for every frame, so th
 renderer knows nothing about tanks or levels. A model is given to the renderer
 once with `AddModel()`, which returns a handle for the list.
 
+**Drawing many equal things.** Before drawing, the list is sorted by meshes, and
+all copies of a mesh are drawn with one command. The matrices of the copies are
+in a buffer that is written anew for every frame. The 128 links of the tracks
+take four commands.
+
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
@@ -220,6 +225,9 @@ gain.
   a direction and does not know whether a player or an enemy gives it. The hull
   drives only where it points and slows down while it turns. A direction behind
   the tank makes it drive backwards at once, without turning around.
+- **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
+  of the tracks, `TankTracks` how far each side has run. From these, every frame
+  gets a `Pose`: a matrix for every node.
 - **Smooth movement.** The simulation runs in ticks of 1/60 s. What moves also
   remembers its place one tick earlier and is drawn between the two.
 - **`LevelCamera`** follows a point softly, in ticks like everything else, and

@@ -146,17 +146,9 @@ def FinishNodes(nodes):
     return finished
 
 
-def JoinCopies(name, originals, matrices):
-    """One object made of copies of the originals, which take turns."""
-    copies = []
+def PlaceObjects(name, originals, matrices):
+    """Nodes that show the meshes of the originals in turns. Their names end with a number, from 1 on."""
     for i, matrix in enumerate(matrices):
-        copy = bpy.data.objects.new(name, originals[i % len(originals)].data.copy())
-        bpy.context.collection.objects.link(copy)
+        copy = bpy.data.objects.new(f"{name}{i + 1}", originals[i % len(originals)].data)
         copy.matrix_world = matrix
-        copies.append(copy)
-    bpy.context.view_layer.update()
-    result = JoinObjects(name, copies)
-    # The origin goes back to the ground in the middle of the model.
-    result.data.transform(result.matrix_world)
-    result.matrix_world = Matrix.Identity(4)
-    return result
+        bpy.context.collection.objects.link(copy)

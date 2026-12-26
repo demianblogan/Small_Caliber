@@ -2,7 +2,10 @@
 
 #include "Renderer/Scene.h"
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
+
+#include <vector>
 
 namespace SmallCaliber::World
 {
@@ -27,6 +30,13 @@ namespace SmallCaliber::World
     {
         glm::vec3 position{0.0f};
         float heading = 0.0f;
+    };
+
+    // Where the parts of a thing are, if they move by themselves: one matrix for every node of its model, relative to the
+    // parent.
+    struct Pose
+    {
+        std::vector<glm::mat4> nodeTransforms;
     };
 
     // How a thing looks.

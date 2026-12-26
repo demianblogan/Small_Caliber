@@ -28,7 +28,7 @@ namespace SmallCaliber::Gameplay
         void FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds);
 
         // Describes the level for the renderer as it is between the last two ticks, see Core::FixedTimestep.
-        void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor) const;
+        void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
         GameSession(entt::registry registry, const World::LevelCamera& camera);

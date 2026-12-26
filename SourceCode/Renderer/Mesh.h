@@ -22,7 +22,7 @@ namespace SmallCaliber::Renderer
                                                                      std::string_view name);
 
         // A pipeline with GetInputLayout() must be bound.
-        void Draw(ID3D12GraphicsCommandList* commandList) const;
+        void Draw(ID3D12GraphicsCommandList* commandList, UINT instanceCount) const;
 
     private:
         Mesh(Microsoft::WRL::ComPtr<D3D12MA::Allocation> vertexBuffer, Microsoft::WRL::ComPtr<D3D12MA::Allocation> indexBuffer,

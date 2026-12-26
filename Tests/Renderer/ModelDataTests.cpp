@@ -33,7 +33,7 @@ namespace SmallCaliber::Renderer
         ASSERT_TRUE(tank.has_value()) << tank.error();
 
         for (const std::string_view name :
-             {"Hull", "Turret", "Barrel", "TrackLeft", "TrackRight", "WheelLeft1", "WheelRight7"})
+             {"Hull", "Turret", "Barrel", "LinkLeft1", "LinkRight1", "WheelLeft1", "WheelRight7"})
         {
             const ModelNode* node = FindNode(*tank, name);
             ASSERT_NE(node, nullptr) << name;

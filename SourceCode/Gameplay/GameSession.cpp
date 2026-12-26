@@ -2,6 +2,7 @@
 
 #include "Gameplay/Player.h"
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/TankRig.h"
 #include "Gameplay/TestGround.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
@@ -30,6 +31,10 @@ namespace SmallCaliber::Gameplay
         if (!tankData.has_value())
             return std::unexpected(tankData.error());
 
+        std::expected<TankRig, std::string> rig = CreateTankRig(*tankData);
+        if (!rig.has_value())
+            return std::unexpected(rig.error());
+
         const std::expected<Renderer::ModelHandle, std::string> tankModel =
             renderSystem.AddModel(std::move(*tankData), "PlayerTank");
         if (!tankModel.has_value())
@@ -39,6 +44,9 @@ namespace SmallCaliber::Gameplay
         registry.emplace<World::Placement>(tank);
         registry.emplace<World::Appearance>(tank, World::Appearance{.model = *tankModel, .paintColor = PlayerColor});
         registry.emplace<World::PreviousPlacement>(tank);
+        registry.emplace<World::Pose>(tank);
+        registry.emplace<TankRig>(tank, std::move(*rig));
+        registry.emplace<TankTracks>(tank);
         registry.emplace<TankDrive>(tank);
         registry.emplace<Player>(tank, Player{.number = 0});
 
@@ -67,9 +75,10 @@ namespace SmallCaliber::Gameplay
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
     }
 
-    void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor) const
+    void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)
     {
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
-        World::CollectSceneObjects(m_registry, interpolationFactor, scene.objects);
+        PoseTanks(m_registry, interpolationFactor);
+        World::CollectSceneObjects(m_registry, interpolationFactor, scene);
     }
 }

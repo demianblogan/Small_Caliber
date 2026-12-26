@@ -17,6 +17,7 @@ add_executable(SmallCaliberTests
     Gameplay/PlayerTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
+    Gameplay/TankRigTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
@@ -26,6 +27,7 @@ add_executable(SmallCaliberTests
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
+    Renderer/DrawListTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/MeshDataTests.cpp
     Renderer/ModelDataTests.cpp
