@@ -111,7 +111,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Resources        | Bindless: one shared descriptor heap, shaders take resources by index |
 | GPU memory       | D3D12 Memory Allocator                                            |
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
-| Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers. Comes in 0.3 with the first frame of several passes; until then barriers are written by hand |
+| Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
 | Lighting         | Decided in 0.3                                                    |
 | Anti-aliasing    | Planned for 0.3: TAA, FSR or DLSS, see below                      |
 
@@ -130,6 +130,28 @@ of the game, and under a debugger the program stops at the wrong call.
 mistake stops the build and not the running game. Every stage becomes a file:
 `Mesh.hlsl` gives `Mesh.Vertex.cso` and `Mesh.Pixel.cso`. In Debug they hold
 their source code for RenderDoc and PIX. The compiler itself is not shipped.
+
+**The render graph.** A frame is a list of passes, written anew for every frame.
+Every pass names what it draws into and what its shaders read, and `RenderGraph`
+does the rest: it makes the textures in the needed size, tells the card how their
+use changes (barriers), binds and clears the targets, and gives the pass its name
+in RenderDoc and PIX. A pass that is not needed is simply not added. The passes run
+in the order in which they were added, and every texture has its own memory: for a
+frame of this size, sorting them and sharing memory would not be worth the code.
+What has to change before a pass is found by `PlanTransitions()`, which calls
+nothing of Direct3D, so tests can check it.
+
+| Pass         | Draws into                 | What it does                                 |
+|--------------|----------------------------|----------------------------------------------|
+| Scene        | Scene color, scene depth   | Everything that has a place in the world      |
+| Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
+| Interface    | The picture for the screen | The aim and the developer console over it     |
+
+**HDR.** The scene is drawn as light in linear numbers, which may be much brighter
+than the white of the screen. The format R11G11B10 holds that in the same four bytes
+per pixel as an ordinary picture. The tone mapping then fades bright light softly
+into white and converts the colors to sRGB. The interface comes after it, so its
+colors stay exactly as they were chosen.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

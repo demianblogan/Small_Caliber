@@ -4,7 +4,6 @@
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
 #include "Renderer/DebugInterfaceRenderer.h"
-#include "Renderer/DepthBuffer.h"
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
 #include "Renderer/DirectXError.h"
@@ -14,11 +13,10 @@
 #include "Renderer/InstanceBuffer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
+#include "Renderer/RenderGraph.h"
+#include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SwapChain.h"
-
-#include <directx/d3dx12_barriers.h>
-#include <directx/d3dx12_core.h>
 
 #include <array>
 #include <cstddef>
@@ -38,8 +36,12 @@ namespace SmallCaliber::Renderer
         // While the video card draws one frame, the processor prepares the next.
         constexpr std::size_t FramesInFlight = 2;
 
-        // In linear numbers. On the screen this is the color (60, 110, 160).
+        // In linear numbers. Seen only where the scene has nothing.
         constexpr std::array BackgroundColor{0.045f, 0.156f, 0.352f, 1.0f};
+
+        // Of the scene before the tone mapping. Light can be much brighter than the white of the screen, and these numbers
+        // reach up to 65000 in the same four bytes per pixel that an ordinary picture has.
+        constexpr DXGI_FORMAT SceneFormat = DXGI_FORMAT_R11G11B10_FLOAT;
 
         // What a frame needs for itself, because the previous one may still be in work.
         struct Frame
@@ -62,12 +64,14 @@ namespace SmallCaliber::Renderer
         Device device;
         CommandQueue commandQueue;
         SwapChain swapChain;
-        DepthBuffer depthBuffer;
         DescriptorHeap descriptorHeap;
         GraphicsPipeline meshPipeline;
         GraphicsPipeline markPipeline;
         GraphicsPipeline tapePipeline;
+        GraphicsPipeline toneMappingPipeline;
         GPUTimer timer;
+
+        RenderGraph renderGraph{FramesInFlight}; // After the descriptor heap, whose address it keeps
 
         std::array<Frame, FramesInFlight> frames;
         std::size_t frameIndex = 0;
@@ -81,17 +85,17 @@ namespace SmallCaliber::Renderer
         std::vector<std::vector<ModelNode>> nodesOfModels;
         DrawList drawList; // Kept between frames, so that its memory is used again
 
-        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
-              DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline,
-              GraphicsPipeline newTapePipeline, GPUTimer newTimer)
+        State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
+              GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline, GraphicsPipeline newTapePipeline,
+              GraphicsPipeline newToneMappingPipeline, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
-            , depthBuffer(std::move(newDepthBuffer))
             , descriptorHeap(std::move(newDescriptorHeap))
             , meshPipeline(std::move(newMeshPipeline))
             , markPipeline(std::move(newMarkPipeline))
             , tapePipeline(std::move(newTapePipeline))
+            , toneMappingPipeline(std::move(newToneMappingPipeline))
             , timer(std::move(newTimer))
         {}
 
@@ -164,49 +168,61 @@ namespace SmallCaliber::Renderer
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
-        void RecordCommands(const Scene& scene) const
+        // Everything that has a place in the world, in linear numbers.
+        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants) const
         {
-            // A resource is always in one state, which says what it is used for. The card is told about every change.
-            const CD3DX12_RESOURCE_BARRIER startDrawing = CD3DX12_RESOURCE_BARRIER::Transition(
-                swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-            commandList->ResourceBarrier(1, &startDrawing);
-
-            const D3D12_CPU_DESCRIPTOR_HANDLE renderTarget = swapChain.GetRenderTarget();
-            commandList->ClearRenderTargetView(renderTarget, BackgroundColor.data(), 0, nullptr);
-
-            const D3D12_CPU_DESCRIPTOR_HANDLE depthView = depthBuffer.GetView();
-            commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, DepthBuffer::FarthestDepth, 0, 0, nullptr);
-            commandList->OMSetRenderTargets(1, &renderTarget, FALSE, &depthView);
-
-            // The part of the picture that is drawn into: all of it. A new command list remembers none of these settings.
-            const Platform::WindowSize size = swapChain.GetSize();
-            const CD3DX12_VIEWPORT viewport(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height));
-            const CD3DX12_RECT scissor(0, 0, size.width, size.height);
-            commandList->RSSetViewports(1, &viewport);
-            commandList->RSSetScissorRects(1, &scissor);
-
-            // Before the pipeline, because its shaders take textures from the heap.
-            descriptorHeap.Bind(commandList.Get());
             meshPipeline.Bind(commandList.Get());
-            const CameraConstants cameraConstants{
-                .viewProjection = CalculateViewProjection(scene.camera, viewport.Width / viewport.Height),
-                .position = scene.camera.position,
-            };
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
             DrawRectangles(tapePipeline, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
+        }
 
-            // The marks and the interface go over the scene and need no depth.
-            const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
-            commandList->OMSetRenderTargets(1, &interfaceTarget, FALSE, nullptr);
-            DrawRectangles(markPipeline, frames[frameIndex].marks, scene.marks.size(), cameraConstants);
-            debugInterface->Draw(commandList.Get());
+        void MapTones(UINT sceneTexture) const
+        {
+            constexpr UINT VertexCount = 3;
+            toneMappingPipeline.Bind(commandList.Get());
+            GraphicsPipeline::SetConstants(commandList.Get(), ToneMappingConstants{.sceneTexture = sceneTexture});
+            commandList->DrawInstanced(VertexCount, 1, 0, 0);
+        }
 
-            const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
-                swapChain.GetBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-            commandList->ResourceBarrier(1, &startShowing);
+        std::expected<void, std::string> RecordCommands(const Scene& scene)
+        {
+            const Platform::WindowSize size = swapChain.GetSize();
+            const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
+            const CameraConstants cameraConstants{
+                .viewProjection = CalculateViewProjection(scene.camera, aspectRatio),
+                .position = scene.camera.position,
+            };
+
+            // Before the pipelines, because their shaders take textures from the heap.
+            descriptorHeap.Bind(commandList.Get());
+
+            renderGraph.StartFrame();
+            const GraphTexture sceneColor =
+                renderGraph.AddTexture("Scene color", {.size = size, .format = SceneFormat, .clearColor = BackgroundColor});
+            const GraphTexture sceneDepth =
+                renderGraph.AddTexture("Scene depth", {.size = size, .format = RenderTexture::DepthFormat});
+            const GraphTexture picture =
+                renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
+
+            renderGraph.AddPass({.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth},
+                                [&] { DrawScene(scene, cameraConstants); });
+
+            renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
+                                [&] { MapTones(renderGraph.GetDescriptorIndex(sceneColor)); });
+
+            // The marks and the interface go over the finished picture and need no depth.
+            renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
+                                [&]
+                                {
+                                    DrawRectangles(markPipeline, frames[frameIndex].marks, scene.marks.size(),
+                                                   cameraConstants);
+                                    debugInterface->Draw(commandList.Get());
+                                });
+
+            return renderGraph.Execute(device, descriptorHeap, commandList.Get());
         }
 
         std::expected<void, std::string> SetPictureSize(Platform::WindowSize pictureSize)
@@ -219,17 +235,7 @@ namespace SmallCaliber::Renderer
             if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
                 return waited;
 
-            if (const auto resized = swapChain.Resize(device.GetDevice(), pictureSize); !resized.has_value())
-                return resized;
-
-            // A depth buffer cannot change its size, so a new one takes its place.
-            std::expected<DepthBuffer, std::string> newDepthBuffer = DepthBuffer::Create(device, pictureSize);
-            if (!newDepthBuffer.has_value())
-                return std::unexpected(newDepthBuffer.error());
-
-            depthBuffer = std::move(*newDepthBuffer);
-
-            return {};
+            return swapChain.Resize(device.GetDevice(), pictureSize);
         }
 
         std::expected<void, std::string> DrawFrame(const Scene& scene, bool isVSyncOn)
@@ -263,7 +269,8 @@ namespace SmallCaliber::Renderer
                 return reset;
 
             timer.Start(commandList.Get(), frameIndex);
-            RecordCommands(scene);
+            if (const auto recorded = RecordCommands(scene); !recorded.has_value())
+                return recorded;
             timer.Stop(commandList.Get(), frameIndex);
 
             if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
@@ -319,10 +326,6 @@ namespace SmallCaliber::Renderer
         if (!swapChain.has_value())
             return std::unexpected(swapChain.error());
 
-        std::expected<DepthBuffer, std::string> depthBuffer = DepthBuffer::Create(*device, window.GetSizeInPixels());
-        if (!depthBuffer.has_value())
-            return std::unexpected(depthBuffer.error());
-
         std::expected<DescriptorHeap, std::string> descriptorHeap = DescriptorHeap::Create(device->GetDevice());
         if (!descriptorHeap.has_value())
             return std::unexpected(descriptorHeap.error());
@@ -330,8 +333,8 @@ namespace SmallCaliber::Renderer
         const GraphicsPipelineDescription meshPipelineDescription{
             .shaderName = "Mesh",
             .inputLayout = Mesh::GetInputLayout(),
-            .renderTargetFormat = SwapChain::RenderTargetFormat,
-            .depthFormat = DepthBuffer::Format,
+            .renderTargetFormat = SceneFormat,
+            .depthFormat = RenderTexture::DepthFormat,
         };
         std::expected<GraphicsPipeline, std::string> meshPipeline =
             GraphicsPipeline::Create(device->GetDevice(), meshPipelineDescription);
@@ -342,7 +345,7 @@ namespace SmallCaliber::Renderer
             .shaderName = "Mark",
             .inputLayout = {},
             .isTransparent = true,
-            .renderTargetFormat = SwapChain::InterfaceTargetFormat,
+            .renderTargetFormat = SwapChain::Format,
         };
         std::expected<GraphicsPipeline, std::string> markPipeline =
             GraphicsPipeline::Create(device->GetDevice(), markPipelineDescription);
@@ -354,27 +357,37 @@ namespace SmallCaliber::Renderer
             .shaderName = "Tape",
             .inputLayout = {},
             .isTransparent = true,
-            .renderTargetFormat = SwapChain::RenderTargetFormat,
-            .depthFormat = DepthBuffer::Format,
+            .renderTargetFormat = SceneFormat,
+            .depthFormat = RenderTexture::DepthFormat,
         };
         std::expected<GraphicsPipeline, std::string> tapePipeline =
             GraphicsPipeline::Create(device->GetDevice(), tapePipelineDescription);
         if (!tapePipeline.has_value())
             return std::unexpected(tapePipeline.error());
 
+        const GraphicsPipelineDescription toneMappingPipelineDescription{
+            .shaderName = "ToneMapping",
+            .inputLayout = {},
+            .renderTargetFormat = SwapChain::Format,
+        };
+        std::expected<GraphicsPipeline, std::string> toneMappingPipeline =
+            GraphicsPipeline::Create(device->GetDevice(), toneMappingPipelineDescription);
+        if (!toneMappingPipeline.has_value())
+            return std::unexpected(toneMappingPipeline.error());
+
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*depthBuffer), std::move(*descriptorHeap), std::move(*meshPipeline),
-                                             std::move(*markPipeline), std::move(*tapePipeline), std::move(*timer));
+                                             std::move(*descriptorHeap), std::move(*meshPipeline), std::move(*markPipeline),
+                                             std::move(*tapePipeline), std::move(*toneMappingPipeline), std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 
         std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
             DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,
-                                           static_cast<int>(FramesInFlight), SwapChain::InterfaceTargetFormat);
+                                           static_cast<int>(FramesInFlight), SwapChain::Format);
         if (!debugInterface.has_value())
             return std::unexpected(debugInterface.error());
 

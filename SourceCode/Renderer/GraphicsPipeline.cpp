@@ -7,6 +7,7 @@
 #include <directx/d3dx12_core.h>
 #include <directx/d3dx12_root_signature.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -25,7 +26,7 @@ namespace SmallCaliber::Renderer
         // The parameters of the shaders.
         enum class RootParameter : UINT
         {
-            Batch,     // Register b0 in HLSL
+            Draw,      // Register b0 in HLSL: a batch of meshes or a pass over the whole picture
             Camera,    // b1
             Instances, // t0
             Count,
@@ -34,6 +35,9 @@ namespace SmallCaliber::Renderer
         // Root constants are counted in values of 32 bits.
         template <typename Constants>
         constexpr UINT ValueCount = sizeof(Constants) / sizeof(UINT);
+
+        // The place for b0 is as large as the largest struct that goes there.
+        constexpr UINT MaxDrawValueCount = std::max(ValueCount<BatchConstants>, ValueCount<ToneMappingConstants>);
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -53,11 +57,11 @@ namespace SmallCaliber::Renderer
         std::expected<ComPtr<ID3D12RootSignature>, std::string> CreateRootSignature(ID3D12Device* device)
         {
             // Root constants are written right into the command list: the simplest way for a few numbers that change often.
-            constexpr UINT BatchIndex = std::to_underlying(RootParameter::Batch);
+            constexpr UINT DrawIndex = std::to_underlying(RootParameter::Draw);
             constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
             constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
-            parameters[BatchIndex].InitAsConstants(ValueCount<BatchConstants>, 0);
+            parameters[DrawIndex].InitAsConstants(MaxDrawValueCount, 0);
             parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, 1);
 
             // A buffer needs only its address. It is written before the card starts with the frame.
@@ -174,12 +178,17 @@ namespace SmallCaliber::Renderer
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const BatchConstants& constants)
     {
-        SetRootConstants(commandList, RootParameter::Batch, constants);
+        SetRootConstants(commandList, RootParameter::Draw, constants);
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Camera, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
     }
 
     void GraphicsPipeline::SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
