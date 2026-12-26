@@ -29,8 +29,8 @@ built from scratch with modern C++ and Direct3D 12.**
 
 ## 🪖 About
 
-**Small Caliber** is about small tanks in small, detailed worlds. Every level fits
-on one screen: drive in any direction, aim the turret on its own, use the
+**Small Caliber** is about small tanks in small, detailed worlds. Drive in
+any direction, aim the turret on its own, use the
 landscape as cover and take apart whatever the enemy sends.
 
 At its heart the project is a graphics engine: a Direct3D 12 renderer written

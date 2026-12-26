@@ -200,9 +200,10 @@ three; other kinds of anti-aliasing are not planned:
 **Not used: ray tracing and mesh shaders.** The game has to be light on the
 video card, and small levels do not need them.
 
-**The fixed camera helps.** The view never changes during a level, so work that
-other games repeat every frame (such as shadows of things that do not move) can
-be done once and kept. Used where measurements show a gain.
+**The camera helps.** It never turns and shows a small part of the level, so only
+what is near the picture has to be drawn, and most things in it do not move. Work
+such as their shadows can be done once and kept. Used where measurements show a
+gain.
 
 ## 7. Game world
 
