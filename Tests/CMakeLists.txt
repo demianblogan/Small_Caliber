@@ -7,6 +7,7 @@ add_executable(SmallCaliberTests
     Core/Files/BinaryFileTests.cpp
     Core/Files/ProjectDirectoryTests.cpp
     Core/Files/TextFileTests.cpp
+    Core/Logging/LogHistoryTests.cpp
     Core/Logging/LogTests.cpp
     Core/Math/AngleTests.cpp
     Core/Time/DurationHistoryTests.cpp

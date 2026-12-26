@@ -60,6 +60,14 @@ namespace SmallCaliber::UI
                 WarnAboutValue(key);
         }
 
+        void ReadNumberInRange(const JSON& object, std::string_view key, int min, int max, int& value)
+        {
+            if (const std::optional<int> number = ReadNumber(object, key, min, max); number.has_value())
+                value = *number;
+            else if (object.contains(key))
+                WarnAboutValue(key);
+        }
+
         // Written as the name, which stays right when the order of the values changes.
         template <typename Enum>
         void ReadEnum(const JSON& object, std::string_view key, std::span<const std::string_view> names, Enum& value)
@@ -97,6 +105,51 @@ namespace SmallCaliber::UI
             WarnAboutValue(key);
         }
 
+        // Reads a list of names. Names that do not exist any more are skipped.
+        void ReadChosenNames(const JSON& object, std::string_view key, std::span<const std::string_view> names,
+                             std::span<bool> isChosen)
+        {
+            const auto found = object.find(key);
+            if (found == object.end())
+                return;
+
+            if (!found->is_array())
+            {
+                WarnAboutValue(key);
+                return;
+            }
+
+            for (std::size_t index = 0; index < names.size(); ++index)
+                isChosen[index] = std::ranges::contains(*found, JSON(names[index]));
+        }
+
+        void ReadDisplaySettings(const JSON& object, DisplaySettings& settings)
+        {
+            ReadEnum(object, "screen_mode", Platform::ScreenModeNames, settings.screenMode);
+            ReadResolution(object, "windowed_resolution", settings.windowedResolution);
+            ReadResolution(object, "borderless_resolution", settings.borderlessResolution);
+            ReadFlag(object, "is_vsync_on", settings.isVSyncOn);
+            ReadEnum(object, "show_performance", PerformanceDisplayNames, settings.performanceDisplay);
+            ReadNumberInRange(object, "console_scale_percent", MinConsoleScale, MaxConsoleScale, settings.consoleScale);
+
+            if (const auto limit = ReadNumber(object, "fps_limit", 0, MaxFPSLimit); limit == 0 || limit >= MinFPSLimit)
+                settings.FPSLimit = *limit;
+            else if (object.contains("fps_limit"))
+                WarnAboutValue("fps_limit");
+        }
+
+        void ReadLogWindowSettings(const JSON& object, LogWindowSettings& settings)
+        {
+            ReadFlag(object, "is_visible", settings.isVisible);
+            ReadFlag(object, "is_auto_scroll_on", settings.isAutoScrollOn);
+            ReadNumberInRange(object, "opacity_percent", LogWindowSettings::MinOpacity, LogWindowSettings::MaxOpacity,
+                              settings.opacity);
+            ReadNumberInRange(object, "height_percent", LogWindowSettings::MinHeight, LogWindowSettings::MaxHeight,
+                              settings.height);
+            ReadChosenNames(object, "hidden_levels", LogLevelNames, settings.hiddenLevels);
+            ReadChosenNames(object, "hidden_modules", LogCategoryNames, settings.hiddenCategories);
+        }
+
         JSON ConvertResolution(Platform::WindowSize size)
         {
             if (size == Platform::WindowSize{})
@@ -104,20 +157,41 @@ namespace SmallCaliber::UI
 
             return JSON{{"width", size.width}, {"height", size.height}};
         }
+
+        JSON ConvertChosenNames(std::span<const std::string_view> names, std::span<const bool> isChosen)
+        {
+            JSON list = JSON::array();
+            for (std::size_t index = 0; index < names.size(); ++index)
+                if (isChosen[index])
+                    list.push_back(names[index]);
+
+            return list;
+        }
     }
 
-    std::string ConvertToJSON(const DisplaySettings& settings)
+    std::string ConvertToJSON(const Settings& settings)
     {
+        const DisplaySettings& display = settings.display;
+        const LogWindowSettings& logWindow = settings.logWindow;
         const JSON root{
             {"display",
              {
-                 {"screen_mode", Platform::ScreenModeNames[static_cast<std::size_t>(settings.screenMode)]},
-                 {"windowed_resolution", ConvertResolution(settings.windowedResolution)},
-                 {"borderless_resolution", ConvertResolution(settings.borderlessResolution)},
-                 {"is_vsync_on", settings.isVSyncOn},
-                 {"fps_limit", settings.FPSLimit},
-                 {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(settings.performanceDisplay)]},
-                 {"console_scale_percent", settings.consoleScale},
+                 {"screen_mode", Platform::ScreenModeNames[static_cast<std::size_t>(display.screenMode)]},
+                 {"windowed_resolution", ConvertResolution(display.windowedResolution)},
+                 {"borderless_resolution", ConvertResolution(display.borderlessResolution)},
+                 {"is_vsync_on", display.isVSyncOn},
+                 {"fps_limit", display.FPSLimit},
+                 {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
+                 {"console_scale_percent", display.consoleScale},
+             }},
+            {"console",
+             {
+                 {"is_visible", logWindow.isVisible},
+                 {"is_auto_scroll_on", logWindow.isAutoScrollOn},
+                 {"opacity_percent", logWindow.opacity},
+                 {"height_percent", logWindow.height},
+                 {"hidden_levels", ConvertChosenNames(LogLevelNames, logWindow.hiddenLevels)},
+                 {"hidden_modules", ConvertChosenNames(LogCategoryNames, logWindow.hiddenCategories)},
              }},
         };
 
@@ -126,34 +200,18 @@ namespace SmallCaliber::UI
         return root.dump(Indent) + '\n';
     }
 
-    std::expected<DisplaySettings, std::string> ParseSettings(std::string_view JSONText)
+    std::expected<Settings, std::string> ParseSettings(std::string_view JSONText)
     {
         // Without exceptions: a text that is not JSON gives a "discarded" value.
         const JSON root = JSON::parse(JSONText, nullptr, false);
         if (!root.is_object())
             return std::unexpected("The settings are not valid JSON");
 
-        DisplaySettings settings;
-        const auto display = root.find("display");
-        if (display == root.end() || !display->is_object())
-            return settings;
-
-        ReadEnum(*display, "screen_mode", Platform::ScreenModeNames, settings.screenMode);
-        ReadResolution(*display, "windowed_resolution", settings.windowedResolution);
-        ReadResolution(*display, "borderless_resolution", settings.borderlessResolution);
-        ReadFlag(*display, "is_vsync_on", settings.isVSyncOn);
-        ReadEnum(*display, "show_performance", PerformanceDisplayNames, settings.performanceDisplay);
-
-        if (const auto limit = ReadNumber(*display, "fps_limit", 0, MaxFPSLimit); limit == 0 || limit >= MinFPSLimit)
-            settings.FPSLimit = *limit;
-        else if (display->contains("fps_limit"))
-            WarnAboutValue("fps_limit");
-
-        if (const auto scale = ReadNumber(*display, "console_scale_percent", MinConsoleScale, MaxConsoleScale);
-            scale.has_value())
-            settings.consoleScale = *scale;
-        else if (display->contains("console_scale_percent"))
-            WarnAboutValue("console_scale_percent");
+        Settings settings;
+        if (const auto display = root.find("display"); display != root.end() && display->is_object())
+            ReadDisplaySettings(*display, settings.display);
+        if (const auto console = root.find("console"); console != root.end() && console->is_object())
+            ReadLogWindowSettings(*console, settings.logWindow);
 
         return settings;
     }
@@ -162,27 +220,27 @@ namespace SmallCaliber::UI
         : m_path(std::move(path))
     {}
 
-    DisplaySettings SettingsFile::Load()
+    Settings SettingsFile::Load()
     {
         std::error_code error;
         if (m_path.empty() || !std::filesystem::exists(m_path, error))
         {
             Log::Write(LogCategory::UI, LogLevel::Info, "There is no settings file yet");
-            return DisplaySettings{};
+            return Settings{};
         }
 
-        const std::expected<DisplaySettings, std::string> settings = ReadTextFile(m_path).and_then(ParseSettings);
+        const std::expected<Settings, std::string> settings = ReadTextFile(m_path).and_then(ParseSettings);
         if (settings.has_value())
             Log::Write(LogCategory::UI, LogLevel::Info, "Settings: {}", ConvertToUTF8(m_path));
         else
             Log::Write(LogCategory::UI, LogLevel::Warning, "{}: {}", ConvertToUTF8(m_path), settings.error());
 
-        m_savedSettings = settings.value_or(DisplaySettings{});
+        m_savedSettings = settings.value_or(Settings{});
 
         return *m_savedSettings;
     }
 
-    void SettingsFile::SaveIfChanged(const DisplaySettings& settings)
+    void SettingsFile::SaveIfChanged(const Settings& settings)
     {
         if (m_path.empty() || settings == m_savedSettings)
             return;

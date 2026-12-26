@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Application/LaunchOptions.h"
+#include "Core/Logging/LogHistory.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameSession.h"
@@ -15,8 +16,8 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "UI/DeveloperConsole.h"
-#include "UI/DisplaySettings.h"
 #include "UI/PerformanceView.h"
+#include "UI/Settings.h"
 #include "UI/SettingsFile.h"
 
 #include <cstdint>
@@ -29,8 +30,9 @@ namespace SmallCaliber
     class Application
     {
     public:
-        // Returns a message for the player if the game cannot start.
-        [[nodiscard]] static std::expected<Application, std::string> Create(const LaunchOptions& options);
+        // The history must live longer than the application. Returns a message for the player if the game cannot start.
+        [[nodiscard]] static std::expected<Application, std::string> Create(const LaunchOptions& options,
+                                                                            Core::LogHistory& logHistory);
 
         // Returns when the game is closed, or a message for the player if it cannot go on.
         [[nodiscard]] std::expected<void, std::string> Run();
@@ -38,9 +40,10 @@ namespace SmallCaliber
     private:
         static constexpr int TicksPerSecond = 60;
 
-        Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings, Platform::SDLLibrary SDLLibrary,
-                    Platform::Window window, Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem,
-                    Gameplay::TankBalanceFile balanceFile, Gameplay::GameSession gameSession);
+        Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
+                    Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
+                    Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
+                    Gameplay::GameSession gameSession);
 
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
@@ -48,11 +51,12 @@ namespace SmallCaliber
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
 
-        // Shows and hides the developer console and draws everything that lies over the game.
+        // Shows and hides the developer console and the log and draws everything that lies over the game.
         void UpdateInterface(Platform::WindowSize pictureSize);
 
+        Core::LogHistory* m_logHistory = nullptr; // Never empty; a reference could not be moved
         UI::SettingsFile m_settingsFile;
-        UI::DisplaySettings m_displaySettings;
+        UI::Settings m_settings;
 
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;
@@ -72,6 +76,8 @@ namespace SmallCaliber
         UI::DeveloperConsole m_console;
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};
         Input::PressDetector m_consolePress;
+        Input::Binding m_logWindowBinding{.primary = Input::Key::Grave};
+        Input::PressDetector m_logWindowPress;
 
         Core::FrameLimiter m_frameLimiter;
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};

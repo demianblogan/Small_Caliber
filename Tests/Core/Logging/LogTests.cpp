@@ -1,4 +1,5 @@
 #include "Core/Logging/Log.h"
+#include "Core/Logging/LogHistory.h"
 
 #include <gtest/gtest.h>
 
@@ -42,13 +43,14 @@ namespace SmallCaliber::Core
             std::filesystem::remove_all(m_directory);
         }
 
-        void InitializeLog(LogLevel minimumLevel) const
+        void InitializeLog(LogLevel minimumLevel)
         {
-            Log::Initialize(LogSettings{.filePath = m_filePath, .minimumLevel = minimumLevel, .isConsoleEnabled = false});
+            Log::Initialize(LogSettings{.filePath = m_filePath, .minimumLevel = minimumLevel, .history = &m_history});
         }
 
         std::filesystem::path m_directory;
         std::filesystem::path m_filePath;
+        LogHistory m_history;
     };
 
     TEST_F(LogTest, WritesLevelCategoryAndFormattedMessage)
@@ -70,6 +72,25 @@ namespace SmallCaliber::Core
         const std::string text = ReadFile(m_filePath);
         EXPECT_FALSE(text.contains("Hidden"));
         EXPECT_TRUE(text.contains("Visible"));
+    }
+
+    TEST_F(LogTest, HistoryHasTheLinesOfTheFile)
+    {
+        InitializeLog(LogLevel::Info);
+        Log::Write(LogCategory::UI, LogLevel::Debug, "Hidden");
+        Log::Write(LogCategory::Renderer, LogLevel::Error, "Device {}", "lost");
+        Log::Shutdown();
+        Log::Write(LogCategory::UI, LogLevel::Error, "Too late");
+
+        const std::string text = ReadFile(m_filePath);
+        m_history.Read(
+            [&text](const std::deque<LogEntry>& entries)
+            {
+                ASSERT_EQ(entries.size(), 1);
+                EXPECT_EQ(entries[0].category, LogCategory::Renderer);
+                EXPECT_EQ(entries[0].level, LogLevel::Error);
+                EXPECT_TRUE(text.contains(std::format("[{}] [error] [Renderer] Device lost", entries[0].time)));
+            });
     }
 
     // A message must be in the file before the log is closed: after a crash nobody closes it.
@@ -106,7 +127,7 @@ namespace SmallCaliber::Core
     TEST_F(LogTest, KeepsRunningWithoutFile)
     {
         // A folder cannot be opened as a file.
-        Log::Initialize(LogSettings{.filePath = m_directory, .isConsoleEnabled = false});
+        Log::Initialize(LogSettings{.filePath = m_directory});
 
         EXPECT_NO_THROW(Log::Write(LogCategory::Core, LogLevel::Info, "No file"));
     }

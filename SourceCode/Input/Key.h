@@ -13,6 +13,7 @@ namespace SmallCaliber::Input
         D = 7,
         S = 22,
         W = 26,
+        Grave = 53, // Left of 1, with ~ or Ё on it
         F1 = 58,
     };
 

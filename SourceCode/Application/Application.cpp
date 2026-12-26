@@ -46,17 +46,17 @@ namespace SmallCaliber
         }
     }
 
-    std::expected<Application, std::string> Application::Create(const LaunchOptions& options)
+    std::expected<Application, std::string> Application::Create(const LaunchOptions& options, LogHistory& logHistory)
     {
         UI::SettingsFile settingsFile(FindSettingsFile(options));
-        const UI::DisplaySettings displaySettings = settingsFile.Load();
+        const UI::Settings settings = settingsFile.Load();
 
         std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
         if (!SDLLibrary.has_value())
             return std::unexpected(SDLLibrary.error());
 
         std::expected<Platform::Window, std::string> window =
-            Platform::Window::Create("Small Caliber", displaySettings.screenMode, displaySettings.windowedResolution);
+            Platform::Window::Create("Small Caliber", settings.display.screenMode, settings.display.windowedResolution);
         if (!window.has_value())
             return std::unexpected(window.error());
 
@@ -73,16 +73,17 @@ namespace SmallCaliber
         if (!gameSession.has_value())
             return std::unexpected(gameSession.error());
 
-        return Application(std::move(settingsFile), displaySettings, std::move(*SDLLibrary), std::move(*window),
+        return Application(logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
                            std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(), std::move(*gameSession));
     }
 
-    Application::Application(UI::SettingsFile settingsFile, const UI::DisplaySettings& displaySettings,
+    Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
                              Gameplay::GameSession gameSession)
-        : m_settingsFile(std::move(settingsFile))
-        , m_displaySettings(displaySettings)
+        : m_logHistory(&logHistory)
+        , m_settingsFile(std::move(settingsFile))
+        , m_settings(settings)
         , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
@@ -100,14 +101,14 @@ namespace SmallCaliber
         while (!m_window.IsCloseRequested())
         {
             m_renderSystem.WaitForNextFrame();
-            Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_displaySettings)));
+            Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_settings.display)));
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
             m_window.ProcessEvents(m_inputDevices);
             // After the events: while the window is minimized or dragged, their processing waits for a long time.
             const TimePoint workStart = Clock::now();
             const Platform::WindowSize pictureSize = ApplyDisplaySettings();
-            m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_displaySettings.consoleScale) / 100.0f);
+            m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_settings.display.consoleScale) / 100.0f);
 
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
@@ -118,9 +119,10 @@ namespace SmallCaliber
             m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);
-            m_settingsFile.SaveIfChanged(m_displaySettings);
+            if (!m_console.IsChanging())
+                m_settingsFile.SaveIfChanged(m_settings);
 
-            if (const auto drawn = m_renderSystem.DrawFrame(m_scene, pictureSize, m_displaySettings.isVSyncOn);
+            if (const auto drawn = m_renderSystem.DrawFrame(m_scene, pictureSize, m_settings.display.isVSyncOn);
                 !drawn.has_value())
                 return drawn;
 
@@ -149,26 +151,28 @@ namespace SmallCaliber
     {
         using Platform::ScreenMode;
 
-        ScreenMode& mode = m_displaySettings.screenMode;
+        ScreenMode& mode = m_settings.display.screenMode;
         if (m_window.TakeScreenModeToggle())
             mode = mode == ScreenMode::Windowed ? ScreenMode::Borderless : ScreenMode::Windowed;
 
         const Platform::DisplayResolutions& resolutions = m_window.GetDisplayResolutions();
-        m_window.SetScreenMode(mode, Platform::ChooseResolution(resolutions.windowed, m_displaySettings.windowedResolution,
+        m_window.SetScreenMode(mode, Platform::ChooseResolution(resolutions.windowed, m_settings.display.windowedResolution,
                                                                 resolutions.defaultWindowed));
 
         if (mode == ScreenMode::Windowed)
             return m_window.GetSizeInPixels();
 
-        return Platform::ChooseResolution(resolutions.borderless, m_displaySettings.borderlessResolution, resolutions.screen);
+        return Platform::ChooseResolution(resolutions.borderless, m_settings.display.borderlessResolution, resolutions.screen);
     }
 
     void Application::UpdateInterface(Platform::WindowSize pictureSize)
     {
         if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
             m_console.Toggle();
+        if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
+            m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_displaySettings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile);
-        m_performanceView.Draw(m_displaySettings.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, *m_logHistory);
+        m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }
