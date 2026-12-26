@@ -128,6 +128,12 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(transforms[m_rig.turret][3], m_rig.restTransforms[m_rig.turret][3]);
     }
 
+    TEST_F(TankRigTests, SizeOfTheHullIsFound)
+    {
+        EXPECT_NEAR(m_rig.hullSize.x, 2.42f, 0.01f);
+        EXPECT_NEAR(m_rig.hullSize.y, 4.21f, 0.02f);
+    }
+
     TEST_F(TankRigTests, EndOfTheBarrelIsFound)
     {
         EXPECT_NEAR(m_rig.muzzleHeight, 1.46f, 0.01f);

@@ -1,4 +1,5 @@
 # --- Dependencies ------------------------------------------------------------
+find_package(box2d CONFIG REQUIRED)
 find_package(directx-headers CONFIG REQUIRED)
 # The package looks for the library d3d12 of the Windows SDK, which CMake cannot find by itself for Visual Studio. The
 # linker of Visual Studio knows where it is, so the name is enough.
@@ -58,6 +59,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
     Gameplay/AimSettings.h
+    Gameplay/BorderTape.cpp
+    Gameplay/BorderTape.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Player.cpp
@@ -89,6 +92,9 @@ add_library(SmallCaliberCore STATIC
     Input/PressDetector.h
     Input/TankControls.cpp
     Input/TankControls.h
+
+    Physics/PhysicsWorld.cpp
+    Physics/PhysicsWorld.h
 
     Platform/DebugInterface.cpp
     Platform/DebugInterface.h
@@ -153,6 +159,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
+    Renderer/Tape.h
     Renderer/Texture.cpp
     Renderer/Texture.h
 
@@ -196,6 +203,7 @@ target_link_libraries(SmallCaliberCore
         GPUOpen::D3D12MemoryAllocator
         Microsoft::DirectX-Headers # Found before the older d3d12.h of the Windows SDK
         SDL3::SDL3
+        box2d::box2d
         d3d12
         dxgi
         imgui::imgui
@@ -208,6 +216,7 @@ small_caliber_set_compiler_options(SmallCaliberCore)
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
+    Renderer/Shaders/Tape.hlsl
 )
 
 # --- Assets ------------------------------------------------------------------

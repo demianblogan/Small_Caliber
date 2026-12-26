@@ -30,6 +30,7 @@ namespace SmallCaliber::UI
                             .size = 150,
                             .line = Gameplay::BarrelLine::Fading,
                         },
+                    .isTapeAlwaysVisible = true,
                     .isPointerKept = false,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
@@ -96,6 +97,7 @@ namespace SmallCaliber::UI
             "aim_color": "Red",
             "aim_size_percent": 1000,
             "barrel_line": null,
+            "is_tape_always_visible": 1,
             "is_pointer_kept": "no"
         }})");
 

@@ -33,6 +33,7 @@ install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION . CONFIGURATIO
 # --- Licenses of the libraries -----------------------------------------------
 # The same list with more details is in Documentation/THIRD_PARTY.md. The license of the font is in Assets/Fonts/.
 foreach(PORT IN ITEMS
+    box2d
     cgltf
     d3d12-memory-allocator
     directx-headers

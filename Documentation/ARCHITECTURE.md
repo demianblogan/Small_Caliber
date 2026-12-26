@@ -146,6 +146,13 @@ the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of
 the picture, also when the scene is smaller later.
 
+**The tape** at the edge of the level is drawn in a similar way, but as a part of the
+scene: tanks and walls in front of it hide it. The game describes it in pieces of one
+meter with an opacity at both ends, so it can fade out around any number of players.
+The pieces form a closed ring: at a corner two of them are cut along the same line, and
+the pattern bends around it. The shader draws the stripes and the letters without a
+texture.
+
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
@@ -178,6 +185,17 @@ game will change.
 only or in detail: the time of the processor without waiting, the time of the
 video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
+
+The numbers of every version are kept here, so that the price of new things can be
+seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
+(Core i3-1115G4), a slow card that is built into the processor:
+
+| Version | What is seen                       | FPS | Processor | Video card |
+|---------|------------------------------------|-----|-----------|------------|
+| 0.2.0   | The test ground, the tank drives   | 510 | 0.36 ms   | 1.9 ms     |
+| 0.2.0   | The same at the edge with the tape | 470 | 0.40 ms   | 2.0 ms     |
+
+At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it can be smaller than the screen, which is faster:
@@ -245,7 +263,11 @@ gain.
   bottom.
 - **Physics is flat.** Levels are played on the ground plane, so collisions are
   solved in 2D with **Box2D**: rotated hulls, walls, shells that bounce. Flying
-  debris is only visual.
+  debris is only visual. `PhysicsWorld` hides Box2D and knows nothing about tanks.
+- **A tick of a tank:** `DriveTanks` orders a speed and a turn, the physics moves
+  the hull as far as the obstacles allow, `MoveTanks` takes the result over. A
+  tank slides along a wall without friction, and the wall hardly turns it: the
+  player decides where the hull points.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

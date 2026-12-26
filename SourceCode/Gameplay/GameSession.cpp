@@ -11,9 +11,11 @@
 #include "World/Components.h"
 #include "World/SceneObjects.h"
 
+#include <glm/common.hpp>
 #include <glm/vec3.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -37,7 +39,8 @@ namespace SmallCaliber::Gameplay
     std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, float aspectRatio)
     {
         entt::registry registry;
-        if (const auto created = CreateTestGround(registry, renderSystem); !created.has_value())
+        Physics::PhysicsWorld physics;
+        if (const auto created = CreateTestGround(registry, physics, renderSystem); !created.has_value())
             return std::unexpected(created.error());
 
         std::expected<Renderer::ModelData, std::string> tankData =
@@ -59,6 +62,7 @@ namespace SmallCaliber::Gameplay
         registry.emplace<World::Appearance>(tank, World::Appearance{.model = *tankModel, .paintColor = PlayerColor});
         registry.emplace<World::PreviousPlacement>(tank);
         registry.emplace<World::Pose>(tank);
+        registry.emplace<Physics::BodyHandle>(tank, physics.AddMovingBox(Physics::Box{.size = rig->hullSize}));
         registry.emplace<TankRig>(tank, std::move(*rig));
         registry.emplace<TankTracks>(tank);
         registry.emplace<TankDrive>(tank);
@@ -68,11 +72,12 @@ namespace SmallCaliber::Gameplay
         World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), camera);
+        return GameSession(std::move(registry), std::move(physics), camera);
     }
 
-    GameSession::GameSession(entt::registry registry, const World::LevelCamera& camera)
+    GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, const World::LevelCamera& camera)
         : m_registry(std::move(registry))
+        , m_physics(std::move(physics))
         , m_camera(camera)
     {}
 
@@ -86,6 +91,11 @@ namespace SmallCaliber::Gameplay
         m_aimSettings = settings;
     }
 
+    void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
+    {
+        m_tapeVisibility = visibility;
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);
@@ -93,8 +103,13 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::FixedUpdate(float aspectRatio, float seconds)
     {
+        m_previousTime = m_time;
+        m_time += double{seconds};
+
         World::RememberPlacements(m_registry);
-        DriveTanks(m_registry, TestGroundSize, seconds);
+        DriveTanks(m_registry, m_physics, seconds);
+        m_physics.Step(seconds);
+        MoveTanks(m_registry, m_physics, seconds);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 
@@ -108,6 +123,14 @@ namespace SmallCaliber::Gameplay
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
+
+        std::vector<glm::vec3> playerPositions;
+        for (const entt::entity tank : m_registry.view<const Player>())
+            playerPositions.push_back(World::InterpolatePlacement(m_registry, tank, interpolationFactor).position);
+
+        scene.tape.clear();
+        AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility,
+                      glm::mix(m_previousTime, m_time, double{interpolationFactor}), scene.tape);
 
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())

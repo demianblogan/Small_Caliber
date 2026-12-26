@@ -1,0 +1,68 @@
+#pragma once
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <cstdint>
+
+namespace SmallCaliber::Physics
+{
+    // A rectangle on the ground. Places and headings are those of the world: in meters and radians, see World::Placement. The
+    // physics is flat, so heights are ignored and returned as 0.
+    struct Box
+    {
+        glm::vec3 position{0.0f};
+        glm::vec2 size{1.0f}; // Along X and along Z, before the turn
+        float heading = 0.0f;
+    };
+
+    // A thing that moves, as a component of its entity. It is made by PhysicsWorld::AddMovingBox().
+    struct BodyHandle
+    {
+        std::uint64_t value = 0;
+    };
+
+    // Where a moving thing is and how it really moves: after a collision this is not what was ordered.
+    struct BodyState
+    {
+        glm::vec3 position{0.0f};
+        float heading = 0.0f;
+        glm::vec3 velocity{0.0f}; // In meters per second
+    };
+
+    // Finds out what collides in a level and keeps things out of each other. Hides Box2D from the rest of the game.
+    class PhysicsWorld
+    {
+    public:
+        PhysicsWorld();
+
+        PhysicsWorld(const PhysicsWorld&) = delete;
+        PhysicsWorld& operator=(const PhysicsWorld&) = delete;
+
+        PhysicsWorld(PhysicsWorld&& other) noexcept;
+        PhysicsWorld& operator=(PhysicsWorld&& other) noexcept;
+
+        ~PhysicsWorld();
+
+        // Something that never moves.
+        void AddObstacle(const Box& box);
+
+        // Obstacles around a rectangle in the middle of the world, so that nothing can leave it.
+        void AddBorder(const glm::vec2& size);
+
+        // Something that drives by itself, like a tank. It slides along obstacles without friction, and a collision hardly
+        // turns it: where it points is decided by whoever drives it.
+        [[nodiscard]] BodyHandle AddMovingBox(const Box& box);
+
+        // Orders how to move in the next step. The turn is in radians per second, counter-clockwise when seen from above.
+        void SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed);
+
+        // Moves everything for one tick.
+        void Step(float seconds);
+
+        [[nodiscard]] BodyState GetState(BodyHandle body) const;
+
+    private:
+        std::uint32_t m_world = 0; // The number that Box2D gave to its world, 0 if there is none
+    };
+}

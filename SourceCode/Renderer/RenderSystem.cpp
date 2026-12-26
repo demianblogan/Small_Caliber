@@ -50,6 +50,7 @@ namespace SmallCaliber::Renderer
             // Where the things of the frame are.
             InstanceBuffer instances;
             InstanceBuffer marks;
+            InstanceBuffer tape;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -65,6 +66,7 @@ namespace SmallCaliber::Renderer
         DescriptorHeap descriptorHeap;
         GraphicsPipeline meshPipeline;
         GraphicsPipeline markPipeline;
+        GraphicsPipeline tapePipeline;
         GPUTimer timer;
 
         std::array<Frame, FramesInFlight> frames;
@@ -81,7 +83,7 @@ namespace SmallCaliber::Renderer
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DepthBuffer newDepthBuffer,
               DescriptorHeap newDescriptorHeap, GraphicsPipeline newMeshPipeline, GraphicsPipeline newMarkPipeline,
-              GPUTimer newTimer)
+              GraphicsPipeline newTapePipeline, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
@@ -89,6 +91,7 @@ namespace SmallCaliber::Renderer
             , descriptorHeap(std::move(newDescriptorHeap))
             , meshPipeline(std::move(newMeshPipeline))
             , markPipeline(std::move(newMarkPipeline))
+            , tapePipeline(std::move(newTapePipeline))
             , timer(std::move(newTimer))
         {}
 
@@ -147,16 +150,18 @@ namespace SmallCaliber::Renderer
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
 
-        void DrawMarks(const Scene& scene, const CameraConstants& cameraConstants) const
+        // For figures whose shader makes two triangles out of every element of the buffer.
+        void DrawRectangles(const GraphicsPipeline& pipeline, const InstanceBuffer& buffer, std::size_t count,
+                            const CameraConstants& cameraConstants) const
         {
-            if (scene.marks.empty())
+            if (count == 0)
                 return;
 
             constexpr UINT VertexCount = 6;
-            markPipeline.Bind(commandList.Get());
+            pipeline.Bind(commandList.Get());
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].marks.GetAddress());
-            commandList->DrawInstanced(VertexCount, static_cast<UINT>(scene.marks.size()), 0, 0);
+            GraphicsPipeline::SetInstances(commandList.Get(), buffer.GetAddress());
+            commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
         void RecordCommands(const Scene& scene) const
@@ -191,11 +196,12 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
+            DrawRectangles(tapePipeline, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
 
             // The marks and the interface go over the scene and need no depth.
             const D3D12_CPU_DESCRIPTOR_HANDLE interfaceTarget = swapChain.GetInterfaceTarget();
             commandList->OMSetRenderTargets(1, &interfaceTarget, FALSE, nullptr);
-            DrawMarks(scene, cameraConstants);
+            DrawRectangles(markPipeline, frames[frameIndex].marks, scene.marks.size(), cameraConstants);
             debugInterface->Draw(commandList.Get());
 
             const CD3DX12_RESOURCE_BARRIER startShowing = CD3DX12_RESOURCE_BARRIER::Transition(
@@ -243,6 +249,8 @@ namespace SmallCaliber::Renderer
                 !written.has_value())
                 return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
+                return written;
+            if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
                 return written;
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
@@ -341,13 +349,26 @@ namespace SmallCaliber::Renderer
         if (!markPipeline.has_value())
             return std::unexpected(markPipeline.error());
 
+        // A part of the scene, so it has the targets of the meshes.
+        const GraphicsPipelineDescription tapePipelineDescription{
+            .shaderName = "Tape",
+            .inputLayout = {},
+            .isTransparent = true,
+            .renderTargetFormat = SwapChain::RenderTargetFormat,
+            .depthFormat = DepthBuffer::Format,
+        };
+        std::expected<GraphicsPipeline, std::string> tapePipeline =
+            GraphicsPipeline::Create(device->GetDevice(), tapePipelineDescription);
+        if (!tapePipeline.has_value())
+            return std::unexpected(tapePipeline.error());
+
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
                                              std::move(*depthBuffer), std::move(*descriptorHeap), std::move(*meshPipeline),
-                                             std::move(*markPipeline), std::move(*timer));
+                                             std::move(*markPipeline), std::move(*tapePipeline), std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

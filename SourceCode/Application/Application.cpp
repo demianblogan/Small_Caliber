@@ -120,6 +120,8 @@ namespace SmallCaliber
                 FixedUpdate(aspectRatio);
 
             m_gameSession.SetAimSettings(m_settings.gameplay.aim);
+            m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible ? Gameplay::TapeVisibility::Always
+                                                                                    : Gameplay::TapeVisibility::NearPlayers);
             m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);

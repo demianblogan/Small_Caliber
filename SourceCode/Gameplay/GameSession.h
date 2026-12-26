@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Gameplay/AimSettings.h"
+#include "Gameplay/BorderTape.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
+#include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "World/LevelCamera.h"
@@ -22,9 +24,10 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
                                                                             float aspectRatio);
 
-        // May be called at any time: both can be changed while the game runs.
+        // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
@@ -37,10 +40,16 @@ namespace SmallCaliber::Gameplay
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
-        GameSession(entt::registry registry, const World::LevelCamera& camera);
+        GameSession(entt::registry registry, Physics::PhysicsWorld physics, const World::LevelCamera& camera);
 
         entt::registry m_registry;
+        Physics::PhysicsWorld m_physics;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
+        TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
+
+        // Since the start of the level at the last two ticks, in seconds.
+        double m_previousTime = 0.0;
+        double m_time = 0.0;
     };
 }

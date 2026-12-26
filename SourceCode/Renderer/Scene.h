@@ -2,6 +2,7 @@
 
 #include "Renderer/Camera.h"
 #include "Renderer/Mark.h"
+#include "Renderer/Tape.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -43,6 +44,9 @@ namespace SmallCaliber::Renderer
 
         // Take a point of a node to its place in the parent, in the same way as ModelNode::transform.
         std::vector<glm::mat4> nodeTransforms;
+
+        // Drawn after the objects, which can hide it.
+        std::vector<TapePiece> tape;
 
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;

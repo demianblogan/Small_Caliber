@@ -17,6 +17,7 @@ add_executable(SmallCaliberTests
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
     Gameplay/AimMarksTests.cpp
+    Gameplay/BorderTapeTests.cpp
     Gameplay/PlayerTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
@@ -28,6 +29,7 @@ add_executable(SmallCaliberTests
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
     Input/TankControlsTests.cpp
+    Physics/PhysicsWorldTests.cpp
     Platform/DisplayResolutionsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
     Platform/GamepadsTests.cpp

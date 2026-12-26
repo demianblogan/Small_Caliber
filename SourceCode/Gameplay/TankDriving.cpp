@@ -34,7 +34,7 @@ namespace SmallCaliber::Gameplay
             return std::abs(turn) > (isReversing ? StopAngle : StartAngle);
         }
 
-        // Turns the hull and returns the speed that suits the rest of the turn.
+        // Changes the heading to the one after this tick and returns the speed that suits the rest of the turn.
         float TurnHull(TankDrive& drive, float& heading, float seconds)
         {
             const float orderedPart = std::min(glm::length(drive.moveDirection), 1.0f);
@@ -49,7 +49,6 @@ namespace SmallCaliber::Gameplay
 
             const float maxTurn = drive.handling.turnSpeed * seconds;
             heading += std::clamp(Core::CalculateTurn(heading, wantedHeading), -maxTurn, maxTurn);
-            heading = Core::CalculateTurn(0.0f, heading); // Without full turns, or the number would grow forever
 
             // 1 when the hull points to where it has to, 0 from a quarter turn on. Squared, it slows down earlier.
             const float alignment = std::max(std::cos(Core::CalculateTurn(heading, wantedHeading)), 0.0f);
@@ -69,6 +68,28 @@ namespace SmallCaliber::Gameplay
             return Approach(speed, wantedSpeed, (isFaster ? handling.acceleration : handling.braking) * seconds);
         }
 
+        glm::vec3 CalculateForward(float heading)
+        {
+            return glm::vec3(-std::sin(heading), 0.0f, -std::cos(heading)); // Up on the screen is -Z
+        }
+
+        // The speed that is left when an obstacle has let the tank drive forward only with the real speed.
+        float LimitSpeed(float speed, float realSpeed, const TankHandling& handling)
+        {
+            constexpr float FreePart = 0.99f; // Less than this is a collision and not a rounding error
+
+            const float freePart = speed != 0.0f ? std::clamp(realSpeed / speed, 0.0f, 1.0f) : 1.0f;
+            if (freePart > FreePart)
+                return speed;
+
+            // Along a wall, the way forward gets shorter by the square of the cosine of the angle to the wall: once because
+            // the tank slides aside, and once because this way does not lead forward. The root is the cosine itself. It does
+            // not depend on the speed, so the limit is the same in every tick.
+            const float limit = (speed < 0.0f ? handling.reverseSpeed : handling.maxSpeed) * std::sqrt(freePart);
+
+            return std::clamp(speed, -limit, limit);
+        }
+
         // Counter-clockwise, the right side is outside and runs farther.
         void RunTracks(TankTracks& tracks, float way, float turn)
         {
@@ -79,24 +100,35 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    void DriveTanks(entt::registry& registry, World::LevelSize levelSize, float seconds)
+    void DriveTanks(entt::registry& registry, Physics::PhysicsWorld& physics, float seconds)
     {
-        // TODO(Physics): the collisions stop a tank at the edge of the level. Until then, its middle stays this far away.
-        constexpr float EdgeDistance = 2.0f;
-        const glm::vec3 farthest(levelSize.width * 0.5f - EdgeDistance, 0.0f, levelSize.depth * 0.5f - EdgeDistance);
-
-        for (const auto [entity, drive, placement] : registry.view<TankDrive, World::Placement>().each())
+        const auto tanks = registry.view<TankDrive, const World::Placement, const Physics::BodyHandle>();
+        for (const auto [entity, drive, placement, body] : tanks.each())
         {
-            const float oldHeading = placement.heading;
-            const float wantedSpeed = TurnHull(drive, placement.heading, seconds);
+            float heading = placement.heading;
+            const float wantedSpeed = TurnHull(drive, heading, seconds);
             drive.speed = ChangeSpeed(drive.speed, wantedSpeed, drive.handling, seconds);
 
-            if (TankTracks* tracks = registry.try_get<TankTracks>(entity); tracks != nullptr)
-                RunTracks(*tracks, drive.speed * seconds, Core::CalculateTurn(oldHeading, placement.heading));
+            const float turnSpeed = Core::CalculateTurn(placement.heading, heading) / seconds;
+            physics.SetMovement(body, CalculateForward(heading) * drive.speed, turnSpeed);
+        }
+    }
 
-            // Up on the screen is -Z.
-            const glm::vec3 forward(-std::sin(placement.heading), 0.0f, -std::cos(placement.heading));
-            placement.position = glm::clamp(placement.position + forward * (drive.speed * seconds), -farthest, farthest);
+    void MoveTanks(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds)
+    {
+        const auto tanks = registry.view<TankDrive, World::Placement, const Physics::BodyHandle>();
+        for (const auto [entity, drive, placement, body] : tanks.each())
+        {
+            const Physics::BodyState state = physics.GetState(body);
+            const float turn = Core::CalculateTurn(placement.heading, state.heading);
+            const float realSpeed = glm::dot(state.velocity, CalculateForward(state.heading));
+
+            drive.speed = LimitSpeed(drive.speed, realSpeed, drive.handling);
+            placement.position = glm::vec3(state.position.x, placement.position.y, state.position.z);
+            placement.heading = state.heading;
+
+            if (TankTracks* tracks = registry.try_get<TankTracks>(entity); tracks != nullptr)
+                RunTracks(*tracks, drive.speed * seconds, turn);
         }
     }
 }

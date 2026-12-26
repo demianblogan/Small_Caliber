@@ -61,8 +61,8 @@ namespace SmallCaliber::Renderer
             parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, 1);
 
             // A buffer needs only its address. It is written before the card starts with the frame.
-            parameters[InstancesIndex].InitAsShaderResourceView(
-                0, 0, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE, D3D12_SHADER_VISIBILITY_VERTEX);
+            parameters[InstancesIndex].InitAsShaderResourceView(0, 0,
+                                                                D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
 
             // How textures are read. Anisotropic: a surface seen at a flat angle stays sharp.
             constexpr UINT MaxAnisotropy = 8;
@@ -116,6 +116,8 @@ namespace SmallCaliber::Renderer
         CD3DX12_DEPTH_STENCIL_DESC depthStencil(D3D12_DEFAULT);
         depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
         depthStencil.DepthEnable = description.depthFormat != DXGI_FORMAT_UNKNOWN ? TRUE : FALSE;
+        if (description.isTransparent)
+            depthStencil.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 
         // By default the new color replaces the old one.
         CD3DX12_BLEND_DESC blend(D3D12_DEFAULT);

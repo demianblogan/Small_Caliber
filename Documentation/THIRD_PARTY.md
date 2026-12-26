@@ -12,6 +12,7 @@ line there too.
 
 | Library                   | Version    | License                | Purpose                                     | Website                                                          |
 |---------------------------|------------|------------------------|---------------------------------------------|------------------------------------------------------------------|
+| Box2D                     | 3.2.0      | MIT                    | Collisions                                  | https://github.com/erincatto/box2d                               |
 | cgltf                     | 1.15       | MIT                    | Reading models                              | https://github.com/jkuhlmann/cgltf                               |
 | D3D12 Memory Allocator    | 3.3.1      | MIT                    | Memory of the video card                    | https://gpuopen.com/d3d12-memory-allocator/                      |
 | Dear ImGui                | 1.93.1     | MIT                    | The developer console                       | https://github.com/ocornut/imgui                                 |

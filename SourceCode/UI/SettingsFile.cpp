@@ -148,6 +148,7 @@ namespace SmallCaliber::UI
             ReadEnum(object, "aim_color", Gameplay::AimColorNames, aim.color);
             ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
             ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
+            ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
             ReadFlag(object, "is_pointer_kept", settings.isPointerKept);
         }
 
@@ -213,6 +214,7 @@ namespace SmallCaliber::UI
                  {"aim_color", Gameplay::AimColorNames[static_cast<std::size_t>(aim.color)]},
                  {"aim_size_percent", aim.size},
                  {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
+                 {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
                  {"is_pointer_kept", settings.gameplay.isPointerKept},
              }},
             {"controls",
