@@ -1,12 +1,15 @@
 # Compiles HLSL together with the game: a mistake in a shader stops the build and not the running game.
 #
-#   small_caliber_add_shaders(<target> <folder> <file.hlsl>...)
+#   small_caliber_add_shaders(<target> <folder> <file.hlsl>... [VERTEX_ONLY <file.hlsl>...])
 #
 # Creates a target that compiles every file with DXC. One file holds all stages of one pass, so it gives several
 # compiled files: Mesh.hlsl becomes Mesh.Vertex.cso and Mesh.Pixel.cso in the folder. All of them are listed in the property
-# COMPILED_FILES of the target.
+# COMPILED_FILES of the target. The files after VERTEX_ONLY have no pixel shader, because they draw nothing but depth.
 
 function(small_caliber_add_shaders target output_dir)
+    cmake_parse_arguments(PARSE_ARGV 2 ARG "" "" "VERTEX_ONLY")
+    set(SOURCES ${ARG_UNPARSED_ARGUMENTS} ${ARG_VERTEX_ONLY})
+
     set(OPTIONS
         -nologo
         -WX                             # Warnings are errors
@@ -18,17 +21,23 @@ function(small_caliber_add_shaders target output_dir)
     )
 
     set(COMPILED_FILES)
-    foreach(SOURCE IN LISTS ARGN)
+    foreach(SOURCE IN LISTS SOURCES)
         cmake_path(ABSOLUTE_PATH SOURCE OUTPUT_VARIABLE SOURCE_PATH)
         cmake_path(GET SOURCE STEM NAME)
         set(VERTEX_FILE ${output_dir}/${NAME}.Vertex.cso)
-        set(PIXEL_FILE ${output_dir}/${NAME}.Pixel.cso)
+
+        set(PIXEL_FILE)
+        set(PIXEL_COMMAND)
+        if(NOT SOURCE IN_LIST ARG_VERTEX_ONLY)
+            set(PIXEL_FILE ${output_dir}/${NAME}.Pixel.cso)
+            set(PIXEL_COMMAND COMMAND ${DIRECTX_DXC_TOOL} ${OPTIONS} -T ps_6_6 -E PixelMain -Fo ${PIXEL_FILE} ${SOURCE_PATH})
+        endif()
 
         add_custom_command(
             OUTPUT ${VERTEX_FILE} ${PIXEL_FILE}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${output_dir}
             COMMAND ${DIRECTX_DXC_TOOL} ${OPTIONS} -T vs_6_6 -E VertexMain -Fo ${VERTEX_FILE} ${SOURCE_PATH}
-            COMMAND ${DIRECTX_DXC_TOOL} ${OPTIONS} -T ps_6_6 -E PixelMain -Fo ${PIXEL_FILE} ${SOURCE_PATH}
+            ${PIXEL_COMMAND}
             DEPENDS ${SOURCE_PATH}
             COMMENT "Compiling ${NAME}.hlsl"
             COMMAND_EXPAND_LISTS
@@ -37,8 +46,8 @@ function(small_caliber_add_shaders target output_dir)
         list(APPEND COMPILED_FILES ${VERTEX_FILE} ${PIXEL_FILE})
     endforeach()
 
-    add_custom_target(${target} DEPENDS ${COMPILED_FILES} SOURCES ${ARGN})
+    add_custom_target(${target} DEPENDS ${COMPILED_FILES} SOURCES ${SOURCES})
     set_target_properties(${target} PROPERTIES COMPILED_FILES "${COMPILED_FILES}")
     # Visual Studio would compile the files a second time with its own, older compiler.
-    set_source_files_properties(${ARGN} PROPERTIES VS_TOOL_OVERRIDE None)
+    set_source_files_properties(${SOURCES} PROPERTIES VS_TOOL_OVERRIDE None)
 endfunction()

@@ -39,6 +39,29 @@ namespace SmallCaliber::Renderer
         glm::vec3 position{0.0f};
     };
 
+    // The sun and its shadows.
+    struct SunConstants
+    {
+        // Stands for the shadow map when there are no shadows.
+        static constexpr std::uint32_t NoShadowMap = 0xFFFFFFFF;
+
+        // Takes a point of the world to its place in the shadow map.
+        glm::mat4 viewProjection{1.0f};
+
+        glm::vec3 directionToSun{0.0f, 1.0f, 0.0f};
+
+        // A place in the descriptor heap.
+        std::uint32_t shadowMap = NoShadowMap;
+
+        // The sizes of the shadow map and of one of its pixels in the world, and the way from its depth 0 to 1. In meters.
+        float mapWidth = 0.0f;
+        float texelSize = 0.0f;
+        float depthRange = 0.0f;
+
+        // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
+        float softness = 0.0f;
+    };
+
     struct ToneMappingConstants
     {
         // A place in the descriptor heap. The texture is as large as the picture.

@@ -28,6 +28,7 @@ namespace SmallCaliber::Renderer
         {
             Draw,      // Register b0 in HLSL: a batch of meshes or a pass over the whole picture
             Camera,    // b1
+            Sun,       // b2
             Instances, // t0
             Count,
         };
@@ -59,10 +60,12 @@ namespace SmallCaliber::Renderer
             // Root constants are written right into the command list: the simplest way for a few numbers that change often.
             constexpr UINT DrawIndex = std::to_underlying(RootParameter::Draw);
             constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
+            constexpr UINT SunIndex = std::to_underlying(RootParameter::Sun);
             constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
             parameters[DrawIndex].InitAsConstants(MaxDrawValueCount, 0);
             parameters[CameraIndex].InitAsConstants(ValueCount<CameraConstants>, 1);
+            parameters[SunIndex].InitAsConstants(ValueCount<SunConstants>, 2);
 
             // A buffer needs only its address. It is written before the card starts with the frame.
             parameters[InstancesIndex].InitAsShaderResourceView(0, 0,
@@ -70,13 +73,21 @@ namespace SmallCaliber::Renderer
 
             // How textures are read. Anisotropic: a surface seen at a flat angle stays sharp.
             constexpr UINT MaxAnisotropy = 8;
-            const CD3DX12_STATIC_SAMPLER_DESC sampler(0, D3D12_FILTER_ANISOTROPIC, D3D12_TEXTURE_ADDRESS_MODE_WRAP,
-                                                      D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP, 0.0f,
-                                                      MaxAnisotropy);
+            const CD3DX12_STATIC_SAMPLER_DESC surfaceSampler(0, D3D12_FILTER_ANISOTROPIC, D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                             D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                             0.0f, MaxAnisotropy);
+
+            // How the shadow map is read: it answers which part of a point is not farther from the sun than what the sun
+            // sees there. Depth is reversed. Outside of the map is the farthest depth, so there is no shadow.
+            const CD3DX12_STATIC_SAMPLER_DESC shadowSampler(
+                1, D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+                D3D12_TEXTURE_ADDRESS_MODE_BORDER, D3D12_TEXTURE_ADDRESS_MODE_BORDER, 0.0f, 0,
+                D3D12_COMPARISON_FUNC_GREATER_EQUAL, D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK);
+            const std::array samplers{surfaceSampler, shadowSampler};
 
             // The flags allow vertex buffers and let the shaders take resources from the descriptor heap by index.
             const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(
-                static_cast<UINT>(parameters.size()), parameters.data(), 1, &sampler,
+                static_cast<UINT>(parameters.size()), parameters.data(), static_cast<UINT>(samplers.size()), samplers.data(),
                 D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
                     D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED);
 
@@ -103,9 +114,17 @@ namespace SmallCaliber::Renderer
         if (!vertexShader.has_value())
             return std::unexpected(vertexShader.error());
 
-        const std::expected<Bytecode, std::string> pixelShader = LoadShader(description.shaderName, "Pixel");
-        if (!pixelShader.has_value())
-            return std::unexpected(pixelShader.error());
+        // Stays empty if only the depth is drawn.
+        const bool hasColors = description.renderTargetFormat != DXGI_FORMAT_UNKNOWN;
+        Bytecode pixelShader;
+        if (hasColors)
+        {
+            std::expected<Bytecode, std::string> loaded = LoadShader(description.shaderName, "Pixel");
+            if (!loaded.has_value())
+                return std::unexpected(loaded.error());
+
+            pixelShader = std::move(*loaded);
+        }
 
         std::expected<ComPtr<ID3D12RootSignature>, std::string> rootSignature = CreateRootSignature(device);
         if (!rootSignature.has_value())
@@ -135,7 +154,7 @@ namespace SmallCaliber::Renderer
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
             .pRootSignature = rootSignature->Get(),
             .VS = {.pShaderBytecode = vertexShader->data(), .BytecodeLength = vertexShader->size()},
-            .PS = {.pShaderBytecode = pixelShader->data(), .BytecodeLength = pixelShader->size()},
+            .PS = {.pShaderBytecode = pixelShader.data(), .BytecodeLength = pixelShader.size()},
             .BlendState = blend,
             .SampleMask = D3D12_DEFAULT_SAMPLE_MASK,
             .RasterizerState = rasterizer,
@@ -143,7 +162,7 @@ namespace SmallCaliber::Renderer
             .InputLayout = {.pInputElementDescs = description.inputLayout.data(),
                             .NumElements = static_cast<UINT>(description.inputLayout.size())},
             .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-            .NumRenderTargets = 1,
+            .NumRenderTargets = hasColors ? 1u : 0u,
             .RTVFormats = {description.renderTargetFormat},
             .DSVFormat = description.depthFormat,
             .SampleDesc = {.Count = 1, .Quality = 0},
@@ -184,6 +203,11 @@ namespace SmallCaliber::Renderer
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Camera, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const SunConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Sun, constants);
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants)

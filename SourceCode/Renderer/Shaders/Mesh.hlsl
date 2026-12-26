@@ -29,10 +29,32 @@ struct CameraConstants
     float3 position;
 };
 
+struct SunConstants
+{
+    // Takes a point of the world to its place in the shadow map.
+    float4x4 viewProjection;
+    float3 directionToSun;
+
+    // A place in the descriptor heap, or NoShadowMap.
+    uint shadowMap;
+
+    // The sizes of the shadow map and of one of its pixels in the world, and the way from its depth 0 to 1. In meters.
+    float mapWidth;
+    float texelSize;
+    float depthRange;
+
+    // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
+    float softness;
+};
+
+static const uint NoShadowMap = 0xFFFFFFFF;
+
 ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
+ConstantBuffer<SunConstants> Sun : register(b2);
 StructuredBuffer<InstanceData> Instances : register(t0);
 SamplerState SurfaceSampler : register(s0);
+SamplerComparisonState ShadowSampler : register(s1);
 
 struct VertexInput
 {
@@ -90,8 +112,7 @@ float3 CalculateNormal(PixelInput input)
     return normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
 }
 
-// TODO(Renderer): the light of the level instead of constants, with shadows (0.3).
-static const float3 DirectionToSun = normalize(float3(0.45, 0.95, 0.35));
+// TODO(Renderer): the light of the level instead of constants (0.3).
 static const float3 SunColor = float3(3.5, 3.2, 2.75);
 static const float3 SkyColor = float3(0.27, 0.34, 0.46);
 static const float3 GroundColor = float3(0.08, 0.10, 0.04);
@@ -100,6 +121,99 @@ static const float3 GroundColor = float3(0.08, 0.10, 0.04);
 float3 CalculateSurroundings(float3 direction)
 {
     return lerp(GroundColor, SkyColor, smoothstep(-0.3, 0.3, direction.y));
+}
+
+// Points that are spread evenly over a circle with the radius 1, in a spiral.
+float2 GetDiskPoint(int index, int count)
+{
+    static const float GoldenAngle = 2.39996323;
+    const float angle = index * GoldenAngle;
+
+    return float2(cos(angle), sin(angle)) * sqrt((index + 0.5) / count);
+}
+
+// Turns the points by another angle in every pixel. A few points then give fine grain instead of visible steps.
+float2x2 CalculateDiskTurn(float2 pixel)
+{
+    const float angle = 2.0 * Pi * frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
+    float sine;
+    float cosine;
+    sincos(angle, sine, cosine);
+
+    return float2x2(cosine, -sine, sine, cosine);
+}
+
+// The part of the sun that reaches a point: 0 in the shadow, 1 outside of it. The normal is the one of the triangle.
+//
+// The sun is not a point, so the edge of a shadow is the softer, the farther away is the thing that throws it. First we look
+// how far that is, then the shadow map is averaged over a circle that grows with this distance.
+float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
+{
+    static const int SearchPointCount = 12;
+    static const int FilterPointCount = 20;
+
+    // In meters. The edges of things that are farther away than that do not become softer any more.
+    static const float MaxDistance = 6.0;
+    static const float Bias = 0.03;
+
+    // The circle around a point next to a wall touches the wall, also at its sunny side, where there is no shadow. The wall is
+    // low there. So a thing counts only if it is this many times farther from the point towards the sun than to the side.
+    static const float MinSteepness = 3.0;
+
+    if (Sun.shadowMap == NoShadowMap)
+        return 1.0;
+
+    // The back side is in its own shadow, whatever the normal texture says.
+    const float normalToSun = dot(normal, Sun.directionToSun);
+    if (normalToSun <= 0.0)
+        return 0.0;
+
+    // A pixel of the shadow map covers a small area, but has only one depth. Without a step out of the surface it would
+    // throw a shadow on itself.
+    const float3 position = worldPosition + normal * (Sun.texelSize * 1.5);
+    const float3 place = mul(Sun.viewProjection, float4(position, 1.0)).xyz;
+    const float2 texCoord = place.xy * float2(0.5, -0.5) + 0.5;
+
+    // How much nearer to the sun the surface comes with every meter to the right and up in the shadow map.
+    const float3 mapRight = Sun.viewProjection[0].xyz * (Sun.mapWidth * 0.5);
+    const float3 mapUp = Sun.viewProjection[1].xyz * (Sun.mapWidth * 0.5);
+    const float2 slope = -float2(dot(normal, mapRight), dot(normal, mapUp)) / max(normalToSun, 0.15);
+
+    // From meters to places in the shadow map.
+    const float2 mapScale = float2(1.0, -1.0) / Sun.mapWidth;
+    const float2x2 turn = CalculateDiskTurn(pixel);
+    const Texture2D<float> shadowMap = ResourceDescriptorHeap[Sun.shadowMap];
+
+    const float searchRadius = max(MaxDistance * Sun.softness, Sun.texelSize * 1.5);
+    float distanceSum = 0.0;
+    int blockerCount = 0;
+    [unroll] for (int searchIndex = 0; searchIndex < SearchPointCount; ++searchIndex)
+    {
+        const float2 offset = mul(turn, GetDiskPoint(searchIndex, SearchPointCount)) * searchRadius;
+        const float2 texel = (texCoord + offset * mapScale) * (Sun.mapWidth / Sun.texelSize);
+        const float blockerDepth = shadowMap.Load(int3(texel, 0));
+        const float blockerDistance = (blockerDepth - place.z) * Sun.depthRange - dot(offset, slope);
+        if (blockerDistance > Bias + length(offset) * MinSteepness)
+        {
+            distanceSum += blockerDistance;
+            ++blockerCount;
+        }
+    }
+
+    if (blockerCount == 0)
+        return 1.0;
+
+    const float filterRadius = clamp(distanceSum / blockerCount * Sun.softness, Sun.texelSize * 1.2, searchRadius);
+    float visibility = 0.0;
+    [unroll] for (int filterIndex = 0; filterIndex < FilterPointCount; ++filterIndex)
+    {
+        const float2 offset = mul(turn, GetDiskPoint(filterIndex, FilterPointCount)) * filterRadius;
+        const float step = Bias + length(offset) * MinSteepness + dot(offset, slope);
+        visibility +=
+            shadowMap.SampleCmpLevelZero(ShadowSampler, texCoord + offset * mapScale, place.z + step / Sun.depthRange);
+    }
+
+    return visibility / FilterPointCount;
 }
 
 // How much light a surface reflects like a mirror, the model that glTF uses (GGX). "Reflectance" is the part that is
@@ -133,8 +247,8 @@ PixelOutput PixelMain(PixelInput input)
 
     const float3 normal = CalculateNormal(input);
     const float3 toView = normalize(Camera.position - input.worldPosition);
-    const float3 halfway = normalize(toView + DirectionToSun);
-    const float normalToLight = saturate(dot(normal, DirectionToSun));
+    const float3 halfway = normalize(toView + Sun.directionToSun);
+    const float normalToLight = saturate(dot(normal, Sun.directionToSun));
     const float normalToView = max(dot(normal, toView), 0.001);
 
     // Metal reflects in its own color and has no other light; everything else reflects 4 % without a color.
@@ -144,7 +258,9 @@ PixelOutput PixelMain(PixelInput input)
     const float3 sunFresnel = reflectance + (1.0 - reflectance) * pow(1.0 - saturate(dot(toView, halfway)), 5.0);
     const float3 sunReflection =
         CalculateReflection(normalToLight, normalToView, saturate(dot(normal, halfway)), roughness, sunFresnel);
-    const float3 sunLight = ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * SunColor * normalToLight;
+    const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy);
+    const float3 sunLight =
+        ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * SunColor * (normalToLight * sunVisibility);
 
     // A rough surface does not become a mirror even at a flat angle.
     const float3 flatReflectance = max(1.0 - roughness, reflectance);

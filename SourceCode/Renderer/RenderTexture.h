@@ -16,12 +16,15 @@ namespace SmallCaliber::Renderer
     {
         Platform::WindowSize size;
 
-        // With DepthFormat it is a depth buffer: it remembers for every pixel how far away the surface drawn there is, so
-        // that a surface behind it is not drawn over it.
+        // With a format of depth it is a depth buffer: it remembers for every pixel how far away the surface drawn there is,
+        // so that a surface behind it is not drawn over it.
         DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 
         // What is in it before the drawing, in linear numbers. A depth buffer starts with the farthest depth instead.
         std::array<float, 4> clearColor{};
+
+        // Whether shaders read it later. Without that the card stores depth in a faster way; for colors it changes nothing.
+        bool isShaderInput = true;
 
         bool operator==(const RenderTextureDescription&) const = default;
     };
@@ -31,6 +34,10 @@ namespace SmallCaliber::Renderer
     {
     public:
         static constexpr DXGI_FORMAT DepthFormat = DXGI_FORMAT_D32_FLOAT;
+
+        // Half as large, with 65536 steps of the same height. Enough where depth grows evenly, as in a shadow map: there a
+        // step is about a millimeter.
+        static constexpr DXGI_FORMAT SmallDepthFormat = DXGI_FORMAT_D16_UNORM;
 
         // The descriptor heap must stay where it is and live longer. The name (ASCII) is shown in messages of the debug
         // layer and in RenderDoc.
@@ -53,7 +60,7 @@ namespace SmallCaliber::Renderer
         // Where drawing commands find it: its render target view or its depth stencil view.
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetTarget() const;
 
-        // Where shaders find it in the descriptor heap. Not for a depth buffer.
+        // Where shaders find it in the descriptor heap. Only for a shader input.
         [[nodiscard]] UINT GetDescriptorIndex() const;
 
         // Fills it with the color or the depth of the beginning. It must be in use as a target.

@@ -88,7 +88,7 @@ the picture is smooth on every video card.
 | # | Branch                       | Status | Steps                                                            |
 |---|------------------------------|--------|------------------------------------------------------------------|
 | 1 | `feat/hdr-rendering`         | ✅     | The pointer always stays in the window; the render graph; the scene in a texture of its own with HDR; tone mapping with three curves to compare; the aim and the developer console over it in the full size |
-| 2 | `feat/sun-shadows`           | ⏳     | Soft shadows of the sun, drawn anew in every frame, because trees sway and tanks drive |
+| 2 | `feat/sun-shadows`           | ✅     | Soft shadows of the sun, drawn anew in every frame, because trees sway and tanks drive; the window Lighting |
 | 3 | `feat/scene-lighting`        | ⏳     | The game describes the light instead of constants in the shader; light and reflections of the sky; ambient occlusion (GTAO); shadows of clouds; a window for the light in the developer console |
 | 4 | `feat/temporal-antialiasing` | ⏳     | How far every pixel has moved; TAA                               |
 | 5 | `feat/post-processing`       | ⏳     | Vignette, sharpening, presets of color grading; trying tilt-shift and bloom |

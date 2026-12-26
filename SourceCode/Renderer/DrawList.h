@@ -18,6 +18,9 @@ namespace SmallCaliber::Renderer
         std::uint32_t mesh = 0;
         std::uint32_t firstInstance = 0;
         std::uint32_t instanceCount = 0;
+
+        // The copies that throw a shadow come first.
+        std::uint32_t shadowInstanceCount = 0;
     };
 
     // Everything that has to be drawn in a frame. Equal meshes are together, whichever object they belong to: a hundred

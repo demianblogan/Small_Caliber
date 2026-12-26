@@ -54,6 +54,7 @@ namespace SmallCaliber::World
                 .model = appearance.model,
                 .transform = glm::scale(turned, placement.scale),
                 .paintColor = appearance.paintColor,
+                .isThrowingShadow = appearance.isThrowingShadow,
                 .firstNodeTransform = firstNodeTransform,
             });
         }

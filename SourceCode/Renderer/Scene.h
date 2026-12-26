@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/Camera.h"
+#include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
 #include "Renderer/PostEffectSettings.h"
 #include "Renderer/Tape.h"
@@ -32,6 +33,9 @@ namespace SmallCaliber::Renderer
         // In linear numbers. Only the painted parts of the model take it.
         glm::vec3 paintColor{1.0f};
 
+        // Not needed for the ground: there is nothing below it, and it would cover the whole shadow map.
+        bool isThrowingShadow = true;
+
         // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
         // nodes stay as they are in the model.
         std::optional<std::size_t> firstNodeTransform;
@@ -52,6 +56,7 @@ namespace SmallCaliber::Renderer
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;
 
+        LightingSettings lighting;
         PostEffectSettings postEffects;
     };
 }

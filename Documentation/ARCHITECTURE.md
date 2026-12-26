@@ -143,6 +143,7 @@ nothing of Direct3D, so tests can check it.
 
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
+| Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
 | Scene        | Scene color, scene depth   | Everything that has a place in the world      |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
@@ -156,6 +157,31 @@ colors stay exactly as they were chosen.
 There are three tone curves: ACES (the default), Neutral and AgX. The window **Post
 Effects** of the developer console switches between them while the game runs. The tape
 has no light of its own, so its colors are matched to ACES.
+
+**Shadows of the sun.** The scene is first drawn from the side of the sun into the
+shadow map, 2048 × 2048 pixels that hold only the depth. A point that is farther from
+the sun than the map says is in the shadow. `CalculateSunView()` fits the map around
+what the camera shows, so one of its pixels is about 3 cm of the ground, and moves it
+only by whole pixels: otherwise the edges would flicker while the camera moves. The map
+is drawn anew in every frame, because tanks drive and trees will sway. The ground is not
+drawn into it: there is nothing below it, and it would cover the whole map. That and
+16 bits per pixel instead of 32 took the video card from 4.6 ms to 2.0 ms per frame.
+
+The sun is not a point, so the edge of a shadow is sharp next to the thing that throws
+it and becomes softer with the distance. The shader first looks at 12 places of the map
+to find this distance and then averages 20 places in a circle that grows with it. The
+circle is turned differently in every pixel, which leaves a fine grain at very soft edges
+until the TAA smooths it. The window **Lighting** of the developer console switches the
+shadows off and changes their softness.
+
+What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
+
+| Shadows                             | Video card |
+|-------------------------------------|------------|
+| None                                | 1.8 ms     |
+| Soft, 8 + 12 places                 | 2.8 ms     |
+| Soft, 12 + 20 places (used)         | 3.2 ms     |
+| Soft, 16 + 32 places                | 3.8 ms     |
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -173,7 +199,8 @@ textures nor anti-aliasing. They are drawn with the interface, in the full size 
 the picture, also when the scene is smaller later.
 
 **The tape** at the edge of the level is drawn in a similar way, but as a part of the
-scene: tanks and walls in front of it hide it. The game describes it in pieces of one
+scene: tanks and walls in front of it hide it. Neither light nor shadows nor fog change
+its colors, so the player always sees where the level ends. The game describes it in pieces of one
 meter with an opacity at both ends, so it can fade out around any number of players.
 The pieces form a closed ring: at a corner two of them are cut along the same line, and
 the pattern bends around it. The shader draws the stripes and the letters without a
@@ -260,9 +287,7 @@ three; other kinds of anti-aliasing are not planned:
 video card, and small levels do not need them.
 
 **The camera helps.** It never turns and shows a small part of the level, so only
-what is near the picture has to be drawn, and most things in it do not move. Work
-such as their shadows can be done once and kept. Used where measurements show a
-gain.
+what is near the picture has to be drawn. Used where measurements show a gain.
 
 ## 7. Game world
 

@@ -19,7 +19,23 @@ namespace SmallCaliber::Renderer
 
         bool IsDepth(const RenderTextureDescription& description)
         {
-            return description.format == RenderTexture::DepthFormat;
+            return description.format == RenderTexture::DepthFormat || description.format == RenderTexture::SmallDepthFormat;
+        }
+
+        // Shaders see depth as an ordinary number. Only a texture without a fixed type can be seen in both ways, so there are
+        // three formats for the same content.
+        struct DepthInputFormats
+        {
+            DXGI_FORMAT resource = DXGI_FORMAT_UNKNOWN;
+            DXGI_FORMAT view = DXGI_FORMAT_UNKNOWN;
+        };
+
+        DepthInputFormats GetDepthInputFormats(DXGI_FORMAT depthFormat)
+        {
+            if (depthFormat == RenderTexture::SmallDepthFormat)
+                return DepthInputFormats{.resource = DXGI_FORMAT_R16_TYPELESS, .view = DXGI_FORMAT_R16_UNORM};
+
+            return DepthInputFormats{.resource = DXGI_FORMAT_R32_TYPELESS, .view = DXGI_FORMAT_R32_FLOAT};
         }
     }
 
@@ -29,14 +45,17 @@ namespace SmallCaliber::Renderer
     {
         const bool isDepth = IsDepth(description);
 
-        // Shaders do not read the depth, which lets the card store it in a faster way.
-        const D3D12_RESOURCE_FLAGS flags =
-            isDepth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL | D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE
-                    : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+        D3D12_RESOURCE_FLAGS flags =
+            isDepth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+        if (isDepth && !description.isShaderInput)
+            flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+
+        const DXGI_FORMAT resourceFormat =
+            isDepth && description.isShaderInput ? GetDepthInputFormats(description.format).resource : description.format;
 
         // One mip level, no multisampling.
         const CD3DX12_RESOURCE_DESC resourceDescription =
-            CD3DX12_RESOURCE_DESC::Tex2D(description.format, static_cast<UINT64>(description.size.width),
+            CD3DX12_RESOURCE_DESC::Tex2D(resourceFormat, static_cast<UINT64>(description.size.width),
                                          static_cast<UINT>(description.size.height), 1, 1, 1, 0, flags);
 
         // Clearing to a value that was named in advance is much faster.
@@ -68,18 +87,32 @@ namespace SmallCaliber::Renderer
 
         RenderTexture object(std::move(texture), std::move(targetHeap), description);
 
-        // Without a description a view shows the whole texture in its own format.
         if (isDepth)
         {
-            device.GetDevice()->CreateDepthStencilView(object.GetResource(), nullptr, object.GetTarget());
-
-            return object;
+            const D3D12_DEPTH_STENCIL_VIEW_DESC viewDescription{
+                .Format = description.format,
+                .ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D,
+            };
+            device.GetDevice()->CreateDepthStencilView(object.GetResource(), &viewDescription, object.GetTarget());
+        }
+        else
+        {
+            // Without a description a view shows the whole texture in its own format.
+            device.GetDevice()->CreateRenderTargetView(object.GetResource(), nullptr, object.GetTarget());
         }
 
-        device.GetDevice()->CreateRenderTargetView(object.GetResource(), nullptr, object.GetTarget());
+        if (!description.isShaderInput)
+            return object;
+
+        const D3D12_SHADER_RESOURCE_VIEW_DESC viewDescription{
+            .Format = isDepth ? GetDepthInputFormats(description.format).view : description.format,
+            .ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D,
+            .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+            .Texture2D = {.MipLevels = 1},
+        };
         object.m_descriptorHeap = &descriptorHeap;
         object.m_descriptorIndex = descriptorHeap.Allocate();
-        device.GetDevice()->CreateShaderResourceView(object.GetResource(), nullptr,
+        device.GetDevice()->CreateShaderResourceView(object.GetResource(), &viewDescription,
                                                      descriptorHeap.GetCPUHandle(object.m_descriptorIndex));
 
         return object;
