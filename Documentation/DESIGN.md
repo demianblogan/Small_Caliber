@@ -23,7 +23,8 @@ tanks and destroys their buildings.
 ## Camera
 
 The camera looks from above at a slight tilt and never turns, so `W` always means
-up on the screen. It follows the tank softly and stops at the edge of the level. A
+up on the screen. The picture is **46 m wide** and the tilt is **60°** on every
+level. The camera follows the tank softly and stops at the edge of the level. A
 level that fits on the screen therefore has a camera that stands still: small
 first levels and large later ones need no different rules.
 
@@ -67,13 +68,18 @@ weather of every level are collected in [LEVELS.md](LEVELS.md).
 
 **Borders.** A level ends where its designer says, without walls and without
 landscape made for that purpose. A tank that comes close sees a moving tape with
-red stripes and the words "NO ENTRY", as in a racing game. The landscape goes on
+red stripes and the words "NO ENTRY", as in a racing game. Between the stripes the
+tape is transparent. The landscape goes on
 behind it to the edges of the screen, so a level never looks like a board with an
 end.
 
-**Large levels.** A level may be larger than the screen. That gives room for
+**Large levels.** A level may be larger than the screen; the test ground of 0.2 is
+116 × 60 m, about 2.5 × 2 screens. That gives room for
 missions with several tasks, one after another, and needs a hint where enemies
 outside of the picture are.
+
+**Settings of the game** (the page "Gameplay", later): the tape is always visible
+or only near; the hints to enemies outside of the picture are shown or not.
 
 **Weather in play.** Examples to try: ice makes tanks slide, mud slows them
 down, fog shortens the sight of enemies.
