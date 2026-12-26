@@ -29,6 +29,7 @@ namespace SmallCaliber::Renderer
             Draw,      // Register b0 in HLSL: a batch of meshes or a pass over the whole picture
             Camera,    // b1
             Sun,       // b2
+            Sky,       // b3
             Instances, // t0
             Count,
         };
@@ -61,6 +62,7 @@ namespace SmallCaliber::Renderer
             constexpr UINT DrawIndex = std::to_underlying(RootParameter::Draw);
             constexpr UINT CameraIndex = std::to_underlying(RootParameter::Camera);
             constexpr UINT SunIndex = std::to_underlying(RootParameter::Sun);
+            constexpr UINT SkyIndex = std::to_underlying(RootParameter::Sky);
             constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
             parameters[DrawIndex].InitAsConstants(MaxDrawValueCount, 0);
@@ -68,6 +70,7 @@ namespace SmallCaliber::Renderer
             parameters[SunIndex].InitAsConstants(ValueCount<SunConstants>, 2);
 
             // A buffer needs only its address. It is written before the card starts with the frame.
+            parameters[SkyIndex].InitAsConstantBufferView(3, 0, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
             parameters[InstancesIndex].InitAsShaderResourceView(0, 0,
                                                                 D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
 
@@ -213,6 +216,11 @@ namespace SmallCaliber::Renderer
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
+    {
+        commandList->SetGraphicsRootConstantBufferView(std::to_underlying(RootParameter::Sky), address);
     }
 
     void GraphicsPipeline::SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)

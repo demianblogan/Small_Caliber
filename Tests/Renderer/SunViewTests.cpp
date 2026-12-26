@@ -1,3 +1,4 @@
+#include "Renderer/SceneLight.h"
 #include "Renderer/SunView.h"
 
 #include <glm/geometric.hpp>
@@ -18,12 +19,13 @@ namespace SmallCaliber::Renderer
         // As in the game: 46 m of the ground are seen in the middle row.
         const Camera GameCamera{.position = glm::vec3(0.0f, 35.5f, 20.5f)};
 
-        // High, low from the side, low from the front and low from behind.
+        // High, straight above, low from the side, low from the front and as low as possible from behind.
         const std::array DirectionsToSun{
             glm::normalize(glm::vec3(0.45f, 0.95f, 0.35f)),
+            glm::vec3(0.0f, 1.0f, 0.0f),
             glm::normalize(glm::vec3(1.0f, 0.3f, 0.0f)),
             glm::normalize(glm::vec3(0.0f, 0.3f, -1.0f)),
-            glm::normalize(glm::vec3(0.0f, 0.3f, 1.0f)),
+            CalculateDirectionToSun({.heightInDegrees = SunLight::MinHeightInDegrees, .headingInDegrees = 180.0f}),
         };
 
         // The middle of the shadow map is (0, 0), its upper right corner (1, 1); z is the depth.

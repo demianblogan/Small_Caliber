@@ -112,7 +112,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | GPU memory       | D3D12 Memory Allocator                                            |
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
-| Lighting         | Decided in 0.3                                                    |
+| Lighting         | One main light with shadows and the light of the sky; both belong to the level |
 | Anti-aliasing    | Planned for 0.3: TAA, FSR or DLSS, see below                      |
 
 **Development machine.** The game is developed on an integrated Intel UHD
@@ -157,6 +157,14 @@ colors stay exactly as they were chosen.
 There are three tone curves: ACES (the default), Neutral and AgX. The window **Post
 Effects** of the developer console switches between them while the game runs. The tape
 has no light of its own, so its colors are matched to ACES.
+
+**The light** belongs to the level: a `SceneLight` says where the sun or the moon stands,
+how bright it is and which color it has, and the same for the sky. The sky has three
+colors, above, at the horizon and from the ground. A smooth surface shows the one that it
+reflects, a rough one collects the light of the whole half of the world in front of it. The
+window **Lighting** of the developer console changes the light for a try. That is not
+saved, unlike the settings in the same window: a saved sun would replace the one of every
+level.
 
 **Shadows of the sun.** The scene is first drawn from the side of the sun into the
 shadow map, 2048 × 2048 pixels that hold only the depth. A point that is farther from
@@ -220,8 +228,7 @@ wheels) and share three textures. What the textures hold is described in
 are averaged as light and not as the numbers in the file. Shaders take textures
 from the descriptor heap by index, so nothing is bound for a single object.
 
-**The material** is the one of glTF (metalness and roughness, GGX). The sun and
-the sky are constants in the shader until the lighting of 0.3.
+**The material** is the one of glTF (metalness and roughness, GGX).
 
 **Depth is reversed:** 1 at the camera and 0 far away, in 32-bit floating-point
 numbers. Distant surfaces are then told apart about as well as near ones.

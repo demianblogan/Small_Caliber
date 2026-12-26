@@ -45,6 +45,20 @@ struct SunConstants
 
     // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
     float softness;
+
+    // With the brightness.
+    float3 color;
+};
+
+// The colors contain the brightness.
+struct SkyConstants
+{
+    float3 zenithColor;
+    float unused1;
+    float3 horizonColor;
+    float unused2;
+    float3 groundColor;
+    float unused3;
 };
 
 static const uint NoShadowMap = 0xFFFFFFFF;
@@ -52,6 +66,7 @@ static const uint NoShadowMap = 0xFFFFFFFF;
 ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
 ConstantBuffer<SunConstants> Sun : register(b2);
+ConstantBuffer<SkyConstants> Sky : register(b3);
 StructuredBuffer<InstanceData> Instances : register(t0);
 SamplerState SurfaceSampler : register(s0);
 SamplerComparisonState ShadowSampler : register(s1);
@@ -112,15 +127,15 @@ float3 CalculateNormal(PixelInput input)
     return normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
 }
 
-// TODO(Renderer): the light of the level instead of constants (0.3).
-static const float3 SunColor = float3(3.5, 3.2, 2.75);
-static const float3 SkyColor = float3(0.27, 0.34, 0.46);
-static const float3 GroundColor = float3(0.08, 0.10, 0.04);
-
-// The light that comes from a direction when there is no sun in it.
-float3 CalculateSurroundings(float3 direction)
+// The light that comes from a direction when there is no sun in it. With the blur 0 it is what a mirror shows; with the blur 1
+// it is collected from the whole half of the world around the direction, as a surface without any gloss does it.
+float3 CalculateSky(float3 direction, float blur)
 {
-    return lerp(GroundColor, SkyColor, smoothstep(-0.3, 0.3, direction.y));
+    const float height = saturate(direction.y);
+    const float skyShare = lerp(smoothstep(-0.1, 0.1, direction.y), 0.5 + 0.5 * direction.y, blur);
+    const float zenithShare = lerp(height, lerp(0.42, 0.67, height), blur); // The averages for a wall and for the ground
+
+    return lerp(Sky.groundColor, lerp(Sky.horizonColor, Sky.zenithColor, zenithShare), skyShare);
 }
 
 // Points that are spread evenly over a circle with the radius 1, in a spiral.
@@ -260,13 +275,13 @@ PixelOutput PixelMain(PixelInput input)
         CalculateReflection(normalToLight, normalToView, saturate(dot(normal, halfway)), roughness, sunFresnel);
     const float sunVisibility = CalculateSunVisibility(input.worldPosition, normalize(input.worldNormal), input.position.xy);
     const float3 sunLight =
-        ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * SunColor * (normalToLight * sunVisibility);
+        ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * Sun.color * (normalToLight * sunVisibility);
 
     // A rough surface does not become a mirror even at a flat angle.
     const float3 flatReflectance = max(1.0 - roughness, reflectance);
     const float3 skyFresnel = reflectance + (flatReflectance - reflectance) * pow(1.0 - normalToView, 5.0);
     const float3 skyLight =
-        (diffuseColor * CalculateSurroundings(normal) + skyFresnel * CalculateSurroundings(reflect(-toView, normal))) *
+        (diffuseColor * CalculateSky(normal, 1.0) + skyFresnel * CalculateSky(reflect(-toView, normal), roughness)) *
         occlusion;
 
     PixelOutput output;

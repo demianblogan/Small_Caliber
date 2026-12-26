@@ -10,7 +10,6 @@
 #include "Renderer/DrawList.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
-#include "Renderer/InstanceBuffer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
 #include "Renderer/RenderGraph.h"
@@ -18,8 +17,8 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
+#include "Renderer/UploadBuffer.h"
 
-#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <array>
@@ -63,9 +62,10 @@ namespace SmallCaliber::Renderer
             ComPtr<ID3D12CommandAllocator> commandAllocator;
 
             // Where the things of the frame are.
-            InstanceBuffer instances;
-            InstanceBuffer marks;
-            InstanceBuffer tape;
+            UploadBuffer instances;
+            UploadBuffer marks;
+            UploadBuffer tape;
+            UploadBuffer sky;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -170,7 +170,7 @@ namespace SmallCaliber::Renderer
         }
 
         // For figures whose shader makes two triangles out of every element of the buffer.
-        void DrawRectangles(const GraphicsPipeline& pipeline, const InstanceBuffer& buffer, std::size_t count,
+        void DrawRectangles(const GraphicsPipeline& pipeline, const UploadBuffer& buffer, std::size_t count,
                             const CameraConstants& cameraConstants) const
         {
             if (count == 0)
@@ -203,6 +203,7 @@ namespace SmallCaliber::Renderer
             meshPipeline.Bind(commandList.Get());
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
+            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             for (const DrawBatch& batch : drawList.batches)
                 models[batch.model].Draw(commandList.Get(), batch);
@@ -227,8 +228,7 @@ namespace SmallCaliber::Renderer
                 .position = scene.camera.position,
             };
 
-            // TODO(Renderer): the light of the level instead of a constant (0.3).
-            const glm::vec3 directionToSun = glm::normalize(glm::vec3(0.45f, 0.95f, 0.35f));
+            const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
             const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
 
             // Before the pipelines, because their shaders take textures from the heap.
@@ -265,6 +265,7 @@ namespace SmallCaliber::Renderer
                                         .depthRange = sunView.depthRange,
                                         .softness =
                                             std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                                        .color = scene.light.sun.color * scene.light.sun.brightness,
                                     };
                                     DrawScene(scene, cameraConstants, sunConstants);
                                 });
@@ -316,6 +317,15 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
+                return written;
+
+            const SkyLight& sky = scene.light.sky;
+            const SkyConstants skyConstants{
+                .zenithColor = sky.zenithColor * sky.brightness,
+                .horizonColor = sky.horizonColor * sky.brightness,
+                .groundColor = sky.groundColor * sky.brightness,
+            };
+            if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());

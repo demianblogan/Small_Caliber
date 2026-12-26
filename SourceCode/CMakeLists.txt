@@ -138,8 +138,6 @@ add_library(SmallCaliberCore STATIC
     Renderer/GraphicsPipeline.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
-    Renderer/InstanceBuffer.cpp
-    Renderer/InstanceBuffer.h
     Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
@@ -160,6 +158,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/ResourceUploader.cpp
     Renderer/ResourceUploader.h
     Renderer/Scene.h
+    Renderer/SceneLight.cpp
+    Renderer/SceneLight.h
     Renderer/ShaderConstants.h
     Renderer/SunView.cpp
     Renderer/SunView.h
@@ -170,6 +170,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Texture.h
     Renderer/TextureTransitions.cpp
     Renderer/TextureTransitions.h
+    Renderer/UploadBuffer.cpp
+    Renderer/UploadBuffer.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h

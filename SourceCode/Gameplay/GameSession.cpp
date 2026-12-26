@@ -96,6 +96,11 @@ namespace SmallCaliber::Gameplay
         m_tapeVisibility = visibility;
     }
 
+    const Renderer::SceneLight& GameSession::GetLevelLight() const noexcept
+    {
+        return TestGroundLight;
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);

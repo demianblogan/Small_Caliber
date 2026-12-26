@@ -60,6 +60,22 @@ namespace SmallCaliber::Renderer
 
         // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
         float softness = 0.0f;
+
+        // With the brightness.
+        glm::vec3 color{0.0f};
+    };
+
+    // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
+    //
+    // A vector must not cross a border of 16 bytes there, so every one is filled up. The colors contain the brightness.
+    struct SkyConstants
+    {
+        glm::vec3 zenithColor{0.0f};
+        float unused1 = 0.0f;
+        glm::vec3 horizonColor{0.0f};
+        float unused2 = 0.0f;
+        glm::vec3 groundColor{0.0f};
+        float unused3 = 0.0f;
     };
 
     struct ToneMappingConstants
