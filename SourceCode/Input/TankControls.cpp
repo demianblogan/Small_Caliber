@@ -41,7 +41,18 @@ namespace SmallCaliber::Input
         return TankControls{
             .moveDirection = isMoving ? glm::normalize(direction) : glm::vec2(0.0f),
             .aimPlace = FindPlaceInPicture(devices.mouse.GetPosition(), windowSize),
+            .aimDirection = glm::vec2(0.0f),
             .isFiring = devices.IsHeld(bindings.fire),
+        };
+    }
+
+    TankControls ReadGamepadControls(const InputDevices& devices, const TankBindings& bindings, const DeadZones& deadZones)
+    {
+        return TankControls{
+            .moveDirection = ApplyDeadZone(devices.gamepad.leftStick, deadZones.left),
+            .aimPlace = std::nullopt,
+            .aimDirection = ApplyDeadZone(devices.gamepad.rightStick, deadZones.right),
+            .isFiring = devices.IsHeld(bindings.fireWithGamepad),
         };
     }
 }

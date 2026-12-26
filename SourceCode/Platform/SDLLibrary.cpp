@@ -17,6 +17,10 @@ namespace SmallCaliber::Platform
         if (!SDL_Init(SDL_INIT_VIDEO))
             return std::unexpected(std::format("SDL could not start: {}", SDL_GetError()));
 
+        // The game can be played without gamepads.
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+            Log::Write(LogCategory::Platform, LogLevel::Warning, "Gamepads cannot be used: {}", SDL_GetError());
+
         const int version = SDL_GetVersion();
         Log::Write(LogCategory::Platform, LogLevel::Info, "SDL {}.{}.{}", SDL_VERSIONNUM_MAJOR(version),
                    SDL_VERSIONNUM_MINOR(version), SDL_VERSIONNUM_MICRO(version));

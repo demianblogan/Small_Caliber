@@ -324,7 +324,13 @@ Every message has a level and the category of the module it comes from:
 
 ```
 Window (SDL events) → InputDevices → ReadTankControls → TankControls → tank
+Gamepads            ↗              ↘ ReadGamepadControls ↗
 ```
+
+- `DeviceSelector` decides which of the two readers is used: the device that was
+  touched last. Small movements of the mouse and of the sticks do not count.
+- Gamepads can be connected and removed at any time. If there are several, the
+  one on which a button is pressed is used.
 
 - The tank gets **what the player wants** (a direction, a point to aim at, fire)
   and does not know the device. A gamepad, a second player or other keys change

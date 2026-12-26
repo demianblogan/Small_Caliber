@@ -12,11 +12,14 @@ namespace SmallCaliber::Input
             if (!button.has_value())
                 return false;
 
-            // The button is on one of two devices, and each remembers its own.
+            // Every device remembers its own buttons.
             if (const Key* key = std::get_if<Key>(&*button); key != nullptr)
                 return keyboard.IsKeyHeld(*key);
 
-            return mouse.IsButtonHeld(std::get<MouseButton>(*button));
+            if (const MouseButton* mouseButton = std::get_if<MouseButton>(&*button); mouseButton != nullptr)
+                return mouse.IsButtonHeld(*mouseButton);
+
+            return gamepad.IsButtonHeld(std::get<GamepadButton>(*button));
         };
 
         return isButtonHeld(binding.primary) || isButtonHeld(binding.alternative);
@@ -26,5 +29,6 @@ namespace SmallCaliber::Input
     {
         keyboard.ReleaseAll();
         mouse.ReleaseAll();
+        gamepad.Release();
     }
 }

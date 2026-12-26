@@ -41,7 +41,7 @@ up to a limit, beyond which they cannot drive apart.
 
 The keys and the stick give a **direction on the screen**, not "forward" and
 "turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
-the tank drives. The stick allows any direction through 360°. Driving
+the tank drives. The stick allows any direction through 360° and also driving slowly. Driving
 diagonally is not faster.
 
 **Every action can be changed** in the settings of the game and may have a
@@ -50,6 +50,11 @@ second, alternative button. The table shows the values at the first start.
 The exact feel (whether the tank turns in place, how fast the hull and the
 turret turn) is found by trying it in version 0.2, with
 sliders in the developer console. The numbers are kept in a file of the game.
+
+**The device that is touched is used**, without a setting: a stick or a button of the
+gamepad, a key, or a movement of the mouse. With a stick, the aim is always
+10 m away from the tank in the direction of the stick, and stays there when the
+stick is let go.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
 feels direct and still has weight. A dotted line from the barrel shows where a

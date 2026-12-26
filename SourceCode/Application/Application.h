@@ -7,10 +7,12 @@
 #include "Gameplay/GameSession.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/Binding.h"
+#include "Input/DeviceSelector.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
 #include "Input/TankControls.h"
 #include "Platform/DebugInterface.h"
+#include "Platform/Gamepads.h"
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
 #include "Renderer/RenderSystem.h"
@@ -45,11 +47,11 @@ namespace SmallCaliber
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
                     Gameplay::GameSession gameSession);
 
-        // What the first player wants in this frame.
-        [[nodiscard]] Input::TankControls ReadControls() const;
+        // What the first player wants in this frame, with the device that they use.
+        [[nodiscard]] Input::TankControls ReadControls();
 
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
-        void FixedUpdate(const Input::TankControls& controls, float aspectRatio);
+        void FixedUpdate(float aspectRatio);
 
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
@@ -68,6 +70,7 @@ namespace SmallCaliber
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;
         Platform::Window m_window;
+        Platform::Gamepads m_gamepads;
         Platform::DebugInterface m_debugInterface;
         Renderer::RenderSystem m_renderSystem;
 
@@ -77,7 +80,9 @@ namespace SmallCaliber
         Renderer::Scene m_scene; // Kept between frames, so that the memory of its lists is used again
 
         Input::InputDevices m_inputDevices;
+        Input::DeviceSelector m_deviceSelector;
         Input::TankBindings m_tankBindings;
+        Input::DeadZones m_deadZones;
 
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;

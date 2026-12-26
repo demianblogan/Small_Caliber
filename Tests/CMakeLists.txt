@@ -1,5 +1,6 @@
 find_package(directx-headers CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
 
 # One executable for all unit tests; the folders mirror SourceCode/.
 add_executable(SmallCaliberTests
@@ -21,12 +22,15 @@ add_executable(SmallCaliberTests
     Gameplay/TankDrivingTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankTurretTests.cpp
+    Input/DeviceSelectorTests.cpp
+    Input/GamepadTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
     Input/PressDetectorTests.cpp
     Input/TankControlsTests.cpp
     Platform/DisplayResolutionsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
+    Platform/GamepadsTests.cpp
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp
@@ -45,6 +49,7 @@ target_link_libraries(SmallCaliberTests PRIVATE
     GTest::gtest
     GTest::gtest_main # main() that runs all tests
     Microsoft::DirectX-Headers
+    SDL3::SDL3 # A pretended gamepad
 )
 # Assets are tested as they are in the repository.
 target_compile_definitions(SmallCaliberTests PRIVATE ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets")

@@ -26,6 +26,7 @@ namespace SmallCaliber::Input
         [[nodiscard]] glm::vec2 GetPosition() const noexcept;
 
         [[nodiscard]] bool IsButtonHeld(MouseButton button) const;
+        [[nodiscard]] bool IsAnyButtonHeld() const noexcept;
 
     private:
         static constexpr std::size_t ButtonCount = 2;

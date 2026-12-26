@@ -5,17 +5,24 @@
 
 #include <glm/vec2.hpp>
 
+#include <optional>
+
 namespace SmallCaliber::Input
 {
     // What a player wants their tank to do. The tank sees only this and does not know which device it comes from.
     struct TankControls
     {
-        // Where to drive on the screen: +X is right, +Y is up. The length is 1, or 0 to stand still.
+        // Where to drive on the screen: +X is right, +Y is up. The length is 1, or 0 to stand still. A stick also gives
+        // lengths between them, for driving slowly.
         glm::vec2 moveDirection{0.0f};
 
         // The place in the picture that the player aims at: (0, 0) is the middle, (1, 1) the upper right corner. Never outside
-        // the picture.
-        glm::vec2 aimPlace{0.0f};
+        // the picture. Empty if the player aims with a stick.
+        std::optional<glm::vec2> aimPlace;
+
+        // The direction of the stick on the screen, seen from the tank. Zero to go on aiming where the player has aimed
+        // before.
+        glm::vec2 aimDirection{0.0f};
 
         bool isFiring = false;
     };
@@ -28,9 +35,14 @@ namespace SmallCaliber::Input
         Binding moveLeft{.primary = Key::A, .alternative = std::nullopt};
         Binding moveRight{.primary = Key::D, .alternative = std::nullopt};
         Binding fire{.primary = MouseButton::Left, .alternative = std::nullopt};
+        Binding fireWithGamepad{.primary = GamepadButton::RightTrigger, .alternative = std::nullopt};
     };
 
-    // The size of the window is in pixels, like the place of the mouse.
+    // For the keyboard and the mouse. The size of the window is in pixels, like the place of the mouse.
     [[nodiscard]] TankControls ReadTankControls(const InputDevices& devices, const TankBindings& bindings,
                                                 const glm::vec2& windowSize);
+
+    // For the gamepad: the left stick drives, the right one aims.
+    [[nodiscard]] TankControls ReadGamepadControls(const InputDevices& devices, const TankBindings& bindings,
+                                                   const DeadZones& deadZones);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Input/Binding.h"
+#include "Input/Gamepad.h"
 #include "Input/Keyboard.h"
 #include "Input/Mouse.h"
 
@@ -11,6 +12,7 @@ namespace SmallCaliber::Input
     {
         Keyboard keyboard;
         Mouse mouse;
+        Gamepad gamepad;
 
         // True while the primary or the alternative button is held.
         [[nodiscard]] bool IsHeld(const Binding& binding) const;
