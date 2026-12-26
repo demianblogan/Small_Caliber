@@ -39,7 +39,7 @@ namespace SmallCaliber::Renderer
     // makes the textures, tells the video card how their use changes, binds the targets and clears them.
     //
     // The list is written anew for every frame, so a pass that is not needed is simply not added. The passes run in the
-    // order in which they were added. The textures stay between frames, but not their content.
+    // order in which they were added. The textures stay between frames, see AddTexture().
     class RenderGraph
     {
     public:
@@ -51,9 +51,14 @@ namespace SmallCaliber::Renderer
         // Forgets the passes of the last frame.
         void StartFrame();
 
-        // A texture that exists only inside of the frame. The first pass that draws into it finds it cleared. The name must
-        // be different from the others in the frame.
+        // The first pass that draws into the texture finds it cleared. The name must be different from the others in the
+        // frame.
+        //
+        // A texture that is only read still has the content of the last frame, if HasLastContent() says so.
         [[nodiscard]] GraphTexture AddTexture(std::string_view name, const RenderTextureDescription& description);
+
+        // Whether the last frame had a texture with this name and this description.
+        [[nodiscard]] bool HasLastContent(std::string_view name, const RenderTextureDescription& description) const;
 
         // The picture of the swap chain. It is not cleared, and it is ready to be shown after the last pass.
         [[nodiscard]] GraphTexture AddBackBuffer(ID3D12Resource* resource, D3D12_CPU_DESCRIPTOR_HANDLE target,

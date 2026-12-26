@@ -113,7 +113,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
 | Lighting         | One main light with shadows and the light of the sky; both belong to the level |
-| Anti-aliasing    | Planned for 0.3: TAA, FSR or DLSS, see below                      |
+| Anti-aliasing    | TAA; FSR and DLSS are planned for 0.3, see below                  |
 
 **Development machine.** The game is developed on an integrated Intel UHD
 Graphics (11th generation), so it has to run well there. It has feature level
@@ -148,6 +148,7 @@ nothing of Direct3D, so tests can check it.
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
+| Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
 | Motion view  | The picture for the screen | Only for the developer, instead of the tone mapping |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
@@ -229,8 +230,29 @@ frame, it counts as standing still. The movement of the camera is a part of the 
 **Post Effects → Show Motion** in the developer console shows it: what stands still in the
 picture is gray, and the color says where a pixel goes.
 
-With shadows, ambient occlusion and clouds, a frame at 1920 × 1080 takes 7.5 ms. The limit
-is 10 ms together with TAA.
+**TAA.** In every frame the camera looks at another of eight places inside of the pixels
+(`CalculateJitter()`), and `TemporalAntiAliasing.hlsl` mixes a tenth of the new picture with
+the last result. It reads that where the pixel was then. The old color must fit the nine
+colors around the pixel in the new picture, or it is moved to them: otherwise things would
+leave trails behind. After a change of the size there is no last result, and the smoothing
+starts anew. The aim and the interface are drawn later and stay sharp.
+
+The smoothing must not blur. So the new picture gives only the pixel itself and not its
+neighbors, what moves takes a fifth of the new picture instead of a tenth, and textures are
+read half a mip level sharper. The tape has smooth edges of its own: `TapeMotion.hlsl` marks
+it in the texture of the motion, and the TAA takes it from the new picture alone. Mixed with
+older pictures, its words became bold and ran together.
+
+What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
+
+| Anti-aliasing                                             | Video card |
+|-----------------------------------------------------------|------------|
+| Off                                                       | 8.1 ms     |
+| TAA (used)                                                | 11.0 ms    |
+| TAA with five colors instead of nine                      | 10.7 ms    |
+
+The limit is 10 ms, so the shadows and the ambient occlusion have to become cheaper: the TAA
+can put their samples of several frames together.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -307,8 +329,9 @@ before every frame, so nothing else has to know that it has changed.
 goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
-**Anti-aliasing and upscaling** (planned for 0.3). The player chooses one of
-three; other kinds of anti-aliasing are not planned:
+**Anti-aliasing and upscaling.** The player chooses one of three or none; now there is
+the TAA in **Display → Anti-Aliasing**, FSR and DLSS follow in 0.3. Other kinds of
+anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
 |----------|-------------------------------|------------------------------------------------|

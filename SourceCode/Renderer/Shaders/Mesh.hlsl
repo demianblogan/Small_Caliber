@@ -30,6 +30,12 @@ struct CameraConstants
     // Takes a point of the world to its place in the picture.
     float4x4 viewProjection;
     float3 position;
+
+    // Added to the mip level of textures: below 0 they are sharper.
+    float textureBias;
+
+    // By how much the picture is moved, see Jitter.h.
+    float2 jitter;
 };
 
 struct SunConstants
@@ -143,7 +149,7 @@ PixelInput VertexMain(VertexInput input)
 float3 CalculateNormal(PixelInput input)
 {
     const Texture2D<float4> normalTexture = ResourceDescriptorHeap[Batch.normalTexture];
-    const float3 detail = normalTexture.Sample(SurfaceSampler, input.texCoord).xyz * 2.0 - 1.0;
+    const float3 detail = normalTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).xyz * 2.0 - 1.0;
 
     const float3 normal = normalize(input.worldNormal);
     // Between the corners of a triangle the tangent is not exactly at a right angle to the normal.
@@ -325,9 +331,9 @@ PixelOutput PixelMain(PixelInput input)
     const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Batch.surfaceTexture];
 
     // The color texture holds everything that is not paint, its alpha is the amount of paint.
-    const float4 color = colorTexture.Sample(SurfaceSampler, input.texCoord);
+    const float4 color = colorTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias);
     const float3 baseColor = color.rgb + color.a * input.paintColor;
-    const float3 surface = surfaceTexture.Sample(SurfaceSampler, input.texCoord).rgb;
+    const float3 surface = surfaceTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).rgb;
     const float occlusion = surface.r * ReadOcclusion(input.position);
     const float roughness = max(surface.g, 0.08); // A perfect mirror would show the sun as a point smaller than a pixel
     const float metalness = surface.b;

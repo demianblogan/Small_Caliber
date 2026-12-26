@@ -40,9 +40,9 @@ namespace SmallCaliber::Renderer
         constexpr UINT ValueCount = sizeof(Constants) / sizeof(UINT);
 
         // The place for b0 is as large as the largest struct that goes there.
-        constexpr UINT MaxDrawValueCount = std::max({ValueCount<BatchConstants>, ValueCount<AmbientOcclusionConstants>,
-                                                     ValueCount<AmbientOcclusionBlurConstants>,
-                                                     ValueCount<MotionViewConstants>, ValueCount<ToneMappingConstants>});
+        constexpr UINT MaxDrawValueCount = std::max(
+            {ValueCount<BatchConstants>, ValueCount<AmbientOcclusionConstants>, ValueCount<AmbientOcclusionBlurConstants>,
+             ValueCount<TemporalAntiAliasingConstants>, ValueCount<MotionViewConstants>, ValueCount<ToneMappingConstants>});
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -91,7 +91,12 @@ namespace SmallCaliber::Renderer
                 1, D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, D3D12_TEXTURE_ADDRESS_MODE_BORDER,
                 D3D12_TEXTURE_ADDRESS_MODE_BORDER, D3D12_TEXTURE_ADDRESS_MODE_BORDER, 0.0f, 0,
                 D3D12_COMPARISON_FUNC_GREATER_EQUAL, D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK);
-            const std::array samplers{surfaceSampler, shadowSampler};
+
+            // For reading between the pixels of a picture.
+            const CD3DX12_STATIC_SAMPLER_DESC pictureSampler(
+                2, D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT, D3D12_TEXTURE_ADDRESS_MODE_CLAMP, D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+                D3D12_TEXTURE_ADDRESS_MODE_CLAMP);
+            const std::array samplers{surfaceSampler, shadowSampler, pictureSampler};
 
             // The flags allow vertex buffers and let the shaders take resources from the descriptor heap by index.
             const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC description(
@@ -231,6 +236,11 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const TemporalAntiAliasingConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

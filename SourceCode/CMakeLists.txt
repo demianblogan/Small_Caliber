@@ -116,6 +116,7 @@ add_library(SmallCaliberCore STATIC
     Platform/Window.cpp
     Platform/Window.h
 
+    Renderer/AntiAliasing.h
     Renderer/Camera.cpp
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
@@ -138,6 +139,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/GraphicsPipeline.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
+    Renderer/Jitter.cpp
+    Renderer/Jitter.h
     Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
@@ -236,6 +239,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Motion.hlsl
     Renderer/Shaders/MotionView.hlsl
     Renderer/Shaders/Tape.hlsl
+    Renderer/Shaders/TapeMotion.hlsl
+    Renderer/Shaders/TemporalAntiAliasing.hlsl
     Renderer/Shaders/ToneMapping.hlsl
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl

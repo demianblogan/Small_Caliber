@@ -57,6 +57,13 @@ namespace SmallCaliber::Renderer
         return GraphTexture{.index = static_cast<std::uint32_t>(m_textures.size() - 1)};
     }
 
+    bool RenderGraph::HasLastContent(std::string_view name, const RenderTextureDescription& description) const
+    {
+        return std::ranges::any_of(
+            m_storedTextures, [&](const StoredTexture& stored)
+            { return stored.name == name && stored.description == description && stored.lastFrame + 1 == m_frameNumber; });
+    }
+
     GraphTexture RenderGraph::AddBackBuffer(ID3D12Resource* resource, D3D12_CPU_DESCRIPTOR_HANDLE target,
                                             Platform::WindowSize size)
     {

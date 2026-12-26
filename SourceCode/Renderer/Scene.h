@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Renderer/AntiAliasing.h"
 #include "Renderer/Camera.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
@@ -66,6 +67,7 @@ namespace SmallCaliber::Renderer
 
         SceneLight light;
         LightingSettings lighting;
+        AntiAliasing antiAliasing = AntiAliasing::TAA;
         PostEffectSettings postEffects;
     };
 }

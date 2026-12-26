@@ -41,6 +41,12 @@ namespace SmallCaliber::Renderer
         // Takes a point of the world to its place in the picture.
         glm::mat4 viewProjection{1.0f};
         glm::vec3 position{0.0f};
+
+        // Added to the mip level of textures: below 0 they are sharper.
+        float textureBias = 0.0f;
+
+        // By how much the matrix moves the picture, see ConvertJitter().
+        glm::vec2 jitter{0.0f};
     };
 
     // The sun and its shadows.
@@ -124,6 +130,17 @@ namespace SmallCaliber::Renderer
     {
         // A place in the descriptor heap. The texture is as large as the target of the pass.
         std::uint32_t occlusionTexture = 0;
+    };
+
+    struct TemporalAntiAliasingConstants
+    {
+        static constexpr std::uint32_t NoHistory = 0xFFFFFFFF;
+
+        // Places in the descriptor heap. All textures are as large as the picture.
+        std::uint32_t sceneTexture = 0;
+        std::uint32_t motionTexture = 0;
+        std::uint32_t depthTexture = 0;
+        std::uint32_t historyTexture = NoHistory;
     };
 
     // Shows how far every pixel has moved.

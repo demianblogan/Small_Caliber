@@ -46,7 +46,10 @@ PixelOutput PixelMain(PixelInput input)
     const float gray = 0.6 * sqrt(brightness / (1.0 + brightness));
 
     // The texture says where the pixel was, so the way to the present place is the opposite.
-    const float2 way = -motionTexture.Load(texel) * size;
+    // The tape has a mark instead of a way, see TapeMotion.hlsl.
+    static const float NoHistory = 2.0;
+    const float2 motion = motionTexture.Load(texel);
+    const float2 way = motion.x < NoHistory ? -motion * size : 0.0;
     const float speed = length(way);
     const float angle = speed > 0.0 ? atan2(way.y, way.x) : 0.0;
     const float3 direction = 0.5 + 0.5 * cos(angle - float3(0.0, 2.0, 4.0) * Pi / 3.0);
