@@ -45,8 +45,9 @@ The camera looks from above, never turns and is far from every object. So:
 - Every landscape has its own palette, made when the landscape is built.
 - Color grading finishes the mood of a level: the heat of the desert, the cold of
   winter, an abandoned city. The presets are chosen by looking at them.
-- Bright light is turned into the colors of the screen with the curve *Khronos PBR
-  Neutral*. ACES makes the colors too strong, AgX too pale for this game.
+- Bright light is turned into the colors of the screen with the curve *ACES*. *Khronos
+  PBR Neutral* and *AgX* can be compared with it in the window Post Effects of the
+  developer console; the choice is looked at again when the lighting is done.
 - Textures contain no painted light or shadow.
 
 ## Light

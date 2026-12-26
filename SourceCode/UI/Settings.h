@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Renderer/PostEffectSettings.h"
 #include "UI/ControlSettings.h"
 #include "UI/DisplaySettings.h"
 #include "UI/GameplaySettings.h"
@@ -11,6 +12,7 @@ namespace SmallCaliber::UI
     struct Settings
     {
         DisplaySettings display;
+        Renderer::PostEffectSettings postEffects;
         GameplaySettings gameplay;
         ControlSettings controls;
         LogWindowSettings logWindow;

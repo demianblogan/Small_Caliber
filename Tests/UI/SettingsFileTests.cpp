@@ -20,6 +20,7 @@ namespace SmallCaliber::UI
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
                     .consoleScale = 125,
                 },
+            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX},
             .gameplay =
                 {
                     .aim =
@@ -100,6 +101,13 @@ namespace SmallCaliber::UI
         }})");
 
         EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});
+    }
+
+    TEST(SettingsFileTests, UnknownToneCurveIsDefault)
+    {
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Linear"}})"), Settings{});
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Neutral"}})"),
+                  Settings{.postEffects = {.toneCurve = Renderer::ToneCurve::Neutral}});
     }
 
     TEST(SettingsFileTests, WrongDeadZonesAreDefault)

@@ -42,8 +42,11 @@ struct PixelOutput
 // All lengths are in meters, all colors in linear numbers.
 static const float PatternLength = 9.0; // As in Tape.h
 static const float StripeDistance = PatternLength / 16.0;
-static const float3 Red = float3(0.63, 0.008, 0.005);
-static const float3 White = float3(0.90, 0.90, 0.90);
+
+// The sun does not light the tape. These are chosen so that the curve ACES turns them into (0.63, 0.008, 0.005) and 0.90.
+static const float3 Red = float3(0.5217, 0.0167, 0.0122);
+static const float3 White = float3(1.7713, 1.7713, 1.7713);
+
 static const float Opacity = 0.95;
 
 // Two triangles for every piece, without a vertex buffer.

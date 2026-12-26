@@ -149,6 +149,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/Model.h
     Renderer/ModelData.cpp
     Renderer/ModelData.h
+    Renderer/PostEffectSettings.h
     Renderer/RenderGraph.cpp
     Renderer/RenderGraph.h
     Renderer/RenderSystem.cpp
@@ -184,6 +185,8 @@ add_library(SmallCaliberCore STATIC
     UI/PerformanceView.h
     UI/PlayerWindow.cpp
     UI/PlayerWindow.h
+    UI/PostEffectsWindow.cpp
+    UI/PostEffectsWindow.h
     UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h

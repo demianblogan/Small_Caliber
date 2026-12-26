@@ -43,5 +43,8 @@ namespace SmallCaliber::Renderer
     {
         // A place in the descriptor heap. The texture is as large as the picture.
         std::uint32_t sceneTexture = 0;
+
+        // The number of a ToneCurve.
+        std::uint32_t curve = 0;
     };
 }

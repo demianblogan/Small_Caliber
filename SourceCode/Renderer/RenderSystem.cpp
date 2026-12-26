@@ -36,8 +36,8 @@ namespace SmallCaliber::Renderer
         // While the video card draws one frame, the processor prepares the next.
         constexpr std::size_t FramesInFlight = 2;
 
-        // In linear numbers. Seen only where the scene has nothing.
-        constexpr std::array BackgroundColor{0.045f, 0.156f, 0.352f, 1.0f};
+        // In linear numbers. Seen only where the scene has nothing. The curve ACES makes the color (60, 110, 160) of it.
+        constexpr std::array BackgroundColor{0.0505f, 0.1168f, 0.2344f, 1.0f};
 
         // Of the scene before the tone mapping. Light can be much brighter than the white of the screen, and these numbers
         // reach up to 65000 in the same four bytes per pixel that an ordinary picture has.
@@ -179,11 +179,12 @@ namespace SmallCaliber::Renderer
             DrawRectangles(tapePipeline, frames[frameIndex].tape, scene.tape.size(), cameraConstants);
         }
 
-        void MapTones(UINT sceneTexture) const
+        void MapTones(UINT sceneTexture, ToneCurve curve) const
         {
             constexpr UINT VertexCount = 3;
             toneMappingPipeline.Bind(commandList.Get());
-            GraphicsPipeline::SetConstants(commandList.Get(), ToneMappingConstants{.sceneTexture = sceneTexture});
+            const ToneMappingConstants constants{.sceneTexture = sceneTexture, .curve = static_cast<std::uint32_t>(curve)};
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
             commandList->DrawInstanced(VertexCount, 1, 0, 0);
         }
 
@@ -211,7 +212,7 @@ namespace SmallCaliber::Renderer
                                 [&] { DrawScene(scene, cameraConstants); });
 
             renderGraph.AddPass({.name = "Tone mapping", .colorTarget = picture, .inputs = {sceneColor}},
-                                [&] { MapTones(renderGraph.GetDescriptorIndex(sceneColor)); });
+                                [&] { MapTones(renderGraph.GetDescriptorIndex(sceneColor), scene.postEffects.toneCurve); });
 
             // The marks and the interface go over the finished picture and need no depth.
             renderGraph.AddPass({.name = "Interface", .colorTarget = picture},

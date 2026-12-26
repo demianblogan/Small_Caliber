@@ -153,6 +153,10 @@ per pixel as an ordinary picture. The tone mapping then fades bright light softl
 into white and converts the colors to sRGB. The interface comes after it, so its
 colors stay exactly as they were chosen.
 
+There are three tone curves: ACES (the default), Neutral and AgX. The window **Post
+Effects** of the developer console switches between them while the game runs. The tape
+has no light of its own, so its colors are matched to ACES.
+
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
 renderer knows nothing about tanks or levels. A model is given to the renderer
