@@ -220,6 +220,9 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 2 planes, 4 steps (used)            | 5.0 ms     |
 | 3 planes, 5 steps                   | 5.6 ms     |
 
+With shadows, ambient occlusion and clouds, a frame at 1920 × 1080 takes 7.5 ms. The limit
+is 10 ms together with TAA.
+
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
 renderer knows nothing about tanks or levels. A model is given to the renderer
