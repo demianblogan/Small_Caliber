@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.31)
 
 project(SmallCaliber
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "A top-down 3D tank action game inspired by Tank-O-Box"
     LANGUAGES CXX
 )
@@ -25,7 +25,7 @@ include(CMake/CompilerOptions.cmake)
 include(CMake/Shaders.cmake)
 
 # Added to the version the game shows while that version is being made ("0.1.0-dev"). Emptied for the release.
-set(SMALL_CALIBER_VERSION_SUFFIX "")
+set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
 
 # --- Targets -----------------------------------------------------------------
 add_subdirectory(SourceCode)

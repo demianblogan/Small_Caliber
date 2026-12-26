@@ -37,6 +37,7 @@ foreach(PORT IN ITEMS
     d3d12-memory-allocator
     directx-headers
     directx12-agility
+    entt
     fmt
     glm
     imgui

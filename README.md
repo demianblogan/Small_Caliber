@@ -12,7 +12,7 @@ built from scratch with modern C++ and Direct3D 12.**
 <br>
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Small_Caliber/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Small_Caliber/actions/workflows/CI.yml)
 [![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
-[![Milestone](https://img.shields.io/badge/milestone-0.1_Foundation-1f6feb)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.2_First_Drive-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
@@ -107,7 +107,7 @@ The planned technologies; each is added when it is first needed.
 | Version | Milestone         | Status |
 |:-------:|-------------------|:------:|
 | **0.1** | **Foundation**    | ✅     |
-| 0.2     | First Drive       | ⏳     |
+| **0.2** | **First Drive**   | 🔨     |
 | 0.3     | Light             | 💭     |
 | 0.4     | Living World      | 💭     |
 | 0.5     | Weather           | 💭     |

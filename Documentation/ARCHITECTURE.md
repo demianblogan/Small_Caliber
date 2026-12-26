@@ -89,7 +89,7 @@ screen allows and interpolates between the last two steps. Tanks therefore
 move the same at any frame rate.
 
 ```
-WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → DrawFrame
+WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene → DrawFrame
 ```
 
 - The game waits for the screen **before** it reads the input, so every frame
@@ -130,6 +130,11 @@ of the game, and under a debugger the program stops at the wrong call.
 mistake stops the build and not the running game. Every stage becomes a file:
 `Mesh.hlsl` gives `Mesh.Vertex.cso` and `Mesh.Pixel.cso`. In Debug they hold
 their source code for RenderDoc and PIX. The compiler itself is not shipped.
+
+**What is drawn** is described by a `Scene`: the camera and a list of objects, each
+with a model, a place and a color. The game fills it anew for every frame, so the
+renderer knows nothing about tanks or levels. A model is given to the renderer
+once with `AddModel()`, which returns a handle for the list.
 
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
@@ -209,6 +214,12 @@ gain.
 
 - Entities and components with **EnTT**. Components are plain data, systems are
   functions.
+- `GameSession` is one level that is being played. It owns the entities and the
+  camera and describes them for the renderer.
+- **`LevelCamera`** follows a point softly, in ticks like everything else, and
+  stops at the edge of the level. Every picture shows at least what a 16:9 one
+  shows: a wider one more at the sides, a narrower one more at the top and the
+  bottom.
 - **Physics is flat.** Levels are played on the ground plane, so collisions are
   solved in 2D with **Box2D**: rotated hulls, walls, shells that bounce. Flying
   debris is only visual.

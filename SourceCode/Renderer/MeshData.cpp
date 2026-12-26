@@ -43,4 +43,25 @@ namespace SmallCaliber::Renderer
 
         return cube;
     }
+
+    MeshData CreatePlane(float width, float depth, float textureLength)
+    {
+        assert(width > 0.0f && depth > 0.0f && textureLength > 0.0f);
+
+        MeshData plane;
+        for (const glm::vec2& corner :
+             {glm::vec2(-0.5f, 0.5f), glm::vec2(0.5f, 0.5f), glm::vec2(0.5f, -0.5f), glm::vec2(-0.5f, -0.5f)})
+        {
+            const glm::vec2 position = corner * glm::vec2(width, depth);
+            plane.vertices.push_back(Vertex{
+                .position = glm::vec3(position.x, 0.0f, position.y),
+                .normal = glm::vec3(0.0f, 1.0f, 0.0f),
+                .tangent = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f),
+                .textureCoordinates = position / textureLength,
+            });
+        }
+        plane.indices = {0, 1, 2, 0, 2, 3};
+
+        return plane;
+    }
 }
