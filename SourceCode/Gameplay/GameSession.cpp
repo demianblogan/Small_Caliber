@@ -7,7 +7,6 @@
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TestGround.h"
 #include "Platform/ExecutableDirectory.h"
-#include "Renderer/Camera.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
 #include "World/SceneObjects.h"
@@ -55,7 +54,6 @@ namespace SmallCaliber::Gameplay
         if (!tankModel.has_value())
             return std::unexpected(tankModel.error());
 
-        const float aimHeight = rig->muzzleHeight;
         const entt::entity tank = registry.create();
         registry.emplace<World::Placement>(tank);
         registry.emplace<World::Appearance>(tank, World::Appearance{.model = *tankModel, .paintColor = PlayerColor});
@@ -70,13 +68,12 @@ namespace SmallCaliber::Gameplay
         World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), camera, aimHeight);
+        return GameSession(std::move(registry), camera);
     }
 
-    GameSession::GameSession(entt::registry registry, const World::LevelCamera& camera, float aimHeight)
+    GameSession::GameSession(entt::registry registry, const World::LevelCamera& camera)
         : m_registry(std::move(registry))
         , m_camera(camera)
-        , m_aimHeight(aimHeight)
     {}
 
     void GameSession::SetBalance(const TankBalance& balance)
@@ -89,30 +86,34 @@ namespace SmallCaliber::Gameplay
         m_aimSettings = settings;
     }
 
-    void GameSession::FixedUpdate(const Input::TankControls& controls, float aspectRatio, float seconds)
+    void GameSession::SetControls(const Input::TankControls& controls)
+    {
+        ApplyControls(m_registry, 0, controls);
+    }
+
+    void GameSession::FixedUpdate(float aspectRatio, float seconds)
     {
         World::RememberPlacements(m_registry);
-        ApplyControls(m_registry, 0, controls);
         DriveTanks(m_registry, TestGroundSize, seconds);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
-        const Renderer::Camera camera = m_camera.GetCamera(aspectRatio, 1.0f);
-        AimTurret(m_registry, 0, Renderer::FindPointAtHeight(camera, aspectRatio, controls.aimPlace, m_aimHeight));
+        AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
         TurnTurrets(m_registry, seconds);
     }
 
-    void GameSession::UpdateScene(Renderer::Scene& scene, const Input::TankControls& controls, float aspectRatio,
-                                  float interpolationFactor)
+    void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)
     {
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
 
-        const glm::vec3 aimPoint = Renderer::FindPointAtHeight(scene.camera, aspectRatio, controls.aimPlace, m_aimHeight);
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
+        {
+            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, scene.camera, aspectRatio, interpolationFactor);
             AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings, scene.camera, scene.marks);
+        }
     }
 }

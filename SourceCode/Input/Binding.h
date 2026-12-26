@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Input/Gamepad.h"
 #include "Input/Key.h"
 #include "Input/Mouse.h"
 
@@ -8,8 +9,8 @@
 
 namespace SmallCaliber::Input
 {
-    // Anything on the keyboard or the mouse that can be held.
-    using Button = std::variant<Key, MouseButton>;
+    // Anything on a device that can be held.
+    using Button = std::variant<Key, MouseButton, GamepadButton>;
 
     // The buttons of one action. The player changes them in the settings; either may be empty, and both work equally.
     struct Binding

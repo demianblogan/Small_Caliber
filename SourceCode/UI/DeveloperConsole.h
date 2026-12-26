@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Input/Gamepad.h"
 #include "Platform/DisplayResolutions.h"
+#include "UI/ControlsWindow.h"
 #include "UI/GameplayWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
@@ -20,7 +22,7 @@ namespace SmallCaliber::UI
         // Changes the settings and the balance when something is chosen. Called between Platform::DebugInterface::StartFrame()
         // and the drawing of the frame.
         void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, Gameplay::TankBalance& balance,
-                  Gameplay::TankBalanceFile& balanceFile, Core::LogHistory& logHistory);
+                  Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, Core::LogHistory& logHistory);
 
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.
         [[nodiscard]] bool IsChanging() const;
@@ -28,6 +30,7 @@ namespace SmallCaliber::UI
     private:
         bool m_isVisible = false;
         GameplayWindow m_gameplayWindow;
+        ControlsWindow m_controlsWindow;
         PlayerWindow m_playerWindow;
         LogWindow m_logWindow;
     };

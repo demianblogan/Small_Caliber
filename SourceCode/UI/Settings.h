@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/ControlSettings.h"
 #include "UI/DisplaySettings.h"
 #include "UI/GameplaySettings.h"
 #include "UI/LogWindow.h"
@@ -11,6 +12,7 @@ namespace SmallCaliber::UI
     {
         DisplaySettings display;
         GameplaySettings gameplay;
+        ControlSettings controls;
         LogWindowSettings logWindow;
 
         bool operator==(const Settings&) const = default;

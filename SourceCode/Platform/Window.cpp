@@ -2,6 +2,7 @@
 
 #include "Core/Logging/Log.h"
 #include "Input/InputDevices.h"
+#include "Platform/Gamepads.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -88,15 +89,20 @@ namespace SmallCaliber::Platform
         SDL_DestroyWindow(window);
     }
 
-    void Window::ProcessEvents(Input::InputDevices& devices)
+    void Window::ProcessEvents(Input::InputDevices& devices, Gamepads& gamepads)
     {
         SDL_Event event;
 
         while (m_isMinimized && !m_isCloseRequested && SDL_WaitEvent(&event))
-            ProcessEvent(event, devices);
+            ProcessEvent(event, devices, gamepads);
 
         while (SDL_PollEvent(&event))
-            ProcessEvent(event, devices);
+            ProcessEvent(event, devices, gamepads);
+
+        // A gamepad has no window it belongs to. While the player is in another program, the tank must not listen to it.
+        gamepads.Read(devices.gamepad);
+        if (!HasFocus())
+            devices.gamepad.Release();
     }
 
     bool Window::IsCloseRequested() const noexcept
@@ -184,7 +190,7 @@ namespace SmallCaliber::Platform
         return m_window.get();
     }
 
-    void Window::ProcessEvent(const SDL_Event& event, Input::InputDevices& devices)
+    void Window::ProcessEvent(const SDL_Event& event, Input::InputDevices& devices, Gamepads& gamepads)
     {
         // Dear ImGui sees everything first. What is typed or clicked in its windows does not reach the game, but releases
         // always do: otherwise a button could stay held forever.
@@ -252,6 +258,11 @@ namespace SmallCaliber::Platform
 
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 devices.ReleaseAll();
+                break;
+
+            case SDL_EVENT_GAMEPAD_ADDED:
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                gamepads.ProcessEvent(event);
                 break;
         }
     }

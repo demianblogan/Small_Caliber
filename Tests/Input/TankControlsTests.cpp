@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <initializer_list>
 
 namespace SmallCaliber::Input
@@ -112,5 +113,22 @@ namespace SmallCaliber::Input
         devices.keyboard.PressKey(Key::W);
 
         EXPECT_EQ(ReadTankControls(devices, bindings, WindowSize).moveDirection, glm::vec2(0.0f));
+    }
+
+    TEST(TankControls, SticksDriveAndAim)
+    {
+        InputDevices devices;
+        devices.gamepad.leftStick = glm::vec2(0.0f, 0.6f);
+        devices.gamepad.rightStick = glm::vec2(-1.0f, 0.0f);
+        TankControls controls = ReadGamepadControls(devices, TankBindings{}, DeadZones{.left = 0.2f, .right = 0.3f});
+
+        EXPECT_NEAR(controls.moveDirection.y, 0.5f, 1e-4f); // Slowly
+        EXPECT_NEAR(controls.aimDirection.x, -1.0f, 1e-4f);
+        EXPECT_FALSE(controls.aimPlace.has_value());
+        EXPECT_FALSE(controls.isFiring);
+
+        devices.gamepad.heldButtons.set(static_cast<std::size_t>(GamepadButton::RightTrigger));
+        controls = ReadGamepadControls(devices, TankBindings{}, DeadZones{});
+        EXPECT_TRUE(controls.isFiring);
     }
 }

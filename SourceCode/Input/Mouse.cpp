@@ -33,4 +33,9 @@ namespace SmallCaliber::Input
     {
         return m_heldButtons.test(std::to_underlying(button));
     }
+
+    bool Mouse::IsAnyButtonHeld() const noexcept
+    {
+        return m_heldButtons.any();
+    }
 }

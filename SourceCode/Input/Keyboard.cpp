@@ -23,4 +23,9 @@ namespace SmallCaliber::Input
     {
         return m_heldKeys.test(std::to_underlying(key));
     }
+
+    bool Keyboard::IsAnyKeyHeld() const noexcept
+    {
+        return m_heldKeys.any();
+    }
 }

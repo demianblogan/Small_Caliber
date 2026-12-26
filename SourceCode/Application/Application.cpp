@@ -106,7 +106,7 @@ namespace SmallCaliber
             Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_settings.display)));
             const Duration frameTime = frameTimer.StartFrame(Clock::now());
 
-            m_window.ProcessEvents(m_inputDevices);
+            m_window.ProcessEvents(m_inputDevices, m_gamepads);
             // After the events: while the window is minimized or dragged, their processing waits for a long time.
             const TimePoint workStart = Clock::now();
             const Platform::WindowSize pictureSize = ApplyDisplaySettings();
@@ -114,13 +114,13 @@ namespace SmallCaliber
 
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
-            const Input::TankControls controls = ReadControls();
+            m_gameSession.SetControls(ReadControls());
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
-                FixedUpdate(controls, aspectRatio);
+                FixedUpdate(aspectRatio);
 
             m_gameSession.SetAimSettings(m_settings.gameplay.aim);
-            m_gameSession.UpdateScene(m_scene, controls, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
+            m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             UpdateInterface(pictureSize);
             UpdatePointer();
@@ -144,17 +144,22 @@ namespace SmallCaliber
         return {};
     }
 
-    Input::TankControls Application::ReadControls() const
+    Input::TankControls Application::ReadControls()
     {
+        const Input::DeadZones deadZones = UI::GetDeadZones(m_settings.controls);
+        m_deviceSelector.Update(m_inputDevices, deadZones);
+        if (m_deviceSelector.GetDevice() == Input::Device::Gamepad)
+            return Input::ReadGamepadControls(m_inputDevices, m_tankBindings, deadZones);
+
         const Platform::WindowSize size = m_window.GetSizeInPixels();
 
         return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
     }
 
-    void Application::FixedUpdate(const Input::TankControls& controls, float aspectRatio)
+    void Application::FixedUpdate(float aspectRatio)
     {
         const float seconds = std::chrono::duration<float>(m_fixedTimestep.GetTickDuration()).count();
-        m_gameSession.FixedUpdate(controls, aspectRatio, seconds);
+        m_gameSession.FixedUpdate(aspectRatio, seconds);
         ++m_tickCount;
     }
 
@@ -190,7 +195,8 @@ namespace SmallCaliber
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, *m_logHistory);
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_balance, m_balanceFile, m_inputDevices.gamepad,
+                       *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

@@ -151,6 +151,14 @@ namespace SmallCaliber::UI
             ReadFlag(object, "is_pointer_kept", settings.isPointerKept);
         }
 
+        void ReadControlSettings(const JSON& object, ControlSettings& settings)
+        {
+            constexpr int Min = ControlSettings::MinDeadZone;
+            constexpr int Max = ControlSettings::MaxDeadZone;
+            ReadNumberInRange(object, "left_dead_zone_percent", Min, Max, settings.leftDeadZone);
+            ReadNumberInRange(object, "right_dead_zone_percent", Min, Max, settings.rightDeadZone);
+        }
+
         void ReadLogWindowSettings(const JSON& object, LogWindowSettings& settings)
         {
             ReadFlag(object, "is_visible", settings.isVisible);
@@ -207,6 +215,11 @@ namespace SmallCaliber::UI
                  {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
                  {"is_pointer_kept", settings.gameplay.isPointerKept},
              }},
+            {"controls",
+             {
+                 {"left_dead_zone_percent", settings.controls.leftDeadZone},
+                 {"right_dead_zone_percent", settings.controls.rightDeadZone},
+             }},
             {"console",
              {
                  {"is_visible", logWindow.isVisible},
@@ -235,6 +248,8 @@ namespace SmallCaliber::UI
             ReadDisplaySettings(*display, settings.display);
         if (const auto gameplay = root.find("gameplay"); gameplay != root.end() && gameplay->is_object())
             ReadGameplaySettings(*gameplay, settings.gameplay);
+        if (const auto controls = root.find("controls"); controls != root.end() && controls->is_object())
+            ReadControlSettings(*controls, settings.controls);
         if (const auto console = root.find("console"); console != root.end() && console->is_object())
             ReadLogWindowSettings(*console, settings.logWindow);
 

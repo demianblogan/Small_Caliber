@@ -1,22 +1,56 @@
 #include "Gameplay/Player.h"
 
+#include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
+#include "World/SceneObjects.h"
+
+#include <glm/geometric.hpp>
+
+#include <cmath>
 
 namespace SmallCaliber::Gameplay
 {
     void ApplyControls(entt::registry& registry, int playerNumber, const Input::TankControls& controls)
     {
-        for (const auto [entity, player, drive] : registry.view<const Player, TankDrive>().each())
-            if (player.number == playerNumber)
-                drive.moveDirection = controls.moveDirection;
+        for (const auto [entity, player, drive, turret] : registry.view<Player, TankDrive, const TankTurret>().each())
+        {
+            if (player.number != playerNumber)
+                continue;
+
+            drive.moveDirection = controls.moveDirection;
+
+            // The heading is 0 when the barrel points up on the screen and grows counter-clockwise.
+            if (glm::length(controls.aimDirection) > 0.0f)
+                player.aimDirection = glm::normalize(controls.aimDirection);
+            else if (player.aimPlace.has_value())
+                player.aimDirection = glm::vec2(-std::sin(turret.heading), std::cos(turret.heading));
+            player.aimPlace = controls.aimPlace;
+        }
     }
 
-    void AimTurret(entt::registry& registry, int playerNumber, const glm::vec3& point)
+    glm::vec3 FindAimPoint(const entt::registry& registry, entt::entity tank, const Renderer::Camera& camera,
+                           float aspectRatio, float interpolationFactor)
     {
-        for (const auto [entity, player, turret] : registry.view<const Player, TankTurret>().each())
-            if (player.number == playerNumber)
-                turret.aimPoint = point;
+        // Shells fly at the height of the barrel. The player aims at a point there and not on the ground, or the shell would
+        // miss what is seen under the aim.
+        const float height = registry.get<TankRig>(tank).muzzleHeight;
+        const Player& player = registry.get<Player>(tank);
+        if (player.aimPlace.has_value())
+            return Renderer::FindPointAtHeight(camera, aspectRatio, *player.aimPlace, height);
+
+        // Always at the same distance: a stick that is let go passes all shorter ways, and the aim would jump to the tank. Up
+        // on the screen is -Z.
+        constexpr float Distance = 10.0f;
+        const glm::vec3 position = World::InterpolatePlacement(registry, tank, interpolationFactor).position;
+
+        return position + glm::vec3(player.aimDirection.x * Distance, height, -player.aimDirection.y * Distance);
+    }
+
+    void AimTurrets(entt::registry& registry, const Renderer::Camera& camera, float aspectRatio)
+    {
+        for (const entt::entity tank : registry.view<const Player, const TankRig, const World::Placement, TankTurret>())
+            registry.get<TankTurret>(tank).aimPoint = FindAimPoint(registry, tank, camera, aspectRatio, 1.0f);
     }
 
     void SetPlayerHandling(entt::registry& registry, const TankHandling& handling)

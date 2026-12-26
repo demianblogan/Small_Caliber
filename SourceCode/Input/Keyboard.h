@@ -15,6 +15,7 @@ namespace SmallCaliber::Input
         void ReleaseAll() noexcept;
 
         [[nodiscard]] bool IsKeyHeld(Key key) const;
+        [[nodiscard]] bool IsAnyKeyHeld() const noexcept;
 
     private:
         std::bitset<KeyCount> m_heldKeys;

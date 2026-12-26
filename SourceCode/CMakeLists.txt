@@ -74,6 +74,10 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TestGround.h
 
     Input/Binding.h
+    Input/DeviceSelector.cpp
+    Input/DeviceSelector.h
+    Input/Gamepad.cpp
+    Input/Gamepad.h
     Input/InputDevices.cpp
     Input/InputDevices.h
     Input/Key.h
@@ -94,6 +98,8 @@ add_library(SmallCaliberCore STATIC
     Platform/ErrorDialog.h
     Platform/ExecutableDirectory.cpp
     Platform/ExecutableDirectory.h
+    Platform/Gamepads.cpp
+    Platform/Gamepads.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
     Platform/ScreenMode.h
@@ -150,6 +156,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/Texture.cpp
     Renderer/Texture.h
 
+    UI/ControlSettings.cpp
+    UI/ControlSettings.h
+    UI/ControlsWindow.cpp
+    UI/ControlsWindow.h
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp

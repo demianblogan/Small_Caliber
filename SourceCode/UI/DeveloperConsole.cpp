@@ -143,23 +143,31 @@ namespace SmallCaliber::UI
 
     void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
                                 Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
-                                Core::LogHistory& logHistory)
+                                const Input::Gamepad& gamepad, Core::LogHistory& logHistory)
     {
         if (m_isVisible)
         {
             if (ImGui::BeginMainMenuBar())
             {
+                // In a menu bar a separator is a vertical line.
                 DrawDisplayMenu(settings.display, resolutions);
+                ImGui::Separator();
                 if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
                     m_gameplayWindow.Toggle();
+                ImGui::Separator();
+                if (ImGui::MenuItem("Controls", nullptr, m_controlsWindow.IsVisible()))
+                    m_controlsWindow.Toggle();
+                ImGui::Separator();
                 if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
                     m_playerWindow.Toggle();
+                ImGui::Separator();
                 ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
 
                 ImGui::EndMainMenuBar();
             }
 
             m_gameplayWindow.Draw(settings.gameplay);
+            m_controlsWindow.Draw(settings.controls, gamepad);
             m_playerWindow.Draw(balance, balanceFile);
         }
 
