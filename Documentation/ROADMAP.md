@@ -92,7 +92,7 @@ the picture is smooth on every video card.
 | 3 | `feat/scene-lighting`        | ✅     | The game describes the light instead of constants in the shader; light and reflections of the sky; ambient occlusion (GTAO); shadows of clouds; a window for the light in the developer console |
 | 4 | `feat/temporal-antialiasing` | ✅     | How far every pixel has moved; TAA, switched in Display; cheaper shadows and ambient occlusion |
 | 5 | `feat/post-processing`       | ✅     | Sharpening and vignette; tilt-shift was tried and rejected, color grading waits for 0.4 and bloom for 0.6 |
-| 6 | `feat/fsr-upscaling`         | ⏳     | A scene smaller than the screen; FSR with its presets in Display → Anti-Aliasing; Resolution is disabled in Borderless |
+| 6 | `feat/fsr-upscaling`         | 🔨     | A scene smaller than the screen; FSR with its presets in Display → Anti-Aliasing; Resolution is disabled in Borderless |
 | 7 | `feat/dlss-upscaling`        | ⏳     | DLSS and DLAA with their presets, tried on a GeForce RTX 3060    |
 | 8 | `perf/frame-time`            | ⏳     | The time of every pass, shown in the game; the test ground and a heavy scene with hundreds of things are measured; what is expensive is made faster, with numbers before and after |
 | 9 | `perf/texture-compression`   | ⏳     | Compressed textures; the speed of the game, written down for comparison; release 0.3.0 |

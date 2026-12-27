@@ -32,6 +32,9 @@ namespace SmallCaliber::Renderer
         std::optional<GraphTexture> colorTarget;
         std::optional<GraphTexture> depthTarget;
 
+        // Takes the place of the targets in a pass of compute shaders. The pass has to fill all of it: it is not cleared.
+        std::optional<GraphTexture> computeOutput;
+
         std::vector<GraphTexture> inputs;
     };
 
@@ -71,6 +74,9 @@ namespace SmallCaliber::Renderer
         // Where shaders find a texture in the descriptor heap. Only inside of a pass that has it among its inputs.
         [[nodiscard]] UINT GetDescriptorIndex(GraphTexture texture) const;
 
+        // For libraries that make their own descriptors. Only inside of a pass that uses the texture.
+        [[nodiscard]] ID3D12Resource* GetResource(GraphTexture texture) const;
+
         // Writes the commands of all passes. The descriptor heap must be bound, stay where it is and live longer than the
         // graph. The video card must be done with the frame that was "framesInFlight" frames ago.
         [[nodiscard]] std::expected<void, std::string> Execute(const Device& device, DescriptorHeap& descriptorHeap,
@@ -105,10 +111,16 @@ namespace SmallCaliber::Renderer
             RenderTexture texture;
             TextureUsage usage;
             std::uint64_t lastFrame = 0;
+            bool isNew = false;
         };
 
         [[nodiscard]] std::expected<void, std::string> PrepareTextures(const Device& device, DescriptorHeap& descriptorHeap);
         void ChangeUsages(ID3D12GraphicsCommandList* commandList, const std::vector<TextureAccess>& accesses);
+
+        // Direct3D wants a new texture that can be a target to be cleared once, even if only compute shaders write it.
+        void PrepareComputeOutput(ID3D12GraphicsCommandList* commandList, GraphTexture output);
+
+        void PrepareTargets(ID3D12GraphicsCommandList* commandList, const RenderPassDescription& description);
         void RecordPass(ID3D12GraphicsCommandList* commandList, const Pass& pass);
         void ClearNewTarget(ID3D12GraphicsCommandList* commandList, GraphTexture target);
 

@@ -203,8 +203,8 @@ namespace SmallCaliber
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_light, m_gameSession.GetLevelLight(), m_balance,
-                       m_balanceFile, m_inputDevices.gamepad, *m_logHistory);
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.IsFSRAvailable(), m_light,
+                       m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SmallCaliber::UI
@@ -54,17 +55,30 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawAntiAliasingMenu(DisplaySettings& settings)
+        void DrawFSRMenu(DisplaySettings& settings, bool isAvailable)
+        {
+            // Gray if FSR does not work on this computer.
+            if (!ImGui::BeginMenu("FSR", isAvailable))
+                return;
+
+            if (ImGui::MenuItem("Native AA (100%)", nullptr, settings.antiAliasing == Renderer::AntiAliasing::FSR))
+                settings.antiAliasing = Renderer::AntiAliasing::FSR;
+
+            ImGui::EndMenu();
+        }
+
+        void DrawAntiAliasingMenu(DisplaySettings& settings, bool isFSRAvailable)
         {
             if (!ImGui::BeginMenu("Anti-Aliasing"))
                 return;
 
-            for (std::size_t index = 0; index < Renderer::AntiAliasingNames.size(); ++index)
+            for (const Renderer::AntiAliasing kind : {Renderer::AntiAliasing::Off, Renderer::AntiAliasing::TAA})
             {
-                const auto kind = static_cast<Renderer::AntiAliasing>(index);
-                if (ImGui::MenuItem(Renderer::AntiAliasingNames[index].data(), nullptr, settings.antiAliasing == kind))
+                const std::string_view name = Renderer::AntiAliasingNames[static_cast<std::size_t>(kind)];
+                if (ImGui::MenuItem(name.data(), nullptr, settings.antiAliasing == kind))
                     settings.antiAliasing = kind;
             }
+            DrawFSRMenu(settings, isFSRAvailable);
 
             ImGui::EndMenu();
         }
@@ -130,14 +144,14 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions)
+        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions, bool isFSRAvailable)
         {
             if (!ImGui::BeginMenu("Display"))
                 return;
 
             DrawScreenModeMenu(settings);
             DrawResolutionMenu(settings, resolutions);
-            DrawAntiAliasingMenu(settings);
+            DrawAntiAliasingMenu(settings, isFSRAvailable);
             DrawVSyncMenu(settings);
             DrawFPSLimitMenu(settings);
             DrawPerformanceMenu(settings);
@@ -157,7 +171,7 @@ namespace SmallCaliber::UI
         return m_isVisible;
     }
 
-    void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
+    void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, bool isFSRAvailable,
                                 Renderer::SceneLight& light, const Renderer::SceneLight& levelLight,
                                 Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
                                 const Input::Gamepad& gamepad, Core::LogHistory& logHistory)
@@ -167,7 +181,7 @@ namespace SmallCaliber::UI
             if (ImGui::BeginMainMenuBar())
             {
                 // In a menu bar a separator is a vertical line.
-                DrawDisplayMenu(settings.display, resolutions);
+                DrawDisplayMenu(settings.display, resolutions, isFSRAvailable);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Lighting", nullptr, m_lightingWindow.IsVisible()))
                     m_lightingWindow.Toggle();

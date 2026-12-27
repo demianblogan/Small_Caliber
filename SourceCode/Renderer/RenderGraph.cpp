@@ -80,7 +80,8 @@ namespace SmallCaliber::Renderer
 
     void RenderGraph::AddPass(RenderPassDescription description, RecordFunction record)
     {
-        assert(description.colorTarget.has_value() || description.depthTarget.has_value());
+        assert(description.computeOutput.has_value() !=
+               (description.colorTarget.has_value() || description.depthTarget.has_value()));
 
         m_passes.push_back(Pass{.description = std::move(description), .record = std::move(record)});
     }
@@ -91,6 +92,11 @@ namespace SmallCaliber::Renderer
         assert(m_usages[texture.index] == TextureUsage::ShaderInput);
 
         return m_storedTextures[m_textures[texture.index].storedIndex].texture.GetDescriptorIndex();
+    }
+
+    ID3D12Resource* RenderGraph::GetResource(GraphTexture texture) const
+    {
+        return m_textures[texture.index].resource;
     }
 
     std::expected<void, std::string> RenderGraph::Execute(const Device& device, DescriptorHeap& descriptorHeap,
@@ -149,6 +155,7 @@ namespace SmallCaliber::Renderer
                 stored = m_storedTextures.end() - 1;
             }
 
+            stored->isNew = stored->lastFrame == 0;
             stored->lastFrame = m_frameNumber;
             texture.storedIndex = static_cast<std::size_t>(stored - m_storedTextures.begin());
             texture.resource = stored->texture.GetResource();
@@ -177,16 +184,47 @@ namespace SmallCaliber::Renderer
         const EventScope eventScope(commandList, pass.description.name);
         const std::optional<GraphTexture>& color = pass.description.colorTarget;
         const std::optional<GraphTexture>& depth = pass.description.depthTarget;
+        const std::optional<GraphTexture>& output = pass.description.computeOutput;
 
+        const TextureUsage inputUsage = output.has_value() ? TextureUsage::ComputeInput : TextureUsage::ShaderInput;
         std::vector<TextureAccess> accesses;
         for (const GraphTexture input : pass.description.inputs)
-            accesses.push_back(TextureAccess{.texture = input.index, .usage = TextureUsage::ShaderInput});
+            accesses.push_back(TextureAccess{.texture = input.index, .usage = inputUsage});
         if (color.has_value())
             accesses.push_back(TextureAccess{.texture = color->index, .usage = TextureUsage::ColorTarget});
         if (depth.has_value())
             accesses.push_back(TextureAccess{.texture = depth->index, .usage = TextureUsage::DepthTarget});
+        if (output.has_value())
+        {
+            PrepareComputeOutput(commandList, *output);
+            accesses.push_back(TextureAccess{.texture = output->index, .usage = TextureUsage::ComputeOutput});
+        }
         ChangeUsages(commandList, accesses);
 
+        if (!output.has_value())
+            PrepareTargets(commandList, pass.description);
+
+        pass.record();
+    }
+
+    void RenderGraph::PrepareComputeOutput(ID3D12GraphicsCommandList* commandList, GraphTexture output)
+    {
+        FrameTexture& texture = m_textures[output.index];
+        StoredTexture& stored = m_storedTextures[texture.storedIndex];
+        if (stored.isNew)
+        {
+            ChangeUsages(commandList, {TextureAccess{.texture = output.index, .usage = TextureUsage::ColorTarget}});
+            stored.texture.Clear(commandList);
+        }
+
+        // Later passes that draw into it keep what the compute shaders have written.
+        texture.needToClear = false;
+    }
+
+    void RenderGraph::PrepareTargets(ID3D12GraphicsCommandList* commandList, const RenderPassDescription& description)
+    {
+        const std::optional<GraphTexture>& color = description.colorTarget;
+        const std::optional<GraphTexture>& depth = description.depthTarget;
         if (color.has_value())
             ClearNewTarget(commandList, *color);
         if (depth.has_value())
@@ -203,8 +241,6 @@ namespace SmallCaliber::Renderer
         const CD3DX12_RECT scissor(0, 0, size.width, size.height);
         commandList->RSSetViewports(1, &viewport);
         commandList->RSSetScissorRects(1, &scissor);
-
-        pass.record();
     }
 
     void RenderGraph::ClearNewTarget(ID3D12GraphicsCommandList* commandList, GraphTexture target)

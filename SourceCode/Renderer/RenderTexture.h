@@ -26,6 +26,9 @@ namespace SmallCaliber::Renderer
         // Whether shaders read it later. Without that the card stores depth in a faster way; for colors it changes nothing.
         bool isShaderInput = true;
 
+        // Whether compute shaders write it. Not for depth.
+        bool isComputeOutput = false;
+
         bool operator==(const RenderTextureDescription&) const = default;
     };
 
