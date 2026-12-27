@@ -177,13 +177,19 @@ float3 CalculateSky(float3 direction, float blur)
     return lerp(Sky.groundColor, lerp(Sky.horizonColor, Sky.zenithColor, zenithShare), skyShare);
 }
 
+// How far a point of the spiral below is from the middle.
+float GetDiskPointDistance(int index, int count)
+{
+    return sqrt((index + 0.5) / count);
+}
+
 // Points that are spread evenly over a circle with the radius 1, in a spiral.
 float2 GetDiskPoint(int index, int count)
 {
     static const float GoldenAngle = 2.39996323;
     const float angle = index * GoldenAngle;
 
-    return float2(cos(angle), sin(angle)) * sqrt((index + 0.5) / count);
+    return float2(cos(angle), sin(angle)) * GetDiskPointDistance(index, count);
 }
 
 // Turns the points by another angle in every pixel. A few points then give fine grain instead of visible steps. With the TAA
@@ -239,16 +245,22 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
     const float2x2 turn = CalculateDiskTurn(pixel);
     const Texture2D<float> shadowMap = ResourceDescriptorHeap[Sun.shadowMap];
 
+    // Instead of every point, the things that are multiplied with it are turned: the scale of the map and the slope.
+    const float2x2 pointToMap = float2x2(turn[0] * mapScale.x, turn[1] * mapScale.y);
+    const float2 turnedSlope = mul(slope, turn);
+
     const float searchRadius = max(MaxDistance * Sun.softness, Sun.texelSize * 1.5);
+    const float2x2 searchToTexels = pointToMap * (searchRadius * Sun.mapWidth / Sun.texelSize);
+    const float2 middleTexel = texCoord * (Sun.mapWidth / Sun.texelSize);
+    const float2 searchSlope = turnedSlope * searchRadius;
     float distanceSum = 0.0;
     int blockerCount = 0;
     [unroll] for (int searchIndex = 0; searchIndex < searchPointCount; ++searchIndex)
     {
-        const float2 offset = mul(turn, GetDiskPoint(searchIndex, searchPointCount)) * searchRadius;
-        const float2 texel = (texCoord + offset * mapScale) * (Sun.mapWidth / Sun.texelSize);
-        const float blockerDepth = shadowMap.Load(int3(texel, 0));
-        const float blockerDistance = (blockerDepth - place.z) * Sun.depthRange - dot(offset, slope);
-        if (blockerDistance > Bias + length(offset) * MinSteepness)
+        const float2 diskPoint = GetDiskPoint(searchIndex, searchPointCount);
+        const float blockerDepth = shadowMap.Load(int3(middleTexel + mul(searchToTexels, diskPoint), 0));
+        const float blockerDistance = (blockerDepth - place.z) * Sun.depthRange - dot(diskPoint, searchSlope);
+        if (blockerDistance > Bias + GetDiskPointDistance(searchIndex, searchPointCount) * MinSteepness * searchRadius)
         {
             distanceSum += blockerDistance;
             ++blockerCount;
@@ -259,13 +271,17 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
         return 1.0;
 
     const float filterRadius = clamp(distanceSum / blockerCount * Sun.softness, Sun.texelSize * 1.2, searchRadius);
+    const float2x2 filterToMap = pointToMap * filterRadius;
+    const float2 filterSlope = turnedSlope * (filterRadius / Sun.depthRange);
+    const float filterSteepness = MinSteepness * filterRadius / Sun.depthRange;
+    const float filterDepth = place.z + Bias / Sun.depthRange;
     float visibility = 0.0;
     [unroll] for (int filterIndex = 0; filterIndex < filterPointCount; ++filterIndex)
     {
-        const float2 offset = mul(turn, GetDiskPoint(filterIndex, filterPointCount)) * filterRadius;
-        const float step = Bias + length(offset) * MinSteepness + dot(offset, slope);
-        visibility +=
-            shadowMap.SampleCmpLevelZero(ShadowSampler, texCoord + offset * mapScale, place.z + step / Sun.depthRange);
+        const float2 diskPoint = GetDiskPoint(filterIndex, filterPointCount);
+        const float depth =
+            filterDepth + GetDiskPointDistance(filterIndex, filterPointCount) * filterSteepness + dot(diskPoint, filterSlope);
+        visibility += shadowMap.SampleCmpLevelZero(ShadowSampler, texCoord + mul(filterToMap, diskPoint), depth);
     }
 
     return visibility / filterPointCount;

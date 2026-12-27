@@ -51,6 +51,7 @@ add_executable(SmallCaliberTests
     Renderer/SceneLightTests.cpp
     Renderer/SunViewTests.cpp
     Renderer/TextureTransitionsTests.cpp
+    Renderer/VisibilityTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp

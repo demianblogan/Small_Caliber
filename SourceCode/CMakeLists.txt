@@ -201,6 +201,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/UploadBuffer.cpp
     Renderer/UploadBuffer.h
     Renderer/UpscalerFrame.h
+    Renderer/Visibility.cpp
+    Renderer/Visibility.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
