@@ -93,6 +93,22 @@ development tools needs. What is in it is listed in `CMake/Packaging.cmake`. The
 release workflow makes it with the same command. `cpack.exe` is in the same
 folder as the `cmake.exe` of Visual Studio.
 
+## 7. Look at single frames with the profiler
+
+```powershell
+cmake --preset windows-msvc-profiler
+cmake --build --preset profiler
+```
+
+This builds the game with [Tracy](https://github.com/wolfpld/tracy) into
+`Build/windows-msvc-profiler/Binaries/Release/`. The first time vcpkg builds the library.
+The viewer is a program of its own and is not a part of the build: take the one of the same
+version, 0.15.0, from the releases of Tracy. Start the game, then connect the viewer to
+`localhost`.
+
+> [!WARNING]
+> This build waits for connections on port 8086 while it runs. Never give it to players.
+
 ## Output
 
 Everything is generated in `Build/`, which is not in Git:
