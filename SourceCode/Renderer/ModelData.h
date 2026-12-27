@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Renderer/ImageData.h"
 #include "Renderer/MeshData.h"
+#include "Renderer/TextureData.h"
 
 #include <glm/mat4x4.hpp>
 
@@ -34,12 +34,13 @@ namespace SmallCaliber::Renderer
     {
         std::vector<ModelNode> nodes;
         std::vector<MeshData> meshes;
-        ImageData colorImage;
-        ImageData surfaceImage;
-        ImageData normalImage;
+        TextureData colorTexture;
+        TextureData surfaceTexture;
+        TextureData normalTexture;
     };
 
-    // Reads the content of a .glb file that a script in Tools/Blender has made.
+    // Reads the content of a .glb file that a script in Tools/Blender has made. The textures inside are either PNG pictures,
+    // as in the repository, or compressed by Tools/ModelCompressor, as next to the game.
     [[nodiscard]] std::expected<ModelData, std::string> ParseModel(std::span<const std::byte> file);
 
     // The same for a file on the disk. A message names it.

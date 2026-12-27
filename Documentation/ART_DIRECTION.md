@@ -86,11 +86,17 @@ The camera looks from above, never turns and is far from every object. So:
   | Surface | Occlusion, roughness, metalness                 | Not used        |
   | Normal  | Chips, dents, cloth                             | Not used        |
 
+  Their sides are powers of two, because the build compresses them in blocks of 4 × 4
+  pixels.
+
   The color of a tank is `RGB + alpha × color of the player`, so one model
   serves every player.
 - Moving parts are separate named nodes: `Hull`, `Turret`, `Barrel`,
   `WheelLeft1`, `LinkLeft1` and so on. The numbers of the links follow the way
   they move when the tank drives forward.
+- What stands out against the ground, such as an antenna, is at least 3 cm thick:
+  that is a pixel for the camera of the game at 1920 × 1080. Thinner things flicker
+  or disappear.
 - Scale is in meters. The origin is on the ground in the middle of the model;
   the origin of a turret is on its axis of rotation.
 - The front faces −Z in the game.

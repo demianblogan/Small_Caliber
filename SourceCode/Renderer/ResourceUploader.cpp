@@ -80,15 +80,16 @@ namespace SmallCaliber::Renderer
         return buffer;
     }
 
-    std::expected<ComPtr<D3D12MA::Allocation>, std::string> ResourceUploader::CreateTexture(
-        std::span<const ImageData> mipLevels, DXGI_FORMAT format, std::string_view name)
+    std::expected<ComPtr<D3D12MA::Allocation>, std::string> ResourceUploader::CreateTexture(const TextureData& data,
+                                                                                            DXGI_FORMAT format,
+                                                                                            std::string_view name)
     {
-        assert(!mipLevels.empty());
+        assert(!data.levels.empty());
 
-        const auto levelCount = static_cast<UINT>(mipLevels.size());
+        const auto levelCount = static_cast<UINT>(data.levels.size());
         const CD3DX12_RESOURCE_DESC description =
-            CD3DX12_RESOURCE_DESC::Tex2D(format, static_cast<UINT64>(mipLevels.front().width),
-                                         static_cast<UINT>(mipLevels.front().height), 1, static_cast<UINT16>(levelCount));
+            CD3DX12_RESOURCE_DESC::Tex2D(format, static_cast<UINT64>(data.levels.front().width),
+                                         static_cast<UINT>(data.levels.front().height), 1, static_cast<UINT16>(levelCount));
         const D3D12MA::CALLOCATION_DESC allocationDescription(D3D12_HEAP_TYPE_DEFAULT);
         ComPtr<D3D12MA::Allocation> texture;
         const HRESULT result = m_allocator->CreateResource(
@@ -109,13 +110,13 @@ namespace SmallCaliber::Renderer
         (*staging)->GetResource()->SetName(std::format(L"Staging buffer of {}", wideName).c_str());
 
         std::vector<D3D12_SUBRESOURCE_DATA> levels;
-        for (const ImageData& level : mipLevels)
+        for (const TextureLevel& level : data.levels)
         {
-            constexpr LONG_PTR BytesPerPixel = 4;
+            const TextureLayout layout = CalculateTextureLayout(data.format, level.width, level.height);
             levels.push_back(D3D12_SUBRESOURCE_DATA{
-                .pData = level.pixels.data(),
-                .RowPitch = level.width * BytesPerPixel,
-                .SlicePitch = level.width * level.height * BytesPerPixel,
+                .pData = level.bytes.data(),
+                .RowPitch = static_cast<LONG_PTR>(layout.bytesPerRow),
+                .SlicePitch = static_cast<LONG_PTR>(layout.bytesPerRow * layout.rowCount),
             });
         }
 

@@ -21,20 +21,18 @@ namespace SmallCaliber::Renderer
             meshes.push_back(std::move(*mesh));
         }
 
-        std::expected<Texture, std::string> color = Texture::Create(
-            device, uploader, descriptorHeap, std::move(data.colorImage), ColorSpace::sRGB, std::format("Color of {}", name));
+        std::expected<Texture, std::string> color = Texture::Create(device, uploader, descriptorHeap, data.colorTexture,
+                                                                    ColorSpace::sRGB, std::format("Color of {}", name));
         if (!color.has_value())
             return std::unexpected(color.error());
 
-        std::expected<Texture, std::string> surface =
-            Texture::Create(device, uploader, descriptorHeap, std::move(data.surfaceImage), ColorSpace::Linear,
-                            std::format("Surface of {}", name));
+        std::expected<Texture, std::string> surface = Texture::Create(device, uploader, descriptorHeap, data.surfaceTexture,
+                                                                      ColorSpace::Linear, std::format("Surface of {}", name));
         if (!surface.has_value())
             return std::unexpected(surface.error());
 
-        std::expected<Texture, std::string> normal =
-            Texture::Create(device, uploader, descriptorHeap, std::move(data.normalImage), ColorSpace::Linear,
-                            std::format("Normals of {}", name));
+        std::expected<Texture, std::string> normal = Texture::Create(device, uploader, descriptorHeap, data.normalTexture,
+                                                                     ColorSpace::Linear, std::format("Normals of {}", name));
         if (!normal.has_value())
             return std::unexpected(normal.error());
 

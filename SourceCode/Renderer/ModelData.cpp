@@ -67,15 +67,20 @@ namespace SmallCaliber::Renderer
             return data;
         }
 
-        std::expected<ImageData, std::string> ReadImage(const cgltf_texture_view& view, std::string_view use)
+        std::expected<TextureData, std::string> ReadTexture(const cgltf_texture_view& view, std::string_view use,
+                                                            ColorSpace colorSpace)
         {
             const cgltf_image* image = view.texture != nullptr ? view.texture->image : nullptr;
             if (image == nullptr || image->buffer_view == nullptr)
                 return std::unexpected(std::format("The model has no texture inside for its {}", use));
 
             const std::uint8_t* bytes = cgltf_buffer_view_data(image->buffer_view);
+            const std::span content = std::as_bytes(std::span(bytes, image->buffer_view->size));
+            if (IsDDS(content))
+                return ParseDDS(content);
 
-            return DecodeImage(std::as_bytes(std::span(bytes, image->buffer_view->size)));
+            return DecodeImage(content).transform([colorSpace](ImageData&& picture)
+                                                  { return CreateTextureData(std::move(picture), colorSpace); });
         }
 
         // Adds the node and everything below it, so parents come before their children.
@@ -126,17 +131,17 @@ namespace SmallCaliber::Renderer
 
         const cgltf_material& material = gltf->materials[0];
         const cgltf_pbr_metallic_roughness& surface = material.pbr_metallic_roughness;
-        for (const auto& [view, use, target] : {
-                 std::tuple(&surface.base_color_texture, "color", &model.colorImage),
-                 std::tuple(&surface.metallic_roughness_texture, "surface", &model.surfaceImage),
-                 std::tuple(&material.normal_texture, "normals", &model.normalImage),
+        for (const auto& [view, use, colorSpace, target] : {
+                 std::tuple(&surface.base_color_texture, "color", ColorSpace::sRGB, &model.colorTexture),
+                 std::tuple(&surface.metallic_roughness_texture, "surface", ColorSpace::Linear, &model.surfaceTexture),
+                 std::tuple(&material.normal_texture, "normals", ColorSpace::Linear, &model.normalTexture),
              })
         {
-            std::expected<ImageData, std::string> image = ReadImage(*view, use);
-            if (!image.has_value())
-                return std::unexpected(image.error());
+            std::expected<TextureData, std::string> texture = ReadTexture(*view, use, colorSpace);
+            if (!texture.has_value())
+                return std::unexpected(texture.error());
 
-            *target = std::move(*image);
+            *target = std::move(*texture);
         }
 
         return model;

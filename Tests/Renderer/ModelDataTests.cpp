@@ -17,6 +17,7 @@ namespace SmallCaliber::Renderer
     namespace
     {
         const std::filesystem::path TankPath = std::filesystem::path(ASSETS_DIRECTORY) / "Models" / "PlayerTank.glb";
+        const std::filesystem::path CompressedTankPath = std::filesystem::path(COMPRESSED_MODELS_DIRECTORY) / "PlayerTank.glb";
 
         const ModelNode* FindNode(const ModelData& model, std::string_view name)
         {
@@ -82,8 +83,38 @@ namespace SmallCaliber::Renderer
             EXPECT_TRUE(areComplete);
         }
 
-        EXPECT_EQ(tank->colorImage.width, 2048);
-        EXPECT_EQ(tank->normalImage.width, 1024);
+        EXPECT_EQ(tank->colorTexture.levels.front().width, 2048);
+        EXPECT_EQ(tank->normalTexture.levels.front().width, 1024);
+    }
+
+    // Compression may change nothing but the textures.
+    TEST(ModelDataTests, CompressedTankIsTheSameTank)
+    {
+        const auto tank = LoadModel(TankPath);
+        const auto compressed = LoadModel(CompressedTankPath);
+        ASSERT_TRUE(tank.has_value()) << tank.error();
+        ASSERT_TRUE(compressed.has_value()) << compressed.error();
+
+        ASSERT_EQ(compressed->nodes.size(), tank->nodes.size());
+        for (std::size_t index = 0; index < tank->nodes.size(); ++index)
+        {
+            EXPECT_EQ(compressed->nodes[index].name, tank->nodes[index].name);
+            EXPECT_EQ(compressed->nodes[index].transform, tank->nodes[index].transform);
+        }
+
+        ASSERT_EQ(compressed->meshes.size(), tank->meshes.size());
+        for (std::size_t index = 0; index < tank->meshes.size(); ++index)
+        {
+            EXPECT_EQ(compressed->meshes[index].indices, tank->meshes[index].indices);
+            EXPECT_TRUE(std::ranges::equal(compressed->meshes[index].vertices, tank->meshes[index].vertices, {},
+                                           &Vertex::position, &Vertex::position));
+        }
+
+        EXPECT_EQ(compressed->colorTexture.format, TextureFormat::BC7);
+        EXPECT_EQ(compressed->surfaceTexture.format, TextureFormat::BC7);
+        EXPECT_EQ(compressed->normalTexture.format, TextureFormat::BC5);
+        EXPECT_EQ(compressed->colorTexture.levels.size(), tank->colorTexture.levels.size());
+        EXPECT_EQ(compressed->colorTexture.levels.front().width, 2048);
     }
 
     TEST(ModelDataTests, BrokenFilesAreReported)

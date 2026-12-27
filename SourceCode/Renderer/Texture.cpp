@@ -1,21 +1,37 @@
 #include "Renderer/Texture.h"
 
 #include <utility>
-#include <vector>
 
 namespace SmallCaliber::Renderer
 {
     using Microsoft::WRL::ComPtr;
 
-    std::expected<Texture, std::string> Texture::Create(ID3D12Device* device, ResourceUploader& uploader,
-                                                        DescriptorHeap& descriptorHeap, ImageData image, ColorSpace colorSpace,
-                                                        std::string_view name)
+    namespace
     {
-        // With the sRGB format the card turns colors into linear numbers while it reads them.
-        const DXGI_FORMAT format =
-            colorSpace == ColorSpace::sRGB ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
-        const std::vector<ImageData> mipLevels = CreateMipLevels(std::move(image), colorSpace);
-        std::expected<ComPtr<D3D12MA::Allocation>, std::string> texture = uploader.CreateTexture(mipLevels, format, name);
+        // With an sRGB format the card turns colors into linear numbers while it reads them.
+        DXGI_FORMAT ConvertToDXGI(TextureFormat format, ColorSpace colorSpace) noexcept
+        {
+            const bool isSRGB = colorSpace == ColorSpace::sRGB;
+            switch (format)
+            {
+                case TextureFormat::RGBA:
+                    return isSRGB ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
+                case TextureFormat::BC5:
+                    return DXGI_FORMAT_BC5_UNORM; // Only for data
+                case TextureFormat::BC7:
+                    return isSRGB ? DXGI_FORMAT_BC7_UNORM_SRGB : DXGI_FORMAT_BC7_UNORM;
+            }
+
+            std::unreachable();
+        }
+    }
+
+    std::expected<Texture, std::string> Texture::Create(ID3D12Device* device, ResourceUploader& uploader,
+                                                        DescriptorHeap& descriptorHeap, const TextureData& data,
+                                                        ColorSpace colorSpace, std::string_view name)
+    {
+        std::expected<ComPtr<D3D12MA::Allocation>, std::string> texture =
+            uploader.CreateTexture(data, ConvertToDXGI(data.format, colorSpace), name);
         if (!texture.has_value())
             return std::unexpected(texture.error());
 

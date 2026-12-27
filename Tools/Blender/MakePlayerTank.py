@@ -147,7 +147,8 @@ def Headlight(node, m, center, radius=0.075):
 def Antenna(node, m, base, height, lean=6):
     x, y, z = base
     node.Lathe(base, (0, 0, 1), [(0, 0.045), (0.05, 0.04), (0.12, 0.02)], m.rubber, 10)
-    node.Rod((x, y, z + 0.1), (x, y - math.tan(math.radians(lean)) * height, z + height), 0.008, m.steel, 6)
+    # Thicker than a real one: the camera of the game would not see what is thinner than a pixel, about 3 cm.
+    node.Rod((x, y, z + 0.1), (x, y - math.tan(math.radians(lean)) * height, z + height), 0.017, m.steel, 6)
 
 
 def TailLights(node, m, x, y, z):

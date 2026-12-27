@@ -27,13 +27,14 @@ include(CMake/FSR.cmake)
 include(CMake/DLSS.cmake)
 
 # Added to the version the game shows while that version is being made ("0.1.0-dev"). Emptied for the release.
-set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
+set(SMALL_CALIBER_VERSION_SUFFIX "")
 
 # Sends the times of the game to the viewer of the profiler Tracy. Never on in what players receive: the game would listen for
 # connections. The preset windows-msvc-profiler turns it on.
 option(SMALL_CALIBER_PROFILER "Build with the profiler Tracy" OFF)
 
 # --- Targets -----------------------------------------------------------------
+add_subdirectory(Tools/ModelCompressor) # Before the game, which uses it for its assets
 add_subdirectory(SourceCode)
 
 # --- Tests -------------------------------------------------------------------
