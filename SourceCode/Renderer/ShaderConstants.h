@@ -130,11 +130,6 @@ namespace SmallCaliber::Renderer
 
         // The result of CalculateDepthFactors().
         glm::vec2 depthFactors{0.0f};
-
-        // In how many planes the shader looks for things, and by which part of a full turn they are turned, see
-        // CalculateSampleTurn().
-        std::uint32_t sliceCount = 2;
-        float sampleTurn = 0.0f;
     };
 
     struct AmbientOcclusionBlurConstants

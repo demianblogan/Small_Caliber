@@ -248,17 +248,24 @@ What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
 | TAA (used)                                                | 11.0 ms    |
 | TAA with five colors instead of nine                      | 10.7 ms    |
 
-**Fewer samples with the TAA.** It also puts the samples of the shadows and of the ambient
-occlusion together: they are turned by another angle in every frame
-(`CalculateSampleTurn()`), so a single frame needs fewer, and the grain at soft edges is
-gone. Without the TAA the samples stand still and there are as many as before. At
-1920 × 1080 with the TAA:
+**Fewer samples with the TAA.** It also puts the samples of the shadows together: they are
+turned by another angle in every frame (`CalculateSampleTurn()`), so a single frame needs
+fewer, and the grain at soft edges is gone. Without the TAA the samples stand still and
+there are as many as before.
+
+The samples of the ambient occlusion never turn. This was tried with one plane instead of
+two, but dark waves ran over walls that are seen at a steep angle. The occlusion is smoothed
+before the TAA gets it, so its changes look like a new picture and not like grain, and the
+TAA lets them through. One plane that stands still leaves stripes on the walls. Two cost
+about 0.5 ms more than one and show neither. At 1920 × 1080 with the TAA:
 
 | Places for the shadows | Planes for the ambient occlusion | Video card |
 |------------------------|----------------------------------|------------|
 | 12 + 20                | 2                                | 11.3 ms    |
-| 6 + 8 (used)           | 1                                | 9.8 ms     |
+| 6 + 8                  | 1                                | 9.8 ms     |
 | 4 + 6                  | 1                                | 9.5 ms     |
+
+The game uses 6 + 8 places and 2 planes, which lies between the first two rows.
 
 **Sharpening and vignette** are parts of the tone mapping and need no pass of their own. The
 sharpening compares every pixel with its four neighbors, in the way of AMD's CAS: along

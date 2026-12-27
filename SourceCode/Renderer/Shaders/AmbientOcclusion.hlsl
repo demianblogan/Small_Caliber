@@ -21,10 +21,6 @@ struct AmbientOcclusionConstants
 
     // The distance to a surface is x / (depth + y), see CalculateDepthFactors().
     float2 depthFactors;
-
-    // In how many planes the shader looks for things, and by which part of a full turn they are turned.
-    uint sliceCount;
-    float sampleTurn;
 };
 
 ConstantBuffer<AmbientOcclusionConstants> Constants : register(b0);
@@ -95,7 +91,8 @@ float CalculateArc(float horizonAngle, float normalAngle)
 
 PixelOutput PixelMain(PixelInput input)
 {
-    static const int StepCount = 4; // On each side
+    static const uint SliceCount = 2; // The planes
+    static const int StepCount = 4;   // On each side
 
     const Texture2D<float> depthTexture = ResourceDescriptorHeap[Constants.depthTexture];
     int2 size;
@@ -111,16 +108,17 @@ PixelOutput PixelMain(PixelInput input)
     // Otherwise a flat surface would cover itself here and there.
     surfacePoint += normal * 0.02;
 
-    // Sixteen pixels in a square look in different directions, and the smoothing puts their results together. With the TAA the
-    // directions also change in every frame.
-    const float turn = frac((((pixel.x + pixel.y) & 3) * 4 + (pixel.x & 3)) / 16.0 + Constants.sampleTurn);
-    const float shift = frac(((pixel.y - pixel.x) & 3) / 4.0 + Constants.sampleTurn);
+    // Sixteen pixels in a square look in different directions, and the smoothing puts their results together. The directions
+    // are the same in every frame: the smoothed result has no noise that the TAA could average, so its changes would be seen
+    // as moving waves on steep walls.
+    const float turn = (((pixel.x + pixel.y) & 3) * 4 + (pixel.x & 3)) / 16.0;
+    const float shift = ((pixel.y - pixel.x) & 3) / 4.0;
 
     const float radiusInTexels = Constants.radius / (distance * Constants.reach.y) * 0.5 * size.y;
     float visibility = 0.0;
-    [loop] for (uint slice = 0; slice < Constants.sliceCount; ++slice)
+    [loop] for (uint slice = 0; slice < SliceCount; ++slice)
     {
-        const float angle = (slice + turn) * Pi / Constants.sliceCount;
+        const float angle = (slice + turn) * Pi / SliceCount;
         const float3 direction = float3(cos(angle), sin(angle), 0.0);
 
         // The normal as it is seen in the plane, and its angle to the direction of the camera.
@@ -151,7 +149,7 @@ PixelOutput PixelMain(PixelInput input)
     }
 
     PixelOutput output;
-    output.visibilityAndDistance = float2(saturate(visibility / Constants.sliceCount), distance);
+    output.visibilityAndDistance = float2(saturate(visibility / SliceCount), distance);
 
     return output;
 }

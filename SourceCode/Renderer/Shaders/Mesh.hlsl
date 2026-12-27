@@ -78,7 +78,7 @@ struct SkyConstants
     // The part of the sun that the clouds take away, from 0 to 1.
     float cloudShadowStrength;
 
-    // The samples of the shadows and of the ambient occlusion are turned by this part of a full turn. With the TAA it differs
+    // The samples of the shadows are turned by this part of a full turn. With the TAA it differs
     // in every frame, so that fewer samples are enough.
     float sampleTurn;
 
