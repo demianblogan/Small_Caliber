@@ -13,6 +13,7 @@ namespace SmallCaliber
         ASSERT_TRUE(options.has_value());
         EXPECT_TRUE(options->settingsPath.empty());
         EXPECT_FALSE(options->isMeasuring);
+        EXPECT_FALSE(options->isSceneHeavy);
     }
 
     TEST(LaunchOptionsTests, MeasuringUsesNoOtherSettings)
@@ -25,6 +26,17 @@ namespace SmallCaliber
         ASSERT_TRUE(options.has_value());
         EXPECT_TRUE(options->isMeasuring);
         EXPECT_FALSE(ParseLaunchOptions(WithSettings).has_value());
+    }
+
+    TEST(LaunchOptionsTests, HeavySceneCanBeMeasured)
+    {
+        constexpr std::array Arguments{L"--measure", L"--heavy-scene"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isMeasuring);
+        EXPECT_TRUE(options->isSceneHeavy);
     }
 
     TEST(LaunchOptionsTests, SettingsFileMayHaveSpacesAndAnyLetters)

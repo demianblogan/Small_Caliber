@@ -3,8 +3,12 @@
 #include "Core/Time/Clock.h"
 #include "Core/Time/DurationHistory.h"
 #include "Platform/DisplayResolutions.h"
+#include "Renderer/PassTime.h"
 #include "Renderer/RenderSystem.h"
 #include "UI/DisplaySettings.h"
+
+#include <span>
+#include <vector>
 
 namespace SmallCaliber::UI
 {
@@ -14,7 +18,8 @@ namespace SmallCaliber::UI
     public:
         // Called in every frame, also while nothing is shown: then the graph is full when it appears. The frame time is the
         // one from frame to frame, the processor time only the work in it.
-        void AddMeasurements(Core::Duration frameTime, Core::Duration processorTime, Core::Duration videoCardTime) noexcept;
+        void AddMeasurements(Core::Duration frameTime, Core::Duration processorTime, Core::Duration videoCardTime,
+                             std::span<const Renderer::PassTime> passes);
 
         // Called between Platform::DebugInterface::StartFrame() and the drawing of the frame.
         void Draw(PerformanceDisplay display, Platform::WindowSize pictureSize,
@@ -29,6 +34,7 @@ namespace SmallCaliber::UI
             Core::Duration frame{};
             Core::Duration processor{};
             Core::Duration videoCard{};
+            std::vector<Renderer::PassTime> passes; // The parts of the time of the video card
         };
 
         Core::DurationHistory m_history; // For the graph

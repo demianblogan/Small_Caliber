@@ -26,6 +26,16 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "windows-msvc-profiler",
+      "inherits": "windows-msvc",
+      "displayName": "Windows with the profiler Tracy",
+      "description": "Only for development: the game sends its times to the viewer of Tracy.",
+      "cacheVariables": {
+        "SMALL_CALIBER_PROFILER": "ON",
+        "VCPKG_MANIFEST_FEATURES": "profiler"
+      }
     }
   ],
   "buildPresets": [
@@ -39,6 +49,12 @@
       "name": "release",
       "displayName": "Release",
       "configurePreset": "windows-msvc",
+      "configuration": "Release"
+    },
+    {
+      "name": "profiler",
+      "displayName": "Release with the profiler Tracy",
+      "configurePreset": "windows-msvc-profiler",
       "configuration": "Release"
     }
   ],

@@ -1,5 +1,7 @@
 #include "Renderer/DrawList.h"
 
+#include "Core/Profiling/Profiler.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -58,6 +60,8 @@ namespace SmallCaliber::Renderer
     void BuildDrawList(const Scene& scene, std::span<const std::vector<ModelNode>> nodesOfModels,
                        const glm::mat4& previousViewProjection, DrawList& drawList)
     {
+        PROFILE_ZONE("Build draw list");
+
         drawList.instances.clear();
         drawList.batches.clear();
 

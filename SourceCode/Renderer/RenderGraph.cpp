@@ -108,8 +108,9 @@ namespace SmallCaliber::Renderer
 
         for (const Pass& pass : m_passes)
         {
+            timer.StartPass(frameIndex, pass.description.name);
             RecordPass(commandList, pass);
-            timer.FinishPass(commandList, frameIndex, pass.description.name);
+            timer.FinishPass(commandList, frameIndex);
         }
 
         std::vector<TextureAccess> lastAccesses;

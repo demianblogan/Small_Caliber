@@ -1,7 +1,10 @@
 #include "Gameplay/GameSession.h"
 
+#include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
+#include "Gameplay/HeavyScene.h"
 #include "Gameplay/Player.h"
+#include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
@@ -14,6 +17,7 @@
 #include <glm/common.hpp>
 #include <glm/vec3.hpp>
 
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -22,6 +26,42 @@ namespace SmallCaliber::Gameplay
     namespace
     {
         constexpr glm::vec3 PlayerColor(0.020f, 0.150f, 0.620f); // In linear numbers
+
+        // For the tanks that nobody plays.
+        constexpr glm::vec3 OtherColor(0.420f, 0.045f, 0.030f);
+
+        entt::entity CreateTank(entt::registry& registry, Physics::PhysicsWorld& physics, Renderer::ModelHandle model,
+                                const TankRig& rig, const glm::vec3& color, const StartPlace& start)
+        {
+            const entt::entity tank = registry.create();
+            registry.emplace<StartPlace>(tank, start);
+            registry.emplace<World::Placement>(tank, World::Placement{.position = start.position, .heading = start.heading});
+            registry.emplace<World::PreviousPlacement>(
+                tank, World::PreviousPlacement{.position = start.position, .heading = start.heading});
+            registry.emplace<World::Appearance>(tank, World::Appearance{.model = model, .paintColor = color});
+            registry.emplace<World::Pose>(tank);
+            registry.emplace<Physics::BodyHandle>(
+                tank, physics.AddMovingBox(
+                          Physics::Box{.position = start.position, .size = rig.hullSize, .heading = start.heading}));
+            registry.emplace<TankRig>(tank, rig);
+            registry.emplace<TankTracks>(tank);
+            registry.emplace<TankDrive>(tank);
+            registry.emplace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
+
+            return tank;
+        }
+
+        void AddCirclingTanks(entt::registry& registry, Physics::PhysicsWorld& physics, Renderer::ModelHandle model,
+                              const TankRig& rig)
+        {
+            float startAngle = 0.0f;
+            for (const StartPlace& start : CreateHeavySceneTanks())
+            {
+                const entt::entity tank = CreateTank(registry, physics, model, rig, OtherColor, start);
+                registry.emplace<CirclingTank>(tank, CirclingTank{.startAngle = startAngle});
+                startAngle += 1.0f;
+            }
+        }
 
         BarrelView FindBarrel(const entt::registry& registry, entt::entity tank, float interpolationFactor)
         {
@@ -36,11 +76,14 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, float aspectRatio)
+    std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, float aspectRatio,
+                                                                TestScene testScene)
     {
         entt::registry registry;
         Physics::PhysicsWorld physics;
-        if (const auto created = CreateTestGround(registry, physics, renderSystem); !created.has_value())
+        const std::vector<Block> heavyBlocks = testScene == TestScene::Heavy ? CreateHeavySceneBlocks() : std::vector<Block>{};
+        const std::span<const Block> blocks = testScene == TestScene::Heavy ? heavyBlocks : GetTestGroundBlocks();
+        if (const auto created = CreateTestGround(registry, physics, renderSystem, blocks); !created.has_value())
             return std::unexpected(created.error());
 
         std::expected<Renderer::ModelData, std::string> tankData =
@@ -57,17 +100,10 @@ namespace SmallCaliber::Gameplay
         if (!tankModel.has_value())
             return std::unexpected(tankModel.error());
 
-        const entt::entity tank = registry.create();
-        registry.emplace<World::Placement>(tank);
-        registry.emplace<World::Appearance>(tank, World::Appearance{.model = *tankModel, .paintColor = PlayerColor});
-        registry.emplace<World::PreviousPlacement>(tank);
-        registry.emplace<World::Pose>(tank);
-        registry.emplace<Physics::BodyHandle>(tank, physics.AddMovingBox(Physics::Box{.size = rig->hullSize}));
-        registry.emplace<TankRig>(tank, std::move(*rig));
-        registry.emplace<TankTracks>(tank);
-        registry.emplace<TankDrive>(tank);
-        registry.emplace<TankTurret>(tank);
-        registry.emplace<Player>(tank, Player{.number = 0});
+        const entt::entity playerTank = CreateTank(registry, physics, *tankModel, *rig, PlayerColor, StartPlace{});
+        registry.emplace<Player>(playerTank, Player{.number = 0});
+        if (testScene == TestScene::Heavy)
+            AddCirclingTanks(registry, physics, *tankModel, *rig);
 
         World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
@@ -83,13 +119,14 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::Restart(float aspectRatio)
     {
-        for (const auto& [tank, body, tracks, drive] :
-             m_registry.view<const Physics::BodyHandle, TankTracks, TankDrive>().each())
+        for (const auto& [tank, start, body, tracks, drive] :
+             m_registry.view<const StartPlace, const Physics::BodyHandle, TankTracks, TankDrive>().each())
         {
-            m_physics.SetPlace(body, glm::vec3(0.0f), 0.0f);
-            m_registry.replace<World::Placement>(tank);
-            m_registry.replace<World::PreviousPlacement>(tank);
-            m_registry.replace<TankTurret>(tank);
+            m_physics.SetPlace(body, start.position, start.heading);
+            m_registry.replace<World::Placement>(tank, World::Placement{.position = start.position, .heading = start.heading});
+            m_registry.replace<World::PreviousPlacement>(
+                tank, World::PreviousPlacement{.position = start.position, .heading = start.heading});
+            m_registry.replace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
             drive = TankDrive{.handling = drive.handling};
             tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
         }
@@ -126,10 +163,13 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::FixedUpdate(float aspectRatio, float seconds)
     {
+        PROFILE_ZONE("Tick");
+
         m_previousTime = m_time;
         m_time += double{seconds};
 
         World::RememberPlacements(m_registry);
+        SteerCirclingTanks(m_registry, m_time);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
@@ -143,6 +183,8 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)
     {
+        PROFILE_ZONE("Update scene");
+
         scene.time = glm::mix(m_previousTime, m_time, double{interpolationFactor});
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);

@@ -31,12 +31,14 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] static std::expected<GPUTimer, std::string> Create(const Device& device, ID3D12CommandQueue* queue,
                                                                          std::size_t framesInFlight);
 
-        // These stand around the commands that are measured, in the same command list.
+        // These stand around the commands that are measured, in the same command list. The times of the last frame with this
+        // index must have been read.
         void Start(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex);
         void Stop(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex);
 
-        // Called after every pass between them. The pass has all the time since the one before.
-        void FinishPass(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex, std::string_view name);
+        // These stand around every pass between them. A pass has all the time since the end of the one before.
+        void StartPass(std::size_t frameIndex, std::string_view name);
+        void FinishPass(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex);
 
         // The times of the last frame with this index, 0 if there was none. The card must be done with that frame.
         [[nodiscard]] GPUTimes Read(std::size_t frameIndex) const;
@@ -48,15 +50,21 @@ namespace SmallCaliber::Renderer
             bool isMeasured = false;
         };
 
-        GPUTimer(Microsoft::WRL::ComPtr<ID3D12QueryHeap> queryHeap, Microsoft::WRL::ComPtr<D3D12MA::Allocation> results,
-                 std::uint64_t ticksPerSecond, std::size_t framesInFlight);
+        GPUTimer(Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue, Microsoft::WRL::ComPtr<ID3D12QueryHeap> queryHeap,
+                 Microsoft::WRL::ComPtr<D3D12MA::Allocation> results, std::uint64_t ticksPerSecond,
+                 std::size_t framesInFlight);
 
         // The clock of the card may be reset, for example when the computer wakes up from sleep. Then the time is 0.
         [[nodiscard]] Core::Duration CalculateTime(std::uint64_t start, std::uint64_t end) const;
 
+        // Tells the profiler which time it is on the card. Not in every frame, because it takes a moment.
+        void SynchronizeProfiler();
+
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
         Microsoft::WRL::ComPtr<ID3D12QueryHeap> m_queryHeap;
         Microsoft::WRL::ComPtr<D3D12MA::Allocation> m_results; // Memory that the card writes and the processor reads
         std::uint64_t m_ticksPerSecond;
         std::vector<Frame> m_frames; // One for each frame in flight
+        int m_framesSinceSynchronization = 0;
     };
 }

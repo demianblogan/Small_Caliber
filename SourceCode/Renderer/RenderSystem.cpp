@@ -2,6 +2,7 @@
 
 #include "Core/Files/BinaryFile.h"
 #include "Core/Logging/Log.h"
+#include "Core/Profiling/Profiler.h"
 #include "Core/Time/Clock.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
@@ -612,6 +613,8 @@ namespace SmallCaliber::Renderer
 
         std::expected<void, std::string> RecordCommands(const Scene& scene)
         {
+            PROFILE_ZONE("Record commands");
+
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
             const glm::vec2 jitter = antiAliasing != AntiAliasing::Off
@@ -757,12 +760,17 @@ namespace SmallCaliber::Renderer
 
         std::expected<void, std::string> DrawFrame(const Scene& scene, bool isVSyncOn)
         {
+            PROFILE_ZONE("Draw frame");
+
             Frame& frame = frames[frameIndex];
 
             // The commands recorded here two frames ago must be done before their memory is used again.
             const TimePoint waitStart = Clock::now();
-            if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
-                return waited;
+            {
+                PROFILE_ZONE("Wait for the video card");
+                if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
+                    return waited;
+            }
 
             statistics.waitingTime = Clock::now() - waitStart;
             GPUTimes times = timer.Read(frameIndex);
@@ -827,8 +835,11 @@ namespace SmallCaliber::Renderer
             commandQueue.Execute(commandList.Get());
 
             const TimePoint presentStart = Clock::now();
-            if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
-                return presented;
+            {
+                PROFILE_ZONE("Present");
+                if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
+                    return presented;
+            }
 
             statistics.waitingTime += Clock::now() - presentStart;
 
@@ -939,6 +950,8 @@ namespace SmallCaliber::Renderer
 
     void RenderSystem::WaitForNextFrame() const
     {
+        PROFILE_ZONE("Wait for the next frame");
+
         m_state->swapChain.WaitUntilReady();
     }
 

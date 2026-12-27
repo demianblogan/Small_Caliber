@@ -17,13 +17,20 @@
 
 namespace SmallCaliber::Gameplay
 {
+    // What stands on the test ground.
+    enum class TestScene
+    {
+        Ordinary,
+        Heavy, // Hundreds of things, see HeavyScene.h
+    };
+
     // One level that is being played: everything in it and the camera that shows it.
     class GameSession
     {
     public:
         // Brings the models of the level to the renderer. The aspect ratio of the picture is width / height.
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
-                                                                            float aspectRatio);
+                                                                            float aspectRatio, TestScene testScene);
 
         // Begins the level again, without loading anything.
         void Restart(float aspectRatio);

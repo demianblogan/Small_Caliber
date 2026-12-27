@@ -20,6 +20,12 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--heavy-scene")
+            {
+                options.isSceneHeavy = true;
+                continue;
+            }
+
             if (argument != L"--settings")
                 return std::unexpected(std::format("Unknown launch option: {}", Core::ConvertToUTF8(argument)));
 

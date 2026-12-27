@@ -50,6 +50,9 @@ add_library(SmallCaliberCore STATIC
     Core/Logging/LogHistory.h
     Core/Math/Angle.cpp
     Core/Math/Angle.h
+    Core/Profiling/Profiler.h
+    Core/Profiling/VideoCardTimeline.cpp
+    Core/Profiling/VideoCardTimeline.h
     Core/Time/Clock.h
     Core/Time/DurationHistory.cpp
     Core/Time/DurationHistory.h
@@ -69,8 +72,11 @@ add_library(SmallCaliberCore STATIC
     Gameplay/BorderTape.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/HeavyScene.cpp
+    Gameplay/HeavyScene.h
     Gameplay/Player.cpp
     Gameplay/Player.h
+    Gameplay/StartPlace.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
@@ -166,6 +172,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/Model.h
     Renderer/ModelData.cpp
     Renderer/ModelData.h
+    Renderer/PassTime.cpp
     Renderer/PassTime.h
     Renderer/PictureCapture.cpp
     Renderer/PictureCapture.h
@@ -253,6 +260,12 @@ target_link_libraries(SmallCaliberCore
         ${DLSS_LINK_LIBRARY}
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
+
+if(SMALL_CALIBER_PROFILER)
+    find_package(Tracy CONFIG REQUIRED)
+    target_compile_definitions(SmallCaliberCore PUBLIC SMALL_CALIBER_PROFILER)
+    target_link_libraries(SmallCaliberCore PRIVATE Tracy::TracyClient)
+endif()
 
 # --- Shaders -----------------------------------------------------------------
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders

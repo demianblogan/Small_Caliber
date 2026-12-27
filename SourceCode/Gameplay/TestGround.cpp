@@ -34,16 +34,6 @@ namespace SmallCaliber::Gameplay
         constexpr glm::vec3 Brick(0.360f, 0.110f, 0.050f);
         constexpr glm::vec3 Wood(0.330f, 0.190f, 0.075f);
 
-        struct Block
-        {
-            float x;
-            float z;
-            glm::vec3 size;
-            float headingInDegrees;
-            glm::vec3 color;
-        };
-
-        // Room to drive fast in the middle, narrow places at the sides, and turned walls to slide along.
         const std::array Blocks{
             Block{-48.0f, -20.0f, {10.0f, 3.0f, 7.0f}, 0.0f, Brick},
             Block{-36.0f, -22.0f, {5.0f, 2.5f, 5.0f}, 0.0f, Brick},
@@ -109,8 +99,13 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    std::span<const Block> GetTestGroundBlocks() noexcept
+    {
+        return Blocks;
+    }
+
     std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
-                                                      Renderer::RenderSystem& renderSystem)
+                                                      Renderer::RenderSystem& renderSystem, std::span<const Block> blocks)
     {
         // The texture shows two squares in each direction.
         constexpr float SquareLength = 5.0f;
@@ -147,7 +142,7 @@ namespace SmallCaliber::Gameplay
         addThing(World::Placement{.position = glm::vec3(0.0f, -0.05f, 0.0f)},
                  World::Appearance{.model = *outerGround, .isThrowingShadow = false});
 
-        for (const Block& description : Blocks)
+        for (const Block& description : blocks)
         {
             const World::Placement placement{
                 .position = glm::vec3(description.x, description.size.y * 0.5f, description.z),
