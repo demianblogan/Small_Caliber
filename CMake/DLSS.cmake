@@ -9,15 +9,14 @@
 #   DLSS_LIBRARIES     What lies in the folder DLSS/ next to the game
 #   DLSS_LICENSE       The license, which has to be given to the players too
 
+include(${CMAKE_CURRENT_LIST_DIR}/DownloadFile.cmake)
+
 set(DLSS_VERSION 310.9.16)
 set(DLSS_DIR ${CMAKE_BINARY_DIR}/ThirdParty/DLSS-${DLSS_VERSION})
 
 function(small_caliber_download_dlss_file PATH HASH)
-    file(DOWNLOAD https://raw.githubusercontent.com/NVIDIA/DLSS/v${DLSS_VERSION}/${PATH} ${DLSS_DIR}/${PATH}
-        EXPECTED_HASH SHA256=${HASH}
-        TLS_VERIFY ON
-        INACTIVITY_TIMEOUT 60
-    )
+    set(URL https://raw.githubusercontent.com/NVIDIA/DLSS/v${DLSS_VERSION}/${PATH})
+    small_caliber_download_file(${URL} ${DLSS_DIR}/${PATH} ${HASH})
 endfunction()
 
 small_caliber_download_dlss_file(include/nvsdk_ngx.h

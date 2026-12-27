@@ -7,16 +7,14 @@
 #   FSR_LIBRARIES     What lies in the folder FSR/ next to the game
 #   FSR_LICENSE       The license, which has to be given to the players too
 
+include(${CMAKE_CURRENT_LIST_DIR}/DownloadFile.cmake)
+
 set(FSR_VERSION 2.4.0)
 set(FSR_DIR ${CMAKE_BINARY_DIR}/ThirdParty/FSR-${FSR_VERSION})
 
 function(small_caliber_download_fsr_file PATH HASH)
     set(URL https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v${FSR_VERSION}/Kits/FidelityFX/${PATH})
-    file(DOWNLOAD ${URL} ${FSR_DIR}/${PATH}
-        EXPECTED_HASH SHA256=${HASH}
-        TLS_VERIFY ON
-        INACTIVITY_TIMEOUT 60
-    )
+    small_caliber_download_file(${URL} ${FSR_DIR}/${PATH} ${HASH})
 endfunction()
 
 small_caliber_download_fsr_file(api/include/ffx_api.h
