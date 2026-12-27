@@ -16,6 +16,9 @@ namespace SmallCaliber
         // --measure: the game plays by itself, writes down how fast it is and closes, see MeasuringRun. It uses the default
         // settings, so --settings cannot be given, too.
         bool isMeasuring = false;
+
+        // --heavy-scene: the test ground with hundreds of things, see HeavyScene.h. Also together with --measure.
+        bool isSceneHeavy = false;
     };
 
     // The arguments are those of wmain() without the first one, the name of the program. Returns a message if one of them

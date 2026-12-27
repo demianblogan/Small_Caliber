@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <format>
 #include <string>
+#include <utility>
 
 namespace SmallCaliber::UI
 {
@@ -44,14 +45,15 @@ namespace SmallCaliber::UI
         }
     }
 
-    void PerformanceView::AddMeasurements(Core::Duration frameTime, Core::Duration processorTime,
-                                          Core::Duration videoCardTime) noexcept
+    void PerformanceView::AddMeasurements(Core::Duration frameTime, Core::Duration processorTime, Core::Duration videoCardTime,
+                                          std::span<const Renderer::PassTime> passes)
     {
         m_history.Add(frameTime);
 
         m_sums.frame += frameTime;
         m_sums.processor += processorTime;
         m_sums.videoCard += videoCardTime;
+        Renderer::AddPassTimes(m_sums.passes, passes);
         ++m_sumCount;
 
         constexpr Core::Duration AveragingTime = std::chrono::milliseconds(500);
@@ -62,6 +64,7 @@ namespace SmallCaliber::UI
             .frame = m_sums.frame / m_sumCount,
             .processor = m_sums.processor / m_sumCount,
             .videoCard = m_sums.videoCard / m_sumCount,
+            .passes = Renderer::CalculateAverages(std::move(m_sums.passes), m_sumCount),
         };
         m_sums = FrameTimes{};
         m_sumCount = 0;
@@ -104,6 +107,8 @@ namespace SmallCaliber::UI
         DrawLine(std::format("Frame: {:6.2f} ms", frameTime));
         DrawLine(std::format("CPU:   {:6.2f} ms", ConvertToMilliseconds(m_averages.processor)));
         DrawLine(std::format("GPU:   {:6.2f} ms", ConvertToMilliseconds(m_averages.videoCard)));
+        for (const Renderer::PassTime& pass : m_averages.passes)
+            DrawLine(std::format("  {:<24}{:6.2f} ms", pass.name, ConvertToMilliseconds(pass.time)));
         DrawLine(std::format("Video memory: {} of {} MB", ConvertToMegabytes(statistics.usedVideoMemory),
                              ConvertToMegabytes(statistics.availableVideoMemory)));
         DrawGraph();

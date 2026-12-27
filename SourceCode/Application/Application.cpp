@@ -2,6 +2,7 @@
 
 #include "Core/Files/ProjectDirectory.h"
 #include "Core/Logging/Log.h"
+#include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Platform/ProcessorName.h"
@@ -76,13 +77,15 @@ namespace SmallCaliber
             return std::unexpected(renderSystem.error());
 
         std::expected<Gameplay::GameSession, std::string> gameSession =
-            Gameplay::GameSession::Create(*renderSystem, CalculateAspectRatio(window->GetSizeInPixels()));
+            Gameplay::GameSession::Create(*renderSystem, CalculateAspectRatio(window->GetSizeInPixels()),
+                                          options.isSceneHeavy ? Gameplay::TestScene::Heavy : Gameplay::TestScene::Ordinary);
         if (!gameSession.has_value())
             return std::unexpected(gameSession.error());
 
         std::optional<MeasuringRun> measuringRun;
         if (options.isMeasuring)
-            measuringRun.emplace(Platform::GetExecutableDirectory() / "Measurement",
+            measuringRun.emplace(Platform::GetExecutableDirectory() /
+                                     (options.isSceneHeavy ? "MeasurementOfHeavyScene" : "Measurement"),
                                  MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
                                                   .processor = Platform::GetProcessorName()},
                                  CreateMeasuringSteps());
@@ -166,13 +169,15 @@ namespace SmallCaliber
 
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
             const Duration processorTime = Clock::now() - workStart - statistics.waitingTime;
-            m_performanceView.AddMeasurements(frameTime, processorTime, statistics.videoCardTime);
+            m_performanceView.AddMeasurements(frameTime, processorTime, statistics.videoCardTime,
+                                              m_renderSystem.GetPassTimes());
             if (m_measuringRun.has_value())
                 FinishMeasuredFrame(
                     FrameMeasurement{.frame = frameTime, .processor = processorTime, .videoCard = statistics.videoCardTime},
                     pictureSize);
 
             ++m_frameCount;
+            PROFILE_FRAME();
         }
 
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has ended: {} frames, {} ticks", m_frameCount,
@@ -258,6 +263,8 @@ namespace SmallCaliber
 
     void Application::UpdateInterface(Platform::WindowSize pictureSize)
     {
+        PROFILE_ZONE("Update interface");
+
         if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
             m_console.Toggle();
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))

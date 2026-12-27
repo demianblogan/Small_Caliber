@@ -21,14 +21,7 @@ namespace SmallCaliber
     {
         m_measurements.push_back(measurement);
 
-        for (const Renderer::PassTime& pass : passes)
-        {
-            const auto sum = std::ranges::find(m_passSums, pass.name, &Renderer::PassTime::name);
-            if (sum == m_passSums.end())
-                m_passSums.push_back(pass);
-            else
-                sum->time += pass.time;
-        }
+        Renderer::AddPassTimes(m_passSums, passes);
     }
 
     MeasurementSummary FrameMeasurements::Summarize() const
@@ -53,17 +46,14 @@ namespace SmallCaliber
             slowSum += frameTimes[index];
 
         const auto count = static_cast<Duration::rep>(m_measurements.size());
-        MeasurementSummary summary{
+
+        return MeasurementSummary{
             .FPS = CalculateFPS(sum.frame, m_measurements.size()),
             .slowestFPS = CalculateFPS(slowSum, slowCount),
             .longestFrame = frameTimes.front(),
             .processor = sum.processor / count,
             .videoCard = sum.videoCard / count,
-            .passes = m_passSums,
+            .passes = Renderer::CalculateAverages(m_passSums, static_cast<int>(m_measurements.size())),
         };
-        for (Renderer::PassTime& pass : summary.passes)
-            pass.time /= count;
-
-        return summary;
     }
 }

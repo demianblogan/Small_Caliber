@@ -1,5 +1,8 @@
 // Turns the light of the scene, which has no upper limit, into the colors of the screen. On the way it sharpens small details
 // and darkens the corners.
+//
+// Colors are min16float: a card may calculate them with 16 bits instead of 32. That is as exact as the texture they come from,
+// and it saves an Intel card a quarter of the time.
 
 // The same struct is in ShaderConstants.h.
 struct ToneMappingConstants
@@ -41,8 +44,12 @@ PixelInput VertexMain(uint corner : SV_VertexID)
 // All curves let bright light fade softly into white instead of cutting it off.
 
 // The curve of films, fitted by Krzysztof Narkowicz.
-float3 ApplyACES(float3 light)
+min16float3 ApplyACES(min16float3 light)
 {
+    // Everything above it is white anyway, and the square would be too large for 16 bits.
+    static const min16float Brightest = 100.0;
+    light = min(light, Brightest);
+
     return saturate(light * (2.51 * light + 0.03) / (light * (2.43 * light + 0.59) + 0.14));
 }
 
@@ -97,14 +104,14 @@ float3 ApplyAgX(float3 light)
 }
 
 // The numbers are the ones of ToneCurve in PostEffectSettings.h.
-float3 CompressBrightness(float3 light)
+min16float3 CompressBrightness(min16float3 light)
 {
     switch (Constants.curve)
     {
         case 1:
-            return ApplyNeutral(light);
+            return min16float3(ApplyNeutral(light));
         case 2:
-            return ApplyAgX(light);
+            return min16float3(ApplyAgX(light));
         default:
             return ApplyACES(light);
     }
@@ -119,28 +126,28 @@ float3 ConvertToSRGB(float3 color)
     return select(color <= 0.0031308, dark, bright);
 }
 
-float3 ReadColor(int2 texel, int2 size)
+min16float3 ReadColor(int2 texel, int2 size)
 {
     const Texture2D<float4> sceneTexture = ResourceDescriptorHeap[Constants.sceneTexture];
 
-    return CompressBrightness(sceneTexture.Load(int3(clamp(texel, 0, size - 1), 0)).rgb);
+    return CompressBrightness(min16float3(sceneTexture.Load(int3(clamp(texel, 0, size - 1), 0)).rgb));
 }
 
 // Makes the pixel differ more from its four neighbors. This is the idea of AMD's CAS: where the neighbors differ much already
 // or come close to black or white, less is done, so no bright lines appear along edges.
-float3 Sharpen(float3 color, int2 texel, int2 size)
+min16float3 Sharpen(min16float3 color, int2 texel, int2 size)
 {
-    static const float MaxWeight = 0.2; // At 0.25 the sum of the weights would be 0
+    static const min16float MaxWeight = 0.2; // At 0.25 the sum of the weights would be 0
 
-    const float3 up = ReadColor(texel - int2(0, 1), size);
-    const float3 left = ReadColor(texel - int2(1, 0), size);
-    const float3 right = ReadColor(texel + int2(1, 0), size);
-    const float3 down = ReadColor(texel + int2(0, 1), size);
+    const min16float3 up = ReadColor(texel - int2(0, 1), size);
+    const min16float3 left = ReadColor(texel - int2(1, 0), size);
+    const min16float3 right = ReadColor(texel + int2(1, 0), size);
+    const min16float3 down = ReadColor(texel + int2(0, 1), size);
 
-    const float3 darkest = min(color, min(min(up, down), min(left, right)));
-    const float3 brightest = max(color, max(max(up, down), max(left, right)));
-    const float3 room = sqrt(saturate(min(darkest, 1.0 - brightest) / max(brightest, 0.0001)));
-    const float3 weight = -MaxWeight * Constants.sharpness * room;
+    const min16float3 darkest = min(color, min(min(up, down), min(left, right)));
+    const min16float3 brightest = max(color, max(max(up, down), max(left, right)));
+    const min16float3 room = sqrt(saturate(min(darkest, 1.0 - brightest) / max(brightest, min16float(0.001))));
+    const min16float3 weight = -MaxWeight * min16float(Constants.sharpness) * room;
 
     return saturate((color + (up + left + right + down) * weight) / (1.0 + 4.0 * weight));
 }
@@ -161,10 +168,10 @@ PixelOutput PixelMain(PixelInput input)
     sceneTexture.GetDimensions(size.x, size.y);
     const int2 texel = int2(input.position.xy);
 
-    float3 color = ReadColor(texel, size);
+    min16float3 toneColor = ReadColor(texel, size);
     if (Constants.sharpness > 0.0)
-        color = Sharpen(color, texel, size);
-    color *= CalculateVignette(input.position.xy / size);
+        toneColor = Sharpen(toneColor, texel, size);
+    const float3 color = toneColor * CalculateVignette(input.position.xy / size);
 
     PixelOutput output;
     output.color = float4(ConvertToSRGB(color), 1.0);

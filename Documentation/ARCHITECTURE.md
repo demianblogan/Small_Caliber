@@ -223,6 +223,11 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 2 planes, 4 steps (used)            | 5.0 ms     |
 | 3 planes, 5 steps                   | 5.6 ms     |
 
+**Only what is seen is drawn.** `BuildDrawList()` puts a ball around every mesh and leaves out
+what is outside of the picture. The sun has a picture of its own, the shadow map, so a thing
+beside the screen still throws its shadow into it. The copies of a mesh stand in the order
+"only the sun, both, only the camera", so each of the two draws one piece of the list.
+
 **Motion of pixels.** The pass of the depth also writes how far every pixel has moved since
 the last picture, for the TAA, FSR and DLSS. `BuildDrawList()` keeps the
 matrices of all nodes from one frame to the next, so every link of a track and the turret
@@ -386,8 +391,22 @@ game will change.
 
 **The speed of the game** is shown in the top right corner, as the frame rate
 only or in detail: the time of the processor without waiting, the time of the
-video card, which the card measures itself with timestamps, the memory in use
-and a graph of the last frames. It stays when the console is closed.
+video card, which the card measures itself with timestamps, the same for every pass,
+the memory in use and a graph of the last frames. It stays when the console is closed.
+
+The memory library takes memory from the system in blocks of 64 MB, so the number
+jumps when a new block begins. At 1920 × 1080 with the TAA about 100 MB of 145 MB are
+in use. Changing the anti-aliasing 32 times did not make it grow.
+
+**The profiler Tracy** shows single frames: what the processor and the video card did
+on one timeline. It is only in the build of the preset `windows-msvc-profiler`, see
+[BUILDING.md](BUILDING.md); elsewhere the marks `PROFILE_ZONE("Name")` are empty.
+`VideoCardTimeline` sends the times of the passes, which `GPUTimer` measures anyway.
+
+**A heavy scene.** `SmallCaliber.exe --heavy-scene` fills the test ground with 30 tanks that
+drive in circles and 300 blocks. It is no part of the game and only shows how the speed
+changes with many things. Together with `--measure` the results go into the folder
+`MeasurementOfHeavyScene`.
 
 **Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
 itself once in every mode of anti-aliasing and closes after two to three minutes. The
@@ -416,7 +435,31 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 | 0.2.0   | The test ground, the tank drives   | 510 | 0.36 ms   | 1.9 ms     |
 | 0.2.0   | The same at the edge with the tape | 470 | 0.40 ms   | 2.0 ms     |
 
-At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
+At 60 FPS a frame may take 16.7 ms. Before 0.3.0 the passes were made faster. The time of the
+video card with the TAA, in ms:
+
+| Pass                   | Test ground, before | After | Heavy scene, before | After |
+|------------------------|---------------------|-------|---------------------|-------|
+| Shadows                | 0.09                | 0.10  | 1.14                | 0.58  |
+| Cloud map              | 0.07                | 0.07  | 0.07                | 0.08  |
+| Depth and motion       | 0.76                | 0.76  | 2.04                | 1.03  |
+| Ambient occlusion      | 1.64                | 1.65  | 1.87                | 1.83  |
+| Ambient occlusion blur | 0.45                | 0.45  | 0.43                | 0.47  |
+| Scene                  | 3.98                | 3.83  | 5.73                | 4.73  |
+| Temporal anti-aliasing | 2.90                | 2.65  | 3.04                | 2.83  |
+| Tone mapping           | 1.48                | 1.22  | 1.50                | 1.29  |
+| Interface              | 0.01                | 0.01  | 0.01                | 0.01  |
+| **All**                | 11.4                | 10.7  | 15.8                | 12.8  |
+| FPS                    | 88                  | 92    | 63                  | 78    |
+
+- The heavy scene gained most by leaving out what nobody sees.
+- `min16float` in the shaders of the TAA and the tone mapping lets the card calculate colors
+  with 16 bits. The soft shadows turn the slope of the surface once instead of every point.
+- The pictures differ only by single pixels at the edges of shadows and by rounding.
+
+Tried and left out, because it saved less than 0.3 ms: a rough map of the places where a
+shadow is possible, smaller formats of the textures, reading four pixels at once, and simpler
+trigonometry in the ambient occlusion.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display
@@ -456,7 +499,7 @@ much code for a rare case.
 video card, and small levels do not need them.
 
 **The camera helps.** It never turns and shows a small part of the level, so only
-what is near the picture has to be drawn. Used where measurements show a gain.
+what is near the picture has to be drawn.
 
 ## 7. Game world
 

@@ -21,6 +21,7 @@ add_executable(SmallCaliberTests
     Core/VersionTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
+    Gameplay/HeavySceneTests.cpp
     Gameplay/PlayerTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
@@ -50,6 +51,7 @@ add_executable(SmallCaliberTests
     Renderer/SceneLightTests.cpp
     Renderer/SunViewTests.cpp
     Renderer/TextureTransitionsTests.cpp
+    Renderer/VisibilityTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp

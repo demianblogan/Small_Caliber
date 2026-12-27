@@ -1,6 +1,7 @@
 #include "Renderer/DrawList.h"
 
-#include <algorithm>
+#include "Core/Profiling/Profiler.h"
+
 #include <cassert>
 #include <cstddef>
 #include <optional>
@@ -44,20 +45,66 @@ namespace SmallCaliber::Renderer
             return found->second.firstTransform;
         }
 
-        std::size_t CountMeshes(std::span<const ModelNode> nodes)
+        // The copies of one mesh, sorted by who sees them. In this order the ones of the sun and the ones of the camera are
+        // both in one piece.
+        struct SortedInstances
         {
-            std::size_t count = 0;
-            for (const ModelNode& node : nodes)
-                if (node.mesh.has_value())
-                    count = std::max(count, *node.mesh + 1);
+            std::vector<InstanceData> onlySun;
+            std::vector<InstanceData> both;
+            std::vector<InstanceData> onlyCamera;
 
-            return count;
+            void Clear()
+            {
+                onlySun.clear();
+                both.clear();
+                onlyCamera.clear();
+            }
+
+            // The list for a copy, or nothing if nobody sees it.
+            std::vector<InstanceData>* Find(bool isSeenByCamera, bool isSeenBySun)
+            {
+                if (isSeenByCamera)
+                    return isSeenBySun ? &both : &onlyCamera;
+
+                return isSeenBySun ? &onlySun : nullptr;
+            }
+        };
+
+        // Appends the copies to the list and tells where they are.
+        DrawBatch AppendInstances(const SortedInstances& sorted, std::vector<InstanceData>& instances)
+        {
+            const std::size_t first = instances.size();
+            instances.insert(instances.end(), sorted.onlySun.begin(), sorted.onlySun.end());
+            instances.insert(instances.end(), sorted.both.begin(), sorted.both.end());
+            instances.insert(instances.end(), sorted.onlyCamera.begin(), sorted.onlyCamera.end());
+
+            return DrawBatch{
+                .seenByCamera = {.first = static_cast<std::uint32_t>(first + sorted.onlySun.size()),
+                                 .count = static_cast<std::uint32_t>(sorted.both.size() + sorted.onlyCamera.size())},
+                .seenBySun = {.first = static_cast<std::uint32_t>(first),
+                              .count = static_cast<std::uint32_t>(sorted.onlySun.size() + sorted.both.size())},
+            };
         }
     }
 
-    void BuildDrawList(const Scene& scene, std::span<const std::vector<ModelNode>> nodesOfModels,
-                       const glm::mat4& previousViewProjection, DrawList& drawList)
+    ModelParts CollectModelParts(const ModelData& model)
     {
+        ModelParts parts{.nodes = model.nodes};
+        parts.meshes.reserve(model.meshes.size());
+        for (const MeshData& mesh : model.meshes)
+            parts.meshes.push_back(ModelParts::MeshPart{.sphere = CalculateBoundingSphere(mesh.vertices)});
+
+        for (std::size_t node = 0; node < model.nodes.size(); ++node)
+            if (const std::optional<std::size_t> mesh = model.nodes[node].mesh; mesh.has_value())
+                parts.meshes[*mesh].nodes.push_back(node);
+
+        return parts;
+    }
+
+    void BuildDrawList(const Scene& scene, std::span<const ModelParts> models, const DrawListViews& views, DrawList& drawList)
+    {
+        PROFILE_ZONE("Build draw list");
+
         drawList.instances.clear();
         drawList.batches.clear();
 
@@ -65,73 +112,72 @@ namespace SmallCaliber::Renderer
         drawList.places.transforms.clear();
         drawList.places.objects.clear();
 
+        const VisibleSpace cameraSpace(views.camera);
+        const std::optional<VisibleSpace> sunSpace =
+            views.sun.has_value() ? std::optional<VisibleSpace>(*views.sun) : std::nullopt;
+
+        const glm::mat4 previousCamera = drawList.previousCamera.value_or(views.camera);
+        drawList.previousCamera = views.camera;
+
+        SortedInstances sorted;
         std::vector<const SceneObject*> objects;
         std::vector<std::optional<std::size_t>> previousPlaces;
         std::vector<glm::mat4>& transforms = drawList.places.transforms;
-        for (std::size_t model = 0; model < nodesOfModels.size(); ++model)
+        for (std::size_t model = 0; model < models.size(); ++model)
         {
-            const std::vector<ModelNode>& nodes = nodesOfModels[model];
+            const std::vector<ModelNode>& nodes = models[model].nodes;
 
             objects.clear();
             previousPlaces.clear();
             const std::size_t firstTransform = transforms.size();
             for (const SceneObject& object : scene.objects)
             {
-                assert(object.model.index < nodesOfModels.size());
-                if (object.model.index == model)
-                    objects.push_back(&object);
+                assert(object.model.index < models.size());
+                if (object.model.index != model)
+                    continue;
+
+                // Also for what nobody sees: in the next frame it can come into the picture.
+                objects.push_back(&object);
+                if (object.id.has_value())
+                    drawList.places.objects[*object.id] =
+                        NodePlaces::Object{.model = object.model.index, .firstTransform = transforms.size()};
+                previousPlaces.push_back(FindPreviousPlace(drawList.previousPlaces, object));
+                AppendWorldTransforms(scene, object, nodes, transforms);
             }
 
-            // The shadow map draws only the first ones.
-            std::ranges::stable_partition(objects, &SceneObject::isThrowingShadow);
-            const auto throwingCount =
-                static_cast<std::size_t>(std::ranges::count(objects, true, &SceneObject::isThrowingShadow));
-
-            for (const SceneObject* object : objects)
+            for (std::size_t mesh = 0; mesh < models[model].meshes.size(); ++mesh)
             {
-                if (object->id.has_value())
-                    drawList.places.objects[*object->id] =
-                        NodePlaces::Object{.model = object->model.index, .firstTransform = transforms.size()};
-                previousPlaces.push_back(FindPreviousPlace(drawList.previousPlaces, *object));
-                AppendWorldTransforms(scene, *object, nodes, transforms);
-            }
-
-            for (std::size_t mesh = 0; mesh < CountMeshes(nodes); ++mesh)
-            {
-                const std::size_t firstInstance = drawList.instances.size();
-                std::size_t shadowInstanceCount = 0;
+                const ModelParts::MeshPart& part = models[model].meshes[mesh];
+                sorted.Clear();
                 for (std::size_t object = 0; object < objects.size(); ++object)
                 {
-                    for (std::size_t node = 0; node < nodes.size(); ++node)
+                    for (const std::size_t node : part.nodes)
                     {
-                        if (nodes[node].mesh != mesh)
+                        const glm::mat4& world = transforms[firstTransform + object * nodes.size() + node];
+                        const BoundingSphere sphere = TransformSphere(part.sphere, world);
+                        const bool isSeenBySun =
+                            objects[object]->isThrowingShadow && sunSpace.has_value() && sunSpace->Contains(sphere);
+                        std::vector<InstanceData>* const instances = sorted.Find(cameraSpace.Contains(sphere), isSeenBySun);
+                        if (instances == nullptr)
                             continue;
 
-                        const glm::mat4& world = transforms[firstTransform + object * nodes.size() + node];
                         const glm::mat4& previousWorld =
                             previousPlaces[object].has_value()
                                 ? drawList.previousPlaces.transforms[*previousPlaces[object] + node]
                                 : world;
-                        drawList.instances.push_back(InstanceData{
+                        instances->push_back(InstanceData{
                             .world = world,
                             .paintColor = objects[object]->paintColor,
-                            .previousPicture = previousViewProjection * previousWorld,
+                            .previousPicture = previousCamera * previousWorld,
                         });
                     }
-
-                    if (object < throwingCount)
-                        shadowInstanceCount = drawList.instances.size() - firstInstance;
                 }
 
-                const std::size_t instanceCount = drawList.instances.size() - firstInstance;
-                if (instanceCount > 0)
-                    drawList.batches.push_back(DrawBatch{
-                        .model = static_cast<std::uint32_t>(model),
-                        .mesh = static_cast<std::uint32_t>(mesh),
-                        .firstInstance = static_cast<std::uint32_t>(firstInstance),
-                        .instanceCount = static_cast<std::uint32_t>(instanceCount),
-                        .shadowInstanceCount = static_cast<std::uint32_t>(shadowInstanceCount),
-                    });
+                DrawBatch batch = AppendInstances(sorted, drawList.instances);
+                batch.model = static_cast<std::uint32_t>(model);
+                batch.mesh = static_cast<std::uint32_t>(mesh);
+                if (batch.seenByCamera.count > 0 || batch.seenBySun.count > 0)
+                    drawList.batches.push_back(batch);
             }
         }
     }

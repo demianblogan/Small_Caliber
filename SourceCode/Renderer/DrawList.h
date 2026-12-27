@@ -3,28 +3,56 @@
 #include "Renderer/ModelData.h"
 #include "Renderer/Scene.h"
 #include "Renderer/ShaderConstants.h"
+#include "Renderer/Visibility.h"
 
 #include <glm/mat4x4.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
 
 namespace SmallCaliber::Renderer
 {
-    // One order to the video card: draw a mesh several times at once. The copies stand next to each other in
-    // DrawList::instances.
+    // Copies of a mesh that stand next to each other in DrawList::instances.
+    struct InstanceRange
+    {
+        std::uint32_t first = 0;
+        std::uint32_t count = 0;
+    };
+
+    // One order to the video card: draw a mesh several times at once. The camera and the sun see different copies; those that
+    // both of them see belong to both ranges.
     struct DrawBatch
     {
         std::uint32_t model = 0;
         std::uint32_t mesh = 0;
-        std::uint32_t firstInstance = 0;
-        std::uint32_t instanceCount = 0;
+        InstanceRange seenByCamera;
+        InstanceRange seenBySun; // Only those that throw a shadow
+    };
 
-        // The copies that throw a shadow come first.
-        std::uint32_t shadowInstanceCount = 0;
+    // What the draw list has to know about a model.
+    struct ModelParts
+    {
+        struct MeshPart
+        {
+            BoundingSphere sphere;
+            std::vector<std::size_t> nodes; // All nodes that show the mesh
+        };
+
+        std::vector<ModelNode> nodes;
+        std::vector<MeshPart> meshes;
+    };
+
+    [[nodiscard]] ModelParts CollectModelParts(const ModelData& model);
+
+    // The matrices take a point of the world to its place in a picture.
+    struct DrawListViews
+    {
+        glm::mat4 camera{1.0f};
+        std::optional<glm::mat4> sun; // Empty if there are no shadows
     };
 
     // Where the nodes of all objects were in a frame.
@@ -40,8 +68,8 @@ namespace SmallCaliber::Renderer
         std::unordered_map<std::uint32_t, Object> objects; // Found by SceneObject::id
     };
 
-    // Everything that has to be drawn in a frame. Equal meshes are together, whichever object they belong to: a hundred
-    // links of tracks or trees cost the processor as much as one.
+    // Everything that has to be drawn in a frame, without what nobody sees. Equal meshes are together, whichever object they
+    // belong to: a hundred links of tracks or trees cost the processor as much as one.
     struct DrawList
     {
         std::vector<InstanceData> instances;
@@ -50,10 +78,10 @@ namespace SmallCaliber::Renderer
         // Kept from one frame to the next, to find out how far everything has moved.
         NodePlaces places;
         NodePlaces previousPlaces;
+        std::optional<glm::mat4> previousCamera; // Empty before the first frame
     };
 
-    // The nodes of every model are found by ModelHandle::index. The old content of the list is replaced, but it must be the
-    // one of the previous frame. The matrix is the one of the camera in that frame.
-    void BuildDrawList(const Scene& scene, std::span<const std::vector<ModelNode>> nodesOfModels,
-                       const glm::mat4& previousViewProjection, DrawList& drawList);
+    // The models are found by ModelHandle::index. The old content of the list is replaced, but it must be the one of the
+    // previous frame.
+    void BuildDrawList(const Scene& scene, std::span<const ModelParts> models, const DrawListViews& views, DrawList& drawList);
 }

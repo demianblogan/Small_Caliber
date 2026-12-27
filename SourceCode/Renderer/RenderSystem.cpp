@@ -2,6 +2,7 @@
 
 #include "Core/Files/BinaryFile.h"
 #include "Core/Logging/Log.h"
+#include "Core/Profiling/Profiler.h"
 #include "Core/Time/Clock.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
@@ -217,12 +218,12 @@ namespace SmallCaliber::Renderer
 
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
-        std::vector<Model> models; // ModelHandle is an index in this list and in the next one
-        std::vector<std::vector<ModelNode>> nodesOfModels;
-        DrawList drawList; // Kept between frames: it remembers where everything was
+        std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
+        std::vector<ModelParts> modelParts; // One for each of the models
+        DrawList drawList;                  // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
-        std::optional<glm::mat4> previousViewProjection;
+        SunView sunView; // Of the frame in work
 
         // What the frame really uses: TAA instead of FSR or DLSS if that does not work on this computer.
         AntiAliasing antiAliasing = AntiAliasing::Off;
@@ -294,7 +295,7 @@ namespace SmallCaliber::Renderer
             if (!uploader.has_value())
                 return std::unexpected(uploader.error());
 
-            std::vector<ModelNode> nodes = std::move(data.nodes);
+            ModelParts parts = CollectModelParts(data);
             std::expected<Model, std::string> model =
                 Model::Create(device.GetDevice(), *uploader, descriptorHeap, std::move(data), name);
             if (!model.has_value())
@@ -304,7 +305,7 @@ namespace SmallCaliber::Renderer
                 return std::unexpected(uploaded.error());
 
             models.push_back(std::move(*model));
-            nodesOfModels.push_back(std::move(nodes));
+            modelParts.push_back(std::move(parts));
 
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
@@ -442,19 +443,21 @@ namespace SmallCaliber::Renderer
             DrawRectangles(pipeline, frames[frameIndex].tape, scene.tape.size(), steadyCamera);
         }
 
-        // Without light. The sun does not need everything: some things throw no shadow.
+        // The pipeline and the instances must be bound. The range tells whose picture it is.
+        void DrawBatches(InstanceRange DrawBatch::* range) const
+        {
+            for (const DrawBatch& batch : drawList.batches)
+                if ((batch.*range).count > 0)
+                    models[batch.model].Draw(commandList.Get(), batch, batch.*range);
+        }
+
+        // Without light.
         void DrawShapes(PipelineKind pipeline, const CameraConstants& cameraConstants) const
         {
             BindPipeline(pipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
-            for (DrawBatch batch : drawList.batches)
-            {
-                if (pipeline == PipelineKind::Shadow)
-                    batch.instanceCount = batch.shadowInstanceCount;
-                if (batch.instanceCount > 0)
-                    models[batch.model].Draw(commandList.Get(), batch);
-            }
+            DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
         }
 
         void DrawCloudMap(const SunConstants& sunConstants) const
@@ -486,8 +489,7 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetConstants(commandList.Get(), occlusionConstants);
             GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
-            for (const DrawBatch& batch : drawList.batches)
-                models[batch.model].Draw(commandList.Get(), batch);
+            DrawBatches(&DrawBatch::seenByCamera);
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -612,6 +614,8 @@ namespace SmallCaliber::Renderer
 
         std::expected<void, std::string> RecordCommands(const Scene& scene)
         {
+            PROFILE_ZONE("Record commands");
+
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
             const glm::vec2 jitter = antiAliasing != AntiAliasing::Off
@@ -631,7 +635,6 @@ namespace SmallCaliber::Renderer
             cameraConstants.viewProjection = MovePicture(steadyCamera.viewProjection, cameraConstants.jitter);
 
             const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
-            const SunView sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
             const SunConstants sunConstants{
                 .viewProjection = sunView.viewProjection,
                 .directionToSun = directionToSun,
@@ -757,12 +760,17 @@ namespace SmallCaliber::Renderer
 
         std::expected<void, std::string> DrawFrame(const Scene& scene, bool isVSyncOn)
         {
+            PROFILE_ZONE("Draw frame");
+
             Frame& frame = frames[frameIndex];
 
             // The commands recorded here two frames ago must be done before their memory is used again.
             const TimePoint waitStart = Clock::now();
-            if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
-                return waited;
+            {
+                PROFILE_ZONE("Wait for the video card");
+                if (const auto waited = commandQueue.WaitFor(frame.fenceValue); !waited.has_value())
+                    return waited;
+            }
 
             statistics.waitingTime = Clock::now() - waitStart;
             GPUTimes times = timer.Read(frameIndex);
@@ -777,10 +785,15 @@ namespace SmallCaliber::Renderer
                 return prepared;
 
             const Platform::WindowSize size = swapChain.GetSize();
-            const glm::mat4 viewProjection =
-                CalculateViewProjection(scene.camera, static_cast<float>(size.width) / static_cast<float>(size.height));
-            BuildDrawList(scene, nodesOfModels, previousViewProjection.value_or(viewProjection), drawList);
-            previousViewProjection = viewProjection;
+            const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
+            const glm::mat4 viewProjection = CalculateViewProjection(scene.camera, aspectRatio);
+            sunView = CalculateSunView(scene.camera, aspectRatio, CalculateDirectionToSun(scene.light.sun), ShadowMapSize);
+            const DrawListViews views{
+                .camera = viewProjection,
+                .sun = scene.lighting.areShadowsOn ? std::optional(sunView.viewProjection) : std::nullopt,
+            };
+            BuildDrawList(scene, modelParts, views, drawList);
+
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
                 !written.has_value())
                 return written;
@@ -827,8 +840,11 @@ namespace SmallCaliber::Renderer
             commandQueue.Execute(commandList.Get());
 
             const TimePoint presentStart = Clock::now();
-            if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
-                return presented;
+            {
+                PROFILE_ZONE("Present");
+                if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
+                    return presented;
+            }
 
             statistics.waitingTime += Clock::now() - presentStart;
 
@@ -939,6 +955,8 @@ namespace SmallCaliber::Renderer
 
     void RenderSystem::WaitForNextFrame() const
     {
+        PROFILE_ZONE("Wait for the next frame");
+
         m_state->swapChain.WaitUntilReady();
     }
 

@@ -4,6 +4,9 @@
 // The previous result is read where the pixel was then. What is seen there may have been hidden, or the light may have
 // changed. So the old color must fit the colors around the pixel in the new picture, or it is moved to them: otherwise
 // things would leave trails behind.
+//
+// Colors are min16float: a card may calculate them with 16 bits instead of 32, as exactly as the textures hold them. Sums and
+// the mixing itself stay in 32 bits.
 
 // The same struct is in ShaderConstants.h.
 struct TemporalAntiAliasingConstants
@@ -43,7 +46,7 @@ PixelInput VertexMain(uint corner : SV_VertexID)
 
 // Bright light is pressed below 1 for the mixing. Without that, one bright pixel would outweigh all others, and its edge
 // would stay rough.
-float3 Compress(float3 light)
+min16float3 Compress(min16float3 light)
 {
     return light / (1.0 + max(light.r, max(light.g, light.b)));
 }
@@ -54,10 +57,10 @@ float3 Expand(float3 color)
 }
 
 // Brightness and two differences of colors. The colors around a pixel fill a smaller box in these numbers.
-float3 ConvertToYCoCg(float3 color)
+min16float3 ConvertToYCoCg(min16float3 color)
 {
-    return float3(dot(color, float3(0.25, 0.5, 0.25)), dot(color, float3(0.5, 0.0, -0.5)),
-                  dot(color, float3(-0.25, 0.5, -0.25)));
+    return min16float3(dot(color, min16float3(0.25, 0.5, 0.25)), dot(color, min16float3(0.5, 0.0, -0.5)),
+                       dot(color, min16float3(-0.25, 0.5, -0.25)));
 }
 
 float3 ConvertFromYCoCg(float3 color)
@@ -145,7 +148,7 @@ PixelOutput PixelMain(PixelInput input)
 
     // Only the color of the pixel itself goes into the result: together with its neighbors the picture would be blurred. It is
     // read once more by itself, because picking it out in the loop takes an Intel card more than a millisecond longer.
-    const float3 current = ConvertToYCoCg(Compress(sceneTexture.Load(int3(texel, 0)).rgb));
+    const float3 current = ConvertToYCoCg(Compress(min16float3(sceneTexture.Load(int3(texel, 0)).rgb)));
 
     // The nine colors around the pixel: their average and how much they differ.
     float3 sum = 0.0;
@@ -155,7 +158,7 @@ PixelOutput PixelMain(PixelInput input)
         [unroll] for (int x = -1; x <= 1; ++x)
         {
             const int2 neighbor = clamp(texel + int2(x, y), 0, size - 1);
-            const float3 color = ConvertToYCoCg(Compress(sceneTexture.Load(int3(neighbor, 0)).rgb));
+            const float3 color = ConvertToYCoCg(Compress(min16float3(sceneTexture.Load(int3(neighbor, 0)).rgb)));
             sum += color;
             squareSum += color * color;
         }
@@ -174,7 +177,7 @@ PixelOutput PixelMain(PixelInput input)
     static const float BoxSize = 1.25; // Larger: smoother edges, but trails
     const float3 average = sum / 9.0;
     const float3 deviation = sqrt(max(squareSum / 9.0 - average * average, 0.0));
-    const float3 history = ConvertToYCoCg(Compress(ReadHistory(previousPlace, size)));
+    const float3 history = ConvertToYCoCg(Compress(min16float3(ReadHistory(previousPlace, size))));
     const float3 fittingHistory = ClipToBox(history, average, deviation * BoxSize);
 
     // What moves gets more of the new picture: the old one is read between its pixels and loses a little sharpness every time.

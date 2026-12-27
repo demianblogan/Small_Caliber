@@ -24,6 +24,17 @@
     "spdlog",
     "stb"
   ],
+  "features": {
+    "profiler": {
+      "description": "Sends the times of the game to the profiler Tracy. Only for development.",
+      "dependencies": [
+        {
+          "name": "tracy",
+          "default-features": false
+        }
+      ]
+    }
+  },
   "overrides": [
     {
       "$comment": "The newest stable release: 3.5 is a preview of the next one.",
