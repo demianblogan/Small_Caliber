@@ -2,6 +2,7 @@
 
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/Camera.h"
+#include "Renderer/DLSSPreset.h"
 #include "Renderer/FSRPreset.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
@@ -70,6 +71,7 @@ namespace SmallCaliber::Renderer
         LightingSettings lighting;
         AntiAliasing antiAliasing = AntiAliasing::TAA;
         FSRPreset FSRQuality = FSRPreset::Quality;
+        DLSSPreset DLSSQuality = DLSSPreset::Quality;
         PostEffectSettings postEffects;
     };
 }

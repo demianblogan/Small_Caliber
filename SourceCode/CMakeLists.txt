@@ -26,8 +26,14 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 add_library(SmallCaliberCore STATIC
     Application/Application.cpp
     Application/Application.h
+    Application/FrameMeasurements.cpp
+    Application/FrameMeasurements.h
     Application/LaunchOptions.cpp
     Application/LaunchOptions.h
+    Application/MeasurementReport.cpp
+    Application/MeasurementReport.h
+    Application/MeasuringRun.cpp
+    Application/MeasuringRun.h
 
     Core/BuildConfiguration.h
     Core/Files/BinaryFile.cpp
@@ -106,6 +112,8 @@ add_library(SmallCaliberCore STATIC
     Platform/ExecutableDirectory.h
     Platform/Gamepads.cpp
     Platform/Gamepads.h
+    Platform/ProcessorName.cpp
+    Platform/ProcessorName.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
     Platform/ScreenMode.h
@@ -121,6 +129,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/DLSSPreset.h
+    Renderer/DLSSUpscaler.cpp
+    Renderer/DLSSUpscaler.h
     Renderer/DebugInterfaceRenderer.cpp
     Renderer/DebugInterfaceRenderer.h
     Renderer/DescriptorHeap.cpp
@@ -155,6 +166,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/Model.h
     Renderer/ModelData.cpp
     Renderer/ModelData.h
+    Renderer/PassTime.h
+    Renderer/PictureCapture.cpp
+    Renderer/PictureCapture.h
     Renderer/PostEffectSettings.h
     Renderer/RenderGraph.cpp
     Renderer/RenderGraph.h
@@ -179,6 +193,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/TextureTransitions.h
     Renderer/UploadBuffer.cpp
     Renderer/UploadBuffer.h
+    Renderer/UpscalerFrame.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
@@ -213,7 +228,12 @@ add_library(SmallCaliberCore STATIC
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_include_directories(SmallCaliberCore SYSTEM PRIVATE ${CGLTF_INCLUDE_DIR} ${FSR_INCLUDE_DIR} ${Stb_INCLUDE_DIR})
+target_include_directories(SmallCaliberCore SYSTEM PRIVATE 
+    ${CGLTF_INCLUDE_DIR}
+    ${DLSS_INCLUDE_DIR}
+    ${FSR_INCLUDE_DIR}
+    ${Stb_INCLUDE_DIR}
+)
 # glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.
 target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
@@ -230,6 +250,7 @@ target_link_libraries(SmallCaliberCore
         imgui::imgui
         nlohmann_json::nlohmann_json
         spdlog::spdlog
+        ${DLSS_LINK_LIBRARY}
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
 
@@ -288,10 +309,12 @@ add_custom_command(TARGET SmallCaliber POST_BUILD
     VERBATIM
 )
 
-# FSR has a folder of its own too, see FSRUpscaler.cpp.
+# FSR and DLSS have folders of their own too, see FSRUpscaler.cpp and DLSSUpscaler.cpp.
 add_custom_command(TARGET SmallCaliber POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:SmallCaliber>/FSR
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FSR_LIBRARIES} $<TARGET_FILE_DIR:SmallCaliber>/FSR
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:SmallCaliber>/DLSS
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${DLSS_LIBRARIES} $<TARGET_FILE_DIR:SmallCaliber>/DLSS
     VERBATIM
 )
 

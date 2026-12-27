@@ -17,6 +17,7 @@ namespace SmallCaliber::UI
                     .windowedResolution = {.width = 1600, .height = 900},
                     .antiAliasing = Renderer::AntiAliasing::Off,
                     .FSRQuality = Renderer::FSRPreset::Performance,
+                    .DLSSQuality = Renderer::DLSSPreset::DLAA,
                     .isVSyncOn = false,
                     .FPSLimit = 120,
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
@@ -27,7 +28,7 @@ namespace SmallCaliber::UI
                          .isOcclusionOn = false,
                          .occlusionStrength = 90,
                          .occlusionRadius = 210},
-            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .vignette = 0},
+            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .sharpnessWithDLSS = 30, .vignette = 0},
             .gameplay =
                 {
                     .aim =

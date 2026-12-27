@@ -25,6 +25,9 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
                                                                             float aspectRatio);
 
+        // Begins the level again, without loading anything.
+        void Restart(float aspectRatio);
+
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;

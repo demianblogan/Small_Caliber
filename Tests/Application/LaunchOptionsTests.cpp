@@ -12,6 +12,19 @@ namespace SmallCaliber
 
         ASSERT_TRUE(options.has_value());
         EXPECT_TRUE(options->settingsPath.empty());
+        EXPECT_FALSE(options->isMeasuring);
+    }
+
+    TEST(LaunchOptionsTests, MeasuringUsesNoOtherSettings)
+    {
+        constexpr std::array Measuring{L"--measure"};
+        constexpr std::array WithSettings{L"--measure", L"--settings", L"Test.json"};
+
+        const auto options = ParseLaunchOptions(Measuring);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isMeasuring);
+        EXPECT_FALSE(ParseLaunchOptions(WithSettings).has_value());
     }
 
     TEST(LaunchOptionsTests, SettingsFileMayHaveSpacesAndAnyLetters)

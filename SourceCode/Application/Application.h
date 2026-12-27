@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Application/LaunchOptions.h"
+#include "Application/MeasuringRun.h"
 #include "Core/Logging/LogHistory.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
@@ -25,6 +26,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 
 namespace SmallCaliber
@@ -46,13 +48,17 @@ namespace SmallCaliber
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
-                    Gameplay::GameSession gameSession);
+                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun);
 
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
 
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
+
+        // For --measure. Called before and after the frame is drawn.
+        void PrepareMeasuredFrame(float aspectRatio);
+        void FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize);
 
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
@@ -91,6 +97,8 @@ namespace SmallCaliber
         Input::PressDetector m_consolePress;
         Input::Binding m_logWindowBinding{.primary = Input::Key::Grave};
         Input::PressDetector m_logWindowPress;
+
+        std::optional<MeasuringRun> m_measuringRun; // Only with --measure
 
         Core::FrameLimiter m_frameLimiter;
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};

@@ -3,13 +3,16 @@
 #include "Core/Time/Clock.h"
 #include "Platform/Window.h"
 #include "Renderer/ModelData.h"
+#include "Renderer/PassTime.h"
 #include "Renderer/Scene.h"
 
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
@@ -55,10 +58,20 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
                                                                  bool isVSyncOn);
 
-        // True until FSR was chosen and could not be started.
-        [[nodiscard]] bool IsFSRAvailable() const noexcept;
+        // Changes when something was chosen that cannot be started.
+        [[nodiscard]] const AntiAliasingSupport& GetAntiAliasingSupport() const noexcept;
 
         [[nodiscard]] FrameStatistics GetStatistics() const;
+
+        // The parts of FrameStatistics::videoCardTime.
+        [[nodiscard]] const std::vector<PassTime>& GetPassTimes() const noexcept;
+
+        // The next frame is written into a PNG file, with everything that lies over the game. That frame takes long. If it
+        // fails, the log says why.
+        void SavePictureOfNextFrame(std::filesystem::path path);
+
+        // The name and the version of the driver, for people.
+        [[nodiscard]] const std::string& GetVideoCardDescription() const noexcept;
 
     private:
         // Defined in the .cpp, so that code which includes this header does not see the headers of Direct3D.

@@ -57,6 +57,9 @@ namespace SmallCaliber::Physics
         // Orders how to move in the next step. The turn is in radians per second, counter-clockwise when seen from above.
         void SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed);
 
+        // Puts it there at once, standing still.
+        void SetPlace(BodyHandle body, const glm::vec3& position, float heading);
+
         // Moves everything for one tick.
         void Step(float seconds);
 

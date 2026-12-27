@@ -73,7 +73,29 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawAntiAliasingMenu(DisplaySettings& settings, bool isFSRAvailable)
+        void DrawDLSSMenu(DisplaySettings& settings, bool isAvailable)
+        {
+            // Gray on every video card but a GeForce RTX.
+            if (!ImGui::BeginMenu("DLSS", isAvailable))
+                return;
+
+            const bool isDLSSChosen = settings.antiAliasing == Renderer::AntiAliasing::DLSS;
+            for (std::size_t index = 0; index < Renderer::DLSSPresetNames.size(); ++index)
+            {
+                const auto preset = static_cast<Renderer::DLSSPreset>(index);
+                const std::string name =
+                    std::format("{} ({}%)", Renderer::DLSSPresetNames[index], Renderer::GetScenePercent(preset));
+                if (ImGui::MenuItem(name.c_str(), nullptr, isDLSSChosen && settings.DLSSQuality == preset))
+                {
+                    settings.antiAliasing = Renderer::AntiAliasing::DLSS;
+                    settings.DLSSQuality = preset;
+                }
+            }
+
+            ImGui::EndMenu();
+        }
+
+        void DrawAntiAliasingMenu(DisplaySettings& settings, const Renderer::AntiAliasingSupport& support)
         {
             if (!ImGui::BeginMenu("Anti-Aliasing"))
                 return;
@@ -84,7 +106,8 @@ namespace SmallCaliber::UI
                 if (ImGui::MenuItem(name.data(), nullptr, settings.antiAliasing == kind))
                     settings.antiAliasing = kind;
             }
-            DrawFSRMenu(settings, isFSRAvailable);
+            DrawFSRMenu(settings, support.isFSRAvailable);
+            DrawDLSSMenu(settings, support.isDLSSAvailable);
 
             ImGui::EndMenu();
         }
@@ -150,14 +173,15 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions, bool isFSRAvailable)
+        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions,
+                             const Renderer::AntiAliasingSupport& support)
         {
             if (!ImGui::BeginMenu("Display"))
                 return;
 
             DrawScreenModeMenu(settings);
             DrawResolutionMenu(settings, resolutions);
-            DrawAntiAliasingMenu(settings, isFSRAvailable);
+            DrawAntiAliasingMenu(settings, support);
             DrawVSyncMenu(settings);
             DrawFPSLimitMenu(settings);
             DrawPerformanceMenu(settings);
@@ -177,17 +201,18 @@ namespace SmallCaliber::UI
         return m_isVisible;
     }
 
-    void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, bool isFSRAvailable,
-                                Renderer::SceneLight& light, const Renderer::SceneLight& levelLight,
-                                Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& balanceFile,
-                                const Input::Gamepad& gamepad, Core::LogHistory& logHistory)
+    void DeveloperConsole::Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
+                                const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
+                                const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
+                                Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
+                                Core::LogHistory& logHistory)
     {
         if (m_isVisible)
         {
             if (ImGui::BeginMainMenuBar())
             {
                 // In a menu bar a separator is a vertical line.
-                DrawDisplayMenu(settings.display, resolutions, isFSRAvailable);
+                DrawDisplayMenu(settings.display, resolutions, support);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Lighting", nullptr, m_lightingWindow.IsVisible()))
                     m_lightingWindow.Toggle();

@@ -23,12 +23,19 @@ line there too.
 | fmt                       | 12.2.1     | MIT                    | Formatting of text inside spdlog            | https://github.com/fmtlib/fmt                                    |
 | glm                       | 1.0.3      | MIT                    | Vectors and matrices                        | https://github.com/g-truc/glm                                    |
 | JSON for Modern C++       | 3.12.0     | MIT                    | Reading and writing settings                | https://github.com/nlohmann/json                                 |
+| NVIDIA DLSS SDK           | 310.9.16   | NVIDIA RTX SDKs license | Smoothing the picture, `DLSS/nvngx_dlss.dll` | https://github.com/NVIDIA/DLSS                            |
 | SDL                       | 3.4.22     | Zlib                   | The window and input                        | https://www.libsdl.org                                           |
 | spdlog                    | 1.17.0     | MIT                    | The log                                     | https://github.com/gabime/spdlog                                 |
-| stb_image                 | 2026-08-02 | MIT or Public Domain   | Reading PNG pictures                        | https://github.com/nothings/stb                                  |
+| stb_image, stb_image_write | 2026-08-02 | MIT or Public Domain   | Reading and writing PNG pictures           | https://github.com/nothings/stb                                  |
 
-FSR is not in vcpkg: `CMake/FSR.cmake` downloads the signed files of AMD and checks
-their hashes. They are not in the repository.
+FSR and DLSS are not in vcpkg: `CMake/FSR.cmake` and `CMake/DLSS.cmake` download the
+signed files of AMD and NVIDIA and check their hashes. They are not in the repository. The
+license of NVIDIA allows giving its files to others only as a part of the game. The library
+contains software of others; its notices are in `Documentation/Licenses/DLSSComponents.txt`,
+copied from the manual of NVIDIA.
+
+This software contains source code provided by NVIDIA Corporation. NVIDIA, GeForce RTX and
+DLSS are trademarks of NVIDIA Corporation, which neither made nor checked this game.
 
 The C++ runtime of Microsoft (`msvcp140.dll`, `vcruntime140.dll` and others) lies
 next to the game too, as the license of Visual Studio allows.

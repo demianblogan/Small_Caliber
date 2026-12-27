@@ -115,6 +115,12 @@ namespace SmallCaliber::Physics
         b2Body_SetAngularVelocity(id, turnSpeed);
     }
 
+    void PhysicsWorld::SetPlace(BodyHandle body, const glm::vec3& position, float heading)
+    {
+        b2Body_SetTransform(b2LoadBodyId(body.value), ToBox2D(position), ToRotation(heading));
+        SetMovement(body, glm::vec3(0.0f), 0.0f);
+    }
+
     void PhysicsWorld::Step(float seconds)
     {
         constexpr int SubstepCount = 4; // Recommended by Box2D

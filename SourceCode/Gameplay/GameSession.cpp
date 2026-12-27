@@ -81,6 +81,24 @@ namespace SmallCaliber::Gameplay
         , m_camera(camera)
     {}
 
+    void GameSession::Restart(float aspectRatio)
+    {
+        for (const auto& [tank, body, tracks, drive] :
+             m_registry.view<const Physics::BodyHandle, TankTracks, TankDrive>().each())
+        {
+            m_physics.SetPlace(body, glm::vec3(0.0f), 0.0f);
+            m_registry.replace<World::Placement>(tank);
+            m_registry.replace<World::PreviousPlacement>(tank);
+            m_registry.replace<TankTurret>(tank);
+            drive = TankDrive{.handling = drive.handling};
+            tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
+        }
+
+        m_previousTime = 0.0;
+        m_time = 0.0;
+        m_camera.Reset(FindMiddleOfPlayers(m_registry), aspectRatio);
+    }
+
     void GameSession::SetBalance(const TankBalance& balance)
     {
         SetPlayerHandling(m_registry, balance.player);

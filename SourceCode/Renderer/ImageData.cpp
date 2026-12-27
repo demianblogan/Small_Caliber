@@ -6,6 +6,11 @@
 #define STBI_NO_STDIO
 #include <stb_image.h>
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STB_IMAGE_WRITE_STATIC
+#define STBI_WRITE_NO_STDIO
+#include <stb_image_write.h>
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -115,6 +120,24 @@ namespace SmallCaliber::Renderer
                                                ChannelCount);
 
         return image;
+    }
+
+    std::expected<std::vector<std::byte>, std::string> EncodeImage(const ImageData& image)
+    {
+        // The library gives the file out in pieces.
+        std::vector<std::byte> file;
+        const auto addPiece = [](void* context, void* data, int size)
+        {
+            const auto* first = static_cast<const std::byte*>(data);
+            static_cast<std::vector<std::byte>*>(context)->append_range(std::span(first, static_cast<std::size_t>(size)));
+        };
+
+        constexpr int Channels = static_cast<int>(ChannelCount);
+        if (stbi_write_png_to_func(addPiece, &file, image.width, image.height, Channels, image.pixels.data(),
+                                   image.width * Channels) == 0)
+            return std::unexpected("The picture could not be written as PNG");
+
+        return file;
     }
 
     std::vector<ImageData> CreateMipLevels(ImageData image, ColorSpace colorSpace)

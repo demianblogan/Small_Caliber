@@ -2,6 +2,7 @@
 
 #include "Input/Gamepad.h"
 #include "Platform/DisplayResolutions.h"
+#include "Renderer/AntiAliasing.h"
 #include "Renderer/SceneLight.h"
 #include "UI/ControlsWindow.h"
 #include "UI/GameplayWindow.h"
@@ -25,8 +26,9 @@ namespace SmallCaliber::UI
         // Changes the settings, the light and the balance when something is chosen. The light of the level is the one to go
         // back to. Called between Platform::DebugInterface::StartFrame()
         // and the drawing of the frame.
-        void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions, bool isFSRAvailable,
-                  Renderer::SceneLight& light, const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
+        void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
+                  const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
+                  const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, Core::LogHistory& logHistory);
 
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.

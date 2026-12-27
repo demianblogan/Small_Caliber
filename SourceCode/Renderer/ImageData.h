@@ -27,6 +27,9 @@ namespace SmallCaliber::Renderer
     // Reads the content of a PNG file.
     [[nodiscard]] std::expected<ImageData, std::string> DecodeImage(std::span<const std::byte> file);
 
+    // The content of a PNG file with the picture.
+    [[nodiscard]] std::expected<std::vector<std::byte>, std::string> EncodeImage(const ImageData& image);
+
     // The picture and its smaller copies (mip levels), each half as large as the one before, down to a single pixel. From
     // far away the card reads a small copy: otherwise the surface would flicker, and reading would be slow.
     [[nodiscard]] std::vector<ImageData> CreateMipLevels(ImageData image, ColorSpace colorSpace);

@@ -55,6 +55,20 @@ namespace SmallCaliber::Renderer
         }
     }
 
+    TEST(ImageDataTests, WrittenPictureIsReadUnchanged)
+    {
+        const ImageData image = CreateImage(2, 1, {10, 20, 30, 255, 200, 100, 0, 255});
+
+        const auto file = EncodeImage(image);
+        ASSERT_TRUE(file.has_value());
+        const auto decoded = DecodeImage(*file);
+
+        ASSERT_TRUE(decoded.has_value());
+        EXPECT_EQ(decoded->width, 2);
+        EXPECT_EQ(decoded->height, 1);
+        EXPECT_EQ(decoded->pixels, image.pixels);
+    }
+
     TEST(ImageDataTests, BrokenFileIsReported)
     {
         constexpr std::array Broken{std::byte{0x89}, std::byte{'P'}, std::byte{'N'}, std::byte{'G'}};

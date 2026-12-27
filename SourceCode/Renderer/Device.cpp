@@ -90,17 +90,21 @@ namespace SmallCaliber::Renderer
             }
         }
 
-        // For the log: it shows at once what kind of computer an error comes from.
-        void ReportAdapter(IDXGIAdapter1* adapter, const DXGI_ADAPTER_DESC1& description, const DeviceFeatures& features)
+        std::string DescribeAdapter(IDXGIAdapter1* adapter, std::string_view name)
         {
             // The version of the driver is four numbers of 16 bits, packed into one.
             LARGE_INTEGER driver{};
             adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driver);
 
+            return std::format("{}, driver {}.{}.{}.{}", name, HIWORD(driver.HighPart), LOWORD(driver.HighPart),
+                               HIWORD(driver.LowPart), LOWORD(driver.LowPart));
+        }
+
+        // For the log: it shows at once what kind of computer an error comes from.
+        void ReportAdapter(std::string_view name, const DXGI_ADAPTER_DESC1& description, const DeviceFeatures& features)
+        {
             constexpr std::size_t Megabyte = 1024 * 1024;
-            Log::Write(LogCategory::Renderer, LogLevel::Info, "Video card: {}, driver {}.{}.{}.{}",
-                       ConvertToUTF8(description.Description), HIWORD(driver.HighPart), LOWORD(driver.HighPart),
-                       HIWORD(driver.LowPart), LOWORD(driver.LowPart));
+            Log::Write(LogCategory::Renderer, LogLevel::Info, "Video card: {}", name);
             Log::Write(LogCategory::Renderer, LogLevel::Info, "Video memory: {} MB own, {} MB shared with the system",
                        description.DedicatedVideoMemory / Megabyte, description.SharedSystemMemory / Megabyte);
             Log::Write(LogCategory::Renderer, LogLevel::Info, "Direct3D 12 (Agility SDK {}): {}", D3D12_SDK_VERSION,
@@ -151,7 +155,8 @@ namespace SmallCaliber::Renderer
                 continue;
             }
 
-            ReportAdapter(adapter.Get(), description, features);
+            std::string adapterDescription = DescribeAdapter(adapter.Get(), name);
+            ReportAdapter(adapterDescription, description, features);
             if constexpr (IsDebugBuild)
                 ConnectDebugMessages(device.Get());
 
@@ -165,7 +170,7 @@ namespace SmallCaliber::Renderer
             if (FAILED(result))
                 return std::unexpected(DescribeFailure("D3D12MA::CreateAllocator", result));
 
-            return Device(std::move(factory), std::move(device), std::move(allocator));
+            return Device(std::move(factory), std::move(device), std::move(allocator), std::move(adapterDescription));
         }
 
         return std::unexpected(std::format("No video card in this computer can run the game. It needs {}. "
@@ -174,11 +179,18 @@ namespace SmallCaliber::Renderer
                                            problems.empty() ? "\nNo video card was found." : problems));
     }
 
-    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device4> device, ComPtr<D3D12MA::Allocator> allocator) noexcept
+    Device::Device(ComPtr<IDXGIFactory6> factory, ComPtr<ID3D12Device4> device, ComPtr<D3D12MA::Allocator> allocator,
+                   std::string description) noexcept
         : m_factory(std::move(factory))
         , m_device(std::move(device))
         , m_allocator(std::move(allocator))
+        , m_description(std::move(description))
     {}
+
+    const std::string& Device::GetDescription() const noexcept
+    {
+        return m_description;
+    }
 
     ID3D12Device4* Device::GetDevice() const noexcept
     {

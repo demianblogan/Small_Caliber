@@ -129,6 +129,7 @@ namespace SmallCaliber::UI
             ReadResolution(object, "windowed_resolution", settings.windowedResolution);
             ReadEnum(object, "anti_aliasing", Renderer::AntiAliasingNames, settings.antiAliasing);
             ReadEnum(object, "fsr_quality", Renderer::FSRPresetNames, settings.FSRQuality);
+            ReadEnum(object, "dlss_quality", Renderer::DLSSPresetNames, settings.DLSSQuality);
             ReadFlag(object, "is_vsync_on", settings.isVSyncOn);
             ReadEnum(object, "show_performance", PerformanceDisplayNames, settings.performanceDisplay);
             ReadNumberInRange(object, "console_scale_percent", MinConsoleScale, MaxConsoleScale, settings.consoleScale);
@@ -155,6 +156,7 @@ namespace SmallCaliber::UI
         {
             ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
             ReadNumberInRange(object, "sharpness_percent", 0, 100, settings.sharpness);
+            ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
             ReadNumberInRange(object, "vignette_percent", 0, 100, settings.vignette);
         }
 
@@ -222,6 +224,7 @@ namespace SmallCaliber::UI
                  {"windowed_resolution", ConvertResolution(display.windowedResolution)},
                  {"anti_aliasing", Renderer::AntiAliasingNames[static_cast<std::size_t>(display.antiAliasing)]},
                  {"fsr_quality", Renderer::FSRPresetNames[static_cast<std::size_t>(display.FSRQuality)]},
+                 {"dlss_quality", Renderer::DLSSPresetNames[static_cast<std::size_t>(display.DLSSQuality)]},
                  {"is_vsync_on", display.isVSyncOn},
                  {"fps_limit", display.FPSLimit},
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
@@ -239,6 +242,7 @@ namespace SmallCaliber::UI
              {
                  {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
                  {"sharpness_percent", settings.postEffects.sharpness},
+                 {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
                  {"vignette_percent", settings.postEffects.vignette},
              }},
             {"gameplay",

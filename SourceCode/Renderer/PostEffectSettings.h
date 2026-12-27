@@ -27,6 +27,9 @@ namespace SmallCaliber::Renderer
         // with it, see GetUsedSharpness().
         int sharpness = 90;
 
+        // The same with DLSS. Its picture is sharp already, and more sharpening shows dots at its edges.
+        int sharpnessWithDLSS = 0;
+
         // In percent: how much of their light the corners of the picture lose.
         int vignette = 50;
 
@@ -37,6 +40,14 @@ namespace SmallCaliber::Renderer
     // So the chosen value is kept, but not used: 0.
     [[nodiscard]] constexpr int GetUsedSharpness(const PostEffectSettings& settings, AntiAliasing antiAliasing) noexcept
     {
-        return antiAliasing == AntiAliasing::Off ? 0 : settings.sharpness;
+        switch (antiAliasing)
+        {
+            case AntiAliasing::Off:
+                return 0;
+            case AntiAliasing::DLSS:
+                return settings.sharpnessWithDLSS;
+            default:
+                return settings.sharpness;
+        }
     }
 }
