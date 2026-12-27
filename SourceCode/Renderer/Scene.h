@@ -2,6 +2,7 @@
 
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/Camera.h"
+#include "Renderer/DLSSPreset.h"
 #include "Renderer/FSRPreset.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
@@ -70,6 +71,11 @@ namespace SmallCaliber::Renderer
         LightingSettings lighting;
         AntiAliasing antiAliasing = AntiAliasing::TAA;
         FSRPreset FSRQuality = FSRPreset::Quality;
+        DLSSPreset DLSSQuality = DLSSPreset::Quality;
+
+        // Takes the place of the one that NVIDIA recommends for the preset. Only for comparing them.
+        std::optional<DLSSModel> testedDLSSModel;
+
         PostEffectSettings postEffects;
     };
 }

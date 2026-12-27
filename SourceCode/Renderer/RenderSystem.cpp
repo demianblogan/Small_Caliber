@@ -5,6 +5,7 @@
 #include "Core/Time/Clock.h"
 #include "Renderer/Camera.h"
 #include "Renderer/CommandQueue.h"
+#include "Renderer/DLSSUpscaler.h"
 #include "Renderer/DebugInterfaceRenderer.h"
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
@@ -78,9 +79,9 @@ namespace SmallCaliber::Renderer
         // levels. Several frames together show more details than one, and the flicker of fine patterns is smoothed.
         constexpr float TemporalTextureBias = -0.5f;
 
-        // The same for FSR, as its manual asks. It comes on top of the difference between the sizes of the scene and the
-        // picture.
-        constexpr float FSRTextureBias = -1.0f;
+        // The same for FSR and DLSS, as their manuals ask. It comes on top of the difference between the sizes of the scene
+        // and the picture.
+        constexpr float UpscalerTextureBias = -1.0f;
 
         // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
         // edges would hardly look soft from the height of the camera.
@@ -140,7 +141,7 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
-                // The same after FSR. The depth is not a target there: it may have another size.
+                // The same after FSR or DLSS. The depth is not a target there: it may have another size.
                 GraphicsPipelineDescription{.shaderName = "Tape", .isTransparent = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
@@ -182,6 +183,18 @@ namespace SmallCaliber::Renderer
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
         };
+
+        // What FSR or DLSS was started for. If anything of it changes, it has to be started anew.
+        struct UpscalerChoice
+        {
+            AntiAliasing kind = AntiAliasing::Off; // Off for none of them
+            Platform::WindowSize pictureSize;
+            FSRPreset FSRQuality = FSRPreset::NativeAA;
+            DLSSPreset DLSSQuality = DLSSPreset::DLAA;
+            DLSSModel model = DLSSModel::K;
+
+            bool operator==(const UpscalerChoice&) const = default;
+        };
     }
 
     struct RenderSystem::State
@@ -212,18 +225,22 @@ namespace SmallCaliber::Renderer
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
         std::optional<glm::mat4> previousViewProjection;
 
-        // What the frame really uses: TAA instead of FSR if that does not work on this computer.
+        // What the frame really uses: TAA instead of FSR or DLSS if that does not work on this computer.
         AntiAliasing antiAliasing = AntiAliasing::Off;
 
-        // Smaller than the picture with most presets of FSR.
+        // Smaller than the picture with most presets of FSR and DLSS.
         Platform::WindowSize sceneSize;
+
+        AntiAliasingSupport support;
+        UpscalerChoice upscalerChoice;
+        Platform::WindowSize upscaledSceneSize; // For this choice
+        bool isFirstUpscaledFrame = false;
 
         // Only while it is used, because it takes much memory.
         std::optional<FSRUpscaler> fsrUpscaler;
-        Platform::WindowSize fsrPictureSize;
-        Platform::WindowSize fsrSceneSize;
-        bool isFSRAvailable = true;
-        bool isFirstFSRFrame = false;
+
+        // Stays after its first use, because starting it takes long. Without a preset it takes little memory.
+        std::optional<DLSSUpscaler> dlssUpscaler;
 
         TimePoint lastFrameStart = Clock::now();
         Duration timeSinceLastFrame{};
@@ -293,48 +310,111 @@ namespace SmallCaliber::Renderer
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
 
-        // Makes FSR ready or releases it, and decides what the frame uses.
-        std::expected<void, std::string> PrepareAntiAliasing(AntiAliasing chosen, FSRPreset preset)
+        // Makes the chosen upscaler ready or releases the last one, and decides what the frame uses.
+        std::expected<void, std::string> PrepareAntiAliasing(const Scene& scene)
         {
             const Platform::WindowSize size = swapChain.GetSize();
-            const bool isFSRWanted = chosen == AntiAliasing::FSR && isFSRAvailable;
-            antiAliasing = chosen == AntiAliasing::FSR && !isFSRAvailable ? AntiAliasing::TAA : chosen;
-            sceneSize = isFSRWanted ? CalculateSceneSize(preset, size) : size;
-            isFirstFSRFrame = false;
-            const bool isFSRReady = fsrUpscaler.has_value() && fsrPictureSize == size && fsrSceneSize == sceneSize;
-            if (isFSRWanted ? isFSRReady : !fsrUpscaler.has_value())
-                return {};
+            antiAliasing = support.IsAvailable(scene.antiAliasing) ? scene.antiAliasing : AntiAliasing::TAA;
+            sceneSize = size;
+            isFirstUpscaledFrame = false;
 
-            // The frames in work still use the old one.
-            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
-                return waited;
+            UpscalerChoice choice;
+            if (antiAliasing == AntiAliasing::FSR)
+                choice = UpscalerChoice{.kind = AntiAliasing::FSR, .pictureSize = size, .FSRQuality = scene.FSRQuality};
+            else if (antiAliasing == AntiAliasing::DLSS)
+                choice = UpscalerChoice{
+                    .kind = AntiAliasing::DLSS,
+                    .pictureSize = size,
+                    .DLSSQuality = scene.DLSSQuality,
+                    .model = scene.testedDLSSModel.value_or(GetRecommendedModel(scene.DLSSQuality)),
+                };
 
-            fsrUpscaler.reset();
-            if (!isFSRWanted)
-                return {};
-
-            std::expected<FSRUpscaler, std::string> created = FSRUpscaler::Create(device.GetDevice(), sceneSize, size);
-            if (!created.has_value())
+            if (choice != upscalerChoice)
             {
-                StopUsingFSR(created.error());
-                antiAliasing = AntiAliasing::TAA;
-                sceneSize = size;
-                return {};
+                // The frames in work still use the old one.
+                if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                    return waited;
+
+                fsrUpscaler.reset();
+                if (dlssUpscaler.has_value())
+                    dlssUpscaler->ReleaseMemory();
+                upscalerChoice = UpscalerChoice{};
+
+                if (choice.kind != AntiAliasing::Off)
+                {
+                    const std::expected<Platform::WindowSize, std::string> started =
+                        choice.kind == AntiAliasing::FSR ? StartFSR(choice) : StartDLSS(choice);
+                    if (!started.has_value())
+                    {
+                        StopUsingUpscaler(started.error());
+                        antiAliasing = AntiAliasing::TAA;
+                        return {};
+                    }
+
+                    upscalerChoice = choice;
+                    upscaledSceneSize = *started;
+                    isFirstUpscaledFrame = true;
+                }
             }
 
-            fsrUpscaler = std::move(*created);
-            fsrPictureSize = size;
-            fsrSceneSize = sceneSize;
-            isFirstFSRFrame = true;
+            if (IsUpscalerUsed())
+                sceneSize = upscaledSceneSize;
 
             return {};
         }
 
-        // The game goes on without it.
-        void StopUsingFSR(const std::string& failure)
+        // Both return how large the scene has to be.
+
+        std::expected<Platform::WindowSize, std::string> StartFSR(const UpscalerChoice& choice)
         {
-            Log::Write(LogCategory::Renderer, LogLevel::Warning, "FSR does not work, TAA takes its place: {}", failure);
-            isFSRAvailable = false;
+            const Platform::WindowSize size = CalculateSceneSize(choice.FSRQuality, choice.pictureSize);
+            std::expected<FSRUpscaler, std::string> created =
+                FSRUpscaler::Create(device.GetDevice(), size, choice.pictureSize);
+            if (!created.has_value())
+                return std::unexpected(created.error());
+
+            fsrUpscaler = std::move(*created);
+
+            return size;
+        }
+
+        std::expected<Platform::WindowSize, std::string> StartDLSS(const UpscalerChoice& choice)
+        {
+            if (!dlssUpscaler.has_value())
+            {
+                std::expected<DLSSUpscaler, std::string> created = DLSSUpscaler::Create(device.GetDevice());
+                if (!created.has_value())
+                    return std::unexpected(created.error());
+
+                dlssUpscaler = std::move(*created);
+            }
+
+            return dlssUpscaler->SetPreset(choice.DLSSQuality, choice.model, choice.pictureSize);
+        }
+
+        [[nodiscard]] bool IsUpscalerUsed() const noexcept
+        {
+            return antiAliasing == AntiAliasing::FSR || antiAliasing == AntiAliasing::DLSS;
+        }
+
+        // The game goes on without the one that the frame uses.
+        void StopUsingUpscaler(const std::string& failure)
+        {
+            Log::Write(LogCategory::Renderer, LogLevel::Warning, "{} does not work, TAA takes its place: {}",
+                       AntiAliasingNames[static_cast<std::size_t>(antiAliasing)], failure);
+            if (antiAliasing == AntiAliasing::DLSS)
+                support.isDLSSAvailable = false;
+            else
+                support.isFSRAvailable = false;
+        }
+
+        // Finds out which of them certainly do not work on this computer.
+        void CheckAntiAliasingSupport()
+        {
+            const auto checked = DLSSUpscaler::CheckVideoCard(device.GetFactory(), device.GetDevice());
+            support.isDLSSAvailable = checked.has_value();
+            if (!checked.has_value())
+                Log::Write(LogCategory::Renderer, LogLevel::Info, "No DLSS: {}", checked.error());
         }
 
         void BindPipeline(PipelineKind kind) const
@@ -453,19 +533,20 @@ namespace SmallCaliber::Renderer
             return result;
         }
 
-        // Lets FSR smooth the scene and stretch it over the picture. The tape comes afterwards: its edges are smooth by
-        // themselves, and FSR would mix its words with older pictures.
-        GraphTexture AddFSRPasses(const Scene& scene, const glm::vec2& jitter, const CameraConstants& steadyCamera,
-                                  GraphTexture sceneColor, GraphTexture motion, GraphTexture sceneDepth,
-                                  Platform::WindowSize pictureSize)
+        // Lets FSR or DLSS smooth the scene and stretch it over the picture. The tape comes afterwards: its edges are smooth
+        // by themselves, and its words would be mixed with older pictures.
+        GraphTexture AddUpscalerPasses(const Scene& scene, const glm::vec2& jitter, const CameraConstants& steadyCamera,
+                                       GraphTexture sceneColor, GraphTexture motion, GraphTexture sceneDepth,
+                                       Platform::WindowSize pictureSize)
         {
-            const GraphTexture result =
-                renderGraph.AddTexture("FSR scene", {.size = pictureSize, .format = SceneFormat, .isComputeOutput = true});
+            const std::string name(AntiAliasingNames[static_cast<std::size_t>(antiAliasing)]);
+            const GraphTexture result = renderGraph.AddTexture(
+                "Upscaled scene", {.size = pictureSize, .format = SceneFormat, .isComputeOutput = true});
             const Camera camera = scene.camera;
-            renderGraph.AddPass({.name = "FSR", .computeOutput = result, .inputs = {sceneColor, motion, sceneDepth}},
+            renderGraph.AddPass({.name = name, .computeOutput = result, .inputs = {sceneColor, motion, sceneDepth}},
                                 [=, this]
                                 {
-                                    const FSRFrame frame{
+                                    const UpscalerFrame frame{
                                         .color = renderGraph.GetResource(sceneColor),
                                         .depth = renderGraph.GetResource(sceneDepth),
                                         .motion = renderGraph.GetResource(motion),
@@ -476,13 +557,15 @@ namespace SmallCaliber::Renderer
                                         .nearDistance = camera.nearDistance,
                                         .farDistance = camera.farDistance,
                                         .verticalFieldOfView = camera.verticalFieldOfView,
-                                        .isFirst = isFirstFSRFrame,
+                                        .isFirst = isFirstUpscaledFrame,
                                     };
-                                    if (const auto recorded = fsrUpscaler->Record(commandList.Get(), frame);
-                                        !recorded.has_value())
-                                        StopUsingFSR(recorded.error());
+                                    const std::expected<void, std::string> recorded =
+                                        antiAliasing == AntiAliasing::DLSS ? dlssUpscaler->Record(commandList.Get(), frame)
+                                                                           : fsrUpscaler->Record(commandList.Get(), frame);
+                                    if (!recorded.has_value())
+                                        StopUsingUpscaler(recorded.error());
 
-                                    // FSR has a descriptor heap of its own.
+                                    // Both have a descriptor heap of their own.
                                     descriptorHeap.Bind(commandList.Get());
                                 });
             const TapeConstants tapeConstants{
@@ -537,7 +620,6 @@ namespace SmallCaliber::Renderer
         {
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
-            const bool isFSRUsed = antiAliasing == AntiAliasing::FSR;
             const glm::vec2 jitter = antiAliasing != AntiAliasing::Off
                                          ? CalculateJitter(frameNumber, CalculateJitterLength(sceneSize, size))
                                          : glm::vec2(0.0f);
@@ -546,9 +628,9 @@ namespace SmallCaliber::Renderer
                 .position = scene.camera.position,
             };
             CameraConstants cameraConstants = steadyCamera;
-            if (isFSRUsed)
+            if (IsUpscalerUsed())
                 cameraConstants.textureBias =
-                    std::log2(static_cast<float>(sceneSize.width) / static_cast<float>(size.width)) + FSRTextureBias;
+                    std::log2(static_cast<float>(sceneSize.width) / static_cast<float>(size.width)) + UpscalerTextureBias;
             else if (antiAliasing == AntiAliasing::TAA)
                 cameraConstants.textureBias = TemporalTextureBias;
             cameraConstants.jitter = ConvertJitter(jitter, sceneSize);
@@ -605,7 +687,7 @@ namespace SmallCaliber::Renderer
                                 [&]
                                 {
                                     DrawShapes(PipelineKind::Motion, cameraConstants);
-                                    if (!isFSRUsed)
+                                    if (!IsUpscalerUsed())
                                         DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
                                 });
 
@@ -630,15 +712,15 @@ namespace SmallCaliber::Renderer
                                         .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
                                     };
                                     DrawScene(cameraConstants, passConstants, occlusionConstants);
-                                    if (!isFSRUsed)
+                                    if (!IsUpscalerUsed())
                                         DrawTape(PipelineKind::Tape, scene, steadyCamera);
                                 });
 
             GraphTexture finishedScene = sceneColor;
             if (antiAliasing == AntiAliasing::TAA)
                 finishedScene = AddTemporalPass(sceneColor, motion, sceneDepth, size);
-            else if (isFSRUsed)
-                finishedScene = AddFSRPasses(scene, jitter, steadyCamera, sceneColor, motion, sceneDepth, size);
+            else if (IsUpscalerUsed())
+                finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, motion, sceneDepth, size);
 
             renderGraph.AddPass(
                 {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
@@ -697,7 +779,7 @@ namespace SmallCaliber::Renderer
             timeSinceLastFrame = frameStart - lastFrameStart;
             lastFrameStart = frameStart;
 
-            if (const auto prepared = PrepareAntiAliasing(scene.antiAliasing, scene.FSRQuality); !prepared.has_value())
+            if (const auto prepared = PrepareAntiAliasing(scene); !prepared.has_value())
                 return prepared;
 
             const Platform::WindowSize size = swapChain.GetSize();
@@ -847,6 +929,7 @@ namespace SmallCaliber::Renderer
             return std::unexpected(debugInterface.error());
 
         state->debugInterface = std::move(*debugInterface);
+        state->CheckAntiAliasingSupport();
 
         return RenderSystem(std::move(state));
     }
@@ -887,9 +970,9 @@ namespace SmallCaliber::Renderer
         return {};
     }
 
-    bool RenderSystem::IsFSRAvailable() const noexcept
+    const AntiAliasingSupport& RenderSystem::GetAntiAliasingSupport() const noexcept
     {
-        return m_state->isFSRAvailable;
+        return m_state->support;
     }
 
     FrameStatistics RenderSystem::GetStatistics() const

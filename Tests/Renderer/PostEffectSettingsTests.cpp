@@ -11,5 +11,6 @@ namespace SmallCaliber::Renderer
         EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::Off), 0);
         EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::TAA), 70);
         EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::FSR), 70);
+        EXPECT_EQ(GetUsedSharpness(Settings, AntiAliasing::DLSS), 70);
     }
 }

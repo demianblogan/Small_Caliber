@@ -146,6 +146,7 @@ namespace SmallCaliber
             m_scene.lighting = m_settings.lighting;
             m_scene.antiAliasing = m_settings.display.antiAliasing;
             m_scene.FSRQuality = m_settings.display.FSRQuality;
+            m_scene.DLSSQuality = m_settings.display.DLSSQuality;
             m_scene.postEffects = m_settings.postEffects;
 
             if (m_measuringRun.has_value())
@@ -198,6 +199,8 @@ namespace SmallCaliber
         m_settings.display.isVSyncOn = false;
         m_settings.display.antiAliasing = step.antiAliasing;
         m_settings.display.FSRQuality = step.FSRQuality;
+        m_settings.display.DLSSQuality = step.DLSSQuality;
+        m_scene.testedDLSSModel = step.model;
 
         if (m_measuringRun->TakeStepStart())
         {
@@ -208,13 +211,12 @@ namespace SmallCaliber
 
     void Application::FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize)
     {
-        const bool isFSRWanted = m_settings.display.antiAliasing == Renderer::AntiAliasing::FSR;
         m_measuringRun->FinishFrame(MeasuringRun::FrameResult{
             .measurement = measurement,
             .passes = m_renderSystem.GetPassTimes(),
             .usedVideoMemory = m_renderSystem.GetStatistics().usedVideoMemory,
             .pictureSize = pictureSize,
-            .isModeAvailable = !isFSRWanted || m_renderSystem.IsFSRAvailable(),
+            .isModeAvailable = m_renderSystem.GetAntiAliasingSupport().IsAvailable(m_settings.display.antiAliasing),
             .isFocused = m_window.HasFocus(),
         });
     }
@@ -262,7 +264,7 @@ namespace SmallCaliber
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
-        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.IsFSRAvailable(), m_light,
+        m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }

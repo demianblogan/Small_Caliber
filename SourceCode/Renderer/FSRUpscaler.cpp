@@ -174,7 +174,7 @@ namespace SmallCaliber::Renderer
 
     FSRUpscaler::~FSRUpscaler() = default;
 
-    std::expected<void, std::string> FSRUpscaler::Record(ID3D12GraphicsCommandList* commandList, const FSRFrame& frame)
+    std::expected<void, std::string> FSRUpscaler::Record(ID3D12GraphicsCommandList* commandList, const UpscalerFrame& frame)
     {
         ffxDispatchDescUpscale description{};
         description.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;

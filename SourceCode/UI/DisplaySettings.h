@@ -3,6 +3,7 @@
 #include "Platform/DisplayResolutions.h"
 #include "Platform/ScreenMode.h"
 #include "Renderer/AntiAliasing.h"
+#include "Renderer/DLSSPreset.h"
 #include "Renderer/FSRPreset.h"
 
 #include <array>
@@ -27,13 +28,14 @@ namespace SmallCaliber::UI
         Platform::ScreenMode screenMode = Platform::ScreenMode::Borderless;
 
         // The size of the window. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
-        // Without a border the picture is always as large as the screen, and a preset of FSR makes the game faster.
+        // Without a border the picture is always as large as the screen, and a preset of FSR or DLSS makes the game faster.
         Platform::WindowSize windowedResolution;
 
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::TAA;
 
-        // Used only with FSR.
+        // Each is used only with its own kind of anti-aliasing.
         Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::Quality;
+        Renderer::DLSSPreset DLSSQuality = Renderer::DLSSPreset::Quality;
 
         bool isVSyncOn = true;
 

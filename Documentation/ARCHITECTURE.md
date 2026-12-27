@@ -113,7 +113,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
 | Lighting         | One main light with shadows and the light of the sky; both belong to the level |
-| Anti-aliasing    | TAA or FSR; DLSS is planned for 0.3, see below                    |
+| Anti-aliasing    | TAA, FSR or DLSS, see below                                       |
 
 **Development machine.** The game is developed on an integrated Intel UHD
 Graphics (11th generation), so it has to run well there. It has feature level
@@ -149,8 +149,8 @@ nothing of Direct3D, so tests can check it.
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
-| FSR          | FSR scene                  | The same with the library of AMD, in place of the TAA; stretches a smaller scene |
-| Tape         | FSR scene                  | Only with FSR: the tape over the finished scene |
+| FSR or DLSS  | Upscaled scene             | The same with the library of AMD or NVIDIA, in place of the TAA; stretches a smaller scene |
+| Tape         | Upscaled scene             | Only with FSR and DLSS: the tape over the finished scene |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -224,7 +224,7 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 3 planes, 5 steps                   | 5.6 ms     |
 
 **Motion of pixels.** The pass of the depth also writes how far every pixel has moved since
-the last picture, for the TAA, FSR and later DLSS. `BuildDrawList()` keeps the
+the last picture, for the TAA, FSR and DLSS. `BuildDrawList()` keeps the
 matrices of all nodes from one frame to the next, so every link of a track and the turret
 have their own motion. An object is found again by its `id`; without one, or in its first
 frame, it counts as standing still. The movement of the camera is a part of the result.
@@ -276,7 +276,19 @@ FSR works for every pixel of the picture, whatever the scene shows, and that tak
 this card than the whole simple scene of the test ground. So the TAA stays the default. FSR
 pays off when the scene is expensive or the video card is strong.
 
-The tape is drawn after FSR in the size of the picture, so its words are sharp with every
+**DLSS** does it with a neural network of NVIDIA (`DLSSUpscaler`) and gets the same as FSR. It
+works only on GeForce RTX cards. The signed DLL is downloaded by `CMake/DLSS.cmake` and lies in
+`DLSS/` next to the game; a small library linked into the game finds the driver, which loads it.
+At the start the driver is asked whether the video card has DLSS. If not, the log says why and
+the menu item is gray. If DLSS cannot be started later, the TAA takes its place as with FSR. How
+large the scene is for a preset is decided by DLSS itself.
+
+DLSS has several models. The game uses those that NVIDIA recommends: K for DLAA, Quality and
+Balanced, M for Performance and L for Ultra Performance. M and L are slower on cards before the
+GeForce RTX 40, so `--measure` compares them with K. DLSS writes its messages to the log of the
+game; the folder of the user is replaced in them by `~`, because players send their logs to others.
+
+The tape is drawn after FSR or DLSS in the size of the picture, so its words are sharp with every
 preset. The depth of the scene may be smaller then, so `Tape.hlsl` compares it by itself and
 mixes the results of the four nearest pixels.
 
@@ -363,7 +375,7 @@ video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
 
 **Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
-itself once in every mode of anti-aliasing and closes after about a minute. The
+itself once in every mode of anti-aliasing and closes after one to two minutes. The
 tank drives the same way every time, so the modes can be compared. The folder
 `Measurement` next to the game then holds:
 
@@ -391,7 +403,7 @@ At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display
-Resolution** is gray there: a preset of FSR makes the game faster and keeps the
+Resolution** is gray there: a preset of FSR or DLSS makes the game faster and keeps the
 interface sharp. The size is checked before every frame, so nothing else has to
 know that it has changed.
 
@@ -399,9 +411,8 @@ know that it has changed.
 goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
-**Anti-aliasing and upscaling.** The player chooses one of three or none; now there are
-the TAA and FSR in **Display → Anti-Aliasing**. DLSS follows in 0.3. Other kinds of
-anti-aliasing are not planned:
+**Anti-aliasing and upscaling.** The player chooses one of three or none in
+**Display → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
 |----------|-------------------------------|------------------------------------------------|

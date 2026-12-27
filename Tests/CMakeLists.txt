@@ -8,6 +8,7 @@ add_executable(SmallCaliberTests
     Application/LaunchOptionsTests.cpp
     Application/MeasuringRunTests.cpp
     Core/Files/BinaryFileTests.cpp
+    Core/Files/PathTests.cpp
     Core/Files/ProjectDirectoryTests.cpp
     Core/Files/TextFileTests.cpp
     Core/Logging/LogHistoryTests.cpp
@@ -35,6 +36,7 @@ add_executable(SmallCaliberTests
     Platform/DisplayResolutionsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
     Platform/GamepadsTests.cpp
+    Renderer/AntiAliasingTests.cpp
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
     Renderer/DirectXErrorTests.cpp

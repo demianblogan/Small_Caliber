@@ -17,6 +17,7 @@ namespace SmallCaliber::UI
                     .windowedResolution = {.width = 1600, .height = 900},
                     .antiAliasing = Renderer::AntiAliasing::Off,
                     .FSRQuality = Renderer::FSRPreset::Performance,
+                    .DLSSQuality = Renderer::DLSSPreset::DLAA,
                     .isVSyncOn = false,
                     .FPSLimit = 120,
                     .performanceDisplay = PerformanceDisplay::FPSOnly,

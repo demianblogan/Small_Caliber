@@ -58,8 +58,8 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
                                                                  bool isVSyncOn);
 
-        // True until FSR was chosen and could not be started.
-        [[nodiscard]] bool IsFSRAvailable() const noexcept;
+        // Changes when something was chosen that cannot be started.
+        [[nodiscard]] const AntiAliasingSupport& GetAntiAliasingSupport() const noexcept;
 
         [[nodiscard]] FrameStatistics GetStatistics() const;
 

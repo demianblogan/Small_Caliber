@@ -4,6 +4,7 @@
 #include "Application/MeasurementReport.h"
 #include "Input/TankControls.h"
 #include "Renderer/AntiAliasing.h"
+#include "Renderer/DLSSPreset.h"
 #include "Renderer/FSRPreset.h"
 
 #include <cstddef>
@@ -22,9 +23,12 @@ namespace SmallCaliber
         std::string name;
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::Off;
         Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::NativeAA;
+        Renderer::DLSSPreset DLSSQuality = Renderer::DLSSPreset::DLAA;
+        Renderer::DLSSModel model = Renderer::DLSSModel::K; // Of DLSS
     };
 
-    // Every kind of anti-aliasing with all its presets.
+    // Every kind of anti-aliasing with all its presets. Those of DLSS that need a slower model are measured with the fastest
+    // one, too.
     [[nodiscard]] std::vector<MeasuringStep> CreateMeasuringSteps();
 
     // Plays the game by itself, once in every mode, and writes down how fast it was: --measure, for a computer that is not

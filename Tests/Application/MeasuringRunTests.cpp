@@ -76,6 +76,25 @@ namespace SmallCaliber
         EXPECT_TRUE(report->contains("Finished:   no"));
     }
 
+    TEST_F(MeasuringRunTests, SlowModelsOfDLSSAreComparedWithTheFastestOne)
+    {
+        std::vector<std::string> names;
+        for (const MeasuringStep& step : CreateMeasuringSteps())
+            if (step.antiAliasing == Renderer::AntiAliasing::DLSS)
+                names.push_back(step.name);
+
+        const std::vector<std::string> expected{
+            "DLSS DLAA (100%) K",
+            "DLSS Quality (67%) K",
+            "DLSS Balanced (58%) K",
+            "DLSS Performance (50%) M",
+            "DLSS Performance (50%) K",
+            "DLSS Ultra Performance (33%) L",
+            "DLSS Ultra Performance (33%) K",
+        };
+        EXPECT_EQ(names, expected);
+    }
+
     TEST_F(MeasuringRunTests, TankDrivesOnlyWhileItIsMeasured)
     {
         MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
