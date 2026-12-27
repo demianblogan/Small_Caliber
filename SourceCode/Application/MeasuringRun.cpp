@@ -41,8 +41,12 @@ namespace SmallCaliber
             std::string_view name;
         };
 
-        constexpr std::array Pictures{Picture{DrivingEnd, "driving"},
-                                      Picture{DrivingEnd + MeasuringRun::StoppingTicks, "standing"}};
+        // The last two show neighboring frames. Where they differ, the picture shakes or flickers.
+        constexpr std::array Pictures{
+            Picture{DrivingEnd, "driving"},
+            Picture{DrivingEnd + MeasuringRun::StoppingTicks, "standing"},
+            Picture{DrivingEnd + MeasuringRun::StoppingTicks, "standing, next frame"},
+        };
     }
 
     std::vector<MeasuringStep> CreateMeasuringSteps()
@@ -65,22 +69,11 @@ namespace SmallCaliber
         for (std::size_t index = 0; index < Renderer::DLSSPresetNames.size(); ++index)
         {
             const auto preset = static_cast<Renderer::DLSSPreset>(index);
-            const auto addStep = [&](Renderer::DLSSModel model)
-            {
-                steps.push_back(MeasuringStep{
-                    .name =
-                        std::format("DLSS {} ({}%) {}", Renderer::DLSSPresetNames[index], Renderer::GetScenePercent(preset),
-                                    Renderer::DLSSModelNames[static_cast<std::size_t>(model)]),
-                    .antiAliasing = Renderer::AntiAliasing::DLSS,
-                    .DLSSQuality = preset,
-                    .model = model,
-                });
-            };
-
-            const Renderer::DLSSModel recommendedModel = Renderer::GetRecommendedModel(preset);
-            addStep(recommendedModel);
-            if (recommendedModel != Renderer::DLSSModel::K)
-                addStep(Renderer::DLSSModel::K);
+            steps.push_back(MeasuringStep{
+                .name = std::format("DLSS {} ({}%)", Renderer::DLSSPresetNames[index], Renderer::GetScenePercent(preset)),
+                .antiAliasing = Renderer::AntiAliasing::DLSS,
+                .DLSSQuality = preset,
+            });
         }
 
         return steps;
@@ -111,8 +104,8 @@ namespace SmallCaliber
 
     Input::TankControls MeasuringRun::GetControls() const
     {
-        // The barrel turns all the time, once in four seconds.
-        const float angle = glm::radians(static_cast<float>(m_tick) * 1.5f);
+        // The barrel turns once in four seconds and stops together with the tank.
+        const float angle = glm::radians(static_cast<float>(std::min(m_tick, DrivingEnd)) * 1.5f);
         Input::TankControls controls{.aimDirection = glm::vec2(glm::sin(angle), glm::cos(angle))};
 
         const auto part =

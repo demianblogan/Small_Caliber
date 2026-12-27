@@ -200,7 +200,6 @@ namespace SmallCaliber
         m_settings.display.antiAliasing = step.antiAliasing;
         m_settings.display.FSRQuality = step.FSRQuality;
         m_settings.display.DLSSQuality = step.DLSSQuality;
-        m_scene.testedDLSSModel = step.model;
 
         if (m_measuringRun->TakeStepStart())
         {

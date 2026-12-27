@@ -11,8 +11,10 @@
 
 #include <array>
 #include <cstddef>
+#include <deque>
 #include <filesystem>
 #include <format>
+#include <mutex>
 #include <string_view>
 #include <utility>
 
@@ -46,26 +48,9 @@ namespace SmallCaliber::Renderer
                         NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance},
         };
 
-        NVSDK_NGX_DLSS_Hint_Render_Preset ConvertModel(DLSSModel model)
-        {
-            switch (model)
-            {
-                case DLSSModel::L:
-                    return NVSDK_NGX_DLSS_Hint_Render_Preset_L;
-                case DLSSModel::M:
-                    return NVSDK_NGX_DLSS_Hint_Render_Preset_M;
-                default:
-                    return NVSDK_NGX_DLSS_Hint_Render_Preset_K;
-            }
-        }
-
-        std::expected<void, std::string> CheckNGXResult(std::string_view call, NVSDK_NGX_Result result)
-        {
-            if (NVSDK_NGX_SUCCEED(result))
-                return {};
-
-            return std::unexpected(std::format("{} failed with the code {:#x}", call, static_cast<unsigned int>(result)));
-        }
+        // The neural network inside of DLSS. NVIDIA recommends the newer M and L for the two smallest presets, but on a
+        // GeForce RTX 3060 they make them slower than Quality with K.
+        constexpr NVSDK_NGX_DLSS_Hint_Render_Preset Model = NVSDK_NGX_DLSS_Hint_Render_Preset_K;
 
         // The folder with the files of the player. Its name is often the name of a person.
         std::string FindHomeDirectory()
@@ -78,6 +63,52 @@ namespace SmallCaliber::Renderer
             return ConvertToUTF8(std::filesystem::path(path.data()));
         }
 
+        // NGX tells hundreds of things about its work and does not say how serious they are. So the last ones are only
+        // remembered, and written to the log when something has failed: then only they explain it.
+        class MessageHistory
+        {
+        public:
+            void Add(std::string message)
+            {
+                const std::scoped_lock lock(m_mutex);
+                m_messages.push_back(std::move(message));
+                if (m_messages.size() > MaxMessageCount)
+                    m_messages.pop_front();
+            }
+
+            void WriteToLog()
+            {
+                const std::scoped_lock lock(m_mutex);
+                for (const std::string& message : m_messages)
+                    Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS: {}", message);
+                m_messages.clear();
+            }
+
+        private:
+            static constexpr std::size_t MaxMessageCount = 100;
+
+            std::mutex m_mutex;
+            std::deque<std::string> m_messages;
+        };
+
+        // One for the whole program, because NGX calls a plain function.
+        MessageHistory& GetMessageHistory()
+        {
+            static MessageHistory history;
+
+            return history;
+        }
+
+        std::expected<void, std::string> CheckNGXResult(std::string_view call, NVSDK_NGX_Result result)
+        {
+            if (NVSDK_NGX_SUCCEED(result))
+                return {};
+
+            GetMessageHistory().WriteToLog();
+
+            return std::unexpected(std::format("{} failed with the code {:#x}", call, static_cast<unsigned int>(result)));
+        }
+
         // Called from any thread.
         void NVSDK_CONV WriteMessage(const char* message, NVSDK_NGX_Logging_Level, NVSDK_NGX_Feature)
         {
@@ -88,8 +119,7 @@ namespace SmallCaliber::Renderer
             while (text.ends_with('\n') || text.ends_with('\r'))
                 text.remove_suffix(1);
 
-            // They do not say how serious they are. But if DLSS does not work on a computer, only they explain it.
-            Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS: {}", ReplaceFolder(text, homeDirectory, "~"));
+            GetMessageHistory().Add(ReplaceFolder(text, homeDirectory, "~"));
         }
 
         // What NGX, the part of the driver that runs DLSS, needs to know about the game.
@@ -146,6 +176,7 @@ namespace SmallCaliber::Renderer
             if (NVSDK_NGX_SUCCEED(asked) && isAvailable != 0)
                 return {};
 
+            GetMessageHistory().WriteToLog();
             int reason = 0;
             parameters->Get(NVSDK_NGX_Parameter_SuperSampling_FeatureInitResult, &reason);
 
@@ -273,13 +304,13 @@ namespace SmallCaliber::Renderer
 
     DLSSUpscaler::~DLSSUpscaler() = default;
 
-    std::expected<Platform::WindowSize, std::string> DLSSUpscaler::SetPreset(DLSSPreset preset, DLSSModel model,
+    std::expected<Platform::WindowSize, std::string> DLSSUpscaler::SetPreset(DLSSPreset preset,
                                                                              Platform::WindowSize pictureSize)
     {
         m_state->ReleaseFeature();
 
         const PresetNames& names = NamesOfPresets[static_cast<std::size_t>(preset)];
-        m_state->parameters->Set(names.modelParameter, static_cast<unsigned int>(ConvertModel(model)));
+        m_state->parameters->Set(names.modelParameter, static_cast<unsigned int>(Model));
 
         // Only the best size is used. The range is for games that change the size all the time, and the sharpness is not
         // supported anymore.
@@ -302,8 +333,8 @@ namespace SmallCaliber::Renderer
         m_state->preset = preset;
         m_state->pictureSize = pictureSize;
         m_state->sceneSize = Platform::WindowSize{.width = static_cast<int>(width), .height = static_cast<int>(height)};
-        Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS {} with the model {}: from {} x {} to {} x {}", presetName,
-                   DLSSModelNames[static_cast<std::size_t>(model)], width, height, pictureSize.width, pictureSize.height);
+        Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS {}: from {} x {} to {} x {}", presetName, width, height,
+                   pictureSize.width, pictureSize.height);
 
         return m_state->sceneSize;
     }

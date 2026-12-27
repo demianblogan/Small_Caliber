@@ -156,6 +156,7 @@ namespace SmallCaliber::UI
         {
             ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
             ReadNumberInRange(object, "sharpness_percent", 0, 100, settings.sharpness);
+            ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
             ReadNumberInRange(object, "vignette_percent", 0, 100, settings.vignette);
         }
 
@@ -241,6 +242,7 @@ namespace SmallCaliber::UI
              {
                  {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
                  {"sharpness_percent", settings.postEffects.sharpness},
+                 {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
                  {"vignette_percent", settings.postEffects.vignette},
              }},
             {"gameplay",

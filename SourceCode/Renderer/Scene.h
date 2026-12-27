@@ -72,10 +72,6 @@ namespace SmallCaliber::Renderer
         AntiAliasing antiAliasing = AntiAliasing::TAA;
         FSRPreset FSRQuality = FSRPreset::Quality;
         DLSSPreset DLSSQuality = DLSSPreset::Quality;
-
-        // Takes the place of the one that NVIDIA recommends for the preset. Only for comparing them.
-        std::optional<DLSSModel> testedDLSSModel;
-
         PostEffectSettings postEffects;
     };
 }

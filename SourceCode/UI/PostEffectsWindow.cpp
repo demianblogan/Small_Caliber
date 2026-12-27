@@ -59,9 +59,10 @@ namespace SmallCaliber::UI
         {
             DrawToneCurves(settings.toneCurve);
 
-            // Gray while the sharpening is not used.
+            // Gray while the sharpening is not used. DLSS has a strength of its own.
             ImGui::BeginDisabled(antiAliasing == Renderer::AntiAliasing::Off);
-            DrawStrength("Sharpening", settings.sharpness);
+            DrawStrength("Sharpening",
+                         antiAliasing == Renderer::AntiAliasing::DLSS ? settings.sharpnessWithDLSS : settings.sharpness);
             ImGui::EndDisabled();
 
             DrawStrength("Vignette", settings.vignette);

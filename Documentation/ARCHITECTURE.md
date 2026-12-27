@@ -283,10 +283,24 @@ At the start the driver is asked whether the video card has DLSS. If not, the lo
 the menu item is gray. If DLSS cannot be started later, the TAA takes its place as with FSR. How
 large the scene is for a preset is decided by DLSS itself.
 
-DLSS has several models. The game uses those that NVIDIA recommends: K for DLAA, Quality and
-Balanced, M for Performance and L for Ultra Performance. M and L are slower on cards before the
-GeForce RTX 40, so `--measure` compares them with K. DLSS writes its messages to the log of the
-game; the folder of the user is replaced in them by `~`, because players send their logs to others.
+DLSS has several models. The game uses K for every preset. NVIDIA recommends the newer M for
+Performance and L for Ultra Performance, but on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440)
+they are so slow that these presets lose to Quality:
+
+| Anti-aliasing                    | FPS | Video card |
+|----------------------------------|-----|------------|
+| TAA                              | 553 | 1.7 ms     |
+| FSR Quality                      | 441 | 2.2 ms     |
+| DLSS DLAA                        | 251 | 3.9 ms     |
+| DLSS Quality                     | 307 | 3.2 ms     |
+| DLSS Balanced                    | 317 | 3.1 ms     |
+| DLSS Performance                 | 330 | 3.0 ms     |
+| DLSS Performance, model M        | 173 | 5.7 ms     |
+| DLSS Ultra Performance           | 354 | 2.8 ms     |
+| DLSS Ultra Performance, model L  | 239 | 4.0 ms     |
+
+DLSS itself takes 2.5 ms of it with K. The messages of DLSS come into the log of the
+game only when it fails; the folder of the user is replaced in them by `~`, because players send their logs to others.
 
 The tape is drawn after FSR or DLSS in the size of the picture, so its words are sharp with every
 preset. The depth of the scene may be smaller then, so `Tape.hlsl` compares it by itself and
@@ -315,7 +329,8 @@ The game uses 6 + 8 places and 2 planes, which lies between the first two rows.
 sharpening compares every pixel with its four neighbors, in the way of AMD's CAS: along
 edges that are strong already it does less, so no bright lines appear there. It gives back
 what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasing it is not
-used: it would only show the steps at the edges more clearly. The vignette costs nothing that
+used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
+0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
 could be measured. The aim and the interface are drawn later, so neither changes them. Both
 have a slider in the window **Post Effects**.
 
@@ -375,7 +390,7 @@ video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
 
 **Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
-itself once in every mode of anti-aliasing and closes after one to two minutes. The
+itself once in every mode of anti-aliasing and closes after two to three minutes. The
 tank drives the same way every time, so the modes can be compared. The folder
 `Measurement` next to the game then holds:
 
@@ -383,12 +398,14 @@ tank drives the same way every time, so the modes can be compared. The folder
   FPS of the slowest hundredth of the frames, the longest frame, the time of the
   processor, of the video card and of every pass, and the memory in use. The
   memory of a mode includes what the ones before it have not given back.
-- Two pictures of every mode, while the tank drives and after it has stopped.
+- Three pictures of every mode: while the tank drives, and two neighboring frames
+  after it has stopped. Where these two differ, the picture shakes or flickers.
 
 The report is written anew after every mode, so a mode that ends the game does
 not take the results of the others with it. The settings of the player are
 neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
-click from the folder of the game and adds the log.
+click from the folder of the game, adds the log and packs all into
+`Measurement.zip`.
 
 The numbers of every version are kept here, so that the price of new things can be
 seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics

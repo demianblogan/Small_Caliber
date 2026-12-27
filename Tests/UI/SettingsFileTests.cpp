@@ -28,7 +28,7 @@ namespace SmallCaliber::UI
                          .isOcclusionOn = false,
                          .occlusionStrength = 90,
                          .occlusionRadius = 210},
-            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .vignette = 0},
+            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .sharpnessWithDLSS = 30, .vignette = 0},
             .gameplay =
                 {
                     .aim =

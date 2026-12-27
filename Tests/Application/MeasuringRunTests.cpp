@@ -44,14 +44,15 @@ namespace SmallCaliber
         const MeasuredComputer m_computer{.videoCard = "Test card", .processor = "Test processor"};
     };
 
-    TEST_F(MeasuringRunTests, StepIsMeasuredAndPhotographedTwice)
+    TEST_F(MeasuringRunTests, StepIsMeasuredAndPhotographed)
     {
         MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
 
         const std::vector<std::string> pictures =
             PlayStep(run, MeasuringRun::FrameResult{.measurement = {.frame = 10ms, .processor = 1ms, .videoCard = 9ms}});
 
-        const std::vector<std::string> expected{"01 TAA driving.png", "01 TAA standing.png"};
+        const std::vector<std::string> expected{"01 TAA driving.png", "01 TAA standing.png",
+                                                "01 TAA standing, next frame.png"};
         EXPECT_EQ(pictures, expected);
         EXPECT_TRUE(run.IsFinished());
 
@@ -76,7 +77,7 @@ namespace SmallCaliber
         EXPECT_TRUE(report->contains("Finished:   no"));
     }
 
-    TEST_F(MeasuringRunTests, SlowModelsOfDLSSAreComparedWithTheFastestOne)
+    TEST_F(MeasuringRunTests, EveryPresetOfDLSSIsMeasured)
     {
         std::vector<std::string> names;
         for (const MeasuringStep& step : CreateMeasuringSteps())
@@ -84,13 +85,8 @@ namespace SmallCaliber
                 names.push_back(step.name);
 
         const std::vector<std::string> expected{
-            "DLSS DLAA (100%) K",
-            "DLSS Quality (67%) K",
-            "DLSS Balanced (58%) K",
-            "DLSS Performance (50%) M",
-            "DLSS Performance (50%) K",
-            "DLSS Ultra Performance (33%) L",
-            "DLSS Ultra Performance (33%) K",
+            "DLSS DLAA (100%)",       "DLSS Quality (67%)",           "DLSS Balanced (58%)",
+            "DLSS Performance (50%)", "DLSS Ultra Performance (33%)",
         };
         EXPECT_EQ(names, expected);
     }

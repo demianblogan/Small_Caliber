@@ -35,7 +35,7 @@ namespace SmallCaliber::Renderer
         ~DLSSUpscaler();
 
         // Must be called before Record(). The video card must be done with all frames. Returns how large the scene has to be.
-        [[nodiscard]] std::expected<Platform::WindowSize, std::string> SetPreset(DLSSPreset preset, DLSSModel model,
+        [[nodiscard]] std::expected<Platform::WindowSize, std::string> SetPreset(DLSSPreset preset,
                                                                                  Platform::WindowSize pictureSize);
 
         // While DLSS is not used. The video card must be done with all frames.

@@ -24,18 +24,16 @@ namespace SmallCaliber
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::Off;
         Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::NativeAA;
         Renderer::DLSSPreset DLSSQuality = Renderer::DLSSPreset::DLAA;
-        Renderer::DLSSModel model = Renderer::DLSSModel::K; // Of DLSS
     };
 
-    // Every kind of anti-aliasing with all its presets. Those of DLSS that need a slower model are measured with the fastest
-    // one, too.
+    // Every kind of anti-aliasing with all its presets.
     [[nodiscard]] std::vector<MeasuringStep> CreateMeasuringSteps();
 
     // Plays the game by itself, once in every mode, and writes down how fast it was: --measure, for a computer that is not
     // here. In every mode the tank drives the same way, so the numbers and the pictures can be compared.
     //
     // A step in ticks: the game gets warm, is measured while the tank drives, is photographed in motion, stops, and is
-    // photographed again.
+    // photographed twice more.
     //
     // The report is written anew after every step. If a mode ends the game, the results of the ones before are kept.
     class MeasuringRun
