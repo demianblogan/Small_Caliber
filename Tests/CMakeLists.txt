@@ -50,6 +50,7 @@ add_executable(SmallCaliberTests
     Renderer/PostEffectSettingsTests.cpp
     Renderer/SceneLightTests.cpp
     Renderer/SunViewTests.cpp
+    Renderer/TextureDataTests.cpp
     Renderer/TextureTransitionsTests.cpp
     Renderer/VisibilityTests.cpp
     UI/ControlSettingsTests.cpp
@@ -67,7 +68,11 @@ target_link_libraries(SmallCaliberTests PRIVATE
     SDL3::SDL3 # A pretended gamepad
 )
 # Assets are tested as they are in the repository.
-target_compile_definitions(SmallCaliberTests PRIVATE ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets")
+target_compile_definitions(SmallCaliberTests PRIVATE
+    ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets"
+    COMPRESSED_MODELS_DIRECTORY="${CMAKE_BINARY_DIR}/CompressedModels" # What the players receive
+)
+add_dependencies(SmallCaliberTests SmallCaliberAssets)
 small_caliber_set_compiler_options(SmallCaliberTests)
 
 # Registers every TEST(...) as a test of CTest and of Test Explorer. PRE_TEST lists them when the tests are run and not

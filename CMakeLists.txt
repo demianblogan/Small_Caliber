@@ -34,6 +34,7 @@ set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
 option(SMALL_CALIBER_PROFILER "Build with the profiler Tracy" OFF)
 
 # --- Targets -----------------------------------------------------------------
+add_subdirectory(Tools/ModelCompressor) # Before the game, which uses it for its assets
 add_subdirectory(SourceCode)
 
 # --- Tests -------------------------------------------------------------------

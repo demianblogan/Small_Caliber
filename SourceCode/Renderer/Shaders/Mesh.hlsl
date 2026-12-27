@@ -151,12 +151,13 @@ PixelInput VertexMain(VertexInput input)
     return output;
 }
 
-// The normal texture tells how small dents turn the surface. Its red axis goes along the tangent, green along the
-// bitangent and blue straight out.
+// The normal texture tells how small dents turn the surface. Its red axis goes along the tangent and green along the
+// bitangent. The third axis, straight out, is not in a compressed texture: it follows from the length, which is always 1.
 float3 CalculateNormal(PixelInput input)
 {
     const Texture2D<float4> normalTexture = ResourceDescriptorHeap[Batch.normalTexture];
-    const float3 detail = normalTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).xyz * 2.0 - 1.0;
+    const float2 slope = normalTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).xy * 2.0 - 1.0;
+    const float3 detail = float3(slope, sqrt(saturate(1.0 - dot(slope, slope))));
 
     const float3 normal = normalize(input.worldNormal);
     // Between the corners of a triangle the tangent is not exactly at a right angle to the normal.

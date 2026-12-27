@@ -47,6 +47,7 @@ next to the game too, as the license of Visual Studio allows.
 | Blender                   | 5.2        | GPL                    | Making the models with scripts              | https://www.blender.org                                          |
 | CMake                     | 3.31 or newer | BSD-3-Clause        | The build                                   | https://cmake.org                                                |
 | DirectX Shader Compiler   | 2026-11-26 | LLVM (NCSA)            | Compiling the shaders                       | https://github.com/microsoft/DirectXShaderCompiler               |
+| DirectXTex                | 2026-12-14 | MIT                    | Compressing the textures in the build       | https://github.com/microsoft/DirectXTex                          |
 | GoogleTest                | 1.18.0     | BSD-3-Clause           | Unit tests                                  | https://github.com/google/googletest                             |
 | Tracy                     | 0.15.0     | BSD-3-Clause           | Profiler, only in the preset `windows-msvc-profiler` | https://github.com/wolfpld/tracy                        |
 | vcpkg                     | see `vcpkg.json` | MIT              | Getting the libraries                       | https://github.com/microsoft/vcpkg                               |

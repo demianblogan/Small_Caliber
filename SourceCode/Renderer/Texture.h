@@ -2,8 +2,8 @@
 
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
-#include "Renderer/ImageData.h"
 #include "Renderer/ResourceUploader.h"
+#include "Renderer/TextureData.h"
 
 #include <expected>
 #include <string>
@@ -18,8 +18,9 @@ namespace SmallCaliber::Renderer
     public:
         // The texture may be used after Finish() of the uploader. The descriptor heap must stay where it is and live longer.
         [[nodiscard]] static std::expected<Texture, std::string> Create(ID3D12Device* device, ResourceUploader& uploader,
-                                                                        DescriptorHeap& descriptorHeap, ImageData image,
-                                                                        ColorSpace colorSpace, std::string_view name);
+                                                                        DescriptorHeap& descriptorHeap,
+                                                                        const TextureData& data, ColorSpace colorSpace,
+                                                                        std::string_view name);
 
         Texture(const Texture&) = delete;
         Texture& operator=(const Texture&) = delete;

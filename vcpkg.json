@@ -9,6 +9,10 @@
     "d3d12-memory-allocator",
     "directx-dxc",
     "directx12-agility",
+    {
+      "name": "directxtex",
+      "default-features": false
+    },
     "entt",
     "glm",
     "gtest",

@@ -57,15 +57,16 @@ namespace SmallCaliber::Gameplay
             Block{46.0f, -1.0f, {2.0f, 1.2f, 2.0f}, 10.0f, Wood},
         };
 
-        Renderer::ImageData CreatePixel(const Color& color)
+        Renderer::TextureData CreatePixel(const Color& color, Renderer::ColorSpace colorSpace)
         {
             const auto bytes = std::as_bytes(std::span(color));
 
-            return Renderer::ImageData{.width = 1, .height = 1, .pixels = std::vector(bytes.begin(), bytes.end())};
+            return Renderer::CreateTextureData(
+                Renderer::ImageData{.width = 1, .height = 1, .pixels = std::vector(bytes.begin(), bytes.end())}, colorSpace);
         }
 
         // Four squares in two shades with thin lines between them.
-        Renderer::ImageData CreateSquares()
+        Renderer::TextureData CreateSquares()
         {
             constexpr int Size = 512;
             constexpr int SquareSize = Size / 2;
@@ -82,18 +83,20 @@ namespace SmallCaliber::Gameplay
                         image.pixels.push_back(std::byte{value});
                 }
 
-            return image;
+            return Renderer::CreateTextureData(std::move(image), Renderer::ColorSpace::sRGB);
         }
 
         // A model of one mesh whose surface is flat and dull everywhere.
-        Renderer::ModelData CreateSimpleModel(Renderer::MeshData mesh, Renderer::ImageData colorImage)
+        Renderer::ModelData CreateSimpleModel(Renderer::MeshData mesh, Renderer::TextureData colorTexture)
         {
             Renderer::ModelData model;
             model.nodes.push_back(Renderer::ModelNode{.name = "Root", .parent = std::nullopt, .mesh = 0});
             model.meshes.push_back(std::move(mesh));
-            model.colorImage = std::move(colorImage);
-            model.surfaceImage = CreatePixel({255, 235, 0, 255});  // Open to the sky, rough, not metal
-            model.normalImage = CreatePixel({128, 128, 255, 255}); // Straight out of the surface
+            model.colorTexture = std::move(colorTexture);
+            // Open to the sky, rough, not metal
+            model.surfaceTexture = CreatePixel({255, 235, 0, 255}, Renderer::ColorSpace::Linear);
+            // Straight out of the surface
+            model.normalTexture = CreatePixel({128, 128, 255, 255}, Renderer::ColorSpace::Linear);
 
             return model;
         }
@@ -120,13 +123,13 @@ namespace SmallCaliber::Gameplay
         constexpr float OuterGroundLength = 500.0f;
         const std::expected<Renderer::ModelHandle, std::string> outerGround =
             renderSystem.AddModel(CreateSimpleModel(Renderer::CreatePlane(OuterGroundLength, OuterGroundLength, SquareLength),
-                                                    CreatePixel(OuterGrass)),
+                                                    CreatePixel(OuterGrass, Renderer::ColorSpace::sRGB)),
                                   "Outer ground");
         if (!outerGround.has_value())
             return std::unexpected(outerGround.error());
 
-        const std::expected<Renderer::ModelHandle, std::string> block =
-            renderSystem.AddModel(CreateSimpleModel(Renderer::CreateCube(1.0f), CreatePixel(Paint)), "Block");
+        const std::expected<Renderer::ModelHandle, std::string> block = renderSystem.AddModel(
+            CreateSimpleModel(Renderer::CreateCube(1.0f), CreatePixel(Paint, Renderer::ColorSpace::sRGB)), "Block");
         if (!block.has_value())
             return std::unexpected(block.error());
 

@@ -27,7 +27,7 @@ SmallCaliber/
 ├── SourceCode/      Game source code, one folder per module
 ├── Tests/           Unit tests, mirrors SourceCode/
 ├── ThirdParty/      Libraries that vcpkg does not have in the needed version
-├── Tools/           Scripts that make assets, check the code and measure the game
+├── Tools/           Programs and scripts that make assets, check the code and measure the game
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -372,9 +372,26 @@ card. A model is a tree of named nodes that move by themselves (hull, turret,
 wheels) and share three textures. What the textures hold is described in
 [ART_DIRECTION.md](ART_DIRECTION.md).
 
-**Textures** get their smaller copies (mip levels) while they are loaded. Colors
-are averaged as light and not as the numbers in the file. Shaders take textures
-from the descriptor heap by index, so nothing is bound for a single object.
+**Textures** of models are compressed by the build. In `Assets/` a model holds PNG
+pictures, which other programs can open. `Tools/ModelCompressor` puts textures into
+the copy next to the game that the card reads as they are, with all smaller copies (mip
+levels):
+
+| Texture        | Format | Why                                                              |
+|----------------|--------|------------------------------------------------------------------|
+| Color, surface | BC7    | Four channels in a quarter of the memory                         |
+| Normals        | BC5    | Two exact numbers; the shader finds the third, because the length is 1 |
+
+A tank takes 8 MB of video memory instead of 34 MB, and the game starts in 0.3 s instead of
+0.5 s, because it neither unpacks pictures nor calculates mip levels. The time of a frame
+stays the same. The build compresses only a model that has changed, which takes half a
+minute. The thorough search of BC7 was not done after six minutes, so the quick one is used;
+from the camera of the game nobody can tell the pictures apart.
+
+Colors are averaged as light in the mip levels and not as the numbers in the file. The
+textures that the game makes itself, such as the ground of the test ground, stay
+uncompressed. Shaders take textures from the descriptor heap by index, so nothing is bound
+for a single object.
 
 **The material** is the one of glTF (metalness and roughness, GGX).
 

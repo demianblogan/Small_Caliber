@@ -196,6 +196,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Tape.h
     Renderer/Texture.cpp
     Renderer/Texture.h
+    Renderer/TextureData.cpp
+    Renderer/TextureData.h
     Renderer/TextureTransitions.cpp
     Renderer/TextureTransitions.h
     Renderer/UploadBuffer.cpp
@@ -286,11 +288,41 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
 )
 
 # --- Assets ------------------------------------------------------------------
+# The models are compressed, see Tools/ModelCompressor. Both configurations share the result, and it is made again only when
+# the model or the program has changed.
+set(COMPRESSED_MODELS_DIR ${CMAKE_BINARY_DIR}/CompressedModels)
+file(GLOB MODELS CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/Assets/Models/*.glb)
+set(COMPRESSED_MODELS)
+foreach(MODEL IN LISTS MODELS)
+    cmake_path(GET MODEL FILENAME NAME)
+    add_custom_command(
+        OUTPUT ${COMPRESSED_MODELS_DIR}/${NAME}
+        COMMAND ModelCompressor ${MODEL} ${COMPRESSED_MODELS_DIR}/${NAME}
+        DEPENDS ModelCompressor ${MODEL}
+        COMMENT "Compressing the textures of ${NAME}"
+        VERBATIM
+    )
+    list(APPEND COMPRESSED_MODELS ${COMPRESSED_MODELS_DIR}/${NAME})
+endforeach()
+
+# Everything else is copied as it is.
+file(GLOB ASSET_DIRS LIST_DIRECTORIES TRUE CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/Assets/*)
+list(REMOVE_ITEM ASSET_DIRS ${PROJECT_SOURCE_DIR}/Assets/Models)
+set(OUTPUT_ASSETS_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Assets)
+set(COPY_COMMANDS)
+foreach(ASSET_DIR IN LISTS ASSET_DIRS)
+    cmake_path(GET ASSET_DIR FILENAME NAME)
+    list(APPEND COPY_COMMANDS
+        COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${ASSET_DIR} ${OUTPUT_ASSETS_DIR}/${NAME}
+    )
+endforeach()
+
 # Runs in every build, but copies only what has changed.
 add_custom_target(SmallCaliberAssets
-    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
-        ${PROJECT_SOURCE_DIR}/Assets
-        ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Assets
+    ${COPY_COMMANDS}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_ASSETS_DIR}/Models
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${COMPRESSED_MODELS} ${OUTPUT_ASSETS_DIR}/Models
+    DEPENDS ${COMPRESSED_MODELS}
     VERBATIM
 )
 
