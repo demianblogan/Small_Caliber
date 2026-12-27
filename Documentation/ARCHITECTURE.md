@@ -149,7 +149,7 @@ nothing of Direct3D, so tests can check it.
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
-| FSR          | FSR scene                  | The same with the library of AMD, in place of the TAA |
+| FSR          | FSR scene                  | The same with the library of AMD, in place of the TAA; stretches a smaller scene |
 | Tape         | FSR scene                  | Only with FSR: the tape over the finished scene |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
@@ -254,17 +254,31 @@ What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
 and the motion, and its compute shaders write the finished scene. The library comes as two
 signed DLLs, which `CMake/FSR.cmake` downloads. They are loaded only when FSR is chosen. If
 that fails, the log says why, the game uses the TAA, and the menu item is gray. The library
-takes the version for the video card by itself: 3.1.6 on Intel. The tape is drawn after FSR,
-so its words stay sharp. At 1920 × 1080 in the full size, on Intel UHD Graphics:
+takes the version for the video card by itself: 3.1.6 on Intel. FSR 2.3.4 is in the same
+library and faster, but it left dark dots behind the moving tank, so the game does not ask
+for it.
 
-| Anti-aliasing         | Video card | Video memory |
-|-----------------------|------------|--------------|
-| TAA                   | 10.8 ms    | 177 MB       |
-| FSR 3.1.6, Native AA  | 29–31 ms   | 337 MB       |
-| FSR 2.3.4, Native AA  | 24 ms      | 381 MB       |
+The presets (`FSRPreset`) draw the scene smaller, and FSR stretches it over the picture. Then
+the camera looks at more places inside of the pixels (`CalculateJitterLength()`), and textures
+are read sharper. The shadow map and the cloud map keep their size. At 1920 × 1080 on Intel
+UHD Graphics:
 
-So the full size is only for strong video cards. FSR 2.3.4 is in the same library, but it left
-dark dots behind the moving tank, so the game does not ask for it.
+| Anti-aliasing           | Scene       | Video card | Video memory |
+|-------------------------|-------------|------------|--------------|
+| TAA                     | 1920 × 1080 | 11.3 ms    | 177 MB       |
+| FSR Native AA           | 1920 × 1080 | 28.7 ms    | 337 MB       |
+| FSR Quality             | 1280 × 720  | 18.6 ms    | 226 MB       |
+| FSR Balanced            | 1129 × 635  | 16.8 ms    | 219 MB       |
+| FSR Performance         | 960 × 540   | 15.0 ms    | 209 MB       |
+| FSR Ultra Performance   | 640 × 360   | 12.9 ms    | 198 MB       |
+
+FSR works for every pixel of the picture, whatever the scene shows, and that takes longer on
+this card than the whole simple scene of the test ground. So the TAA stays the default. FSR
+pays off when the scene is expensive or the video card is strong.
+
+The tape is drawn after FSR in the size of the picture, so its words are sharp with every
+preset. The depth of the scene may be smaller then, so `Tape.hlsl` compares it by itself and
+mixes the results of the four nearest pixels.
 
 **Fewer samples with the TAA.** It also puts the samples of the shadows together: they are
 turned by another angle in every frame (`CalculateSampleTurn()`), so a single frame needs
@@ -369,8 +383,7 @@ goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
 **Anti-aliasing and upscaling.** The player chooses one of three or none; now there are
-the TAA and FSR in its full size in **Display → Anti-Aliasing**. Its smaller sizes and
-DLSS follow in 0.3. Other kinds of
+the TAA and FSR in **Display → Anti-Aliasing**. DLSS follows in 0.3. Other kinds of
 anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |

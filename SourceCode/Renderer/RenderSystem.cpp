@@ -73,7 +73,8 @@ namespace SmallCaliber::Renderer
         // levels. Several frames together show more details than one, and the flicker of fine patterns is smoothed.
         constexpr float TemporalTextureBias = -0.5f;
 
-        // The same for FSR, as its manual asks.
+        // The same for FSR, as its manual asks. It comes on top of the difference between the sizes of the scene and the
+        // picture.
         constexpr float FSRTextureBias = -1.0f;
 
         // How far the light of the sun spreads, at a softness of 100 %. The real sun has a quarter of a degree, but then the
@@ -91,6 +92,7 @@ namespace SmallCaliber::Renderer
             AmbientOcclusionBlur,
             Mesh,
             Tape,
+            TapeOverScene,
             TemporalAntiAliasing,
             ToneMapping,
             Mark,
@@ -133,6 +135,8 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                // The same after FSR. The depth is not a target there: it may have another size.
+                GraphicsPipelineDescription{.shaderName = "Tape", .isTransparent = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
@@ -204,9 +208,13 @@ namespace SmallCaliber::Renderer
         // What the frame really uses: TAA instead of FSR if that does not work on this computer.
         AntiAliasing antiAliasing = AntiAliasing::Off;
 
+        // Smaller than the picture with most presets of FSR.
+        Platform::WindowSize sceneSize;
+
         // Only while it is used, because it takes much memory.
         std::optional<FSRUpscaler> fsrUpscaler;
         Platform::WindowSize fsrPictureSize;
+        Platform::WindowSize fsrSceneSize;
         bool isFSRAvailable = true;
         bool isFirstFSRFrame = false;
 
@@ -279,13 +287,15 @@ namespace SmallCaliber::Renderer
         }
 
         // Makes FSR ready or releases it, and decides what the frame uses.
-        std::expected<void, std::string> PrepareAntiAliasing(AntiAliasing chosen)
+        std::expected<void, std::string> PrepareAntiAliasing(AntiAliasing chosen, FSRPreset preset)
         {
             const Platform::WindowSize size = swapChain.GetSize();
             const bool isFSRWanted = chosen == AntiAliasing::FSR && isFSRAvailable;
             antiAliasing = chosen == AntiAliasing::FSR && !isFSRAvailable ? AntiAliasing::TAA : chosen;
+            sceneSize = isFSRWanted ? CalculateSceneSize(preset, size) : size;
             isFirstFSRFrame = false;
-            if (isFSRWanted == fsrUpscaler.has_value() && (!isFSRWanted || fsrPictureSize == size))
+            const bool isFSRReady = fsrUpscaler.has_value() && fsrPictureSize == size && fsrSceneSize == sceneSize;
+            if (isFSRWanted ? isFSRReady : !fsrUpscaler.has_value())
                 return {};
 
             // The frames in work still use the old one.
@@ -296,16 +306,18 @@ namespace SmallCaliber::Renderer
             if (!isFSRWanted)
                 return {};
 
-            std::expected<FSRUpscaler, std::string> created = FSRUpscaler::Create(device.GetDevice(), size, size);
+            std::expected<FSRUpscaler, std::string> created = FSRUpscaler::Create(device.GetDevice(), sceneSize, size);
             if (!created.has_value())
             {
                 StopUsingFSR(created.error());
                 antiAliasing = AntiAliasing::TAA;
+                sceneSize = size;
                 return {};
             }
 
             fsrUpscaler = std::move(*created);
             fsrPictureSize = size;
+            fsrSceneSize = sceneSize;
             isFirstFSRFrame = true;
 
             return {};
@@ -338,8 +350,14 @@ namespace SmallCaliber::Renderer
         }
 
         // The edges of the tape are smooth by themselves, so it is drawn with the steady camera, without the jitter.
-        void DrawTape(PipelineKind pipeline, const Scene& scene, const CameraConstants& steadyCamera) const
+        void DrawTape(PipelineKind pipeline, const Scene& scene, const CameraConstants& steadyCamera,
+                      const TapeConstants& constants = {}) const
         {
+            if (scene.tape.empty())
+                return;
+
+            BindPipeline(pipeline);
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
             DrawRectangles(pipeline, frames[frameIndex].tape, scene.tape.size(), steadyCamera);
         }
 
@@ -428,14 +446,14 @@ namespace SmallCaliber::Renderer
             return result;
         }
 
-        // Lets FSR smooth the scene. The tape comes afterwards: its edges are smooth by themselves, and FSR would mix its
-        // words with older pictures.
+        // Lets FSR smooth the scene and stretch it over the picture. The tape comes afterwards: its edges are smooth by
+        // themselves, and FSR would mix its words with older pictures.
         GraphTexture AddFSRPasses(const Scene& scene, const glm::vec2& jitter, const CameraConstants& steadyCamera,
                                   GraphTexture sceneColor, GraphTexture motion, GraphTexture sceneDepth,
-                                  Platform::WindowSize size)
+                                  Platform::WindowSize pictureSize)
         {
             const GraphTexture result =
-                renderGraph.AddTexture("FSR scene", {.size = size, .format = SceneFormat, .isComputeOutput = true});
+                renderGraph.AddTexture("FSR scene", {.size = pictureSize, .format = SceneFormat, .isComputeOutput = true});
             const Camera camera = scene.camera;
             renderGraph.AddPass({.name = "FSR", .computeOutput = result, .inputs = {sceneColor, motion, sceneDepth}},
                                 [=, this]
@@ -445,7 +463,7 @@ namespace SmallCaliber::Renderer
                                         .depth = renderGraph.GetResource(sceneDepth),
                                         .motion = renderGraph.GetResource(motion),
                                         .output = renderGraph.GetResource(result),
-                                        .sceneSize = size,
+                                        .sceneSize = sceneSize,
                                         .jitter = jitter,
                                         .millisecondsSinceLastFrame = ConvertToSeconds(timeSinceLastFrame) * 1000.0f,
                                         .nearDistance = camera.nearDistance,
@@ -460,18 +478,28 @@ namespace SmallCaliber::Renderer
                                     // FSR has a descriptor heap of its own.
                                     descriptorHeap.Bind(commandList.Get());
                                 });
-            renderGraph.AddPass({.name = "Tape", .colorTarget = result, .depthTarget = sceneDepth},
-                                [=, this, &scene] { DrawTape(PipelineKind::Tape, scene, steadyCamera); });
+            const TapeConstants tapeConstants{
+                .depthScale = glm::vec2(static_cast<float>(sceneSize.width) / static_cast<float>(pictureSize.width),
+                                        static_cast<float>(sceneSize.height) / static_cast<float>(pictureSize.height)),
+                .depthJitter = jitter,
+            };
+            renderGraph.AddPass({.name = "Tape", .colorTarget = result, .inputs = {sceneDepth}},
+                                [=, this, &scene]
+                                {
+                                    TapeConstants passConstants = tapeConstants;
+                                    passConstants.depthTexture = renderGraph.GetDescriptorIndex(sceneDepth);
+                                    DrawTape(PipelineKind::TapeOverScene, scene, steadyCamera, passConstants);
+                                });
 
             return result;
         }
 
-        // Finds how much of the sky every pixel sees. The passes work in half the size of the picture: the result is soft
+        // Finds how much of the sky every pixel sees. The passes work in half the size of the scene: the result is soft
         // anyway.
         GraphTexture AddOcclusionPasses(const Scene& scene, float aspectRatio, GraphTexture sceneDepth,
-                                        Platform::WindowSize pictureSize)
+                                        Platform::WindowSize fullSize)
         {
-            const RenderTextureDescription description{.size = CalculateHalfSize(pictureSize), .format = OcclusionFormat};
+            const RenderTextureDescription description{.size = CalculateHalfSize(fullSize), .format = OcclusionFormat};
             const GraphTexture rawOcclusion = renderGraph.AddTexture("Raw occlusion", description);
             const GraphTexture occlusion = renderGraph.AddTexture("Occlusion", description);
 
@@ -503,15 +531,20 @@ namespace SmallCaliber::Renderer
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
             const bool isFSRUsed = antiAliasing == AntiAliasing::FSR;
-            const glm::vec2 jitter = antiAliasing != AntiAliasing::Off ? CalculateJitter(frameNumber) : glm::vec2(0.0f);
+            const glm::vec2 jitter = antiAliasing != AntiAliasing::Off
+                                         ? CalculateJitter(frameNumber, CalculateJitterLength(sceneSize, size))
+                                         : glm::vec2(0.0f);
             const CameraConstants steadyCamera{
                 .viewProjection = CalculateViewProjection(scene.camera, aspectRatio),
                 .position = scene.camera.position,
             };
             CameraConstants cameraConstants = steadyCamera;
-            if (antiAliasing != AntiAliasing::Off)
-                cameraConstants.textureBias = isFSRUsed ? FSRTextureBias : TemporalTextureBias;
-            cameraConstants.jitter = ConvertJitter(jitter, size);
+            if (isFSRUsed)
+                cameraConstants.textureBias =
+                    std::log2(static_cast<float>(sceneSize.width) / static_cast<float>(size.width)) + FSRTextureBias;
+            else if (antiAliasing == AntiAliasing::TAA)
+                cameraConstants.textureBias = TemporalTextureBias;
+            cameraConstants.jitter = ConvertJitter(jitter, sceneSize);
             cameraConstants.viewProjection = MovePicture(steadyCamera.viewProjection, cameraConstants.jitter);
 
             const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
@@ -530,10 +563,10 @@ namespace SmallCaliber::Renderer
             descriptorHeap.Bind(commandList.Get());
 
             renderGraph.StartFrame();
-            const GraphTexture sceneColor =
-                renderGraph.AddTexture("Scene color", {.size = size, .format = SceneFormat, .clearColor = BackgroundColor});
+            const GraphTexture sceneColor = renderGraph.AddTexture(
+                "Scene color", {.size = sceneSize, .format = SceneFormat, .clearColor = BackgroundColor});
             const GraphTexture sceneDepth =
-                renderGraph.AddTexture("Scene depth", {.size = size, .format = RenderTexture::DepthFormat});
+                renderGraph.AddTexture("Scene depth", {.size = sceneSize, .format = RenderTexture::DepthFormat});
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
@@ -560,7 +593,7 @@ namespace SmallCaliber::Renderer
 
             // The depth comes before the colors: the occlusion is found from it, and no light is calculated for what is hidden
             // in the end.
-            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = size, .format = MotionFormat});
+            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = sceneSize, .format = MotionFormat});
             renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
                                 [&]
                                 {
@@ -572,7 +605,7 @@ namespace SmallCaliber::Renderer
             std::optional<GraphTexture> occlusion;
             if (scene.lighting.isOcclusionOn)
             {
-                occlusion = AddOcclusionPasses(scene, aspectRatio, sceneDepth, size);
+                occlusion = AddOcclusionPasses(scene, aspectRatio, sceneDepth, sceneSize);
                 scenePass.inputs.push_back(*occlusion);
             }
 
@@ -655,7 +688,7 @@ namespace SmallCaliber::Renderer
             timeSinceLastFrame = frameStart - lastFrameStart;
             lastFrameStart = frameStart;
 
-            if (const auto prepared = PrepareAntiAliasing(scene.antiAliasing); !prepared.has_value())
+            if (const auto prepared = PrepareAntiAliasing(scene.antiAliasing, scene.FSRQuality); !prepared.has_value())
                 return prepared;
 
             const Platform::WindowSize size = swapChain.GetSize();

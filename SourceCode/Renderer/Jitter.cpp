@@ -23,10 +23,18 @@ namespace SmallCaliber::Renderer
         }
     }
 
-    glm::vec2 CalculateJitter(std::uint32_t frameNumber) noexcept
+    std::uint32_t CalculateJitterLength(Platform::WindowSize sceneSize, Platform::WindowSize pictureSize) noexcept
+    {
+        // FSR calculates the same number by itself, so the rounding must be the same too.
+        const float ratio = static_cast<float>(pictureSize.width) / static_cast<float>(sceneSize.width);
+
+        return static_cast<std::uint32_t>(static_cast<float>(JitterLength) * ratio * ratio);
+    }
+
+    glm::vec2 CalculateJitter(std::uint32_t frameNumber, std::uint32_t length) noexcept
     {
         // The number 0 of the sequence is a corner of the pixel.
-        const std::uint32_t index = frameNumber % JitterLength + 1;
+        const std::uint32_t index = frameNumber % length + 1;
 
         return glm::vec2(CalculateHalton(index, 2), CalculateHalton(index, 3)) - 0.5f;
     }

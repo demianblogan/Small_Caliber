@@ -35,6 +35,17 @@ namespace SmallCaliber::Renderer
         EXPECT_EQ(CalculateJitter(JitterLength), CalculateJitter(0));
     }
 
+    TEST(JitterTests, SmallerSceneHasMorePlaces)
+    {
+        constexpr Platform::WindowSize Picture{.width = 1920, .height = 1080};
+        EXPECT_EQ(CalculateJitterLength(Picture, Picture), JitterLength);
+        EXPECT_EQ(CalculateJitterLength({.width = 1280, .height = 720}, Picture), 18u);
+        EXPECT_EQ(CalculateJitterLength({.width = 960, .height = 540}, Picture), 32u);
+
+        EXPECT_NE(CalculateJitter(JitterLength, 18), CalculateJitter(0, 18));
+        EXPECT_EQ(CalculateJitter(18, 18), CalculateJitter(0, 18));
+    }
+
     TEST(JitterTests, SamplesOfNeighboringFramesLeaveNoLargeGap)
     {
         constexpr std::uint32_t FrameCount = 10;

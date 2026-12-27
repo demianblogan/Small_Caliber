@@ -3,6 +3,7 @@
 #include "Platform/DisplayResolutions.h"
 #include "Platform/ScreenMode.h"
 #include "Renderer/AntiAliasing.h"
+#include "Renderer/FSRPreset.h"
 
 #include <array>
 #include <string_view>
@@ -31,6 +32,9 @@ namespace SmallCaliber::UI
         Platform::WindowSize borderlessResolution;
 
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::TAA;
+
+        // Used only with FSR.
+        Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::Quality;
 
         bool isVSyncOn = true;
 

@@ -117,6 +117,22 @@ namespace SmallCaliber::Renderer
         float strength = 1.0f;
     };
 
+    // For the tape that is drawn over a finished scene. Its depth texture may be smaller than the picture, so the shader
+    // compares the depth by itself.
+    struct TapeConstants
+    {
+        static constexpr std::uint32_t NoDepth = 0xFFFFFFFF;
+
+        // From pixels of the picture to pixels of the depth texture.
+        glm::vec2 depthScale{1.0f};
+
+        // Of the depth texture, in its pixels. The result of CalculateJitter().
+        glm::vec2 depthJitter{0.0f};
+
+        // A place in the descriptor heap. Not needed where the video card compares the depth.
+        std::uint32_t depthTexture = NoDepth;
+    };
+
     struct AmbientOcclusionConstants
     {
         // A place in the descriptor heap. The texture is twice as large as the target of the pass.

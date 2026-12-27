@@ -61,8 +61,18 @@ namespace SmallCaliber::UI
             if (!ImGui::BeginMenu("FSR", isAvailable))
                 return;
 
-            if (ImGui::MenuItem("Native AA (100%)", nullptr, settings.antiAliasing == Renderer::AntiAliasing::FSR))
-                settings.antiAliasing = Renderer::AntiAliasing::FSR;
+            const bool isFSRChosen = settings.antiAliasing == Renderer::AntiAliasing::FSR;
+            for (std::size_t index = 0; index < Renderer::FSRPresetNames.size(); ++index)
+            {
+                const auto preset = static_cast<Renderer::FSRPreset>(index);
+                const std::string name =
+                    std::format("{} ({}%)", Renderer::FSRPresetNames[index], Renderer::CalculateScenePercent(preset));
+                if (ImGui::MenuItem(name.c_str(), nullptr, isFSRChosen && settings.FSRQuality == preset))
+                {
+                    settings.antiAliasing = Renderer::AntiAliasing::FSR;
+                    settings.FSRQuality = preset;
+                }
+            }
 
             ImGui::EndMenu();
         }

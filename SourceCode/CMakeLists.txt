@@ -133,6 +133,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/DirectXError.h
     Renderer/DrawList.cpp
     Renderer/DrawList.h
+    Renderer/FSRPreset.cpp
+    Renderer/FSRPreset.h
     Renderer/FSRUpscaler.cpp
     Renderer/FSRUpscaler.h
     Renderer/GPUTimer.cpp

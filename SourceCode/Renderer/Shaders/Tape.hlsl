@@ -30,8 +30,25 @@ struct CameraConstants
     float2 jitter;
 };
 
+// The same struct is in ShaderConstants.h.
+struct TapeConstants
+{
+    static const uint NoDepth = 0xFFFFFFFF;
+
+    // From pixels of the picture to pixels of the depth texture.
+    float2 depthScale;
+
+    // Of the depth texture, in its pixels.
+    float2 depthJitter;
+
+    // A place in the descriptor heap, or NoDepth where the video card compares the depth.
+    uint depthTexture;
+};
+
+ConstantBuffer<TapeConstants> Constants : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
 StructuredBuffer<TapePiece> Pieces : register(t0);
+SamplerState PictureSampler : register(s2);
 
 struct PixelInput
 {
@@ -210,6 +227,30 @@ float CalculateCoverage(float edgeDistance)
     return saturate(0.5 - edgeDistance / pixelSize);
 }
 
+// How much of the pixel is not hidden by the scene. The scene may be smaller than the picture. So the tape is compared with
+// the four nearest pixels of its depth, and the results are mixed: otherwise large steps would be seen where a thing covers
+// it.
+float CalculateVisibility(float4 position)
+{
+    if (Constants.depthTexture == TapeConstants::NoDepth)
+        return 1.0;
+
+    const Texture2D<float> depthTexture = ResourceDescriptorHeap[Constants.depthTexture];
+    float2 size;
+    depthTexture.GetDimensions(size.x, size.y);
+
+    // The middle of a pixel lies at 0.5. The scene was moved by the jitter, so the place moves with it.
+    const float2 place = position.xy * Constants.depthScale + Constants.depthJitter - 0.5;
+    const float2 corner = floor(place);
+    const float2 way = place - corner;
+
+    // Depth is reversed: the nearer thing has the larger one. The order is: lower left, lower right, upper right, upper left.
+    const float4 depths = depthTexture.GatherRed(PictureSampler, (corner + 1.0) / size);
+    const float4 isVisible = step(depths, position.z);
+
+    return lerp(lerp(isVisible.w, isVisible.z, way.x), lerp(isVisible.x, isVisible.y, way.x), way.y);
+}
+
 PixelOutput PixelMain(PixelInput input)
 {
     // How far the pixel is on the way from one cut to the other.
@@ -239,7 +280,8 @@ PixelOutput PixelMain(PixelInput input)
     const float3 color = lerp(White, Red, max(stripes, plate) * (1.0 - words));
 
     PixelOutput output;
-    output.color = float4(color, Opacity * tape * saturate(lerp(piece.startOpacity, piece.endOpacity, way)));
+    const float opacity = Opacity * saturate(lerp(piece.startOpacity, piece.endOpacity, way));
+    output.color = float4(color, opacity * tape * CalculateVisibility(input.position));
 
     return output;
 }

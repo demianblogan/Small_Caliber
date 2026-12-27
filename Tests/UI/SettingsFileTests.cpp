@@ -16,6 +16,7 @@ namespace SmallCaliber::UI
                     .screenMode = Platform::ScreenMode::Windowed,
                     .windowedResolution = {.width = 1600, .height = 900},
                     .antiAliasing = Renderer::AntiAliasing::Off,
+                    .FSRQuality = Renderer::FSRPreset::Performance,
                     .isVSyncOn = false,
                     .FPSLimit = 120,
                     .performanceDisplay = PerformanceDisplay::FPSOnly,

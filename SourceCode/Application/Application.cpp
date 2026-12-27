@@ -128,6 +128,7 @@ namespace SmallCaliber
             m_scene.light = m_light;
             m_scene.lighting = m_settings.lighting;
             m_scene.antiAliasing = m_settings.display.antiAliasing;
+            m_scene.FSRQuality = m_settings.display.FSRQuality;
             m_scene.postEffects = m_settings.postEffects;
 
             UpdateInterface(pictureSize);
