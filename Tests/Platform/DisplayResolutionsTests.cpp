@@ -30,15 +30,6 @@ namespace SmallCaliber::Platform
         EXPECT_EQ(resolutions.windowed, (std::vector<WindowSize>{{1280, 720}}));
     }
 
-    TEST(DisplayResolutionsTests, BorderlessPictureHasTheShapeOfTheScreen)
-    {
-        const std::vector<WindowSize> modes{{1024, 768}, {1366, 768}, {1680, 1050}, {1920, 1080}, {3840, 2160}};
-
-        const DisplayResolutions resolutions = CalculateDisplayResolutions(modes, Screen, UsableSize);
-
-        EXPECT_EQ(resolutions.borderless, (std::vector<WindowSize>{{1366, 768}, {1920, 1080}}));
-    }
-
     TEST(DisplayResolutionsTests, DefaultWindowLeavesRoomAround)
     {
         const std::vector<WindowSize> modes{{1024, 768}, {1280, 720}, {1400, 700}, {1600, 900}};
@@ -51,7 +42,7 @@ namespace SmallCaliber::Platform
         const DisplayResolutions resolutions = CalculateDisplayResolutions({}, Screen, UsableSize);
 
         EXPECT_TRUE(resolutions.windowed.empty());
-        EXPECT_EQ(resolutions.borderless, (std::vector<WindowSize>{Screen}));
+        EXPECT_EQ(resolutions.screen, Screen);
         EXPECT_EQ(resolutions.defaultWindowed, (WindowSize{1440, 756}));
     }
 

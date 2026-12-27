@@ -12,10 +12,12 @@ namespace SmallCaliber::Renderer
     // has to be told about every change.
     enum class TextureUsage
     {
-        ColorTarget, // Colors are drawn into it
-        DepthTarget, // The same for depth
-        ShaderInput, // Shaders read it
-        Presenting,  // Windows shows it on the screen
+        ColorTarget,   // Colors are drawn into it
+        DepthTarget,   // The same for depth
+        ShaderInput,   // Pixel shaders read it
+        ComputeInput,  // Compute shaders read it
+        ComputeOutput, // Compute shaders write it
+        Presenting,    // Windows shows it on the screen
     };
 
     // "The texture will be used like this". The number is a place in the list of usages, see PlanTransitions().

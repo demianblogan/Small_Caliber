@@ -16,6 +16,10 @@ namespace SmallCaliber::Renderer
                 return D3D12_RESOURCE_STATE_DEPTH_WRITE;
             case TextureUsage::ShaderInput:
                 return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            case TextureUsage::ComputeInput:
+                return D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+            case TextureUsage::ComputeOutput:
+                return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
             case TextureUsage::Presenting:
                 return D3D12_RESOURCE_STATE_PRESENT;
         }

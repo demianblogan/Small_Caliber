@@ -12,6 +12,7 @@ line there too.
 
 | Library                   | Version    | License                | Purpose                                     | Website                                                          |
 |---------------------------|------------|------------------------|---------------------------------------------|------------------------------------------------------------------|
+| AMD FSR SDK               | 2.4.0      | AMD license, MIT for the headers | Smoothing the picture, `FSR/*.dll`   | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK       |
 | Box2D                     | 3.2.0      | MIT                    | Collisions                                  | https://github.com/erincatto/box2d                               |
 | cgltf                     | 1.15       | MIT                    | Reading models                              | https://github.com/jkuhlmann/cgltf                               |
 | D3D12 Memory Allocator    | 3.3.1      | MIT                    | Memory of the video card                    | https://gpuopen.com/d3d12-memory-allocator/                      |
@@ -25,6 +26,9 @@ line there too.
 | SDL                       | 3.4.22     | Zlib                   | The window and input                        | https://www.libsdl.org                                           |
 | spdlog                    | 1.17.0     | MIT                    | The log                                     | https://github.com/gabime/spdlog                                 |
 | stb_image                 | 2026-08-02 | MIT or Public Domain   | Reading PNG pictures                        | https://github.com/nothings/stb                                  |
+
+FSR is not in vcpkg: `CMake/FSR.cmake` downloads the signed files of AMD and checks
+their hashes. They are not in the repository.
 
 The C++ runtime of Microsoft (`msvcp140.dll`, `vcruntime140.dll` and others) lies
 next to the game too, as the license of Visual Studio allows.

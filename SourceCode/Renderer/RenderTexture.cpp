@@ -49,6 +49,8 @@ namespace SmallCaliber::Renderer
             isDepth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
         if (isDepth && !description.isShaderInput)
             flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+        if (description.isComputeOutput)
+            flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
         const DXGI_FORMAT resourceFormat =
             isDepth && description.isShaderInput ? GetDepthInputFormats(description.format).resource : description.format;

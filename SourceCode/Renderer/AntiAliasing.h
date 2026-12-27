@@ -10,8 +10,9 @@ namespace SmallCaliber::Renderer
     {
         Off,
         TAA, // Puts the last pictures together, see TemporalAntiAliasing.hlsl
+        FSR, // The same with the library of AMD, see FSRUpscaler.h
     };
 
     // In the order of the values.
-    inline constexpr std::array<std::string_view, 2> AntiAliasingNames{"Off", "TAA"};
+    inline constexpr std::array<std::string_view, 3> AntiAliasingNames{"Off", "TAA", "FSR"};
 }

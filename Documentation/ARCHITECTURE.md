@@ -113,7 +113,7 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Frames in flight | Two; a fence per frame says when its resources are free again     |
 | Frame structure  | A render graph: every pass declares what it reads and writes, the graph places barriers, see below |
 | Lighting         | One main light with shadows and the light of the sky; both belong to the level |
-| Anti-aliasing    | TAA; FSR and DLSS are planned for 0.3, see below                  |
+| Anti-aliasing    | TAA or FSR; DLSS is planned for 0.3, see below                    |
 
 **Development machine.** The game is developed on an integrated Intel UHD
 Graphics (11th generation), so it has to run well there. It has feature level
@@ -149,6 +149,8 @@ nothing of Direct3D, so tests can check it.
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
+| FSR          | FSR scene                  | The same with the library of AMD, in place of the TAA; stretches a smaller scene |
+| Tape         | FSR scene                  | Only with FSR: the tape over the finished scene |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -222,7 +224,7 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 3 planes, 5 steps                   | 5.6 ms     |
 
 **Motion of pixels.** The pass of the depth also writes how far every pixel has moved since
-the last picture, for the TAA and later for FSR and DLSS. `BuildDrawList()` keeps the
+the last picture, for the TAA, FSR and later DLSS. `BuildDrawList()` keeps the
 matrices of all nodes from one frame to the next, so every link of a track and the turret
 have their own motion. An object is found again by its `id`; without one, or in its first
 frame, it counts as standing still. The movement of the camera is a part of the result.
@@ -247,6 +249,36 @@ What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
 | Off                                                       | 8.1 ms     |
 | TAA (used)                                                | 11.0 ms    |
 | TAA with five colors instead of nine                      | 10.7 ms    |
+
+**FSR** does the same with the library of AMD (`FSRUpscaler`). It gets the scene, the depth
+and the motion, and its compute shaders write the finished scene. The library comes as two
+signed DLLs, which `CMake/FSR.cmake` downloads. They are loaded only when FSR is chosen. If
+that fails, the log says why, the game uses the TAA, and the menu item is gray. The library
+takes the version for the video card by itself: 3.1.6 on Intel. FSR 2.3.4 is in the same
+library and faster, but it left dark dots behind the moving tank, so the game does not ask
+for it.
+
+The presets (`FSRPreset`) draw the scene smaller, and FSR stretches it over the picture. Then
+the camera looks at more places inside of the pixels (`CalculateJitterLength()`), and textures
+are read sharper. The shadow map and the cloud map keep their size. At 1920 × 1080 on Intel
+UHD Graphics:
+
+| Anti-aliasing           | Scene       | Video card | Video memory |
+|-------------------------|-------------|------------|--------------|
+| TAA                     | 1920 × 1080 | 11.3 ms    | 177 MB       |
+| FSR Native AA           | 1920 × 1080 | 28.7 ms    | 337 MB       |
+| FSR Quality             | 1280 × 720  | 18.6 ms    | 226 MB       |
+| FSR Balanced            | 1129 × 635  | 16.8 ms    | 219 MB       |
+| FSR Performance         | 960 × 540   | 15.0 ms    | 209 MB       |
+| FSR Ultra Performance   | 640 × 360   | 12.9 ms    | 198 MB       |
+
+FSR works for every pixel of the picture, whatever the scene shows, and that takes longer on
+this card than the whole simple scene of the test ground. So the TAA stays the default. FSR
+pays off when the scene is expensive or the video card is strong.
+
+The tape is drawn after FSR in the size of the picture, so its words are sharp with every
+preset. The depth of the scene may be smaller then, so `Tape.hlsl` compares it by itself and
+mixes the results of the four nearest pixels.
 
 **Fewer samples with the TAA.** It also puts the samples of the shadows together: they are
 turned by another angle in every frame (`CalculateSampleTurn()`), so a single frame needs
@@ -342,16 +374,17 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
 
 **The size of the picture** in a window equals the size of the window in real
-pixels. Without a border it can be smaller than the screen, which is faster:
-Windows stretches it, the video mode of the monitor stays. The size is checked
-before every frame, so nothing else has to know that it has changed.
+pixels. Without a border it is always as large as the screen, so **Display
+Resolution** is gray there: a preset of FSR makes the game faster and keeps the
+interface sharp. The size is checked before every frame, so nothing else has to
+know that it has changed.
 
 **Losing the video card** (a driver update, a hang) ends the game: the reason
 goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
-**Anti-aliasing and upscaling.** The player chooses one of three or none; now there is
-the TAA in **Display → Anti-Aliasing**, FSR and DLSS follow in 0.3. Other kinds of
+**Anti-aliasing and upscaling.** The player chooses one of three or none; now there are
+the TAA and FSR in **Display → Anti-Aliasing**. DLSS follows in 0.3. Other kinds of
 anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
@@ -366,7 +399,7 @@ anti-aliasing are not planned:
   these are the FSR SDK 2.4.0 and DLSS 310.9.
 - All three need the same from the renderer: a camera that moves by a part of a
   pixel every frame, the depth, and a texture that says how far every pixel has
-  moved. So they stand behind one interface and share one pass.
+  moved.
 - The interface of the game is drawn after them, in the full size of the screen.
 - **No generation of frames:** the game is light enough without it.
 - DLSS cannot be tried on the development machine, which has an Intel card. It is

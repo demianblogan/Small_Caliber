@@ -49,6 +49,7 @@ namespace SmallCaliber::Renderer
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const CameraConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const SunConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const OcclusionConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const TapeConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const TemporalAntiAliasingConstants& constants);

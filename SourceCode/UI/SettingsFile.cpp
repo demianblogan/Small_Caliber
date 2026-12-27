@@ -127,8 +127,8 @@ namespace SmallCaliber::UI
         {
             ReadEnum(object, "screen_mode", Platform::ScreenModeNames, settings.screenMode);
             ReadResolution(object, "windowed_resolution", settings.windowedResolution);
-            ReadResolution(object, "borderless_resolution", settings.borderlessResolution);
             ReadEnum(object, "anti_aliasing", Renderer::AntiAliasingNames, settings.antiAliasing);
+            ReadEnum(object, "fsr_quality", Renderer::FSRPresetNames, settings.FSRQuality);
             ReadFlag(object, "is_vsync_on", settings.isVSyncOn);
             ReadEnum(object, "show_performance", PerformanceDisplayNames, settings.performanceDisplay);
             ReadNumberInRange(object, "console_scale_percent", MinConsoleScale, MaxConsoleScale, settings.consoleScale);
@@ -220,8 +220,8 @@ namespace SmallCaliber::UI
              {
                  {"screen_mode", Platform::ScreenModeNames[static_cast<std::size_t>(display.screenMode)]},
                  {"windowed_resolution", ConvertResolution(display.windowedResolution)},
-                 {"borderless_resolution", ConvertResolution(display.borderlessResolution)},
                  {"anti_aliasing", Renderer::AntiAliasingNames[static_cast<std::size_t>(display.antiAliasing)]},
+                 {"fsr_quality", Renderer::FSRPresetNames[static_cast<std::size_t>(display.FSRQuality)]},
                  {"is_vsync_on", display.isVSyncOn},
                  {"fps_limit", display.FPSLimit},
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},

@@ -133,6 +133,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/DirectXError.h
     Renderer/DrawList.cpp
     Renderer/DrawList.h
+    Renderer/FSRPreset.cpp
+    Renderer/FSRPreset.h
+    Renderer/FSRUpscaler.cpp
+    Renderer/FSRUpscaler.h
     Renderer/GPUTimer.cpp
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
@@ -209,7 +213,7 @@ add_library(SmallCaliberCore STATIC
 )
 
 target_include_directories(SmallCaliberCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_include_directories(SmallCaliberCore SYSTEM PRIVATE ${CGLTF_INCLUDE_DIR} ${Stb_INCLUDE_DIR})
+target_include_directories(SmallCaliberCore SYSTEM PRIVATE ${CGLTF_INCLUDE_DIR} ${FSR_INCLUDE_DIR} ${Stb_INCLUDE_DIR})
 # glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.
 target_compile_definitions(SmallCaliberCore PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
 target_link_libraries(SmallCaliberCore
@@ -281,6 +285,13 @@ add_custom_command(TARGET SmallCaliber POST_BUILD
         $<$<CONFIG:Debug>:$<TARGET_FILE:Microsoft::DirectX12-Layers>>
         $<TARGET_FILE_DIR:SmallCaliber>/D3D12
     COMMAND_EXPAND_LISTS
+    VERBATIM
+)
+
+# FSR has a folder of its own too, see FSRUpscaler.cpp.
+add_custom_command(TARGET SmallCaliber POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:SmallCaliber>/FSR
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FSR_LIBRARIES} $<TARGET_FILE_DIR:SmallCaliber>/FSR
     VERBATIM
 )
 

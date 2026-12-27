@@ -9,12 +9,16 @@
 
 namespace SmallCaliber::Renderer
 {
-    // After so many frames the places repeat.
+    // After so many frames the places repeat, if the scene is as large as the picture.
     inline constexpr std::uint32_t JitterLength = 8;
+
+    // A pixel of a smaller scene covers several pixels of the picture, so it needs more places.
+    [[nodiscard]] std::uint32_t CalculateJitterLength(Platform::WindowSize sceneSize,
+                                                      Platform::WindowSize pictureSize) noexcept;
 
     // Every frame looks at another place inside of the pixels, so that several frames together know more than one picture
     // can hold. By how much the picture is moved, in pixels: to the right and down, at most half a pixel.
-    [[nodiscard]] glm::vec2 CalculateJitter(std::uint32_t frameNumber) noexcept;
+    [[nodiscard]] glm::vec2 CalculateJitter(std::uint32_t frameNumber, std::uint32_t length = JitterLength) noexcept;
 
     // Effects that look around a pixel in a few directions can turn them in every frame: several frames together then know as
     // much as one with many directions. From 0 to 1, a part of a full turn.
