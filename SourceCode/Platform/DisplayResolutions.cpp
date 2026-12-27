@@ -56,16 +56,10 @@ namespace SmallCaliber::Platform
             if (FitsInto(size, usableSize, MaxWindowedFraction))
                 resolutions.windowed.push_back(size);
 
-            const bool isSmaller = size != screen && FitsInto(size, screen, 1.0);
-            if (isSmaller && HaveSameShape(size, screen))
-                resolutions.borderless.push_back(size);
-
             // The largest one with the shape of the screen wins, because the sizes grow.
             if (FitsInto(size, usableSize, DefaultWindowedFraction) && HaveSameShape(size, screen))
                 resolutions.defaultWindowed = size;
         }
-
-        resolutions.borderless.push_back(screen);
 
         return resolutions;
     }

@@ -7,7 +7,6 @@
 #include <format>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace SmallCaliber::UI
 {
@@ -36,20 +35,17 @@ namespace SmallCaliber::UI
 
         void DrawResolutionMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions)
         {
-            if (!ImGui::BeginMenu("Display Resolution"))
+            // Gray without a border: the picture is as large as the screen then.
+            if (!ImGui::BeginMenu("Display Resolution", settings.screenMode == Platform::ScreenMode::Windowed))
                 return;
 
-            const bool isWindowed = settings.screenMode == Platform::ScreenMode::Windowed;
-            const std::vector<Platform::WindowSize>& available = isWindowed ? resolutions.windowed : resolutions.borderless;
-            const Platform::WindowSize defaultSize = isWindowed ? resolutions.defaultWindowed : resolutions.screen;
-            Platform::WindowSize& chosen = isWindowed ? settings.windowedResolution : settings.borderlessResolution;
-
-            const Platform::WindowSize current = Platform::ChooseResolution(available, chosen, defaultSize);
-            for (const Platform::WindowSize size : available)
+            const Platform::WindowSize current =
+                Platform::ChooseResolution(resolutions.windowed, settings.windowedResolution, resolutions.defaultWindowed);
+            for (const Platform::WindowSize size : resolutions.windowed)
             {
                 const std::string name = std::format("{} x {}", size.width, size.height);
                 if (ImGui::MenuItem(name.c_str(), nullptr, size == current))
-                    chosen = size;
+                    settings.windowedResolution = size;
             }
 
             ImGui::EndMenu();

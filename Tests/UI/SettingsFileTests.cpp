@@ -70,7 +70,7 @@ namespace SmallCaliber::UI
         const auto settings = ParseSettings(R"({"display": {
             "screen_mode": "Fullscreen",
             "windowed_resolution": {"width": -5, "height": 900},
-            "borderless_resolution": "1280 x 720",
+            "fsr_quality": "Fast",
             "is_vsync_on": 1,
             "fps_limit": 3,
             "show_performance": 7,

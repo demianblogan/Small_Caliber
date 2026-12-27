@@ -20,12 +20,10 @@ namespace SmallCaliber::Platform
         // Sizes of the window that fit on the screen.
         std::vector<WindowSize> windowed;
 
-        // Sizes of the picture that is stretched over the whole screen. All have the shape of the screen: another one would
-        // make everything wider or narrower. The last one is the screen itself.
-        std::vector<WindowSize> borderless;
-
         // Used until the player chooses something.
         WindowSize defaultWindowed;
+
+        // Without a border the picture always has this size.
         WindowSize screen;
     };
 

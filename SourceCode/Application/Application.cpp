@@ -184,10 +184,7 @@ namespace SmallCaliber
         m_window.SetScreenMode(mode, Platform::ChooseResolution(resolutions.windowed, m_settings.display.windowedResolution,
                                                                 resolutions.defaultWindowed));
 
-        if (mode == ScreenMode::Windowed)
-            return m_window.GetSizeInPixels();
-
-        return Platform::ChooseResolution(resolutions.borderless, m_settings.display.borderlessResolution, resolutions.screen);
+        return mode == ScreenMode::Windowed ? m_window.GetSizeInPixels() : resolutions.screen;
     }
 
     void Application::UpdatePointer()

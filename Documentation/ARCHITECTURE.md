@@ -374,9 +374,10 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 At 60 FPS a frame may take 16.7 ms, so nothing needs to be made faster yet.
 
 **The size of the picture** in a window equals the size of the window in real
-pixels. Without a border it can be smaller than the screen, which is faster:
-Windows stretches it, the video mode of the monitor stays. The size is checked
-before every frame, so nothing else has to know that it has changed.
+pixels. Without a border it is always as large as the screen, so **Display
+Resolution** is gray there: a preset of FSR makes the game faster and keeps the
+interface sharp. The size is checked before every frame, so nothing else has to
+know that it has changed.
 
 **Losing the video card** (a driver update, a hang) ends the game: the reason
 goes to the log and into a message. Restoring everything on the card would be

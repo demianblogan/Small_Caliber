@@ -26,10 +26,9 @@ namespace SmallCaliber::UI
     {
         Platform::ScreenMode screenMode = Platform::ScreenMode::Borderless;
 
-        // The size of the window, and the size of the picture that is stretched over the screen. Each mode remembers its
-        // own. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
+        // The size of the window. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
+        // Without a border the picture is always as large as the screen, and a preset of FSR makes the game faster.
         Platform::WindowSize windowedResolution;
-        Platform::WindowSize borderlessResolution;
 
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::TAA;
 
