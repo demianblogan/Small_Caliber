@@ -149,8 +149,7 @@ nothing of Direct3D, so tests can check it.
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
 | Scene        | Scene color                | Everything that has a place in the world      |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
-| Tone mapping | The picture for the screen | Turns the light of the scene into colors      |
-| Motion view  | The picture for the screen | Only for the developer, instead of the tone mapping |
+| Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
 **HDR.** The scene is drawn as light in linear numbers, which may be much brighter
@@ -227,8 +226,6 @@ the last picture, for the TAA and later for FSR and DLSS. `BuildDrawList()` keep
 matrices of all nodes from one frame to the next, so every link of a track and the turret
 have their own motion. An object is found again by its `id`; without one, or in its first
 frame, it counts as standing still. The movement of the camera is a part of the result.
-**Post Effects → Show Motion** in the developer console shows it: what stands still in the
-picture is gray, and the color says where a pixel goes.
 
 **TAA.** In every frame the camera looks at another of eight places inside of the pixels
 (`CalculateJitter()`), and `TemporalAntiAliasing.hlsl` mixes a tenth of the new picture with
@@ -251,19 +248,32 @@ What the video card needs for a frame at 1920 × 1080 on Intel UHD Graphics:
 | TAA (used)                                                | 11.0 ms    |
 | TAA with five colors instead of nine                      | 10.7 ms    |
 
-**Fewer samples with the TAA.** It also puts the samples of the shadows and of the ambient
-occlusion together: they are turned by another angle in every frame
-(`CalculateSampleTurn()`), so a single frame needs fewer, and the grain at soft edges is
-gone. Without the TAA the samples stand still and there are as many as before. At
-1920 × 1080 with the TAA:
+**Fewer samples with the TAA.** It also puts the samples of the shadows together: they are
+turned by another angle in every frame (`CalculateSampleTurn()`), so a single frame needs
+fewer, and the grain at soft edges is gone. Without the TAA the samples stand still and
+there are as many as before.
+
+The samples of the ambient occlusion never turn. This was tried with one plane instead of
+two, but dark waves ran over walls that are seen at a steep angle. The occlusion is smoothed
+before the TAA gets it, so its changes look like a new picture and not like grain, and the
+TAA lets them through. One plane that stands still leaves stripes on the walls. Two cost
+about 0.5 ms more than one and show neither. At 1920 × 1080 with the TAA:
 
 | Places for the shadows | Planes for the ambient occlusion | Video card |
 |------------------------|----------------------------------|------------|
 | 12 + 20                | 2                                | 11.3 ms    |
-| 6 + 8 (used)           | 1                                | 9.8 ms     |
+| 6 + 8                  | 1                                | 9.8 ms     |
 | 4 + 6                  | 1                                | 9.5 ms     |
 
-The limit is 10 ms.
+The game uses 6 + 8 places and 2 planes, which lies between the first two rows.
+
+**Sharpening and vignette** are parts of the tone mapping and need no pass of their own. The
+sharpening compares every pixel with its four neighbors, in the way of AMD's CAS: along
+edges that are strong already it does less, so no bright lines appear there. It gives back
+what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasing it is not
+used: it would only show the steps at the edges more clearly. The vignette costs nothing that
+could be measured. The aim and the interface are drawn later, so neither changes them. Both
+have a slider in the window **Post Effects**.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

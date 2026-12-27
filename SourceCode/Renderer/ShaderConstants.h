@@ -130,11 +130,6 @@ namespace SmallCaliber::Renderer
 
         // The result of CalculateDepthFactors().
         glm::vec2 depthFactors{0.0f};
-
-        // In how many planes the shader looks for things, and by which part of a full turn they are turned, see
-        // CalculateSampleTurn().
-        std::uint32_t sliceCount = 2;
-        float sampleTurn = 0.0f;
     };
 
     struct AmbientOcclusionBlurConstants
@@ -154,14 +149,6 @@ namespace SmallCaliber::Renderer
         std::uint32_t historyTexture = NoHistory;
     };
 
-    // Shows how far every pixel has moved.
-    struct MotionViewConstants
-    {
-        // Places in the descriptor heap. The textures are as large as the picture.
-        std::uint32_t sceneTexture = 0;
-        std::uint32_t motionTexture = 0;
-    };
-
     struct ToneMappingConstants
     {
         // A place in the descriptor heap. The texture is as large as the picture.
@@ -169,5 +156,9 @@ namespace SmallCaliber::Renderer
 
         // The number of a ToneCurve.
         std::uint32_t curve = 0;
+
+        // From 0 to 1, see PostEffectSettings.
+        float sharpness = 0.0f;
+        float vignette = 0.0f;
     };
 }

@@ -190,7 +190,7 @@ namespace SmallCaliber::UI
             }
 
             m_lightingWindow.Draw(settings.lighting, light, levelLight);
-            m_postEffectsWindow.Draw(settings.postEffects);
+            m_postEffectsWindow.Draw(settings.postEffects, settings.display.antiAliasing);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
             m_playerWindow.Draw(balance, balanceFile);

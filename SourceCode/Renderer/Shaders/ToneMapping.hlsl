@@ -1,4 +1,5 @@
-// Turns the light of the scene, which has no upper limit, into the colors of the screen.
+// Turns the light of the scene, which has no upper limit, into the colors of the screen. On the way it sharpens small details
+// and darkens the corners.
 
 // The same struct is in ShaderConstants.h.
 struct ToneMappingConstants
@@ -8,6 +9,10 @@ struct ToneMappingConstants
 
     // The number of a ToneCurve.
     uint curve;
+
+    // From 0 to 1.
+    float sharpness;
+    float vignette;
 };
 
 ConstantBuffer<ToneMappingConstants> Constants : register(b0);
@@ -114,13 +119,55 @@ float3 ConvertToSRGB(float3 color)
     return select(color <= 0.0031308, dark, bright);
 }
 
+float3 ReadColor(int2 texel, int2 size)
+{
+    const Texture2D<float4> sceneTexture = ResourceDescriptorHeap[Constants.sceneTexture];
+
+    return CompressBrightness(sceneTexture.Load(int3(clamp(texel, 0, size - 1), 0)).rgb);
+}
+
+// Makes the pixel differ more from its four neighbors. This is the idea of AMD's CAS: where the neighbors differ much already
+// or come close to black or white, less is done, so no bright lines appear along edges.
+float3 Sharpen(float3 color, int2 texel, int2 size)
+{
+    static const float MaxWeight = 0.2; // At 0.25 the sum of the weights would be 0
+
+    const float3 up = ReadColor(texel - int2(0, 1), size);
+    const float3 left = ReadColor(texel - int2(1, 0), size);
+    const float3 right = ReadColor(texel + int2(1, 0), size);
+    const float3 down = ReadColor(texel + int2(0, 1), size);
+
+    const float3 darkest = min(color, min(min(up, down), min(left, right)));
+    const float3 brightest = max(color, max(max(up, down), max(left, right)));
+    const float3 room = sqrt(saturate(min(darkest, 1.0 - brightest) / max(brightest, 0.0001)));
+    const float3 weight = -MaxWeight * Constants.sharpness * room;
+
+    return saturate((color + (up + left + right + down) * weight) / (1.0 + 4.0 * weight));
+}
+
+// The part of the light that is left: 1 in the middle, the least in the corners.
+float CalculateVignette(float2 place)
+{
+    const float2 way = place * 2.0 - 1.0;
+    const float distance = dot(way, way) * 0.5; // 1 in the corners
+
+    return 1.0 - Constants.vignette * distance * distance;
+}
+
 PixelOutput PixelMain(PixelInput input)
 {
     const Texture2D<float4> sceneTexture = ResourceDescriptorHeap[Constants.sceneTexture];
-    const float3 light = sceneTexture.Load(int3(input.position.xy, 0)).rgb;
+    int2 size;
+    sceneTexture.GetDimensions(size.x, size.y);
+    const int2 texel = int2(input.position.xy);
+
+    float3 color = ReadColor(texel, size);
+    if (Constants.sharpness > 0.0)
+        color = Sharpen(color, texel, size);
+    color *= CalculateVignette(input.position.xy / size);
 
     PixelOutput output;
-    output.color = float4(ConvertToSRGB(CompressBrightness(light)), 1.0);
+    output.color = float4(ConvertToSRGB(color), 1.0);
 
     return output;
 }

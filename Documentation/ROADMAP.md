@@ -24,9 +24,9 @@ next*. It is reviewed after every release.
 | 0.1     | Foundation    | ✅     | Window, Direct3D 12, developer console, the first 3D model     |
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | 🔨     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
-| 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water |
+| 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water; then color grading, if the level needs it |
 | 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
-| 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound            |
+| 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound; trying bloom |
 | 0.7     | Enemies       | 💭     | Enemies one by one, buildings, HUD, bonuses and upgrades       |
 | 0.8     | Together      | 💭     | Co-op for two, missions, menus, settings of the controls, saves |
 | 0.9     | Campaign      | 💭     | The remaining landscapes, about 40 levels                      |
@@ -91,15 +91,15 @@ the picture is smooth on every video card.
 | 2 | `feat/sun-shadows`           | ✅     | Soft shadows of the sun, drawn anew in every frame, because trees sway and tanks drive; the window Lighting |
 | 3 | `feat/scene-lighting`        | ✅     | The game describes the light instead of constants in the shader; light and reflections of the sky; ambient occlusion (GTAO); shadows of clouds; a window for the light in the developer console |
 | 4 | `feat/temporal-antialiasing` | ✅     | How far every pixel has moved; TAA, switched in Display; cheaper shadows and ambient occlusion |
-| 5 | `feat/post-processing`       | ⏳     | Vignette, sharpening, presets of color grading; trying tilt-shift and bloom |
+| 5 | `feat/post-processing`       | ✅     | Sharpening and vignette; tilt-shift was tried and rejected, color grading waits for 0.4 and bloom for 0.6 |
 | 6 | `feat/fsr-upscaling`         | ⏳     | A scene smaller than the screen; FSR with its presets in Display → Anti-Aliasing; Resolution is disabled in Borderless |
 | 7 | `feat/dlss-upscaling`        | ⏳     | DLSS and DLAA with their presets, tried on a GeForce RTX 3060    |
 | 8 | `perf/frame-time`            | ⏳     | The time of every pass, shown in the game; the test ground and a heavy scene with hundreds of things are measured; what is expensive is made faster, with numbers before and after |
 | 9 | `perf/texture-compression`   | ⏳     | Compressed textures; the speed of the game, written down for comparison; release 0.3.0 |
 
 The light and the effects were compared on a page with variants before the code.
-A frame may take the video card at most 10 ms on the development machine, at
-1920 × 1080 with TAA.
+The finished game has to reach 60 FPS (16.7 ms per frame) on the development machine, a slow
+card, at 1920 × 1080. Grass, trees and enemies come later, so 0.3 leaves room for them.
 
 **Done when:** the tank drives through soft shadows, the player can choose
 between TAA, FSR and DLSS, and the interface stays sharp with all of them.

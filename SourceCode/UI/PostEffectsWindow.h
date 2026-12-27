@@ -12,7 +12,7 @@ namespace SmallCaliber::UI
         [[nodiscard]] bool IsVisible() const noexcept;
 
         // Called between Platform::DebugInterface::StartFrame() and the drawing of the frame.
-        void Draw(Renderer::PostEffectSettings& settings);
+        void Draw(Renderer::PostEffectSettings& settings, Renderer::AntiAliasing antiAliasing);
 
     private:
         bool m_isVisible = false;
