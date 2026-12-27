@@ -561,6 +561,8 @@ what is near the picture has to be drawn.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
+- **A level** (planned for 0.4) keeps its things, roads and rivers in JSON and the painted
+  ground in a picture beside it. Things stand anywhere and not on a grid.
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the
   default and reported in the log.

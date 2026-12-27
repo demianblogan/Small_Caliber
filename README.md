@@ -123,7 +123,7 @@ The planned technologies; each is added when it is first needed.
 | **0.1** | **Foundation**    | ✅     |
 | **0.2** | **First Drive**   | ✅     |
 | **0.3** | **Light**         | ✅     |
-| 0.4     | Living World      | 💭     |
+| 0.4     | Living World      | 🔨     |
 | 0.5     | Weather           | 💭     |
 | 0.6     | Destruction       | 💭     |
 | 0.7     | Enemies           | 💭     |

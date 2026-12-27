@@ -34,7 +34,8 @@ The camera looks from above, never turns and is far from every object. So:
 - **Detail stops at what can be seen** at 1920 × 1080 from the game camera. The
   main menu may show a tank closer.
 - **Nothing hides a tank.** Tall objects are kept low or stand where nobody
-  drives behind them.
+  drives behind them. The crown of a tree becomes half transparent while a tank is
+  under it; its shadow stays.
 
 ## Color
 
