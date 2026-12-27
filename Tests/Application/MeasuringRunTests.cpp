@@ -1,0 +1,92 @@
+#include "Application/MeasuringRun.h"
+#include "Core/Files/TextFile.h"
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace SmallCaliber
+{
+    using namespace std::chrono_literals;
+
+    // Uses a folder in the temporary folder of Windows and deletes it after the test.
+    class MeasuringRunTests : public testing::Test
+    {
+    protected:
+        void TearDown() override
+        {
+            std::filesystem::remove_all(m_directory);
+        }
+
+        // Plays one step with one tick in every frame. Returns the names of the pictures.
+        static std::vector<std::string> PlayStep(MeasuringRun& run, const MeasuringRun::FrameResult& result)
+        {
+            std::vector<std::string> pictures;
+            EXPECT_TRUE(run.TakeStepStart());
+            do
+            {
+                run.FinishTick();
+                if (const auto path = run.TakePicturePath(); path.has_value())
+                    pictures.push_back(path->filename().string());
+                run.FinishFrame(result);
+            } while (!run.IsFinished() && !run.TakeStepStart());
+
+            return pictures;
+        }
+
+        // Every test runs in its own process, several at a time, so each needs its own name.
+        const std::filesystem::path m_directory =
+            std::filesystem::temp_directory_path() /
+            (std::string("SmallCaliber") + testing::UnitTest::GetInstance()->current_test_info()->name());
+        const MeasuredComputer m_computer{.videoCard = "Test card", .processor = "Test processor"};
+    };
+
+    TEST_F(MeasuringRunTests, StepIsMeasuredAndPhotographedTwice)
+    {
+        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
+
+        const std::vector<std::string> pictures =
+            PlayStep(run, MeasuringRun::FrameResult{.measurement = {.frame = 10ms, .processor = 1ms, .videoCard = 9ms}});
+
+        const std::vector<std::string> expected{"01 TAA driving.png", "01 TAA standing.png"};
+        EXPECT_EQ(pictures, expected);
+        EXPECT_TRUE(run.IsFinished());
+
+        const auto report = Core::ReadTextFile(m_directory / "Report.txt");
+        ASSERT_TRUE(report.has_value());
+        EXPECT_TRUE(report->contains("Test card"));
+        EXPECT_TRUE(report->contains("100.0"));
+        EXPECT_TRUE(report->contains("Finished:   yes"));
+    }
+
+    TEST_F(MeasuringRunTests, ModeThatDoesNotWorkIsSkipped)
+    {
+        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "Broken"}, MeasuringStep{.name = "TAA"}});
+
+        EXPECT_TRUE(run.TakeStepStart());
+        run.FinishFrame(MeasuringRun::FrameResult{.isModeAvailable = false});
+
+        EXPECT_EQ(run.GetStep().name, "TAA");
+        const auto report = Core::ReadTextFile(m_directory / "Report.txt");
+        ASSERT_TRUE(report.has_value());
+        EXPECT_TRUE(report->contains("does not work here"));
+        EXPECT_TRUE(report->contains("Finished:   no"));
+    }
+
+    TEST_F(MeasuringRunTests, TankDrivesOnlyWhileItIsMeasured)
+    {
+        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
+        EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
+
+        for (int tick = 0; tick < MeasuringRun::WarmUpTicks; ++tick)
+            run.FinishTick();
+        EXPECT_NE(run.GetControls().moveDirection, glm::vec2(0.0f));
+
+        for (int tick = 0; tick < MeasuringRun::MeasuredTicks; ++tick)
+            run.FinishTick();
+        EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
+    }
+}

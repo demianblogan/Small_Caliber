@@ -17,6 +17,9 @@ namespace SmallCaliber::Renderer
         // Takes the most powerful video card that can run the game. Returns a message for the player if there is none.
         [[nodiscard]] static std::expected<Device, std::string> Create();
 
+        // The name and the version of the driver, for people.
+        [[nodiscard]] const std::string& GetDescription() const noexcept;
+
         [[nodiscard]] ID3D12Device4* GetDevice() const noexcept;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
 
@@ -26,11 +29,12 @@ namespace SmallCaliber::Renderer
 
     private:
         Device(Microsoft::WRL::ComPtr<IDXGIFactory6> factory, Microsoft::WRL::ComPtr<ID3D12Device4> device,
-               Microsoft::WRL::ComPtr<D3D12MA::Allocator> allocator) noexcept;
+               Microsoft::WRL::ComPtr<D3D12MA::Allocator> allocator, std::string description) noexcept;
 
         // DXGI is the part of DirectX that knows the video cards and the monitors.
         Microsoft::WRL::ComPtr<IDXGIFactory6> m_factory;
         Microsoft::WRL::ComPtr<ID3D12Device4> m_device;
         Microsoft::WRL::ComPtr<D3D12MA::Allocator> m_allocator;
+        std::string m_description;
     };
 }

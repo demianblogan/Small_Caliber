@@ -3,6 +3,7 @@
 #include "Platform/DisplayResolutions.h"
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
+#include "Renderer/GPUTimer.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/TextureTransitions.h"
 
@@ -78,9 +79,11 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] ID3D12Resource* GetResource(GraphTexture texture) const;
 
         // Writes the commands of all passes. The descriptor heap must be bound, stay where it is and live longer than the
-        // graph. The video card must be done with the frame that was "framesInFlight" frames ago.
+        // graph. The video card must be done with the frame that was "framesInFlight" frames ago. The timer must have been
+        // started for the frame with this index, and measures every pass.
         [[nodiscard]] std::expected<void, std::string> Execute(const Device& device, DescriptorHeap& descriptorHeap,
-                                                               ID3D12GraphicsCommandList* commandList);
+                                                               ID3D12GraphicsCommandList* commandList, GPUTimer& timer,
+                                                               std::size_t frameIndex);
 
     private:
         struct Pass

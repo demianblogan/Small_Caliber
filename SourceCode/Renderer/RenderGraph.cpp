@@ -100,13 +100,17 @@ namespace SmallCaliber::Renderer
     }
 
     std::expected<void, std::string> RenderGraph::Execute(const Device& device, DescriptorHeap& descriptorHeap,
-                                                          ID3D12GraphicsCommandList* commandList)
+                                                          ID3D12GraphicsCommandList* commandList, GPUTimer& timer,
+                                                          std::size_t frameIndex)
     {
         if (const auto prepared = PrepareTextures(device, descriptorHeap); !prepared.has_value())
             return prepared;
 
         for (const Pass& pass : m_passes)
+        {
             RecordPass(commandList, pass);
+            timer.FinishPass(commandList, frameIndex, pass.description.name);
+        }
 
         std::vector<TextureAccess> lastAccesses;
         for (std::uint32_t index = 0; index < m_textures.size(); ++index)

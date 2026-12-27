@@ -27,7 +27,7 @@ SmallCaliber/
 ├── SourceCode/      Game source code, one folder per module
 ├── Tests/           Unit tests, mirrors SourceCode/
 ├── ThirdParty/      Libraries that vcpkg does not have in the needed version
-├── Tools/           Scripts that make assets
+├── Tools/           Scripts that make assets, check the code and measure the game
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -362,6 +362,22 @@ only or in detail: the time of the processor without waiting, the time of the
 video card, which the card measures itself with timestamps, the memory in use
 and a graph of the last frames. It stays when the console is closed.
 
+**Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
+itself once in every mode of anti-aliasing and closes after about a minute. The
+tank drives the same way every time, so the modes can be compared. The folder
+`Measurement` next to the game then holds:
+
+- `Report.txt`: the video card and the processor, and for every mode the FPS, the
+  FPS of the slowest hundredth of the frames, the longest frame, the time of the
+  processor, of the video card and of every pass, and the memory in use. The
+  memory of a mode includes what the ones before it have not given back.
+- Two pictures of every mode, while the tank drives and after it has stopped.
+
+The report is written anew after every mode, so a mode that ends the game does
+not take the results of the others with it. The settings of the player are
+neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
+click from the folder of the game and adds the log.
+
 The numbers of every version are kept here, so that the price of new things can be
 seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 (Core i3-1115G4), a slow card that is built into the processor:
@@ -456,6 +472,7 @@ what is near the picture has to be drawn. Used where measurements show a gain.
   default and reported in the log.
 - `SmallCaliber.exe --settings <file>` uses another file, for example for a test
   in a special mode. The settings of the player stay as they are.
+- `SmallCaliber.exe --measure` uses no file, see *Measuring on another computer*.
 - **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
   window **Player** of the developer console changes `Tanks.json` while the game
   runs. *Save* writes to the copy next to the game and, if the game runs from

@@ -26,8 +26,14 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 add_library(SmallCaliberCore STATIC
     Application/Application.cpp
     Application/Application.h
+    Application/FrameMeasurements.cpp
+    Application/FrameMeasurements.h
     Application/LaunchOptions.cpp
     Application/LaunchOptions.h
+    Application/MeasurementReport.cpp
+    Application/MeasurementReport.h
+    Application/MeasuringRun.cpp
+    Application/MeasuringRun.h
 
     Core/BuildConfiguration.h
     Core/Files/BinaryFile.cpp
@@ -106,6 +112,8 @@ add_library(SmallCaliberCore STATIC
     Platform/ExecutableDirectory.h
     Platform/Gamepads.cpp
     Platform/Gamepads.h
+    Platform/ProcessorName.cpp
+    Platform/ProcessorName.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
     Platform/ScreenMode.h
@@ -155,6 +163,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/Model.h
     Renderer/ModelData.cpp
     Renderer/ModelData.h
+    Renderer/PassTime.h
+    Renderer/PictureCapture.cpp
+    Renderer/PictureCapture.h
     Renderer/PostEffectSettings.h
     Renderer/RenderGraph.cpp
     Renderer/RenderGraph.h

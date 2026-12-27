@@ -14,6 +14,12 @@ namespace SmallCaliber
         for (std::size_t index = 0; index < arguments.size(); ++index)
         {
             const std::wstring_view argument = arguments[index];
+            if (argument == L"--measure")
+            {
+                options.isMeasuring = true;
+                continue;
+            }
+
             if (argument != L"--settings")
                 return std::unexpected(std::format("Unknown launch option: {}", Core::ConvertToUTF8(argument)));
 
@@ -23,6 +29,9 @@ namespace SmallCaliber
 
             options.settingsPath = arguments[index];
         }
+
+        if (options.isMeasuring && !options.settingsPath.empty())
+            return std::unexpected("The launch options --measure and --settings cannot be used together");
 
         return options;
     }

@@ -1,5 +1,6 @@
 #include "Renderer/RenderSystem.h"
 
+#include "Core/Files/BinaryFile.h"
 #include "Core/Logging/Log.h"
 #include "Core/Time/Clock.h"
 #include "Renderer/Camera.h"
@@ -12,9 +13,11 @@
 #include "Renderer/FSRUpscaler.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/ImageData.h"
 #include "Renderer/Jitter.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Model.h"
+#include "Renderer/PictureCapture.h"
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
@@ -29,6 +32,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -195,6 +200,8 @@ namespace SmallCaliber::Renderer
         ComPtr<ID3D12GraphicsCommandList> commandList;
         std::uint32_t frameNumber = 0;
         FrameStatistics statistics;
+        std::vector<PassTime> passTimes;
+        std::filesystem::path picturePath; // Where to save the next frame, usually empty
 
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
@@ -656,7 +663,7 @@ namespace SmallCaliber::Renderer
                                     debugInterface->Draw(commandList.Get());
                                 });
 
-            return renderGraph.Execute(device, descriptorHeap, commandList.Get());
+            return renderGraph.Execute(device, descriptorHeap, commandList.Get(), timer, frameIndex);
         }
 
         std::expected<void, std::string> SetPictureSize(Platform::WindowSize pictureSize)
@@ -682,7 +689,9 @@ namespace SmallCaliber::Renderer
                 return waited;
 
             statistics.waitingTime = Clock::now() - waitStart;
-            statistics.videoCardTime = timer.Read(frameIndex);
+            GPUTimes times = timer.Read(frameIndex);
+            statistics.videoCardTime = times.frame;
+            passTimes = std::move(times.passes);
 
             const TimePoint frameStart = Clock::now();
             timeSinceLastFrame = frameStart - lastFrameStart;
@@ -732,6 +741,10 @@ namespace SmallCaliber::Renderer
                 return recorded;
             timer.Stop(commandList.Get(), frameIndex);
 
+            std::optional<std::expected<PictureCapture, std::string>> capture;
+            if (!picturePath.empty())
+                capture = PictureCapture::Record(device, commandList.Get(), swapChain.GetBackBuffer());
+
             if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
                 return closed;
 
@@ -753,7 +766,32 @@ namespace SmallCaliber::Renderer
             // The allocator asks Windows about the memory again only when it sees a new frame.
             device.GetAllocator()->SetCurrentFrameIndex(++frameNumber);
 
+            if (!capture.has_value())
+                return {};
+
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            const std::filesystem::path path = std::exchange(picturePath, {});
+            const std::expected<void, std::string> saved =
+                capture->has_value() ? SavePicture(**capture, path) : std::unexpected(capture->error());
+            if (!saved.has_value())
+                Log::Write(LogCategory::Renderer, LogLevel::Error, "The picture was not saved: {}", saved.error());
+
             return {};
+        }
+
+        static std::expected<void, std::string> SavePicture(const PictureCapture& capture, const std::filesystem::path& path)
+        {
+            const std::expected<ImageData, std::string> image = capture.Read();
+            if (!image.has_value())
+                return std::unexpected(image.error());
+
+            const std::expected<std::vector<std::byte>, std::string> file = EncodeImage(*image);
+            if (!file.has_value())
+                return std::unexpected(file.error());
+
+            return WriteBinaryFile(path, *file);
         }
 
         // When the video card is lost, every call fails, and the error of the call says nothing. The device knows why.
@@ -866,5 +904,20 @@ namespace SmallCaliber::Renderer
         statistics.availableVideoMemory = localBudget.BudgetBytes;
 
         return statistics;
+    }
+
+    const std::vector<PassTime>& RenderSystem::GetPassTimes() const noexcept
+    {
+        return m_state->passTimes;
+    }
+
+    void RenderSystem::SavePictureOfNextFrame(std::filesystem::path path)
+    {
+        m_state->picturePath = std::move(path);
+    }
+
+    const std::string& RenderSystem::GetVideoCardDescription() const noexcept
+    {
+        return m_state->device.GetDescription();
     }
 }

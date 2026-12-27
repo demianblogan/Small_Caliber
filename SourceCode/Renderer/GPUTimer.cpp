@@ -4,6 +4,7 @@
 
 #include <directx/d3dx12_core.h>
 
+#include <cassert>
 #include <chrono>
 #include <utility>
 
@@ -13,8 +14,9 @@ namespace SmallCaliber::Renderer
 
     namespace
     {
-        // Every frame has two moments: its start and its end.
-        constexpr UINT QueriesPerFrame = 2;
+        // The start of a frame, the end of every pass and the end of the frame.
+        constexpr UINT QueriesPerFrame = 32;
+        constexpr std::size_t MaxPassCount = QueriesPerFrame - 2;
 
         UINT GetFirstQuery(std::size_t frameIndex)
         {
@@ -56,42 +58,65 @@ namespace SmallCaliber::Renderer
         : m_queryHeap(std::move(queryHeap))
         , m_results(std::move(results))
         , m_ticksPerSecond(ticksPerSecond)
-        , m_isMeasured(framesInFlight, false)
+        , m_frames(framesInFlight)
     {}
 
-    void GPUTimer::Start(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex) const
+    void GPUTimer::Start(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex)
     {
+        m_frames[frameIndex].passNames.clear();
+
         // A timestamp is a moment, so it has only an end and no beginning.
         commandList->EndQuery(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, GetFirstQuery(frameIndex));
     }
 
     void GPUTimer::Stop(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex)
     {
+        Frame& frame = m_frames[frameIndex];
         const UINT firstQuery = GetFirstQuery(frameIndex);
-        commandList->EndQuery(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 1);
-        commandList->ResolveQueryData(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, QueriesPerFrame,
+        const UINT lastQuery = firstQuery + static_cast<UINT>(frame.passNames.size()) + 1;
+        commandList->EndQuery(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, lastQuery);
+        commandList->ResolveQueryData(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, lastQuery - firstQuery + 1,
                                       m_results->GetResource(), firstQuery * sizeof(UINT64));
-        m_isMeasured[frameIndex] = true;
+        frame.isMeasured = true;
     }
 
-    Core::Duration GPUTimer::Read(std::size_t frameIndex) const
+    void GPUTimer::FinishPass(ID3D12GraphicsCommandList* commandList, std::size_t frameIndex, std::string_view name)
     {
-        if (!m_isMeasured[frameIndex])
-            return Core::Duration::zero();
+        std::vector<std::string>& passNames = m_frames[frameIndex].passNames;
+        assert(passNames.size() < MaxPassCount);
 
+        passNames.emplace_back(name);
+        commandList->EndQuery(m_queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
+                              GetFirstQuery(frameIndex) + static_cast<UINT>(passNames.size()));
+    }
+
+    GPUTimes GPUTimer::Read(std::size_t frameIndex) const
+    {
+        const Frame& frame = m_frames[frameIndex];
+        if (!frame.isMeasured)
+            return {};
+
+        const std::size_t passCount = frame.passNames.size();
         const SIZE_T firstQuery = GetFirstQuery(frameIndex);
-        const CD3DX12_RANGE readRange(firstQuery * sizeof(UINT64), (firstQuery + QueriesPerFrame) * sizeof(UINT64));
+        const CD3DX12_RANGE readRange(firstQuery * sizeof(UINT64), (firstQuery + passCount + 2) * sizeof(UINT64));
         void* data = nullptr;
         if (FAILED(m_results->GetResource()->Map(0, &readRange, &data)))
-            return Core::Duration::zero();
+            return {};
 
         const UINT64* timestamps = static_cast<const UINT64*>(data) + firstQuery;
-        const UINT64 start = timestamps[0];
-        const UINT64 end = timestamps[1];
+        GPUTimes times{.frame = CalculateTime(timestamps[0], timestamps[passCount + 1]), .passes = {}};
+        for (std::size_t index = 0; index < passCount; ++index)
+            times.passes.push_back(
+                PassTime{.name = frame.passNames[index], .time = CalculateTime(timestamps[index], timestamps[index + 1])});
+
         const CD3DX12_RANGE nothingIsWritten(0, 0);
         m_results->GetResource()->Unmap(0, &nothingIsWritten);
 
-        // The clock of the card may be reset, for example when the computer wakes up from sleep.
+        return times;
+    }
+
+    Core::Duration GPUTimer::CalculateTime(std::uint64_t start, std::uint64_t end) const
+    {
         if (end < start)
             return Core::Duration::zero();
 

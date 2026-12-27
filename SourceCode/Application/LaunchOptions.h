@@ -12,6 +12,10 @@ namespace SmallCaliber
     {
         // --settings <file>: settings to use instead of those of the player, for example for a test. Empty if not given.
         std::filesystem::path settingsPath;
+
+        // --measure: the game plays by itself, writes down how fast it is and closes, see MeasuringRun. It uses the default
+        // settings, so --settings cannot be given, too.
+        bool isMeasuring = false;
     };
 
     // The arguments are those of wmain() without the first one, the name of the program. Returns a message if one of them

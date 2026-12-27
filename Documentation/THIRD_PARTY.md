@@ -25,7 +25,7 @@ line there too.
 | JSON for Modern C++       | 3.12.0     | MIT                    | Reading and writing settings                | https://github.com/nlohmann/json                                 |
 | SDL                       | 3.4.22     | Zlib                   | The window and input                        | https://www.libsdl.org                                           |
 | spdlog                    | 1.17.0     | MIT                    | The log                                     | https://github.com/gabime/spdlog                                 |
-| stb_image                 | 2026-08-02 | MIT or Public Domain   | Reading PNG pictures                        | https://github.com/nothings/stb                                  |
+| stb_image, stb_image_write | 2026-08-02 | MIT or Public Domain   | Reading and writing PNG pictures           | https://github.com/nothings/stb                                  |
 
 FSR is not in vcpkg: `CMake/FSR.cmake` downloads the signed files of AMD and checks
 their hashes. They are not in the repository.

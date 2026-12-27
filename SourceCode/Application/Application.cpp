@@ -4,6 +4,7 @@
 #include "Core/Logging/Log.h"
 #include "Core/Time/FrameTimer.h"
 #include "Platform/ExecutableDirectory.h"
+#include "Platform/ProcessorName.h"
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 
@@ -22,6 +23,10 @@ namespace SmallCaliber
     {
         std::filesystem::path FindSettingsFile(const LaunchOptions& options)
         {
+            // The settings of the player are neither used nor changed then.
+            if (options.isMeasuring)
+                return {};
+
             if (!options.settingsPath.empty())
                 return options.settingsPath;
 
@@ -75,14 +80,22 @@ namespace SmallCaliber
         if (!gameSession.has_value())
             return std::unexpected(gameSession.error());
 
+        std::optional<MeasuringRun> measuringRun;
+        if (options.isMeasuring)
+            measuringRun.emplace(Platform::GetExecutableDirectory() / "Measurement",
+                                 MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
+                                                  .processor = Platform::GetProcessorName()},
+                                 CreateMeasuringSteps());
+
         return Application(logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-                           std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(), std::move(*gameSession));
+                           std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(), std::move(*gameSession),
+                           std::move(measuringRun));
     }
 
     Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
-                             Gameplay::GameSession gameSession)
+                             Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun)
         : m_logHistory(&logHistory)
         , m_settingsFile(std::move(settingsFile))
         , m_settings(settings)
@@ -94,6 +107,7 @@ namespace SmallCaliber
         , m_balance(m_balanceFile.Load())
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
+        , m_measuringRun(std::move(measuringRun))
     {}
 
     std::expected<void, std::string> Application::Run()
@@ -101,7 +115,7 @@ namespace SmallCaliber
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has started");
 
         FrameTimer frameTimer(Clock::now());
-        while (!m_window.IsCloseRequested())
+        while (!m_window.IsCloseRequested() && !(m_measuringRun.has_value() && m_measuringRun->IsFinished()))
         {
             m_renderSystem.WaitForNextFrame();
             Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_settings.display)));
@@ -115,7 +129,10 @@ namespace SmallCaliber
 
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
-            m_gameSession.SetControls(ReadControls());
+            if (m_measuringRun.has_value())
+                PrepareMeasuredFrame(aspectRatio);
+            else
+                m_gameSession.SetControls(ReadControls());
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
@@ -131,7 +148,13 @@ namespace SmallCaliber
             m_scene.FSRQuality = m_settings.display.FSRQuality;
             m_scene.postEffects = m_settings.postEffects;
 
-            UpdateInterface(pictureSize);
+            if (m_measuringRun.has_value())
+            {
+                if (std::optional<std::filesystem::path> path = m_measuringRun->TakePicturePath(); path.has_value())
+                    m_renderSystem.SavePictureOfNextFrame(std::move(*path));
+            }
+            else
+                UpdateInterface(pictureSize);
             UpdatePointer();
             if (!m_console.IsChanging())
                 m_settingsFile.SaveIfChanged(m_settings);
@@ -143,6 +166,10 @@ namespace SmallCaliber
             const Renderer::FrameStatistics statistics = m_renderSystem.GetStatistics();
             const Duration processorTime = Clock::now() - workStart - statistics.waitingTime;
             m_performanceView.AddMeasurements(frameTime, processorTime, statistics.videoCardTime);
+            if (m_measuringRun.has_value())
+                FinishMeasuredFrame(
+                    FrameMeasurement{.frame = frameTime, .processor = processorTime, .videoCard = statistics.videoCardTime},
+                    pictureSize);
 
             ++m_frameCount;
         }
@@ -165,8 +192,42 @@ namespace SmallCaliber
         return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
     }
 
+    void Application::PrepareMeasuredFrame(float aspectRatio)
+    {
+        const MeasuringStep& step = m_measuringRun->GetStep();
+        m_settings.display.isVSyncOn = false;
+        m_settings.display.antiAliasing = step.antiAliasing;
+        m_settings.display.FSRQuality = step.FSRQuality;
+
+        if (m_measuringRun->TakeStepStart())
+        {
+            Log::Write(LogCategory::Core, LogLevel::Info, "Measuring: {}", step.name);
+            m_gameSession.Restart(aspectRatio);
+        }
+    }
+
+    void Application::FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize)
+    {
+        const bool isFSRWanted = m_settings.display.antiAliasing == Renderer::AntiAliasing::FSR;
+        m_measuringRun->FinishFrame(MeasuringRun::FrameResult{
+            .measurement = measurement,
+            .passes = m_renderSystem.GetPassTimes(),
+            .usedVideoMemory = m_renderSystem.GetStatistics().usedVideoMemory,
+            .pictureSize = pictureSize,
+            .isModeAvailable = !isFSRWanted || m_renderSystem.IsFSRAvailable(),
+            .isFocused = m_window.HasFocus(),
+        });
+    }
+
     void Application::FixedUpdate(float aspectRatio)
     {
+        // In every tick and not in every frame: the tank then drives the same way at any frame rate.
+        if (m_measuringRun.has_value())
+        {
+            m_gameSession.SetControls(m_measuringRun->GetControls());
+            m_measuringRun->FinishTick();
+        }
+
         const float seconds = std::chrono::duration<float>(m_fixedTimestep.GetTickDuration()).count();
         m_gameSession.FixedUpdate(aspectRatio, seconds);
         ++m_tickCount;
