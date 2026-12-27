@@ -451,6 +451,12 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 |---------|------------------------------------|-----|-----------|------------|
 | 0.2.0   | The test ground, the tank drives   | 510 | 0.36 ms   | 1.9 ms     |
 | 0.2.0   | The same at the edge with the tape | 470 | 0.40 ms   | 2.0 ms     |
+| 0.3.0   | The test ground, TAA               | 90  | 0.81 ms   | 11.1 ms    |
+| 0.3.0   | The same without anti-aliasing     | 118 | 0.74 ms   | 8.4 ms     |
+| 0.3.0   | The heavy scene, TAA               | 80  | 2.4 ms    | 12.4 ms    |
+
+0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
+occlusion, HDR and the smoothing of the picture.
 
 At 60 FPS a frame may take 16.7 ms. Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:

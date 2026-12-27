@@ -12,7 +12,7 @@ built from scratch with modern C++ and Direct3D 12.**
 <br>
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Small_Caliber/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Small_Caliber/actions/workflows/CI.yml)
 [![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
-[![Milestone](https://img.shields.io/badge/milestone-0.2_First_Drive-1f6feb)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.3_Light-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
@@ -54,6 +54,10 @@ console.
 | Window / screen | Alt+Enter          |             |
 
 ## 📸 Screenshots
+
+**0.3 Light**: a sunny day with soft shadows, light of the sky and smooth edges
+
+![The blue tank at the NO ENTRY tape on a sunny day; the brick blocks and walls throw soft shadows](Documentation/Screenshots/v0.3.0/TestGround.png)
 
 **0.2 First Drive**: the tank drives and aims, stops at walls and at the edge of the level
 
@@ -118,7 +122,7 @@ The planned technologies; each is added when it is first needed.
 |:-------:|-------------------|:------:|
 | **0.1** | **Foundation**    | ✅     |
 | **0.2** | **First Drive**   | ✅     |
-| 0.3     | Light             | 🔨     |
+| **0.3** | **Light**         | ✅     |
 | 0.4     | Living World      | 💭     |
 | 0.5     | Weather           | 💭     |
 | 0.6     | Destruction       | 💭     |
