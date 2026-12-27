@@ -44,7 +44,8 @@ The camera looks from above, never turns and is far from every object. So:
   at night, in fog and for color-blind players. Shape helps as well as color.
 - Every landscape has its own palette, made when the landscape is built.
 - Color grading finishes the mood of a level: the heat of the desert, the cold of
-  winter, an abandoned city. The presets are chosen by looking at them.
+  winter, an abandoned city. It waits for 0.4: only a finished level with real grass, trees
+  and water shows whether the colors are pleasant already.
 - Bright light is turned into the colors of the screen with the curve *ACES*. *Khronos
   PBR Neutral* and *AgX* were compared with it in the finished light: with Neutral grass
   is darker and turns olive, with AgX everything looks faded.
@@ -64,9 +65,10 @@ The camera looks from above, never turns and is far from every object. So:
   they are, because the weather is different.
 - The edges of the picture are slightly darker (vignette), and small details are
   sharpened a little.
-- *To be tried:* a light blur at the top and the bottom of the picture (tilt-shift)
-  makes the world look small. If it stays, it never touches the area where the
-  fight is.
+- The whole picture is sharp. A blur at the top and the bottom (tilt-shift) was tried
+  and rejected: at the border of a level the words on the tape became unreadable.
+- Whether bright places glow (bloom) is decided in 0.6. Before there are shots,
+  explosions and fire, nothing is bright enough to judge it.
 
 ## Making models
 
