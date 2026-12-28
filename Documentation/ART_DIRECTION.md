@@ -97,6 +97,18 @@ The camera looks from above, never turns and is far from every object. So:
 - The ground is made by `Tools/Textures/MakeGroundTextures.py`, blade by blade, from random numbers. Its
   materials were chosen on a page with variants: a summer meadow with clover, dry blades and small
   flowers, dark earth with stones, and golden sand with ripples of the wind.
+- Trees and bushes are made by `Tools/Plants/MakePlants.py`, leaf by leaf, from random numbers. Leaves are few and
+  large, because small ones shimmer. A summer meadow has only shades of green; the plants differ by the shade
+  and by their shape from above:
+
+  | Kind        | Plants                                                                          |
+  |-------------|---------------------------------------------------------------------------------|
+  | Big trees   | Oak: wide, deep green. Pine: flat clouds of needles, dark green                 |
+  | Small trees | Birch: three light tops on white trunks. Spruce: a dark pointed cone            |
+  | Bushes      | Hazel: large round leaves. Dog rose: a few pale flowers. Juniper: grey-green tips |
+
+  Their colors are in a small texture, the palette. `Trunk` and `Crown` are separate nodes; bushes have only
+  a crown.
 - Moving parts are separate named nodes: `Hull`, `Turret`, `Barrel`,
   `WheelLeft1`, `LinkLeft1` and so on. The numbers of the links follow the way
   they move when the tank drives forward.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/Plants.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneLight.h"
@@ -40,6 +41,9 @@ namespace SmallCaliber::Gameplay
 
     // The usual ones: room to drive fast in the middle, narrow places at the sides, and turned walls to slide along.
     [[nodiscard]] std::span<const Block> GetTestGroundBlocks() noexcept;
+
+    // Every kind of tree and bush, alone and in groups, away from the roads and the sand.
+    [[nodiscard]] std::span<const PlantPlace> GetTestGroundPlants() noexcept;
 
     // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,
     // sand and the blocks. Returns what covers the ground. Later, levels come from files.

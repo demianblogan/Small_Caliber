@@ -5,6 +5,7 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
+#include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
@@ -94,6 +95,16 @@ namespace SmallCaliber::Gameplay
         std::expected<World::GroundMap, std::string> ground = CreateTestGround(registry, physics, renderSystem, blocks);
         if (!ground.has_value())
             return std::unexpected(ground.error());
+
+        // The heavy scene has no room for them.
+        if (testScene == TestScene::Ordinary)
+        {
+            const std::expected<PlantModels, std::string> plants = LoadPlants(renderSystem);
+            if (!plants.has_value())
+                return std::unexpected(plants.error());
+
+            AddPlants(registry, *plants, GetTestGroundPlants());
+        }
 
         std::expected<Renderer::ModelData, std::string> tankData =
             Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
