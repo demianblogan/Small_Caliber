@@ -114,13 +114,16 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 2 | `feat/grass`              | ✅     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; the menu Graphics in the developer console, where the grass can be turned off |
 | 3 | `feat/driving-effects`   | ✅     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
 | 4 | `feat/trees-and-bushes`   | ✅     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; all of them sway in the wind; crowns become half transparent above a tank; blows against trees are felt by the camera |
-| 5 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |
+| 5 | `feat/props`              | ⏳     | Rocks that stop a tank and fences that it breaks; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: hay bales, a signpost, piles of logs, stumps, sandbags, tents, crates, barrels, a campfire |
 | 6 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
 | 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
 | 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
 | 9 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
 | 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading |
 | 11 | `perf/deep-optimization` | ⏳     | The whole frame is measured pass by pass; techniques that the renderer does not use yet are tried one by one, and those that make the game faster without making it uglier stay; the speed, written down for comparison; release 0.4.0 |
+
+Models are made for the level that is built next and not in advance: lamp posts wait for the
+village of level 2, the bridge for the river of level 3.
 
 The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
 destroy things. The speed is measured once in every branch, before and after. There is no
