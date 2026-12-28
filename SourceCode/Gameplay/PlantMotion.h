@@ -1,0 +1,53 @@
+#pragma once
+
+#include "Core/Math/RandomGenerator.h"
+#include "Gameplay/FlyingDebris.h"
+#include "Gameplay/Plants.h"
+#include "World/GroundMap.h"
+
+#include <entt/entity/registry.hpp>
+#include <glm/vec2.hpp>
+
+namespace SmallCaliber::Gameplay
+{
+    // How far a plant is from the way it has grown.
+    struct PlantShape
+    {
+        // Where the top leans to in the world, along X and Z. The length is the angle in radians.
+        glm::vec2 lean{0.0f};
+        float crush = 0.0f; // 0 is untouched, 1 is pressed flat
+        float sink = 0.0f;  // How deep it is in the ground, in meters
+    };
+
+    // A component of every tree and bush.
+    struct Plant
+    {
+        PlantKind kind = PlantKind::Oak;
+        PlantShape shape;
+        PlantShape previousShape; // One tick earlier
+
+        // Only for a big tree that trembles after a blow. In radians per second.
+        glm::vec2 leanSpeed{0.0f};
+
+        // Only for a small tree that a tank has knocked down.
+        bool isFelled = false;
+        glm::vec2 fallDirection{0.0f}; // Along X and Z, length 1
+        float fallSpeed = 0.0f;        // In radians per second
+        float lyingTime = 0.0f;        // In seconds
+    };
+
+    // Called once per tick after MoveTanks().
+    //
+    // A big tree stops a tank, trembles and loses a few leaves, the more, the harder the blow. Every new blow does it again,
+    // but not a tank that only goes on pushing. A small tree is pushed over by the hull, falls away from it, lies for a moment
+    // and sinks into the ground. A bush is pressed down as far as the hull gets over it, and stays like that.
+    void MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds, Core::RandomGenerator& random,
+                    FlyingDebris& debris);
+
+    // Poses every plant for the picture. The factor says how much of the time between the last two ticks has passed, see
+    // Core::FixedTimestep.
+    void PosePlants(entt::registry& registry, float interpolationFactor);
+
+    // All plants stand again as at the start of the level.
+    void ResetPlants(entt::registry& registry);
+}

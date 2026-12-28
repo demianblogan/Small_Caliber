@@ -411,6 +411,9 @@ lump or a leaf out of each and smooths its edge, because it is only a few pixels
 and lie for a moment; they belong only to the picture and not to the physics. On the meadow they start above the blades
 and the shreds are lighter than the grass, otherwise nobody would see them.
 
+**Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
+on top of the grass for a few seconds.
+
 **Smoke of the exhaust** consists of puffs, too. `ExhaustSmoke` lets them out of the pipe: a thin haze while the tank
 stands, thick and dark smoke while it starts or turns.
 
@@ -624,6 +627,11 @@ what is near the picture has to be drawn.
   the hull as far as the obstacles allow, `MoveTanks` takes the result over. A
   tank slides along a wall without friction, and the wall hardly turns it: the
   player decides where the hull points.
+- **Trees and bushes** (`Plant`). Only big trees are obstacles of the physics, round ones. After a blow the crown
+  trembles and loses a few leaves; `TankDrive::lostSpeed` tells how hard the blow was, so pushing on does nothing.
+  `MovePlants` compares the hulls with all other plants: the bumper pushes a small tree over, which lies for a
+  moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. Neither
+  slows a tank down.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

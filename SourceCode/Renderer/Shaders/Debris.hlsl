@@ -5,6 +5,7 @@
 
 // The same numbers are in DebrisPiece.h.
 static const uint ClodKind = 0;
+static const uint LeafKind = 2;
 
 // The same struct is in DebrisPiece.h.
 struct DebrisPiece
@@ -68,10 +69,12 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
 // Negative inside of the figure.
 float CalculateDistanceToEdge(PixelInput input)
 {
-    static const float ShredWidth = 0.28; // As a part of its length
+    // As a part of the length.
+    static const float ShredWidth = 0.28;
+    static const float LeafWidth = 0.55;
 
     if (input.kind != ClodKind)
-        return abs(input.place.x) - ShredWidth * (1.0 - input.place.y * input.place.y);
+        return abs(input.place.x) - (input.kind == LeafKind ? LeafWidth : ShredWidth) * (1.0 - input.place.y * input.place.y);
 
     // An uneven circle: the hills are read along a small circle, so they fit together where it closes.
     const float2 direction = input.place / max(length(input.place), 0.001);

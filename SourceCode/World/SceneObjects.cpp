@@ -35,7 +35,7 @@ namespace SmallCaliber::World
 
         scene.objects.clear();
         scene.nodeTransforms.clear();
-        for (const entt::entity entity : registry.view<const Placement, const Appearance>())
+        for (const entt::entity entity : registry.view<const Placement, const Appearance>(entt::exclude<Hidden>))
         {
             const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
             const Appearance& appearance = registry.get<Appearance>(entity);

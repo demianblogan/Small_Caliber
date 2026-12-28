@@ -39,6 +39,10 @@ namespace SmallCaliber::World
         std::vector<glm::mat4> nodeTransforms;
     };
 
+    // Marks a thing that is not drawn, although it still belongs to the level.
+    struct Hidden
+    {};
+
     // How a thing looks.
     struct Appearance
     {

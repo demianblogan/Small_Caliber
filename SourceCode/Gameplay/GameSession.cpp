@@ -5,6 +5,7 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
+#include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/StartPlace.h"
@@ -103,7 +104,7 @@ namespace SmallCaliber::Gameplay
             if (!plants.has_value())
                 return std::unexpected(plants.error());
 
-            AddPlants(registry, *plants, GetTestGroundPlants());
+            AddPlants(registry, physics, *plants, GetTestGroundPlants());
         }
 
         std::expected<Renderer::ModelData, std::string> tankData =
@@ -156,6 +157,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<HullSway>(tank);
         }
 
+        ResetPlants(m_registry);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -207,6 +209,7 @@ namespace SmallCaliber::Gameplay
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
+        MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
@@ -223,6 +226,7 @@ namespace SmallCaliber::Gameplay
         scene.time = glm::mix(m_previousTime, m_time, double{interpolationFactor});
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
+        PosePlants(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
 
         std::vector<glm::vec3> playerPositions;
