@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gameplay/Fences.h"
+#include "Gameplay/Breakables.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
@@ -61,7 +61,7 @@ namespace SmallCaliber::Gameplay
     struct PropModels
     {
         std::array<Renderer::ModelHandle, PropNames.size()> handles;
-        std::array<std::vector<FencePieceShape>, PropNames.size()> fencePieces; // Empty for everything else
+        std::array<std::vector<BreakablePart>, PropNames.size()> breakableParts; // Empty for a thing that stays whole
     };
 
     [[nodiscard]] std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem);
@@ -106,7 +106,7 @@ namespace SmallCaliber::Gameplay
     // Appends all sections and the last post.
     void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
 
-    // Things with a footprint become obstacles, and fences get the parts into which they break.
+    // Things with a footprint become obstacles, light ones break.
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
                   std::span<const PropPlace> places);
 }

@@ -71,11 +71,11 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimSettings.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
+    Gameplay/Breakables.cpp
+    Gameplay/Breakables.h
     Gameplay/Emitter.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
-    Gameplay/Fences.cpp
-    Gameplay/Fences.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
@@ -96,6 +96,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Props.h
     Gameplay/PuffCloud.cpp
     Gameplay/PuffCloud.h
+    Gameplay/RollingBarrel.cpp
+    Gameplay/RollingBarrel.h
     Gameplay/StartPlace.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h

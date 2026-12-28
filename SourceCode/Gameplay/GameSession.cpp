@@ -2,8 +2,8 @@
 
 #include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
+#include "Gameplay/Breakables.h"
 #include "Gameplay/ExhaustSmoke.h"
-#include "Gameplay/Fences.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
 #include "Gameplay/ModelLoading.h"
@@ -167,7 +167,7 @@ namespace SmallCaliber::Gameplay
         }
 
         ResetPlants(m_registry);
-        ResetFences(m_registry);
+        ResetBreakables(m_registry);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -222,7 +222,7 @@ namespace SmallCaliber::Gameplay
         for (const TreeBlow& blow : MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris))
             if (m_registry.all_of<Player>(blow.tank))
                 m_camera.Push(blow.lostVelocity);
-        BreakFences(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
+        BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
@@ -241,7 +241,7 @@ namespace SmallCaliber::Gameplay
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
         PosePlants(m_registry, interpolationFactor);
-        PoseFences(m_registry, interpolationFactor);
+        PoseBreakables(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
 
         std::vector<glm::vec3> playerPositions;

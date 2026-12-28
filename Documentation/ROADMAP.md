@@ -114,7 +114,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 2 | `feat/grass`              | ✅     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; the menu Graphics in the developer console, where the grass can be turned off |
 | 3 | `feat/driving-effects`   | ✅     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
 | 4 | `feat/trees-and-bushes`   | ✅     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; all of them sway in the wind; crowns become half transparent above a tank; blows against trees are felt by the camera |
-| 5 | `feat/props`              | ⏳     | Rocks that stop a tank and fences that it breaks; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: hay bales, a signpost, piles of logs, stumps, sandbags, tents, crates, barrels, a campfire |
+| 5 | `feat/props`              | ✅     | Rocks that stop a tank; fences that it breaks into boards; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: piles of logs, stumps, sandbags and a large tent stop a tank; crates fall apart, barrels roll away or are crushed, hay and small tents are pressed flat, a signpost and a cold campfire are knocked over |
 | 6 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
 | 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
 | 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |

@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -18,19 +19,35 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        // In linear numbers.
-        glm::vec3 GetSplinterColor(PropKind kind)
+        // Nothing for a thing that stays whole.
+        std::optional<Breakage> GetBreakage(PropKind kind)
         {
-            if (kind == PropKind::PicketFence || kind == PropKind::PicketFencePost)
-                return glm::vec3(0.66f, 0.62f, 0.54f);
+            constexpr glm::vec3 Wood(0.42f, 0.25f, 0.11f);
+            constexpr glm::vec3 WhiteWood(0.66f, 0.62f, 0.54f);
+            constexpr glm::vec3 Straw(0.50f, 0.32f, 0.07f);
 
-            return glm::vec3(0.42f, 0.25f, 0.11f);
-        }
-
-        bool IsFence(PropKind kind)
-        {
-            return kind == PropKind::RailFence || kind == PropKind::RailFencePost || kind == PropKind::PicketFence ||
-                   kind == PropKind::PicketFencePost;
+            switch (kind)
+            {
+                case PropKind::RailFence:
+                case PropKind::RailFencePost:
+                case PropKind::Signpost:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 4};
+                case PropKind::PicketFence:
+                case PropKind::PicketFencePost:
+                    return Breakage{.splinterColor = WhiteWood, .splinterCount = 4};
+                case PropKind::Crate:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 1}; // It has many parts
+                case PropKind::HayBale:
+                    return Breakage{.splinterColor = Straw, .splinterCount = 90, .flatShare = 0.32f};
+                case PropKind::RidgeTent:
+                    return Breakage{.flatShare = 0.16f};
+                case PropKind::Barrel:
+                case PropKind::BlueBarrel:
+                case PropKind::Campfire:
+                    return Breakage{};
+                default:
+                    return std::nullopt;
+            }
         }
 
         void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
@@ -109,13 +126,13 @@ namespace SmallCaliber::Gameplay
     std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem)
     {
         PropModels props;
-        const auto findPieces = [&](std::size_t index, const Renderer::ModelData& model)
+        const auto findParts = [&](std::size_t index, const Renderer::ModelData& model)
         {
-            if (IsFence(static_cast<PropKind>(index)))
-                props.fencePieces[index] = FindFencePieces(model);
+            if (GetBreakage(static_cast<PropKind>(index)).has_value())
+                props.breakableParts[index] = FindBreakableParts(model);
         };
 
-        const auto handles = LoadModels(renderSystem, PropNames, findPieces);
+        const auto handles = LoadModels(renderSystem, PropNames, findParts);
         if (!handles.has_value())
             return std::unexpected(handles.error());
 
@@ -161,13 +178,9 @@ namespace SmallCaliber::Gameplay
                                                 World::Appearance{.model = models.handles[std::to_underlying(place.kind)]});
 
             AddObstacles(physics, place);
-            if (!IsFence(place.kind))
-                continue;
-
-            assert(place.scale == 1.0f);
-            Fence& fence = registry.emplace<Fence>(prop, Fence{.splinterColor = GetSplinterColor(place.kind)});
-            for (const FencePieceShape& shape : models.fencePieces[std::to_underlying(place.kind)])
-                fence.pieces.push_back(Fence::Piece{.shape = shape});
+            if (const std::optional<Breakage> breakage = GetBreakage(place.kind))
+                registry.emplace<Breakable>(prop,
+                                            CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
         }
     }
 }

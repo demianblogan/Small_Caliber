@@ -72,6 +72,7 @@ class Mesh:
     def __init__(self):
         self.positions, self.normals, self.places, self.triangles = [], [], [], []
         self.count = 0
+        self.turn = numpy.identity(3)  # The axes along the sides of the thing, for the game to know its true size
 
     def Add(self, positions, normals, column, brightness, triangles):
         """The column of the palette and the brightness are given for every corner."""
@@ -119,8 +120,13 @@ class ModelFile:
 
     def AddNode(self, name, mesh):
         FLOAT, UNSIGNED = 5126, 5125
-        positions = numpy.concatenate(mesh.positions)[:, [0, 2, 1]] * (1, 1, -1)
-        normals = numpy.concatenate(mesh.normals)[:, [0, 2, 1]] * (1, 1, -1)
+        isTurned = not numpy.array_equal(mesh.turn, numpy.identity(3))
+
+        def Unturn(vectors):
+            return vectors @ mesh.turn if isTurned else vectors
+
+        positions = Unturn(numpy.concatenate(mesh.positions))[:, [0, 2, 1]] * (1, 1, -1)
+        normals = Unturn(numpy.concatenate(mesh.normals))[:, [0, 2, 1]] * (1, 1, -1)
         # The palette has no dents, so any direction along the surface will do.
         isUpright = numpy.abs(normals[:, 1:2]) > 0.9
         tangents = Normalize(numpy.cross(normals, numpy.where(isUpright, (1.0, 0, 0), (0, 1.0, 0))))
@@ -137,7 +143,13 @@ class ModelFile:
         self.description["meshes"].append(
             {"name": name, "primitives": [{"attributes": attributes, "indices": indices, "material": 0}]})
         self.description["scenes"][0]["nodes"].append(len(self.description["nodes"]))
-        self.description["nodes"].append({"name": name, "mesh": len(self.description["meshes"]) - 1})
+        node = {"name": name, "mesh": len(self.description["meshes"]) - 1}
+        if isTurned:
+            toFile = numpy.array([(1, 0, 0), (0, 0, 1), (0, -1, 0)])
+            matrix = numpy.identity(4)
+            matrix[:3, :3] = toFile @ mesh.turn @ toFile.T
+            node["matrix"] = matrix.T.reshape(-1).tolist()  # Column by column
+        self.description["nodes"].append(node)
 
     def AddTexture(self, pixels):
         self.description["images"].append({"bufferView": self._AddBytes(MakePNG(pixels)), "mimeType": "image/png"})

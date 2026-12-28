@@ -4,8 +4,9 @@
 #   python MakeProps.py <folder>
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
-# closes the row. Every part that flies away when a tank breaks the fence is a node of its own; the game finds the posts by
-# the name "Post".
+# closes the row. Every part that flies away when a tank breaks a thing is a node of its own. The game reads from the name
+# what happens to it: Post, Stone and Log only when the hull itself touches them, Barrel rolls, Hay and Tent are pressed flat,
+# Ash stays, and all others fly away together. See SourceCode/Gameplay/Breakables.cpp.
 #
 # Needs numpy; Blender brings a Python with it, see MakeProps.ps1. Z is up here, lengths are in meters.
 
@@ -495,21 +496,27 @@ CRATE_COLORS = Palette((.300, .155, .065), (.420, .240, .110), (.150, .075, .030
 
 
 def MakeCrate():
-    """1 m high, with a frame of lighter boards."""
-    random, crate = numpy.random.default_rng(7), PropMesh()
-    crate.AddBoard((0, 0, 0.49), (0.92, 0.92, 0.92), 2, 1.0)
+    """1 m high, with a frame of lighter boards. It is empty: the boards stand close together."""
+    random, nodes = numpy.random.default_rng(7), {}
+
+    def AddPart(name, turn, middle, size, column, spread):
+        part = PropMesh()
+        part.turn = turn
+        part.AddBoard(turn @ middle, size, column, random.uniform(1 - spread, 1 + spread), turn=turn)
+        nodes[f"{name}{len(nodes) + 1}"] = part
+
     turns = [MakeTurn(quarter * math.pi / 2) for quarter in range(4)]
-    for index in range(5):
-        k = (index - 2) * 0.196
-        crate.AddBoard((k, 0, 0.965), (0.18, 0.98, 0.06), 0, random.uniform(0.8, 1.2))
+    for index in range(4):
+        k = (index - 1.5) * 0.243
+        AddPart("Top", turns[0], (k, 0, 0.965), (0.238, 0.98, 0.06), 0, 0.2)
         for turn in turns:
-            crate.AddBoard(turn @ (k, -0.47, 0.49), (0.18, 0.05, 0.94), 0, random.uniform(0.8, 1.2), turn=turn)
+            AddPart("Side", turn, (k, -0.47, 0.49), (0.238, 0.05, 0.94), 0, 0.2)
     for side in (-1, 1):
-        crate.AddBoard((0, side * 0.43, 1.01), (1.02, 0.13, 0.05), 1, random.uniform(0.95, 1.05))
+        AddPart("Lath", turns[0], (0, side * 0.43, 1.01), (1.02, 0.13, 0.05), 1, 0.05)
     for turn in turns:
         for z in (0.09, 0.91):
-            crate.AddBoard(turn @ (0, -0.52, z), (1.05, 0.05, 0.14), 1, random.uniform(0.95, 1.05), turn=turn)
-    return CRATE_COLORS, {"Crate": crate}
+            AddPart("Lath", turn, (0, -0.52, z), (1.05, 0.05, 0.14), 1, 0.05)
+    return CRATE_COLORS, nodes
 
 
 def AddBarrel(mesh, random):
@@ -559,47 +566,98 @@ def MakeHayBale():
 
 
 def MakeSignpost():
-    """Two boards that point to different sides."""
-    random, sign = numpy.random.default_rng(10), PropMesh()
+    """Two boards that point to different sides. They lean back, so that they are seen from above."""
+    random, pole = numpy.random.default_rng(10), PropMesh()
     WOOD, WHITE, POST = 0, 1, 2
-    sign.AddBoard((0, 0, 1.0), (0.14, 0.14, 2.3), POST, 1.0)
-    for height, heading in ((1.86, 0.12), (1.46, math.pi - 0.20)):
-        turn = MakeTurn(heading)
-        front = -1 if abs(heading) < 1 else 1  # To the camera
-        outline = [(-0.28, -0.15), (0.85, -0.15), (1.08, 0), (0.85, 0.15), (-0.28, 0.15)]
-        y = front * 0.13
-        sign.AddPlate([turn @ (x, y, z) + (0, 0, height) for x, z in outline], turn @ (0.4, 0, 0) + (0, 0, height), WOOD,
-                      random.uniform(0.95, 1.1), 0.06)
+    pole.AddBoard((0, 0, 1.1), (0.17, 0.17, 2.5), POST, 1.0)
+    nodes = {"Pole": pole}
+    for name, height, heading, front in (("Right", 2.02, 0.12, -1), ("Left", 1.42, math.pi - 0.20, 1)):  # Front is the camera
+        board = PropMesh()
+        board.turn = MakeTurn(heading, 0, front * 0.75)
+        outline = [(-0.40, -0.24), (1.15, -0.24), (1.52, 0), (1.15, 0.24), (-0.40, 0.24)]
+        y = front * 0.15
+        board.AddPlate([board.turn @ (x, y, z) + (0, 0, height) for x, z in outline],
+                       board.turn @ (0.4, 0, 0) + (0, 0, height), WOOD, random.uniform(0.95, 1.1), 0.07)
         for index in range(5):
-            sign.AddBoard(turn @ (index * 0.18 - 0.04, y * 1.05, 0) + (0, 0, height), (0.11, 0.02, 0.08), WHITE, 1.0, cut=0.004,
-                          turn=turn)
-    return Palette((.330, .175, .075), (.740, .720, .660), (.270, .220, .165)), {"Signpost": sign}
+            board.AddBoard(board.turn @ (index * 0.25 - 0.10, y * 1.05, 0) + (0, 0, height), (0.16, 0.02, 0.14), WHITE, 1.0,
+                           cut=0.004, turn=board.turn)
+        nodes["Board" + name] = board
+    return Palette((.330, .175, .075), (.740, .720, .660), (.270, .220, .165)), nodes
+
+
+def AddAsh(mesh, random, coal, powder, scorched):
+    """What is left on the ground after a fire: pale ash in the middle, coal around it, and scorched earth that ends in single
+    spots. It is flat and consists of small triangles, each with a color of its own."""
+    RADIUS, STEP = 0.98, 0.035
+    count = math.ceil(RADIUS / STEP)
+    k = numpy.arange(-count, count + 1)
+    x, y = (axis.reshape(-1) for axis in numpy.meshgrid(k * STEP, k * STEP, indexing="ij"))
+    points = numpy.stack([x, y, numpy.zeros(len(x))], 1)
+    points[:, :2] += random.uniform(-0.4, 0.4, (len(points), 2)) * STEP
+    points[:, 2] = 0.02 + 0.03 * numpy.clip(1 - numpy.hypot(x, y) / 0.7, 0, 1) + random.uniform(0, 0.008, len(points))
+    side = 2 * count + 1
+    corner = (numpy.arange(side - 1)[:, None] * side + numpy.arange(side - 1)).reshape(-1)
+    triangles = numpy.concatenate([numpy.stack([corner, corner + side, corner + side + 1], 1),
+                                   numpy.stack([corner, corner + side + 1, corner + 1], 1)])
+    middles = points[triangles].mean(1)
+    middles[:, 2] = 0
+
+    # Large lumps give the outline and the places of the ash, small ones the grain.
+    def MakeSpots(size):
+        return MakeNoise(random, middles, size, 3)
+
+    distance = numpy.hypot(middles[:, 0], middles[:, 1]) / RADIUS + 0.12 * MakeSpots(0.5) + 0.05 * MakeSpots(0.14)
+    grain = random.uniform(-1, 1, len(middles))
+    column = numpy.where(distance + 0.05 * grain < 0.60, coal, scorched)
+    column = numpy.where((distance < 0.62) & (MakeSpots(0.34) + 0.22 * grain > 0.9 * distance - 0.25), powder, column)
+    brightness = numpy.clip(1 + 0.25 * MakeSpots(0.10) + 0.22 * grain, 0.5, 1.6)
+    isThere = distance + 0.17 * random.uniform(-1, 1, len(middles)) < 0.80
+    corners = points[triangles[isThere]].reshape(-1, 3)
+    normals = numpy.tile((0.0, 0.0, 1.0), (len(corners), 1))
+    mesh.Add(corners, normals, numpy.repeat(column[isThere], 3), numpy.repeat(brightness[isThere], 3),
+             numpy.arange(len(corners)).reshape(-1, 3))
+    for _ in range(26):  # Pieces of coal
+        angle, reach = random.uniform(0, 2 * math.pi), 0.75 * math.sqrt(random.uniform(0, 1))
+        size = random.uniform(0.04, 0.10)
+        mesh.AddBoard((math.cos(angle) * reach, math.sin(angle) * reach, 0.05), (size * 1.6, size * 0.8, size * 0.7), coal,
+                      random.uniform(0.6, 1.7), cut=0.008, turn=MakeTurn(random.uniform(0, 3), random.normal() * 0.2))
 
 
 def MakeCampfire():
-    """A ring of stones with burnt wood, and two logs to sit on."""
-    random, fire = numpy.random.default_rng(51), PropMesh()
-    WOOD, FRESH, INNER, STONE, ASH = range(5)
-    fire.AddRound((0, 0, 0), [(0.95, 0.01), (0.80, 0.05), (0, 0.08)], ASH, 1.0, sides=20, random=random, spots=0.3)
+    """A ring of stones with the burnt wood of the last evening, and two logs to sit on."""
+    random, ash = numpy.random.default_rng(51), PropMesh()
+    WOOD, FRESH, INNER, STONE, ASH, POWDER, SCORCHED = range(7)
+    AddAsh(ash, random, ASH, POWDER, SCORCHED)
+    nodes = {"Ash": ash}
     points, triangles = MakeIcosphere(1)
     for index in range(11):
         angle = index * 2 * math.pi / 11
         size = random.uniform(0.17, 0.22) * numpy.array((1.1, 0.9, 0.85))
-        stone = points * size * (1 + 0.12 * MakeNoise(random, points, 0.9, 1))[:, None]
-        fire.AddSolid((0, 0, 0), stone[triangles] @ MakeTurn(angle).T, STONE, random.uniform(0.8, 1.15))
-        fire.positions[-1] = fire.positions[-1] + (math.cos(angle) * 0.75, math.sin(angle) * 0.75, 0.12)
+        corners = points * size * (1 + 0.12 * MakeNoise(random, points, 0.9, 1))[:, None]
+        stone = PropMesh()
+        stone.turn = MakeTurn(angle)
+        stone.AddSolid((0, 0, 0), corners[triangles] @ stone.turn.T, STONE, random.uniform(0.8, 1.15))
+        stone.positions[-1] = stone.positions[-1] + (math.cos(angle) * 0.75, math.sin(angle) * 0.75, 0.12)
+        nodes[f"Stone{index + 1}"] = stone
     for index in range(6):
         angle = index * math.pi / 3 + 0.2
         way = numpy.array((math.cos(angle), math.sin(angle), 0))
-        fire.AddRod(way * 0.55 + (0, 0, 0.06), way * -0.04 + (0, 0, 0.46), 0.06, ASH, 1.6)
-    for angle in (0.5, 2.6):
+        start, end = way * 0.55 + (0, 0, 0.06), way * -0.04 + (0, 0, 0.46)
+        stick = PropMesh()
+        stick.turn = MakeTurn(angle, math.atan2(0.40, 0.59))
+        stick.AddRod(start, end, 0.06, ASH, 1.6)
+        nodes[f"Stick{index + 1}"] = stick
+    for index, angle in enumerate((0.5, 2.6)):
         middle = numpy.array((math.cos(angle) * 1.65, math.sin(angle) * 1.65, 0.20))
         axis = numpy.array((-math.sin(angle), math.cos(angle), 0))
-        fire.AddRound(middle - axis * 0.85, [(0.21, 0), (0.22, 0.8), (0.20, 1.7)], WOOD, 1.0, axis, 14, random, 0.25)
+        log = PropMesh()
+        log.turn = MakeTurn(angle)
+        log.AddRound(middle - axis * 0.85, [(0.21, 0), (0.22, 0.8), (0.20, 1.7)], WOOD, 1.0, axis, 14, random, 0.25)
         for end in (-1, 1):
-            fire.AddCutWood(middle + axis * 0.85 * end, 0.205, axis * end, (FRESH, INNER), 1.0)
-    return Palette((.185, .110, .060), (.640, .440, .215), (.420, .255, .110), (.300, .295, .280), (.040, .034, .030)), {
-        "Campfire": fire}
+            log.AddCutWood(middle + axis * 0.85 * end, 0.205, axis * end, (FRESH, INNER), 1.0)
+        nodes[f"Log{index + 1}"] = log
+    return Palette((.185, .110, .060), (.640, .440, .215), (.420, .255, .110), (.300, .295, .280), (.040, .034, .030),
+                   (.175, .165, .155), (.105, .072, .048)), nodes
 
 
 PROPS = {

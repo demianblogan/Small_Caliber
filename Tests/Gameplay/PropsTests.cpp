@@ -32,11 +32,12 @@ namespace SmallCaliber::Gameplay
 
         float lowest = 1.0f;
         float highest = 0.0f;
-        for (const Renderer::MeshData& mesh : model->meshes)
-            for (const Renderer::Vertex& vertex : mesh.vertices)
+        for (const Renderer::ModelNode& node : model->nodes)
+            for (const Renderer::Vertex& vertex : model->meshes[node.mesh.value()].vertices)
             {
-                lowest = std::min(lowest, vertex.position.y);
-                highest = std::max(highest, vertex.position.y);
+                const float height = (node.transform * glm::vec4(vertex.position, 1.0f)).y;
+                lowest = std::min(lowest, height);
+                highest = std::max(highest, height);
                 ASSERT_NEAR(glm::length(vertex.normal), 1.0f, 0.001f);
                 ASSERT_NEAR(glm::dot(vertex.normal, glm::vec3(vertex.tangent)), 0.0f, 0.001f);
             }
