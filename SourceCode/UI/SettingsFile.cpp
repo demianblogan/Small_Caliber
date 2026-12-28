@@ -127,9 +127,6 @@ namespace SmallCaliber::UI
         {
             ReadEnum(object, "screen_mode", Platform::ScreenModeNames, settings.screenMode);
             ReadResolution(object, "windowed_resolution", settings.windowedResolution);
-            ReadEnum(object, "anti_aliasing", Renderer::AntiAliasingNames, settings.antiAliasing);
-            ReadEnum(object, "fsr_quality", Renderer::FSRPresetNames, settings.FSRQuality);
-            ReadEnum(object, "dlss_quality", Renderer::DLSSPresetNames, settings.DLSSQuality);
             ReadFlag(object, "is_vsync_on", settings.isVSyncOn);
             ReadEnum(object, "show_performance", PerformanceDisplayNames, settings.performanceDisplay);
             ReadNumberInRange(object, "console_scale_percent", MinConsoleScale, MaxConsoleScale, settings.consoleScale);
@@ -138,6 +135,14 @@ namespace SmallCaliber::UI
                 settings.FPSLimit = *limit;
             else if (object.contains("fps_limit"))
                 WarnAboutValue("fps_limit");
+        }
+
+        void ReadGraphicsSettings(const JSON& object, GraphicsSettings& settings)
+        {
+            ReadEnum(object, "anti_aliasing", Renderer::AntiAliasingNames, settings.antiAliasing);
+            ReadEnum(object, "fsr_quality", Renderer::FSRPresetNames, settings.FSRQuality);
+            ReadEnum(object, "dlss_quality", Renderer::DLSSPresetNames, settings.DLSSQuality);
+            ReadFlag(object, "is_grass_volumetric", settings.isGrassVolumetric);
         }
 
         void ReadLightingSettings(const JSON& object, Renderer::LightingSettings& settings)
@@ -215,6 +220,7 @@ namespace SmallCaliber::UI
     std::string ConvertToJSON(const Settings& settings)
     {
         const DisplaySettings& display = settings.display;
+        const GraphicsSettings& graphics = settings.graphics;
         const Gameplay::AimSettings& aim = settings.gameplay.aim;
         const LogWindowSettings& logWindow = settings.logWindow;
         const JSON root{
@@ -222,13 +228,17 @@ namespace SmallCaliber::UI
              {
                  {"screen_mode", Platform::ScreenModeNames[static_cast<std::size_t>(display.screenMode)]},
                  {"windowed_resolution", ConvertResolution(display.windowedResolution)},
-                 {"anti_aliasing", Renderer::AntiAliasingNames[static_cast<std::size_t>(display.antiAliasing)]},
-                 {"fsr_quality", Renderer::FSRPresetNames[static_cast<std::size_t>(display.FSRQuality)]},
-                 {"dlss_quality", Renderer::DLSSPresetNames[static_cast<std::size_t>(display.DLSSQuality)]},
                  {"is_vsync_on", display.isVSyncOn},
                  {"fps_limit", display.FPSLimit},
                  {"show_performance", PerformanceDisplayNames[static_cast<std::size_t>(display.performanceDisplay)]},
                  {"console_scale_percent", display.consoleScale},
+             }},
+            {"graphics",
+             {
+                 {"anti_aliasing", Renderer::AntiAliasingNames[static_cast<std::size_t>(graphics.antiAliasing)]},
+                 {"fsr_quality", Renderer::FSRPresetNames[static_cast<std::size_t>(graphics.FSRQuality)]},
+                 {"dlss_quality", Renderer::DLSSPresetNames[static_cast<std::size_t>(graphics.DLSSQuality)]},
+                 {"is_grass_volumetric", graphics.isGrassVolumetric},
              }},
             {"lighting",
              {
@@ -284,7 +294,12 @@ namespace SmallCaliber::UI
 
         Settings settings;
         if (const auto display = root.find("display"); display != root.end() && display->is_object())
+        {
             ReadDisplaySettings(*display, settings.display);
+            ReadGraphicsSettings(*display, settings.graphics); // Up to 0.3 the anti-aliasing was there
+        }
+        if (const auto graphics = root.find("graphics"); graphics != root.end() && graphics->is_object())
+            ReadGraphicsSettings(*graphics, settings.graphics);
         if (const auto lighting = root.find("lighting"); lighting != root.end() && lighting->is_object())
             ReadLightingSettings(*lighting, settings.lighting);
         if (const auto postEffects = root.find("post_effects"); postEffects != root.end() && postEffects->is_object())

@@ -147,9 +147,10 @@ namespace SmallCaliber
 
             m_scene.light = m_light;
             m_scene.lighting = m_settings.lighting;
-            m_scene.antiAliasing = m_settings.display.antiAliasing;
-            m_scene.FSRQuality = m_settings.display.FSRQuality;
-            m_scene.DLSSQuality = m_settings.display.DLSSQuality;
+            m_scene.antiAliasing = m_settings.graphics.antiAliasing;
+            m_scene.FSRQuality = m_settings.graphics.FSRQuality;
+            m_scene.DLSSQuality = m_settings.graphics.DLSSQuality;
+            m_scene.isGrassVolumetric = m_settings.graphics.isGrassVolumetric;
             m_scene.postEffects = m_settings.postEffects;
 
             if (m_measuringRun.has_value())
@@ -202,9 +203,9 @@ namespace SmallCaliber
     {
         const MeasuringStep& step = m_measuringRun->GetStep();
         m_settings.display.isVSyncOn = false;
-        m_settings.display.antiAliasing = step.antiAliasing;
-        m_settings.display.FSRQuality = step.FSRQuality;
-        m_settings.display.DLSSQuality = step.DLSSQuality;
+        m_settings.graphics.antiAliasing = step.antiAliasing;
+        m_settings.graphics.FSRQuality = step.FSRQuality;
+        m_settings.graphics.DLSSQuality = step.DLSSQuality;
 
         if (m_measuringRun->TakeStepStart())
         {
@@ -220,7 +221,7 @@ namespace SmallCaliber
             .passes = m_renderSystem.GetPassTimes(),
             .usedVideoMemory = m_renderSystem.GetStatistics().usedVideoMemory,
             .pictureSize = pictureSize,
-            .isModeAvailable = m_renderSystem.GetAntiAliasingSupport().IsAvailable(m_settings.display.antiAliasing),
+            .isModeAvailable = m_renderSystem.GetAntiAliasingSupport().IsAvailable(m_settings.graphics.antiAliasing),
             .isFocused = m_window.HasFocus(),
         });
     }

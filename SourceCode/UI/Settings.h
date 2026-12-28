@@ -5,6 +5,7 @@
 #include "UI/ControlSettings.h"
 #include "UI/DisplaySettings.h"
 #include "UI/GameplaySettings.h"
+#include "UI/GraphicsSettings.h"
 #include "UI/LogWindow.h"
 
 namespace SmallCaliber::UI
@@ -13,6 +14,7 @@ namespace SmallCaliber::UI
     struct Settings
     {
         DisplaySettings display;
+        GraphicsSettings graphics;
         Renderer::LightingSettings lighting;
         Renderer::PostEffectSettings postEffects;
         GameplaySettings gameplay;

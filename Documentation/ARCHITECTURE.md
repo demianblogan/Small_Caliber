@@ -169,7 +169,7 @@ has no light of its own, so its colors are matched to ACES.
 how bright it is and which color it has, and the same for the sky. The sky has three
 colors, above, at the horizon and from the ground. A smooth surface shows the one that it
 reflects, a rough one collects the light of the whole half of the world in front of it. The
-window **Lighting** of the developer console changes the light for a try. That is not
+window **Graphics → Lighting** of the developer console changes the light for a try. That is not
 saved, unlike the settings in the same window: a saved sun would replace the one of every
 level.
 
@@ -186,7 +186,7 @@ The sun is not a point, so the edge of a shadow is sharp next to the thing that 
 it and becomes softer with the distance. The shader first looks at 12 places of the map
 to find this distance and then averages 20 places in a circle that grows with it. The
 circle is turned differently in every pixel, which leaves a fine grain at very soft edges
-without the TAA. The window **Lighting** of the developer console switches the
+without the TAA. The window **Graphics → Lighting** of the developer console switches the
 shadows off and changes their softness.
 
 What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
@@ -338,7 +338,7 @@ what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasin
 used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
 0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
 could be measured. The aim and the interface are drawn later, so neither changes them. Both
-have a slider in the window **Post Effects**.
+have a slider in the window **Graphics → Post Effects**.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -389,6 +389,9 @@ the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between the blades almost black, which costs
 nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
 than on the ground.
+
+The grass costs about a quarter of the time of a frame, so **Graphics → Volumetric Grass** turns it off. Then
+`Ground.hlsl` draws the painted meadow without the dark ground, and the tracks as prints in it.
 
 **Tracks** stay until the level starts anew. `TrackMap` is a picture of the whole level from above, with about
 3 cm for a pixel. In every tick the game says where the tracks of moving tanks press on the ground
@@ -543,7 +546,7 @@ goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
 **Anti-aliasing and upscaling.** The player chooses one of three or none in
-**Display → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
+**Graphics → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
 |----------|-------------------------------|------------------------------------------------|

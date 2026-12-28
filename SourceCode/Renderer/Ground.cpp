@@ -61,7 +61,8 @@ namespace SmallCaliber::Renderer
     {}
 
     GroundConstants Ground::GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
-                                         const WindState& previousWind, UINT trackTexture) const noexcept
+                                         const WindState& previousWind, UINT trackTexture,
+                                         bool isGrassVolumetric) const noexcept
     {
         return GroundConstants{
             .previousViewProjection = previousViewProjection,
@@ -81,6 +82,7 @@ namespace SmallCaliber::Renderer
             .previousLargeGusts = previousWind.largeGusts,
             .previousSmallGusts = previousWind.smallGusts,
             .trackTexture = trackTexture,
+            .volumetricGrass = isGrassVolumetric ? 1.0f : 0.0f,
         };
     }
 

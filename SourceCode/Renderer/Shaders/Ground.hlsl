@@ -163,21 +163,23 @@ PixelOutput PixelMain(PixelInput input)
     Material meadow = ReadMeadow(texCoord, spots.b);
     meadow.color *= lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
 
-    // The painted blades would look like noise between the thick ones of Grass.hlsl, so only a plain green is left of them.
+    // The painted blades would look like noise between the thick ones of Grass.hlsl, so only a plain green is left of them. A
+    // flat meadow has nothing else and keeps them.
     static const float3 PlainColor = float3(0.050, 0.110, 0.028);
     static const float PlainShare = 0.85;
-    meadow.color = lerp(meadow.color, PlainColor * lerp(1.0, DryTint, spots.r), PlainShare);
-    meadow.slope *= 1.0 - PlainShare;
+    meadow.color = lerp(meadow.color, PlainColor * lerp(1.0, DryTint, spots.r), PlainShare * Ground.volumetricGrass);
+    meadow.slope *= 1.0 - PlainShare * Ground.volumetricGrass;
 
     // The grass takes the light from the ground, so between the blades it is dark. Where they become fewer, at the edge of the
     // meadow, more light comes through.
     static const float GrassShade = 0.85;
-    meadow.color *= 1.0 - GrassShade * smoothstep(0.25, 0.75, amounts.x);
+    meadow.color *= 1.0 - GrassShade * Ground.volumetricGrass * smoothstep(0.25, 0.75, amounts.x);
 
     // Under a track the grass is torn, and the earth looks out.
     static const float3 TornColor = float3(0.060, 0.047, 0.024);
-    const float torn = smoothstep(0.4, 0.9, length(ReadTracks(MapSampler, place).yz));
-    meadow.color = lerp(meadow.color, TornColor, torn * 0.85);
+    const float pressed = length(ReadTracks(MapSampler, place).yz);
+    const float torn = smoothstep(0.4, 0.9, pressed);
+    meadow.color = lerp(meadow.color, TornColor, torn * lerp(0.45, 0.85, Ground.volumetricGrass));
 
     Material dirt = (Material)0;
     Material sand = (Material)0;
@@ -196,9 +198,10 @@ PixelOutput PixelMain(PixelInput input)
     const float height = dot(shares, float3(meadow.height, dirt.height, sand.height));
     float2 slope = meadow.slope * shares.x + dirt.slope * shares.y + sand.slope * shares.z;
 
-    // In the meadow the lying grass shows the track.
+    // In the meadow the lying grass shows the track. If the meadow is flat, it gets a print, too.
+    const float softness = shares.z + 0.7 * shares.y + 0.7 * shares.x * (1.0 - Ground.volumetricGrass);
     Print print = (Print)0;
-    [branch] if (amounts.y + amounts.z > 0.0) print = ReadPrint(place, shares.z + 0.7 * shares.y);
+    [branch] if (pressed > 0.01 && softness > 0.0) print = ReadPrint(place, softness);
     slope = slope * (1.0 - 0.6 * print.depth) + print.slope;
     slope *= min(1.0, 0.9 / max(length(slope), 0.001));
 

@@ -70,6 +70,9 @@ namespace SmallCaliber::Renderer
         std::vector<TrackPrint> newTrackPrints;
         bool areTracksErased = false;
 
+        // Otherwise the meadow is flat.
+        bool isGrassVolumetric = true;
+
         // Since the start of the level, in seconds. The wind moves the clouds with it.
         double time = 0.0;
 

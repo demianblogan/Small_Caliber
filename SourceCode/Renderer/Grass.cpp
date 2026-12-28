@@ -32,6 +32,11 @@ namespace SmallCaliber::Renderer
         , m_tiles(std::move(tiles))
     {}
 
+    void Grass::SelectNone() noexcept
+    {
+        m_seenTiles.clear();
+    }
+
     void Grass::SelectTiles(const glm::mat4& viewProjection)
     {
         SelectSeenTiles(m_tiles, viewProjection, m_seenTiles);

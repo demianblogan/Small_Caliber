@@ -29,7 +29,10 @@ struct GroundConstants
 
     // A place in the descriptor heap, see TrackMap.h.
     uint trackTexture;
-    float3 unused;
+
+    // 1 if the blades of the grass are drawn, 0 for a flat meadow.
+    float volumetricGrass;
+    float2 unused;
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);

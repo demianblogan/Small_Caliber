@@ -21,6 +21,9 @@ namespace SmallCaliber::Renderer
 
         // Finds the tiles that this camera sees. The shaders need them as their instances.
         void SelectTiles(const glm::mat4& viewProjection);
+
+        // Instead of it, for a flat meadow: nothing is drawn.
+        void SelectNone() noexcept;
         [[nodiscard]] const std::vector<glm::ivec2>& GetSeenTiles() const noexcept;
 
         // Draws the seen tiles. The pipeline, the constants and the instances must be bound.

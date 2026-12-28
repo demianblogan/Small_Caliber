@@ -949,8 +949,9 @@ namespace SmallCaliber::Renderer
             if (ground.has_value())
             {
                 const WindState wind = CalculateWind(scene.time);
-                const GroundConstants groundConstants = ground->GetConstants(
-                    previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex());
+                const GroundConstants groundConstants =
+                    ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
+                                         scene.isGrassVolumetric);
                 lastWind = wind;
                 if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
                     !written.has_value())
@@ -960,7 +961,10 @@ namespace SmallCaliber::Renderer
                     !written.has_value())
                     return written;
 
-                grass->SelectTiles(viewProjection);
+                if (scene.isGrassVolumetric)
+                    grass->SelectTiles(viewProjection);
+                else
+                    grass->SelectNone();
                 if (const auto written = frame.grassTiles.Write(device, std::as_bytes(std::span(grass->GetSeenTiles())));
                     !written.has_value())
                     return written;

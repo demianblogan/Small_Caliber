@@ -232,6 +232,7 @@ add_library(SmallCaliberCore STATIC
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
+    UI/GraphicsSettings.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp

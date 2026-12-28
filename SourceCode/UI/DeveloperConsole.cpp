@@ -51,7 +51,7 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawFSRMenu(DisplaySettings& settings, bool isAvailable)
+        void DrawFSRMenu(GraphicsSettings& settings, bool isAvailable)
         {
             // Gray if FSR does not work on this computer.
             if (!ImGui::BeginMenu("FSR", isAvailable))
@@ -73,7 +73,7 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawDLSSMenu(DisplaySettings& settings, bool isAvailable)
+        void DrawDLSSMenu(GraphicsSettings& settings, bool isAvailable)
         {
             // Gray on every video card but a GeForce RTX.
             if (!ImGui::BeginMenu("DLSS", isAvailable))
@@ -95,7 +95,7 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawAntiAliasingMenu(DisplaySettings& settings, const Renderer::AntiAliasingSupport& support)
+        void DrawAntiAliasingMenu(GraphicsSettings& settings, const Renderer::AntiAliasingSupport& support)
         {
             if (!ImGui::BeginMenu("Anti-Aliasing"))
                 return;
@@ -173,19 +173,33 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions,
-                             const Renderer::AntiAliasingSupport& support)
+        void DrawDisplayMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions)
         {
             if (!ImGui::BeginMenu("Display"))
                 return;
 
             DrawScreenModeMenu(settings);
             DrawResolutionMenu(settings, resolutions);
-            DrawAntiAliasingMenu(settings, support);
             DrawVSyncMenu(settings);
             DrawFPSLimitMenu(settings);
             DrawPerformanceMenu(settings);
             DrawScaleMenu(settings);
+
+            ImGui::EndMenu();
+        }
+
+        void DrawGraphicsMenu(GraphicsSettings& settings, const Renderer::AntiAliasingSupport& support,
+                              LightingWindow& lightingWindow, PostEffectsWindow& postEffectsWindow)
+        {
+            if (!ImGui::BeginMenu("Graphics"))
+                return;
+
+            DrawAntiAliasingMenu(settings, support);
+            if (ImGui::MenuItem("Lighting", nullptr, lightingWindow.IsVisible()))
+                lightingWindow.Toggle();
+            if (ImGui::MenuItem("Post Effects", nullptr, postEffectsWindow.IsVisible()))
+                postEffectsWindow.Toggle();
+            ImGui::MenuItem("Volumetric Grass", nullptr, &settings.isGrassVolumetric);
 
             ImGui::EndMenu();
         }
@@ -212,13 +226,9 @@ namespace SmallCaliber::UI
             if (ImGui::BeginMainMenuBar())
             {
                 // In a menu bar a separator is a vertical line.
-                DrawDisplayMenu(settings.display, resolutions, support);
+                DrawDisplayMenu(settings.display, resolutions);
                 ImGui::Separator();
-                if (ImGui::MenuItem("Lighting", nullptr, m_lightingWindow.IsVisible()))
-                    m_lightingWindow.Toggle();
-                ImGui::Separator();
-                if (ImGui::MenuItem("Post Effects", nullptr, m_postEffectsWindow.IsVisible()))
-                    m_postEffectsWindow.Toggle();
+                DrawGraphicsMenu(settings.graphics, support, m_lightingWindow, m_postEffectsWindow);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
                     m_gameplayWindow.Toggle();
@@ -235,7 +245,7 @@ namespace SmallCaliber::UI
             }
 
             m_lightingWindow.Draw(settings.lighting, light, levelLight);
-            m_postEffectsWindow.Draw(settings.postEffects, settings.display.antiAliasing);
+            m_postEffectsWindow.Draw(settings.postEffects, settings.graphics.antiAliasing);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
             m_playerWindow.Draw(balance, balanceFile);
