@@ -9,7 +9,7 @@
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TestGround.h"
-#include "Gameplay/TrackDust.h"
+#include "Gameplay/TrackEffects.h"
 #include "Gameplay/TrackPrints.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
@@ -49,7 +49,7 @@ namespace SmallCaliber::Gameplay
             registry.emplace<TankRig>(tank, rig);
             registry.emplace<TankTracks>(tank);
             registry.emplace<TankDrive>(tank);
-            registry.emplace<TrackDust>(tank);
+            registry.emplace<TrackEffects>(tank);
             registry.emplace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
 
             return tank;
@@ -136,7 +136,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
             drive = TankDrive{.handling = drive.handling};
             tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
-            m_registry.replace<TrackDust>(tank);
+            m_registry.replace<TrackEffects>(tank);
         }
 
         m_previousTime = 0.0;
@@ -144,6 +144,7 @@ namespace SmallCaliber::Gameplay
         m_newTrackPrints.clear();
         m_areTracksErased = true;
         m_puffs.Clear();
+        m_debris.Clear();
         m_camera.Reset(FindMiddleOfPlayers(m_registry), aspectRatio);
     }
 
@@ -186,7 +187,8 @@ namespace SmallCaliber::Gameplay
         MoveTanks(m_registry, m_physics, seconds);
         AddTrackPrints(m_registry, m_newTrackPrints);
         m_puffs.Update(seconds);
-        ThrowUpDust(m_registry, m_ground, seconds, m_effectRandom, m_puffs);
+        m_debris.Update(seconds);
+        AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 
@@ -214,6 +216,7 @@ namespace SmallCaliber::Gameplay
         scene.areTracksErased = std::exchange(m_areTracksErased, false);
 
         m_puffs.Collect(glm::normalize(scene.camera.position - scene.camera.target), interpolationFactor, scene.puffs);
+        m_debris.Collect(interpolationFactor, scene.debris);
 
         scene.tape.clear();
         AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);

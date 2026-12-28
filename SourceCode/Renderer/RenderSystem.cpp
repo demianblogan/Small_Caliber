@@ -106,6 +106,7 @@ namespace SmallCaliber::Renderer
             Mesh,
             Ground,
             Grass,
+            Debris,
             Puff,
             Tape,
             TapeOverScene,
@@ -168,6 +169,12 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{
+                    .shaderName = "Debris",
+                    .isTransparent = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
                     .shaderName = "Puff",
                     .isTransparent = true,
                     .renderTargetFormat = SceneFormat,
@@ -221,6 +228,7 @@ namespace SmallCaliber::Renderer
             // Where the things of the frame are.
             UploadBuffer instances;
             UploadBuffer marks;
+            UploadBuffer debris;
             UploadBuffer puffs;
             UploadBuffer tape;
             UploadBuffer sky;
@@ -621,6 +629,8 @@ namespace SmallCaliber::Renderer
                 DrawGrass();
             }
 
+            bindPipeline(PipelineKind::Debris);
+            DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
         }
@@ -939,6 +949,8 @@ namespace SmallCaliber::Renderer
                 !written.has_value())
                 return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
+                return written;
+            if (const auto written = frame.debris.Write(device, std::as_bytes(std::span(scene.debris))); !written.has_value())
                 return written;
             if (const auto written = frame.puffs.Write(device, std::as_bytes(std::span(scene.puffs))); !written.has_value())
                 return written;

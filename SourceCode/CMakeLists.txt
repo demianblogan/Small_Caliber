@@ -71,6 +71,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimSettings.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
+    Gameplay/FlyingDebris.cpp
+    Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/HeavyScene.cpp
@@ -90,8 +92,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
-    Gameplay/TrackDust.cpp
-    Gameplay/TrackDust.h
+    Gameplay/TrackEffects.cpp
+    Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
     Gameplay/TrackPrints.h
 
@@ -145,6 +147,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/DLSSPreset.h
     Renderer/DLSSUpscaler.cpp
     Renderer/DLSSUpscaler.h
+    Renderer/DebrisPiece.h
     Renderer/DebugInterfaceRenderer.cpp
     Renderer/DebugInterfaceRenderer.h
     Renderer/DescriptorHeap.cpp
@@ -300,6 +303,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
+    Renderer/Shaders/Debris.hlsl
     Renderer/Shaders/Grass.hlsl
     Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl
@@ -319,6 +323,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
+        Renderer/Shaders/Particle.hlsli
 )
 
 # --- Assets ------------------------------------------------------------------

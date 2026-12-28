@@ -3,6 +3,7 @@
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
+#include "Gameplay/FlyingDebris.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
@@ -75,8 +76,9 @@ namespace SmallCaliber::Gameplay
         std::vector<Renderer::TrackPrint> m_newTrackPrints;
         bool m_areTracksErased = true;
 
-        // Dust.
+        // What the tanks throw up.
         PuffCloud m_puffs;
+        FlyingDebris m_debris;
         Core::RandomGenerator m_effectRandom;
     };
 }

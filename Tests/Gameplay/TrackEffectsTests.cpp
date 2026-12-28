@@ -1,12 +1,13 @@
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
-#include "Gameplay/TrackDust.h"
+#include "Gameplay/TrackEffects.h"
 #include "World/Components.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -22,10 +23,10 @@ namespace SmallCaliber::Gameplay
     }
 
     // A tank that points up on the screen, with tracks 1 m from its middle and 3 m long.
-    class TrackDustTests : public testing::Test
+    class TrackEffectsTests : public testing::Test
     {
     protected:
-        TrackDustTests()
+        TrackEffectsTests()
         {
             m_ground.PaintSand(glm::vec2(0.0f), glm::vec2(15.0f), 0.0f);
 
@@ -37,7 +38,7 @@ namespace SmallCaliber::Gameplay
             m_registry.emplace<TankRig>(m_tank, rig);
             m_registry.emplace<TankTracks>(m_tank);
             m_registry.emplace<TankDrive>(m_tank);
-            m_registry.emplace<TrackDust>(m_tank);
+            m_registry.emplace<TrackEffects>(m_tank);
             m_registry.emplace<World::Placement>(m_tank);
         }
 
@@ -46,7 +47,8 @@ namespace SmallCaliber::Gameplay
         std::size_t RunTracks(const glm::vec3& place, float leftSpeed, float rightSpeed)
         {
             m_puffs.Clear();
-            m_registry.replace<TrackDust>(m_tank);
+            m_debris.Clear();
+            m_registry.replace<TrackEffects>(m_tank);
             m_registry.get<World::Placement>(m_tank).position = place;
 
             for (int tick = 0; tick < 60; ++tick)
@@ -55,7 +57,7 @@ namespace SmallCaliber::Gameplay
                 tracks.previousDistances = tracks.distances;
                 tracks.distances[LeftSide] += leftSpeed * TickTime;
                 tracks.distances[RightSide] += rightSpeed * TickTime;
-                ThrowUpDust(m_registry, m_ground, TickTime, m_random, m_puffs);
+                AddTrackEffects(m_registry, m_ground, TickTime, m_random, m_puffs, m_debris);
             }
 
             return m_puffs.GetCount();
@@ -69,19 +71,28 @@ namespace SmallCaliber::Gameplay
             return puffs;
         }
 
+        std::ptrdiff_t CountPieces(Renderer::DebrisPiece::Kind kind) const
+        {
+            std::vector<Renderer::DebrisPiece> pieces;
+            m_debris.Collect(1.0f, pieces);
+
+            return std::ranges::count(pieces, kind, &Renderer::DebrisPiece::kind);
+        }
+
         World::GroundMap m_ground{glm::vec2(100.0f, 60.0f)};
         entt::registry m_registry;
         entt::entity m_tank = entt::null;
         Core::RandomGenerator m_random;
         PuffCloud m_puffs;
+        FlyingDebris m_debris;
     };
 
-    TEST_F(TrackDustTests, StandingTankMakesNoDust)
+    TEST_F(TrackEffectsTests, StandingTankMakesNoDust)
     {
         EXPECT_EQ(RunTracks(SandPlace, 0.0f, 0.0f), 0);
     }
 
-    TEST_F(TrackDustTests, FastTankMakesMuchMoreDustThanASlowOne)
+    TEST_F(TrackEffectsTests, FastTankMakesMuchMoreDustThanASlowOne)
     {
         const std::size_t slow = RunTracks(SandPlace, 1.0f, 1.0f);
         const std::size_t fast = RunTracks(SandPlace, 8.0f, 8.0f);
@@ -89,7 +100,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(fast, slow * 4);
     }
 
-    TEST_F(TrackDustTests, MeadowGivesHardlyAnyDust)
+    TEST_F(TrackEffectsTests, MeadowGivesHardlyAnyDust)
     {
         const std::size_t sand = RunTracks(SandPlace, 8.0f, 8.0f);
         const std::size_t meadow = RunTracks(MeadowPlace, 8.0f, 8.0f);
@@ -98,7 +109,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(sand, meadow * 5);
     }
 
-    TEST_F(TrackDustTests, TurningDigsIntoTheGround)
+    TEST_F(TrackEffectsTests, TurningDigsIntoTheGround)
     {
         // The same speed of the tracks, once straight on and once in place.
         const std::size_t straight = RunTracks(SandPlace, 2.0f, 2.0f);
@@ -107,7 +118,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(turning, straight);
     }
 
-    TEST_F(TrackDustTests, DustRisesWhereTheTracksLeaveTheGround)
+    TEST_F(TrackEffectsTests, DustRisesWhereTheTracksLeaveTheGround)
     {
         constexpr float Spread = 0.25f;
 
@@ -122,5 +133,32 @@ namespace SmallCaliber::Gameplay
         RunTracks(SandPlace, -5.0f, -5.0f);
         for (const Renderer::Puff& puff : GetPuffs())
             EXPECT_NEAR(puff.position.z, -1.5f, Spread);
+    }
+
+    TEST_F(TrackEffectsTests, GrassIsTornOnlyOnTheMeadow)
+    {
+        RunTracks(SandPlace, 8.0f, 8.0f);
+        EXPECT_EQ(CountPieces(Renderer::DebrisPiece::Kind::GrassShred), 0);
+
+        RunTracks(MeadowPlace, 8.0f, 8.0f);
+        EXPECT_GT(CountPieces(Renderer::DebrisPiece::Kind::GrassShred), 0);
+    }
+
+    TEST_F(TrackEffectsTests, RootsHoldTheClodsBack)
+    {
+        RunTracks(SandPlace, 8.0f, 8.0f);
+        const std::ptrdiff_t onSand = CountPieces(Renderer::DebrisPiece::Kind::Clod);
+        RunTracks(MeadowPlace, 8.0f, 8.0f);
+        const std::ptrdiff_t onMeadow = CountPieces(Renderer::DebrisPiece::Kind::Clod);
+
+        EXPECT_GT(onMeadow, 0);
+        EXPECT_GT(onSand, onMeadow);
+    }
+
+    TEST_F(TrackEffectsTests, StandingTankThrowsNothing)
+    {
+        RunTracks(MeadowPlace, 0.0f, 0.0f);
+
+        EXPECT_EQ(m_debris.GetCount(), 0);
     }
 }
