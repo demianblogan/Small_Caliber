@@ -369,7 +369,7 @@ The time of the video card at 1920 × 1080 without anti-aliasing:
 |-------------------------|-------------|-------------|
 | A plane with squares    | 7.5 ms      | 9.2 ms      |
 | Meadow, dirt and sand   | 7.9 ms      | 9.4 ms      |
-| With grass              | 10.4 ms     |             |
+| With grass and tracks   | 10.9 ms     | 12.3 ms     |
 
 The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
 
