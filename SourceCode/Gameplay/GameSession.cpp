@@ -37,10 +37,10 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        constexpr glm::vec3 PlayerColor(0.020f, 0.150f, 0.620f); // In linear numbers
+        constexpr glm::vec3 PlayerColor(0.005f, 0.250f, 1.000f); // In linear numbers
 
         // For the tanks that nobody plays.
-        constexpr glm::vec3 OtherColor(0.420f, 0.045f, 0.030f);
+        constexpr glm::vec3 OtherColor(0.850f, 0.030f, 0.015f);
 
         entt::entity CreateTank(entt::registry& registry, Physics::PhysicsWorld& physics, Renderer::ModelHandle model,
                                 const TankRig& rig, const glm::vec3& color, const StartPlace& start)

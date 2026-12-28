@@ -426,7 +426,8 @@ map holds the depth. `GroundPieces` divides the ground into fine cells only wher
 and makes the banks wet. All water has its surface 10 cm below the meadow. `WaterData` cuts a stream into
 segments of 0.5 m, and each knows the stones near it. `Water.hlsl` paints waves, strips and foam in the axes of the
 stream and lets the bed shine through. The patterns of foam drift with the same speed everywhere, because one that depends
-on the place would tear them more and more.
+on the place would tear them more and more. Clouds are mirrored in the water: a soft pattern that drifts with the
+wind of their shadows, clear in a deep river and hardly seen in a brook. It is only painted, nothing is drawn twice.
 
 **Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
 them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and

@@ -17,8 +17,8 @@ from SurfaceBaker import SurfaceBaker, Surface
 class Materials:
     def __init__(self):
         rust = (0.170, 0.062, 0.018)
-        self.paint = Surface("Paint", paint=0.85, roughness=0.46, bare=(0.300, 0.300, 0.310), chips=1.0, mud=1.0)
-        self.darkPaint = Surface("PaintDark", paint=0.40, roughness=0.55, bare=(0.260, 0.260, 0.270), chips=0.8, mud=1.0)
+        self.paint = Surface("Paint", paint=0.85, roughness=0.26, bare=(0.300, 0.300, 0.310), chips=1.0, mud=1.0)
+        self.darkPaint = Surface("PaintDark", paint=0.40, roughness=0.42, bare=(0.260, 0.260, 0.270), chips=0.8, mud=1.0)
         self.steel = Surface("Steel", (0.055, 0.058, 0.065), roughness=0.42, metalness=0.8, bare=(0.300, 0.300, 0.310),
                              chips=0.7, stains=rust, mud=0.6)
         self.track = Surface("Track", (0.060, 0.050, 0.044), roughness=0.60, metalness=0.6, bare=(0.340, 0.330, 0.320),
