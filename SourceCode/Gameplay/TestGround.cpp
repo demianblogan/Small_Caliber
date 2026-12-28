@@ -4,6 +4,7 @@
 #include "Renderer/GroundData.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
+#include "World/GroundMap.h"
 
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
@@ -55,6 +56,27 @@ namespace SmallCaliber::Gameplay
             Block{46.0f, -1.0f, {2.0f, 1.2f, 2.0f}, 10.0f, Wood},
         };
 
+        // A road from the left to the right edge with a path that turns off to the top, and two places with sand. None of them
+        // leads through a block.
+        World::GroundMap CreateGroundMap()
+        {
+            constexpr std::array Road{glm::vec2(-70.0f, 6.0f),  glm::vec2(-52.0f, 6.0f), glm::vec2(-38.0f, 5.0f),
+                                      glm::vec2(-24.0f, -2.0f), glm::vec2(-6.0f, -3.0f), glm::vec2(8.0f, 2.0f),
+                                      glm::vec2(24.0f, 3.0f),   glm::vec2(38.0f, 5.0f),  glm::vec2(54.0f, 8.0f),
+                                      glm::vec2(70.0f, 5.0f)};
+            constexpr std::array Path{glm::vec2(-6.0f, -3.0f), glm::vec2(-3.0f, -11.0f), glm::vec2(-3.5f, -21.0f),
+                                      glm::vec2(-7.0f, -40.0f)};
+
+            World::GroundMap map(glm::vec2(128.0f, 72.0f)); // A little more than the camera shows
+            map.PaintRoad(Path, 3.0f, false);
+            map.PaintRoad(Road, 4.4f, true);
+            map.PaintSand(glm::vec2(13.0f, 15.5f), glm::vec2(11.0f, 5.5f), 0.15f);
+            map.PaintSand(glm::vec2(4.0f, 12.5f), glm::vec2(5.0f, 3.5f), 0.5f);
+            map.PaintSand(glm::vec2(-29.0f, -15.0f), glm::vec2(8.0f, 5.0f), -0.3f);
+
+            return map;
+        }
+
         Renderer::TextureData CreatePixel(const Color& color, Renderer::ColorSpace colorSpace)
         {
             const auto bytes = std::as_bytes(std::span(color));
@@ -87,10 +109,14 @@ namespace SmallCaliber::Gameplay
     std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
                                                       Renderer::RenderSystem& renderSystem, std::span<const Block> blocks)
     {
-        const std::expected<Renderer::GroundData, std::string> ground =
+        std::expected<Renderer::GroundData, std::string> ground =
             Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
         if (!ground.has_value())
             return std::unexpected(ground.error());
+
+        const World::GroundMap map = CreateGroundMap();
+        ground->map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear);
+        ground->mapSize = map.GetSize();
 
         if (const auto set = renderSystem.SetGround(*ground); !set.has_value())
             return set;

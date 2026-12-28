@@ -11,11 +11,14 @@ namespace SmallCaliber::Renderer
         const auto ground = LoadGround(COMPRESSED_TEXTURES_DIRECTORY);
         ASSERT_TRUE(ground.has_value()) << ground.error();
 
-        // The alpha of the color holds the height, so it needs all four channels.
-        EXPECT_EQ(ground->color.format, TextureFormat::BC7);
-        EXPECT_EQ(ground->normals.format, TextureFormat::BC5);
+        for (const GroundMaterialData* material : {&ground->meadow, &ground->dirt, &ground->sand})
+        {
+            // The alpha of the color holds the height, so it needs all four channels.
+            EXPECT_EQ(material->color.format, TextureFormat::BC7);
+            EXPECT_EQ(material->normals.format, TextureFormat::BC5);
+            EXPECT_EQ(material->color.levels.size(), material->normals.levels.size());
+        }
         EXPECT_EQ(ground->spots.format, TextureFormat::BC7);
-        EXPECT_EQ(ground->color.levels.size(), ground->normals.levels.size());
     }
 
     TEST(GroundDataTests, MissingTextureIsNamed)

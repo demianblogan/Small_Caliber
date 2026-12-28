@@ -356,6 +356,12 @@ nothing is calculated for what they hide. `Ground.hlsl` hides that the texture r
 turned copy covers the first one in spots, and large areas are drier or darker than others. The height of
 the blades is in the alpha of the color; from it come the shadows between them.
 
+What lies where says a map with 8 pixels per meter: red is dirt, green is sand, and everywhere else the
+meadow grows. `World::GroundMap` paints it on the processor, roads as curves through points and sand as
+ellipses, with uneven edges. Where two materials meet, the shader lets the higher one win, so blades hang over
+the earth and stones look out of the sand. Dirt and sand are read only where they are, in a branch. There
+the card needs `SampleGrad`, which is slower than `SampleBias` on Intel, so the meadow is read without a branch.
+
 The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
 
 **Marks** are flat figures over the scene, such as the aim. The shader calculates

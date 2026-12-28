@@ -57,6 +57,7 @@ add_executable(SmallCaliberTests
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
+    World/GroundMapTests.cpp
     World/LevelCameraTests.cpp
     World/SceneObjectsTests.cpp
 )

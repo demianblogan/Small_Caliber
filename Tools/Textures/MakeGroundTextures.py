@@ -37,6 +37,10 @@ FRESH_GRASS = Colors((.060, .185, .020), (.085, .235, .026), (.045, .150, .020),
 SUMMER_GRASS = Colors((.110, .205, .028), (.075, .170, .024), (.165, .240, .040), (.055, .135, .022))
 DRY_GRASS = Colors((.300, .260, .085), (.240, .235, .070), (.360, .300, .120))
 MEADOW_SOIL = Colors(.050, .080, .018)
+EARTH = Colors(.170, .098, .050)
+CRUMBS = Colors((.17, .10, .055), (.22, .135, .075), (.13, .075, .04))
+STONES = Colors((.260, .235, .200), (.190, .165, .135), (.330, .300, .260), (.220, .170, .120))
+SAND = Colors(.560, .370, .165)
 
 
 def SmoothStep(start, end, values):
@@ -127,8 +131,8 @@ class Canvas:
         y, x = numpy.meshgrid(line, line, indexing="ij")
         return x.ravel()[None], y.ravel()[None]
 
-    def AddLeaves(self, count, radius, colors, lowest, highest, narrowest, share=None):
-        """Small round things that bulge a little."""
+    def AddRoundThings(self, count, radius, colors, lowest, highest, narrowest, share=None):
+        """Leaves, crumbs and stones: round, but never exactly, and higher in the middle."""
         x, y = self._Scatter(count, share)
         count = len(x)
         radii = (radius[0] + (radius[1] - radius[0]) * self.random.random(count) ** 3) * PIXELS_PER_METER
@@ -206,10 +210,34 @@ def MakeMeadow(folder):
     dryness = canvas.Noise(0.9)
     canvas.AddBlades(115000, (.06, .16), (.008, .016), SUMMER_GRASS, .30, .90)
     canvas.AddBlades(30000, (.08, .18), (.007, .012), DRY_GRASS, .45, .95, SmoothStep(.2, 1.6, dryness) * .8)
-    canvas.AddLeaves(26000, (.016, .030), FRESH_GRASS * .9, .55, .85, .8, SmoothStep(.3, 1.2, -dryness))
+    canvas.AddRoundThings(26000, (.016, .030), FRESH_GRASS * .9, .55, .85, .8, SmoothStep(.3, 1.2, -dryness))
     canvas.AddFlowers(1500, (.045, .070), Colors(.80, .80, .74), Colors(.75, .42, .02), SmoothStep(.4, 1.5, -dryness))
     canvas.AddFlowers(700, (.040, .055), Colors(.80, .52, .02), Colors(.60, .25, .01), SmoothStep(.5, 1.5, dryness))
     canvas.Save(folder, "Meadow", relief=1.6)
+
+
+def MakeDirt(folder):
+    """Brown earth of a road with many small stones."""
+    canvas = Canvas(seed=3395)
+    coarse, fine = canvas.Noise(0.22), canvas.Noise(0.03, 1.2)
+    canvas.Fill(numpy.clip(0.32 + 0.10 * coarse + 0.06 * fine, 0.01, 0.7),
+                EARTH * (1 + 0.22 * coarse + 0.14 * fine)[..., None])
+    canvas.AddRoundThings(26000, (.006, .022), CRUMBS, .40, .62, .6)
+    canvas.AddRoundThings(5200, (.012, .055), STONES, .55, .95, .6)
+    canvas.Save(folder, "Dirt", relief=3.0)
+
+
+def MakeSand(folder):
+    """Golden sand with ripples of the wind: long slopes on one side, short ones on the other."""
+    canvas = Canvas(seed=3297)
+    along = numpy.arange(CANVAS_SIZE, dtype=numpy.float32)[:, None] / CANVAS_SIZE
+    phase = (along * 36 + canvas.Noise(1.3) * 0.55 + canvas.Noise(0.35) * 0.55 * 0.18) % 1
+    ripples = numpy.where(phase < 0.68, phase / 0.68, (1 - phase) / 0.32)
+    ripples = SmoothStep(0, 1, ripples) * SmoothStep(-1.8, 0.3, canvas.Noise(1.6))
+    fine, coarse = canvas.Noise(0.012, 1.0), canvas.Noise(0.8)
+    canvas.Fill(numpy.clip(0.3 + 0.30 * ripples + 0.025 * fine, 0, 1),
+                SAND * (0.90 + 0.14 * ripples + 0.05 * fine + 0.04 * coarse)[..., None])
+    canvas.Save(folder, "Sand", relief=5.0)
 
 
 def MakeSpots(folder):
@@ -226,4 +254,6 @@ if __name__ == "__main__":
     target = Path(sys.argv[1])
     target.mkdir(parents=True, exist_ok=True)
     MakeMeadow(target)
+    MakeDirt(target)
+    MakeSand(target)
     MakeSpots(target)

@@ -8,9 +8,11 @@
 #include "Renderer/Texture.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 
 #include <expected>
 #include <string>
+#include <string_view>
 
 namespace SmallCaliber::Renderer
 {
@@ -29,10 +31,25 @@ namespace SmallCaliber::Renderer
         static void Draw(ID3D12GraphicsCommandList* commandList);
 
     private:
-        Ground(Texture color, Texture normals, Texture spots) noexcept;
+        struct Material
+        {
+            Texture color;
+            Texture normals;
+        };
 
-        Texture m_color;
-        Texture m_normals;
+        Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize) noexcept;
+
+        [[nodiscard]] static std::expected<Material, std::string> CreateMaterial(ID3D12Device* device,
+                                                                                 ResourceUploader& uploader,
+                                                                                 DescriptorHeap& descriptorHeap,
+                                                                                 const GroundMaterialData& data,
+                                                                                 std::string_view name);
+
+        Material m_meadow;
+        Material m_dirt;
+        Material m_sand;
         Texture m_spots;
+        Texture m_map;
+        glm::vec2 m_mapSize;
     };
 }

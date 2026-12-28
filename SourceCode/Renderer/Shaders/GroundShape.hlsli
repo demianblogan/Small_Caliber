@@ -7,10 +7,18 @@ struct GroundConstants
     float4x4 previousViewProjection;
 
     // Places in the descriptor heap.
-    uint colorTexture;
-    uint normalTexture;
+    uint meadowColorTexture;
+    uint meadowNormalTexture;
+    uint dirtColorTexture;
+    uint dirtNormalTexture;
+    uint sandColorTexture;
+    uint sandNormalTexture;
     uint spotTexture;
-    uint unused;
+    uint mapTexture;
+
+    // In meters.
+    float2 mapSize;
+    float2 unused;
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);

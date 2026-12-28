@@ -236,6 +236,8 @@ add_library(SmallCaliberCore STATIC
     UI/SettingsFile.h
 
     World/Components.h
+    World/GroundMap.cpp
+    World/GroundMap.h
     World/LevelCamera.cpp
     World/LevelCamera.h
     World/SceneObjects.cpp

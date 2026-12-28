@@ -1,23 +1,28 @@
 #include "Renderer/GroundData.h"
 
+#include <array>
 #include <utility>
 
 namespace SmallCaliber::Renderer
 {
     std::expected<GroundData, std::string> LoadGround(const std::filesystem::path& textureDirectory)
     {
-        std::expected<TextureData, std::string> color = LoadDDS(textureDirectory / "MeadowColor.dds");
-        if (!color.has_value())
-            return std::unexpected(color.error());
+        GroundData ground;
+        const std::array files{
+            std::pair("MeadowColor.dds", &ground.meadow.color), std::pair("MeadowNormals.dds", &ground.meadow.normals),
+            std::pair("DirtColor.dds", &ground.dirt.color),     std::pair("DirtNormals.dds", &ground.dirt.normals),
+            std::pair("SandColor.dds", &ground.sand.color),     std::pair("SandNormals.dds", &ground.sand.normals),
+            std::pair("GroundSpots.dds", &ground.spots),
+        };
+        for (const auto& [name, target] : files)
+        {
+            std::expected<TextureData, std::string> texture = LoadDDS(textureDirectory / name);
+            if (!texture.has_value())
+                return std::unexpected(texture.error());
 
-        std::expected<TextureData, std::string> normals = LoadDDS(textureDirectory / "MeadowNormals.dds");
-        if (!normals.has_value())
-            return std::unexpected(normals.error());
+            *target = std::move(*texture);
+        }
 
-        std::expected<TextureData, std::string> spots = LoadDDS(textureDirectory / "GroundSpots.dds");
-        if (!spots.has_value())
-            return std::unexpected(spots.error());
-
-        return GroundData{.color = std::move(*color), .normals = std::move(*normals), .spots = std::move(*spots)};
+        return ground;
     }
 }
