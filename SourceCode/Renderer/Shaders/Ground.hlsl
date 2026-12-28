@@ -144,6 +144,9 @@ PixelOutput PixelMain(PixelInput input)
     static const float3 DryTint = float3(1.33, 1.11, 1.03);
     static const float3 DarkTint = float3(0.77, 0.84, 0.83);
 
+    // Makes the painted meadow as fresh as the blades of Grass.hlsl.
+    static const float3 FreshTint = float3(1.00, 1.14, 0.90);
+
     const float2 place = input.worldPosition.xz;
     const Texture2D<float4> spotTexture = ResourceDescriptorHeap[Ground.spotTexture];
     const float3 spots = spotTexture.Sample(SurfaceSampler, place / SpotsLength).rgb;
@@ -161,11 +164,11 @@ PixelOutput PixelMain(PixelInput input)
     // The meadow is almost everywhere, so it is read without a branch: SampleGrad would make it slower. The other two are read
     // only where they are.
     Material meadow = ReadMeadow(texCoord, spots.b);
-    meadow.color *= lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
+    meadow.color *= FreshTint * lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
 
     // The painted blades would look like noise between the thick ones of Grass.hlsl, so only a plain green is left of them. A
     // flat meadow has nothing else and keeps them.
-    static const float3 PlainColor = float3(0.050, 0.110, 0.028);
+    static const float3 PlainColor = float3(0.049, 0.125, 0.024);
     static const float PlainShare = 0.85;
     meadow.color = lerp(meadow.color, PlainColor * lerp(1.0, DryTint, spots.r), PlainShare * Ground.volumetricGrass);
     meadow.slope *= 1.0 - PlainShare * Ground.volumetricGrass;
