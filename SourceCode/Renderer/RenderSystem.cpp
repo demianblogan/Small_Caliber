@@ -109,6 +109,7 @@ namespace SmallCaliber::Renderer
             Ground,
             Grass,
             Water,
+            SurfaceMark,
             Debris,
             Puff,
             TransparentDepth,
@@ -175,6 +176,12 @@ namespace SmallCaliber::Renderer
                 },
                 GraphicsPipelineDescription{
                     .shaderName = "Water",
+                    .isTransparent = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "SurfaceMark",
                     .isTransparent = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
@@ -253,6 +260,7 @@ namespace SmallCaliber::Renderer
             // Where the things of the frame are.
             UploadBuffer instances;
             UploadBuffer marks;
+            UploadBuffer surfaceMarks;
             UploadBuffer debris;
             UploadBuffer puffs;
             UploadBuffer tape;
@@ -677,6 +685,10 @@ namespace SmallCaliber::Renderer
                 water->Draw(commandList.Get());
             }
 
+            bindPipeline(PipelineKind::SurfaceMark);
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            DrawRectangles(PipelineKind::SurfaceMark, frames[frameIndex].surfaceMarks, scene.surfaceMarks.size(),
+                           cameraConstants);
             bindPipeline(PipelineKind::Debris);
             DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
@@ -1009,6 +1021,9 @@ namespace SmallCaliber::Renderer
                 !written.has_value())
                 return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
+                return written;
+            if (const auto written = frame.surfaceMarks.Write(device, std::as_bytes(std::span(scene.surfaceMarks)));
+                !written.has_value())
                 return written;
             if (const auto written = frame.debris.Write(device, std::as_bytes(std::span(scene.debris))); !written.has_value())
                 return written;

@@ -1,6 +1,7 @@
 #include "Gameplay/TrackEffects.h"
 
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/WaterEffects.h"
 #include "World/Components.h"
 
 #include <glm/common.hpp>
@@ -199,9 +200,12 @@ namespace SmallCaliber::Gameplay
                 const float meadow = 1.0f - shares.dirt - shares.sand;
                 const float speedShare = std::min(std::abs(movement.speeds[side]) / drive.handling.maxSpeed, 1.0f);
 
+                const WaterEffects* water = registry.try_get<WaterEffects>(entity);
+                const float dryness = water != nullptr ? 1.0f - GetWetness(water->tracks[side]) : 1.0f;
+
                 const DustKind dust = MixDust(shares);
                 const float puffStrength = std::pow(speedShare, PuffSpeedPower) + effects.strain * PuffStrainShare;
-                const float puffRate = PuffsPerSecond * dust.amount * puffStrength;
+                const float puffRate = PuffsPerSecond * dust.amount * puffStrength * dryness;
                 for (int count = effects.puffs[side].Release(puffRate, seconds); count > 0; --count)
                     puffs.Add(CreatePuff(place, direction, dust, random));
 

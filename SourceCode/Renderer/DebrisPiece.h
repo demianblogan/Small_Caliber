@@ -18,6 +18,7 @@ namespace SmallCaliber::Renderer
             Clod,       // A lump of earth or sand
             GrassShred, // A torn blade
             Leaf,       // Of a tree or a bush
+            Drop,       // Of water
         };
 
         glm::vec3 position{0.0f}; // Of the middle

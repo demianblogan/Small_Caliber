@@ -99,6 +99,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/RollingBarrel.cpp
     Gameplay/RollingBarrel.h
     Gameplay/StartPlace.h
+    Gameplay/SurfaceMarks.cpp
+    Gameplay/SurfaceMarks.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
@@ -119,6 +121,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TrackPrints.h
     Gameplay/TumblingPiece.cpp
     Gameplay/TumblingPiece.h
+    Gameplay/WaterEffects.cpp
+    Gameplay/WaterEffects.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -235,6 +239,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ShaderConstants.h
     Renderer/SunView.cpp
     Renderer/SunView.h
+    Renderer/SurfaceMark.h
     Renderer/SwapChain.cpp
     Renderer/SwapChain.h
     Renderer/Tape.h
@@ -341,6 +346,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
     Renderer/Shaders/Puff.hlsl
+    Renderer/Shaders/SurfaceMark.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl
     Renderer/Shaders/TemporalAntiAliasing.hlsl

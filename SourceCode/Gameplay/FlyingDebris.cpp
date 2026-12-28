@@ -1,6 +1,7 @@
 #include "Gameplay/FlyingDebris.h"
 
 #include <glm/common.hpp>
+#include <glm/vec2.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +23,7 @@ namespace SmallCaliber::Gameplay
         constexpr Flight ClodFlight{.gravity = 9.8f, .airResistance = 0.0f, .windShare = 0.0f};
         constexpr Flight ShredFlight{.gravity = 5.0f, .airResistance = 1.6f, .windShare = 0.4f};
         constexpr Flight LeafFlight{.gravity = 3.4f, .airResistance = 2.0f, .windShare = 0.6f};
+        constexpr Flight DropFlight{.gravity = 9.8f, .airResistance = 0.4f, .windShare = 0.0f};
 
         const Flight& GetFlight(Renderer::DebrisPiece::Kind kind)
         {
@@ -33,6 +35,8 @@ namespace SmallCaliber::Gameplay
                     return ShredFlight;
                 case Renderer::DebrisPiece::Kind::Leaf:
                     return LeafFlight;
+                case Renderer::DebrisPiece::Kind::Drop:
+                    return DropFlight;
             }
 
             std::unreachable();
@@ -60,6 +64,12 @@ namespace SmallCaliber::Gameplay
             constexpr float SlidingShare = 0.5f; // Of the speed along the ground
 
             piece.position.y = piece.restHeight;
+            if (piece.kind == Renderer::DebrisPiece::Kind::Drop)
+            {
+                piece.lifeTime = 0.0f; // Gone in the next tick
+                return;
+            }
+
             const float hopSpeed = -piece.velocity.y * HopShare;
             if (hopSpeed > MinHopSpeed)
             {
@@ -111,6 +121,17 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    void FlyingDebris::Sink(const World::GroundMap& ground)
+    {
+        std::erase_if(m_entries,
+                      [&ground](const Entry& entry)
+                      {
+                          const glm::vec3& position = entry.piece.position;
+                          return position.y <= entry.piece.restHeight &&
+                                 ground.ReadWaterDepth(glm::vec2(position.x, position.z)) > 0.0f;
+                      });
+    }
+
     void FlyingDebris::Clear() noexcept
     {
         m_entries.clear();
@@ -130,6 +151,9 @@ namespace SmallCaliber::Gameplay
         for (const Entry& entry : m_entries)
         {
             const FlyingPiece& piece = entry.piece;
+            if (piece.lifeTime <= 0.0f)
+                continue;
+
             const float ageShare = glm::mix(entry.previousAge, entry.age, interpolationFactor) / piece.lifeTime;
             pieces.push_back(Renderer::DebrisPiece{
                 .position = glm::mix(entry.previousPosition, piece.position, interpolationFactor),

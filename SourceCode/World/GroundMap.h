@@ -60,6 +60,9 @@ namespace SmallCaliber::World
         // How deep the water is, 0 on dry ground.
         [[nodiscard]] float ReadWaterDepth(glm::vec2 place) const;
 
+        // Where the water flows and how fast, along X and Z in meters per second. 0 on dry ground.
+        [[nodiscard]] glm::vec2 ReadCurrent(glm::vec2 place) const;
+
         [[nodiscard]] const std::vector<Renderer::WaterStream>& GetStreams() const noexcept;
 
     private:

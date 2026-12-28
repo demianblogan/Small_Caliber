@@ -5,6 +5,7 @@
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/PuffCloud.h"
+#include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
@@ -79,6 +80,7 @@ namespace SmallCaliber::Gameplay
         // What the tanks throw up.
         PuffCloud m_puffs;
         FlyingDebris m_debris;
+        SurfaceMarks m_surfaceMarks;
         Core::RandomGenerator m_effectRandom;
     };
 }

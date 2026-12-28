@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/DebrisPiece.h"
+#include "World/GroundMap.h"
 
 #include <glm/vec3.hpp>
 
@@ -33,9 +34,11 @@ namespace SmallCaliber::Gameplay
         void Add(const FlyingPiece& piece);
 
         // One tick. A clod falls fast and hops once more when it hits the ground; a shred of grass sails down with the wind,
-        // and a leaf rocks from side to side on its way.
-        // Then they lie still until their time is over.
+        // and a leaf rocks from side to side on its way. Then they lie still until their time is over. A drop is gone at once.
         void Update(float seconds);
+
+        // Takes away what has fallen into water: it sinks at once.
+        void Sink(const World::GroundMap& ground);
 
         void Clear() noexcept;
 

@@ -328,6 +328,24 @@ namespace SmallCaliber::World
         return std::max(Renderer::WaterHeight - ReadHeight(place), 0.0f);
     }
 
+    glm::vec2 GroundMap::ReadCurrent(glm::vec2 place) const
+    {
+        if (ReadWaterDepth(place) <= 0.0f)
+            return glm::vec2(0.0f);
+
+        float shortestWay = std::numeric_limits<float>::max();
+        glm::vec2 current(0.0f);
+        for (const Renderer::WaterStream& stream : m_streams)
+            for (const Renderer::WaterPoint& point : stream.points)
+                if (const float way = glm::distance(point.place, place); way < shortestWay)
+                {
+                    shortestWay = way;
+                    current = glm::vec2(point.across.y, -point.across.x) * stream.speed;
+                }
+
+        return current;
+    }
+
     const std::vector<Renderer::WaterStream>& GroundMap::GetStreams() const noexcept
     {
         return m_streams;

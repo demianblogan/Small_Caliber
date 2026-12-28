@@ -157,4 +157,15 @@ namespace SmallCaliber::World
         ASSERT_EQ(map.GetStreams().front().stones.size(), 1);
         EXPECT_EQ(map.GetStreams().front().stones.front().place, glm::vec2(2.0f, 0.5f));
     }
+
+    TEST(GroundMapTests, CurrentFollowsTheBrook)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap map(glm::vec2(20.0f, 40.0f));
+        map.DigBrook(Points, 3.5f, {});
+
+        EXPECT_NEAR(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).x, 0.0f, 1e-4f);
+        EXPECT_LT(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).y, -0.5f);
+        EXPECT_EQ(map.ReadCurrent(glm::vec2(5.0f, 0.0f)), glm::vec2(0.0f));
+    }
 }
