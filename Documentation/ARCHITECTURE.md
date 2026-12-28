@@ -349,6 +349,28 @@ all copies of a mesh are drawn with one command. The matrices of the copies are
 in a buffer that is written anew for every frame. The 128 links of the tracks
 take four commands.
 
+**The ground** is one flat square without a vertex buffer, far larger than the picture at the edge
+of a level (`GroundShape.hlsli`). It is no model: the game gives its textures to the renderer once with
+`SetGround()`, and it has shaders of its own. It is drawn after the things that stand on it, so
+nothing is calculated for what they hide. `Ground.hlsl` hides that the texture repeats every 8 m: a second,
+turned copy covers the first one in spots, and large areas are drier or darker than others. The height of
+the blades is in the alpha of the color; from it come the shadows between them.
+
+What lies where says a map with 8 pixels per meter: red is dirt, green is sand, and everywhere else the
+meadow grows. `World::GroundMap` paints it on the processor, roads as curves through points and sand as
+ellipses, with uneven edges. Where two materials meet, the shader lets the higher one win, so blades hang over
+the earth and stones look out of the sand. Dirt and sand are read only where they are, in a branch. There
+the card needs `SampleGrad`, which is slower than `SampleBias` on Intel, so the meadow is read without a branch.
+
+The time of the video card at 1920 × 1080 without anti-aliasing:
+
+| Ground                  | Test ground | Heavy scene |
+|-------------------------|-------------|-------------|
+| A plane with squares    | 7.5 ms      | 9.2 ms      |
+| Meadow, dirt and sand   | 7.9 ms      | 9.4 ms      |
+
+The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
+
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of
@@ -373,7 +395,7 @@ wheels) and share three textures. What the textures hold is described in
 [ART_DIRECTION.md](ART_DIRECTION.md).
 
 **Textures** of models are compressed by the build. In `Assets/` a model holds PNG
-pictures, which other programs can open. `Tools/ModelCompressor` puts textures into
+pictures, which other programs can open. `Tools/AssetCompressor` puts textures into
 the copy next to the game that the card reads as they are, with all smaller copies (mip
 levels):
 
@@ -385,11 +407,12 @@ levels):
 A tank takes 8 MB of video memory instead of 34 MB, and the game starts in 0.3 s instead of
 0.5 s, because it neither unpacks pictures nor calculates mip levels. The time of a frame
 stays the same. The build compresses only a model that has changed, which takes half a
-minute. The thorough search of BC7 was not done after six minutes, so the quick one is used;
+minute. The textures of the ground are single PNG files in `Assets/Textures/` and are compressed in the same way;
+`Tools/Textures/MakeTextures.ps1` makes them. The thorough search of BC7 was not done after six minutes, so the quick one is used;
 from the camera of the game nobody can tell the pictures apart.
 
 Colors are averaged as light in the mip levels and not as the numbers in the file. The
-textures that the game makes itself, such as the ground of the test ground, stay
+textures that the game makes itself, such as the color of the blocks on the test ground, stay
 uncompressed. Shaders take textures from the descriptor heap by index, so nothing is bound
 for a single object.
 
@@ -561,6 +584,8 @@ what is near the picture has to be drawn.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
+- **A level** (planned for 0.4) keeps its things, roads and rivers in JSON and the painted
+  ground in a picture beside it. Things stand anywhere and not on a grid.
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the
   default and reported in the log.

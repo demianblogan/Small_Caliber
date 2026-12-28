@@ -97,6 +97,20 @@ The stripes go straight across: slanted ones make a flat tape look bent. The lan
 behind it to the edges of the screen, so a level never looks like a board with an
 end.
 
+**The landscape is flat** and affects how a tank gets through:
+
+| Thing                       | What happens to a tank                              |
+|-----------------------------|-----------------------------------------------------|
+| Deep water                  | It cannot drive in                                  |
+| Ford, brook                 | It drives through                                   |
+| Bridge                      | It drives across; the railings keep it on the bridge |
+| Big tree, rock              | It has to drive around                              |
+| Small tree, lamp post       | It knocks it down, and the thing sinks into the ground |
+| Bush, fence                 | It crushes it                                       |
+
+What stops a tank must be recognized at once: a big tree has a much thicker trunk than
+one that can be felled.
+
 **Large levels.** A level may be larger than the screen; the test ground of 0.2 is
 116 × 60 m, about 2.5 × 2 screens. That gives room for
 missions with several tasks, one after another, and needs a hint where enemies

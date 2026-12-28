@@ -1,9 +1,13 @@
 // Makes the model that players receive from the one in Assets/Models: the same file, but its three PNG pictures become
 // textures that the video card can read as they are, with all mip levels. The build runs it for every model that has changed.
 //
-//   ModelCompressor.exe <Assets/Models/Name.glb> <output.glb>
+//   AssetCompressor.exe <Assets/Models/Name.glb> <output.glb>
+//   AssetCompressor.exe <Assets/Textures/Name.png> <output.dds>
 //
-// Only the game reads the result: other programs do not expect such textures inside of a .glb file.
+// Only the game reads such a model: other programs do not expect these textures inside of a .glb file.
+//
+// The name of a single texture says what it holds: "...Color" are colors, "...Normals" two numbers for a direction, and all
+// others are plain numbers.
 
 #include "Core/Files/BinaryFile.h"
 #include "Renderer/ImageData.h"
@@ -241,6 +245,23 @@ namespace SmallCaliber
             if (const auto written = Core::WriteBinaryFile(target, WriteModel(model, pictures)); !written.has_value())
                 throw std::runtime_error(written.error());
         }
+
+        void CompressTexture(const std::filesystem::path& source, const std::filesystem::path& target)
+        {
+            const std::expected<Bytes, std::string> file = Core::ReadBinaryFile(source);
+            if (!file.has_value())
+                throw std::runtime_error(file.error());
+
+            const std::wstring name = source.stem().wstring();
+            DXGI_FORMAT format = DXGI_FORMAT_BC7_UNORM;
+            if (name.ends_with(L"Color"))
+                format = DXGI_FORMAT_BC7_UNORM_SRGB;
+            else if (name.ends_with(L"Normals"))
+                format = DXGI_FORMAT_BC5_UNORM;
+
+            if (const auto written = Core::WriteBinaryFile(target, CompressPicture(*file, format)); !written.has_value())
+                throw std::runtime_error(written.error());
+        }
     }
 }
 
@@ -248,19 +269,24 @@ int wmain(int argumentCount, wchar_t** arguments)
 {
     if (argumentCount != 3)
     {
-        std::println(stderr, "ModelCompressor.exe <model.glb> <output.glb>");
+        std::println(stderr, "AssetCompressor.exe <model.glb or texture.png> <output>");
         return 1;
     }
 
     try
     {
-        SmallCaliber::CompressModel(arguments[1], arguments[2]);
+        const std::filesystem::path source = arguments[1];
+        if (source.extension() == L".glb")
+            SmallCaliber::CompressModel(source, arguments[2]);
+        else
+            SmallCaliber::CompressTexture(source, arguments[2]);
+
         return 0;
     }
     catch (const std::exception& exception)
     {
         // In this form Visual Studio lists the message as an error of the build.
-        std::println(stderr, "ModelCompressor : error : {}: {}", std::filesystem::path(arguments[1]).string(),
+        std::println(stderr, "AssetCompressor : error : {}: {}", std::filesystem::path(arguments[1]).string(),
                      exception.what());
         return 1;
     }

@@ -40,8 +40,8 @@ namespace SmallCaliber::Gameplay
     // The usual ones: room to drive fast in the middle, narrow places at the sides, and turned walls to slide along.
     [[nodiscard]] std::span<const Block> GetTestGroundBlocks() noexcept;
 
-    // Fills the registry and the physics with a level for trying things out: ground with squares, on which speed can be seen,
-    // and the blocks. Later, levels come from files.
+    // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,
+    // sand and the blocks. Later, levels come from files.
     [[nodiscard]] std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
                                                                     Renderer::RenderSystem& renderSystem,
                                                                     std::span<const Block> blocks);

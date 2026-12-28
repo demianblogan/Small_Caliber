@@ -1,0 +1,170 @@
+// Draws the ground of the level with its light.
+
+#include "GroundShape.hlsli"
+#include "Lighting.hlsli"
+
+SamplerState MapSampler : register(s2); // Goes on with the edge behind it
+
+struct PixelInput
+{
+    // Exactly the same as in GroundMotion.hlsl, or the ground would not fit its own depth.
+    precise float4 position : SV_Position;
+    float3 worldPosition : WORLD_POSITION;
+};
+
+struct PixelOutput
+{
+    float4 color : SV_Target0;
+};
+
+// How a material looks at one point.
+struct Material
+{
+    float3 color;
+    float height; // From 0 to 1
+    float2 slope; // How far the normal leans to +X and +Z
+};
+
+PixelInput VertexMain(uint vertex : SV_VertexID)
+{
+    PixelInput output;
+    output.worldPosition = GetGroundCorner(vertex);
+    output.position = mul(Camera.viewProjection, float4(output.worldPosition, 1.0));
+
+    return output;
+}
+
+Material UnpackMaterial(float4 color, float2 normal)
+{
+    Material material;
+    material.color = color.rgb;
+    material.height = color.a;
+    material.slope = normal * 2.0 - 1.0;
+
+    return material;
+}
+
+Material ReadMeadowOnce(float2 texCoord)
+{
+    const Texture2D<float4> colorTexture = ResourceDescriptorHeap[Ground.meadowColorTexture];
+    const Texture2D<float2> normalTexture = ResourceDescriptorHeap[Ground.meadowNormalTexture];
+
+    return UnpackMaterial(colorTexture.SampleBias(SurfaceSampler, texCoord, Camera.textureBias),
+                          normalTexture.SampleBias(SurfaceSampler, texCoord, Camera.textureBias));
+}
+
+// The same square of 8 m again and again would be noticed at once. So a second copy, turned and moved, covers the first one in
+// spots, and the higher blades of both stay in between.
+Material ReadMeadow(float2 texCoord, float secondShare)
+{
+    static const float2x2 Turn = float2x2(0.7986, -0.6018, 0.6018, 0.7986);
+
+    const Material first = ReadMeadowOnce(texCoord);
+    Material second = ReadMeadowOnce(mul(Turn, texCoord) * 0.93 + 0.37);
+    second.slope = mul(second.slope, Turn); // Turned back
+
+    const float share = smoothstep(0.35, 0.65, secondShare + (second.height - first.height) * 0.5);
+
+    Material material;
+    material.color = lerp(first.color, second.color, share);
+    material.height = lerp(first.height, second.height, share);
+    material.slope = lerp(first.slope, second.slope, share);
+
+    return material;
+}
+
+// How fast the texture coordinates change from pixel to pixel. Inside of a branch the card cannot find it out itself.
+struct Footprint
+{
+    float2 alongX;
+    float2 alongY;
+};
+
+// May be called in a branch.
+Material ReadMaterial(uint colorIndex, uint normalIndex, float2 texCoord, Footprint footprint)
+{
+    const Texture2D<float4> colorTexture = ResourceDescriptorHeap[colorIndex];
+    const Texture2D<float2> normalTexture = ResourceDescriptorHeap[normalIndex];
+
+    return UnpackMaterial(colorTexture.SampleGrad(SurfaceSampler, texCoord, footprint.alongX, footprint.alongY),
+                          normalTexture.SampleGrad(SurfaceSampler, texCoord, footprint.alongX, footprint.alongY));
+}
+
+// How much is seen of the meadow, the dirt and the sand. Where two of them meet, the higher one wins: blades hang over the
+// earth, and stones look out of the sand.
+float3 CalculateShares(float3 amounts, float3 heights)
+{
+    static const float Roughness = 0.75; // How far the materials reach into each other
+    static const float Softness = 0.16;
+
+    const float3 isThere = amounts > 0.0;
+    const float3 levels = (amounts + (heights - 0.5) * Roughness) * isThere;
+    const float highest =
+        max(max(isThere.x > 0.0 ? levels.x : -1.0, isThere.y > 0.0 ? levels.y : -1.0), isThere.z > 0.0 ? levels.z : -1.0);
+    const float3 shares = max(levels - highest + Softness, 0.0) * isThere;
+
+    return shares / (shares.x + shares.y + shares.z);
+}
+
+PixelOutput PixelMain(PixelInput input)
+{
+    static const float PatternLength = 8.0; // In meters, see Tools/Textures/MakeGroundTextures.py
+
+    // Large areas are drier or darker than others.
+    static const float SpotsLength = 64.0; // In meters
+    static const float3 DryTint = float3(1.33, 1.11, 1.03);
+    static const float3 DarkTint = float3(0.77, 0.84, 0.83);
+
+    const float2 place = input.worldPosition.xz;
+    const Texture2D<float4> spotTexture = ResourceDescriptorHeap[Ground.spotTexture];
+    const float3 spots = spotTexture.Sample(SurfaceSampler, place / SpotsLength).rgb;
+
+    const Texture2D<float4> mapTexture = ResourceDescriptorHeap[Ground.mapTexture];
+    const float2 map = mapTexture.SampleLevel(MapSampler, place / Ground.mapSize + 0.5, 0.0).rg;
+    const float3 amounts = float3(1.0 - max(map.r, map.g), map.r * (1.0 - map.g), map.g);
+
+    const float2 texCoord = place / PatternLength;
+    const float sharpness = exp2(Camera.textureBias);
+    Footprint footprint;
+    footprint.alongX = ddx(texCoord) * sharpness;
+    footprint.alongY = ddy(texCoord) * sharpness;
+
+    // The meadow is almost everywhere, so it is read without a branch: SampleGrad would make it slower. The other two are read
+    // only where they are.
+    Material meadow = ReadMeadow(texCoord, spots.b);
+    meadow.color *= lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
+
+    Material dirt = (Material)0;
+    Material sand = (Material)0;
+    [branch] if (amounts.y > 0.0)
+    {
+        dirt = ReadMaterial(Ground.dirtColorTexture, Ground.dirtNormalTexture, texCoord, footprint);
+        dirt.color *= lerp(0.9, 1.1, spots.r);
+    }
+    [branch] if (amounts.z > 0.0)
+    {
+        sand = ReadMaterial(Ground.sandColorTexture, Ground.sandNormalTexture, texCoord, footprint);
+        sand.color *= lerp(0.95, 1.05, spots.r);
+    }
+
+    const float3 shares = CalculateShares(amounts, float3(meadow.height, dirt.height, sand.height));
+    const float height = dot(shares, float3(meadow.height, dirt.height, sand.height));
+    const float2 slope = meadow.slope * shares.x + dirt.slope * shares.y + sand.slope * shares.z;
+
+    Surface surface;
+    surface.position = input.worldPosition;
+    surface.color = meadow.color * shares.x + dirt.color * shares.y + sand.color * shares.z;
+    surface.normal = float3(slope.x, sqrt(saturate(1.0 - dot(slope, slope))), slope.y);
+    surface.shapeNormal = float3(0.0, 1.0, 0.0);
+    surface.roughness = 0.95;
+    surface.metalness = 0.0;
+
+    // Between the blades it is darker, between stones only a little.
+    surface.skyVisibility = 1.0 - (1.0 - smoothstep(0.0, 0.75, height)) * lerp(0.21, 0.75, shares.x);
+    surface.sunVisibility = 1.0 - (1.0 - smoothstep(0.1, 0.6, height)) * 0.55 * shares.x;
+
+    PixelOutput output;
+    output.color = float4(CalculateLight(surface, input.position), 1.0);
+
+    return output;
+}

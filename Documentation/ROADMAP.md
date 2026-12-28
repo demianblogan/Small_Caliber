@@ -8,7 +8,7 @@ next*. It is reviewed after every release.
 - **The graphics engine is the heart of the project.** Visual work comes first,
   game rules follow it.
 - **Every version adds something to see.**
-- **Only the next versions are fixed.** 0.1 to 0.3 are agreed; the later ones
+- **Only the next versions are fixed.** 0.1 to 0.4 are agreed; the later ones
   are sketches, and their branches are planned when they start.
 - **Architecture grows with need.** No speculative systems, but refactoring is
   done as soon as a need appears.
@@ -24,10 +24,10 @@ next*. It is reviewed after every release.
 | 0.1     | Foundation    | ✅     | Window, Direct3D 12, developer console, the first 3D model     |
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
-| 0.4     | Living World  | 💭     | Level editor, the first complete landscape: ground, grass, trees, water; then color grading, if the level needs it |
-| 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind, the second landscape       |
-| 0.6     | Destruction   | 💭     | Shooting, explosions, destruction of objects, sound; trying bloom |
-| 0.7     | Enemies       | 💭     | Enemies one by one, buildings, HUD, bonuses and upgrades       |
+| 0.4     | Living World  | 🔨     | The first complete landscape: ground, grass, trees, water; level editor; then color grading, if the level needs it |
+| 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind; levels 2 to 5 finished     |
+| 0.6     | Destruction   | 💭     | Shooting, explosions, fire and smoke, destruction of objects, sound; trying bloom; the desert |
+| 0.7     | Enemies       | 💭     | Enemies one by one and in waves, buildings, HUD, bonuses and upgrades |
 | 0.8     | Together      | 💭     | Co-op for two, missions, menus, settings of the controls, saves |
 | 0.9     | Campaign      | 💭     | The remaining landscapes, about 40 levels                      |
 | 1.0     | Release       | 💭     | Balance and polish                                             |
@@ -103,3 +103,27 @@ card, at 1920 × 1080. Grass, trees and enemies come later, so 0.3 leaves room f
 
 **Done when:** the tank drives through soft shadows, the player can choose
 between TAA, FSR and DLSS, and the interface stays sharp with all of them.
+
+## 0.4: Living World 🔨
+
+**Goal:** the test ground gives way to a real place: a summer meadow that moves in the
+wind and keeps the traces of the tank, made in the editor of the game.
+
+| # | Branch                    | Status | Steps                                                               |
+|---|---------------------------|--------|---------------------------------------------------------------------|
+| 1 | `feat/ground`             | ✅     | Meadow, dirt and sand, chosen on a page with variants; a map that says what lies where, with natural edges between them |
+| 2 | `feat/grass`              | ⏳     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; a test blast from the developer console |
+| 3 | `feat/trees-and-bushes`   | ⏳     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; crowns become half transparent above a tank |
+| 4 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |
+| 5 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
+| 6 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
+| 7 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
+| 8 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
+| 9 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading; the speed of the game, written down for comparison; release 0.4.0 |
+
+The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
+destroy things. The speed is measured in every branch, because the finished game has to
+reach 60 FPS on the development machine and enemies, weather and fire are still to come.
+
+**Done when:** level 1 can be driven through from edge to edge, both levels were made in
+the editor, and the game keeps 60 FPS at 1920 × 1080 on the development machine.

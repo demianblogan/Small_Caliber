@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <expected>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <vector>
@@ -49,6 +50,9 @@ namespace SmallCaliber::Renderer
     // Whether the content of a file begins like a DDS file.
     [[nodiscard]] bool IsDDS(std::span<const std::byte> file) noexcept;
 
-    // Reads the content of a DDS file that Tools/ModelCompressor has made: BC5 or BC7 with all mip levels.
+    // Reads the content of a DDS file that Tools/AssetCompressor has made: BC5 or BC7 with all mip levels.
     [[nodiscard]] std::expected<TextureData, std::string> ParseDDS(std::span<const std::byte> file);
+
+    // The same for a file on the disk. A message names it.
+    [[nodiscard]] std::expected<TextureData, std::string> LoadDDS(const std::filesystem::path& path);
 }

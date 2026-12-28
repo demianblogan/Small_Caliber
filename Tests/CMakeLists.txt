@@ -43,6 +43,7 @@ add_executable(SmallCaliberTests
     Renderer/DirectXErrorTests.cpp
     Renderer/DrawListTests.cpp
     Renderer/FSRPresetTests.cpp
+    Renderer/GroundDataTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp
@@ -56,6 +57,7 @@ add_executable(SmallCaliberTests
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
+    World/GroundMapTests.cpp
     World/LevelCameraTests.cpp
     World/SceneObjectsTests.cpp
 )
@@ -71,6 +73,7 @@ target_link_libraries(SmallCaliberTests PRIVATE
 target_compile_definitions(SmallCaliberTests PRIVATE
     ASSETS_DIRECTORY="${PROJECT_SOURCE_DIR}/Assets"
     COMPRESSED_MODELS_DIRECTORY="${CMAKE_BINARY_DIR}/CompressedModels" # What the players receive
+    COMPRESSED_TEXTURES_DIRECTORY="${CMAKE_BINARY_DIR}/CompressedTextures"
 )
 add_dependencies(SmallCaliberTests SmallCaliberAssets)
 small_caliber_set_compiler_options(SmallCaliberTests)

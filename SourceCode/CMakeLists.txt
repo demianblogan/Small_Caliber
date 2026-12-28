@@ -158,6 +158,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Ground.cpp
+    Renderer/Ground.h
+    Renderer/GroundData.cpp
+    Renderer/GroundData.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
     Renderer/Jitter.cpp
@@ -232,6 +236,8 @@ add_library(SmallCaliberCore STATIC
     UI/SettingsFile.h
 
     World/Components.h
+    World/GroundMap.cpp
+    World/GroundMap.h
     World/LevelCamera.cpp
     World/LevelCamera.h
     World/SceneObjects.cpp
@@ -276,6 +282,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
+    Renderer/Shaders/Ground.hlsl
+    Renderer/Shaders/GroundMotion.hlsl
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
@@ -285,11 +293,14 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/ToneMapping.hlsl
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl
+    SHARED
+        Renderer/Shaders/GroundShape.hlsli
+        Renderer/Shaders/Lighting.hlsli
 )
 
 # --- Assets ------------------------------------------------------------------
-# The models are compressed, see Tools/ModelCompressor. Both configurations share the result, and it is made again only when
-# the model or the program has changed.
+# Models and textures are compressed, see Tools/AssetCompressor. Both configurations share the result, and it is made again only
+# when the file or the program has changed.
 set(COMPRESSED_MODELS_DIR ${CMAKE_BINARY_DIR}/CompressedModels)
 file(GLOB MODELS CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/Assets/Models/*.glb)
 set(COMPRESSED_MODELS)
@@ -297,17 +308,32 @@ foreach(MODEL IN LISTS MODELS)
     cmake_path(GET MODEL FILENAME NAME)
     add_custom_command(
         OUTPUT ${COMPRESSED_MODELS_DIR}/${NAME}
-        COMMAND ModelCompressor ${MODEL} ${COMPRESSED_MODELS_DIR}/${NAME}
-        DEPENDS ModelCompressor ${MODEL}
+        COMMAND AssetCompressor ${MODEL} ${COMPRESSED_MODELS_DIR}/${NAME}
+        DEPENDS AssetCompressor ${MODEL}
         COMMENT "Compressing the textures of ${NAME}"
         VERBATIM
     )
     list(APPEND COMPRESSED_MODELS ${COMPRESSED_MODELS_DIR}/${NAME})
 endforeach()
 
+set(COMPRESSED_TEXTURES_DIR ${CMAKE_BINARY_DIR}/CompressedTextures)
+file(GLOB TEXTURES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/Assets/Textures/*.png)
+set(COMPRESSED_TEXTURES)
+foreach(TEXTURE IN LISTS TEXTURES)
+    cmake_path(GET TEXTURE STEM NAME)
+    add_custom_command(
+        OUTPUT ${COMPRESSED_TEXTURES_DIR}/${NAME}.dds
+        COMMAND AssetCompressor ${TEXTURE} ${COMPRESSED_TEXTURES_DIR}/${NAME}.dds
+        DEPENDS AssetCompressor ${TEXTURE}
+        COMMENT "Compressing the texture ${NAME}"
+        VERBATIM
+    )
+    list(APPEND COMPRESSED_TEXTURES ${COMPRESSED_TEXTURES_DIR}/${NAME}.dds)
+endforeach()
+
 # Everything else is copied as it is.
 file(GLOB ASSET_DIRS LIST_DIRECTORIES TRUE CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/Assets/*)
-list(REMOVE_ITEM ASSET_DIRS ${PROJECT_SOURCE_DIR}/Assets/Models)
+list(REMOVE_ITEM ASSET_DIRS ${PROJECT_SOURCE_DIR}/Assets/Models ${PROJECT_SOURCE_DIR}/Assets/Textures)
 set(OUTPUT_ASSETS_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Assets)
 set(COPY_COMMANDS)
 foreach(ASSET_DIR IN LISTS ASSET_DIRS)
@@ -320,9 +346,10 @@ endforeach()
 # Runs in every build, but copies only what has changed.
 add_custom_target(SmallCaliberAssets
     ${COPY_COMMANDS}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_ASSETS_DIR}/Models
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_ASSETS_DIR}/Models ${OUTPUT_ASSETS_DIR}/Textures
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${COMPRESSED_MODELS} ${OUTPUT_ASSETS_DIR}/Models
-    DEPENDS ${COMPRESSED_MODELS}
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${COMPRESSED_TEXTURES} ${OUTPUT_ASSETS_DIR}/Textures
+    DEPENDS ${COMPRESSED_MODELS} ${COMPRESSED_TEXTURES}
     VERBATIM
 )
 

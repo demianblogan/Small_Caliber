@@ -105,6 +105,27 @@ namespace SmallCaliber::Renderer
         float unused4[3] = {};
     };
 
+    // Goes through a buffer like SkyConstants.
+    struct GroundConstants
+    {
+        // Takes a point of the world to its place in the previous picture.
+        glm::mat4 previousViewProjection{1.0f};
+
+        // Places in the descriptor heap.
+        std::uint32_t meadowColorTexture = 0;
+        std::uint32_t meadowNormalTexture = 0;
+        std::uint32_t dirtColorTexture = 0;
+        std::uint32_t dirtNormalTexture = 0;
+        std::uint32_t sandColorTexture = 0;
+        std::uint32_t sandNormalTexture = 0;
+        std::uint32_t spotTexture = 0;
+        std::uint32_t mapTexture = 0;
+
+        // In meters.
+        glm::vec2 mapSize{1.0f};
+        glm::vec2 unused{0.0f};
+    };
+
     // How much of the sky every pixel of the picture sees.
     struct OcclusionConstants
     {

@@ -21,8 +21,9 @@ install(FILES ${FSR_LIBRARIES} DESTINATION FSR)
 install(FILES ${DLSS_LIBRARIES} DESTINATION DLSS)
 
 # The slash at the end copies what is in the folder and not the folder itself.
-install(DIRECTORY ${PROJECT_SOURCE_DIR}/Assets/ DESTINATION Assets PATTERN Models EXCLUDE)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/Assets/ DESTINATION Assets PATTERN Models EXCLUDE PATTERN Textures EXCLUDE)
 install(FILES ${COMPRESSED_MODELS} DESTINATION Assets/Models)
+install(FILES ${COMPRESSED_TEXTURES} DESTINATION Assets/Textures)
 
 # Taken from the list and not from the output folder, where files of deleted shaders may lie.
 get_target_property(SHADER_FILES SmallCaliberShaders COMPILED_FILES)
