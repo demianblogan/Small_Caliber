@@ -46,6 +46,10 @@ namespace SmallCaliber::World
         // Follows the point for one tick.
         void Update(const glm::vec3& point, float aspectRatio, float seconds);
 
+        // Moves the camera like a passenger in a car that hits something: it drifts on, a little past the point that it
+        // follows, and softly comes back. Takes the velocity that the car has lost in the blow, in meters per second.
+        void Push(const glm::vec3& lostVelocity);
+
         // The factor says how much of the time between the last two ticks has passed, see Core::FixedTimestep.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio, float interpolationFactor) const;
 
@@ -59,5 +63,11 @@ namespace SmallCaliber::World
         // The points on the ground in the middle of the picture after the last two ticks.
         glm::vec3 m_previousTarget{0.0f};
         glm::vec3 m_target{0.0f};
+
+        // How far a blow has thrown the camera from there. It may look a little over the edge of the level.
+        glm::vec3 m_push{0.0f};
+        glm::vec3 m_previousThrow{0.0f};
+        glm::vec3 m_throw{0.0f};
+        glm::vec3 m_throwSpeed{0.0f}; // In meters per second
     };
 }

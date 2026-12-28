@@ -209,7 +209,9 @@ namespace SmallCaliber::Gameplay
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
-        MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris);
+        for (const TreeBlow& blow : MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris))
+            if (m_registry.all_of<Player>(blow.tank))
+                m_camera.Push(blow.lostVelocity);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);

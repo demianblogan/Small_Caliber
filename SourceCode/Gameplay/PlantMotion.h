@@ -7,6 +7,9 @@
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -36,13 +39,21 @@ namespace SmallCaliber::Gameplay
         float lyingTime = 0.0f;        // In seconds
     };
 
-    // Called once per tick after MoveTanks().
+    // A tank has driven into a tree.
+    struct TreeBlow
+    {
+        entt::entity tank = entt::null;
+        glm::vec3 lostVelocity{0.0f}; // What the tree has taken away, in meters per second
+    };
+
+    // Called once per tick after MoveTanks(). Returns the blows of this tick.
     //
     // A big tree stops a tank, trembles and loses a few leaves, the more, the harder the blow. Every new blow does it again,
-    // but not a tank that only goes on pushing. A small tree is pushed over by the hull, falls away from it, lies for a moment
-    // and sinks into the ground. A bush is pressed down as far as the hull gets over it, and stays like that.
-    void MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds, Core::RandomGenerator& random,
-                    FlyingDebris& debris);
+    // but not a tank that only goes on pushing. A small tree takes a part of the speed and is pushed over by the hull, falls
+    // away from it, lies for a moment and sinks into the ground. A bush is pressed down as far as the hull gets over it, and
+    // stays like that.
+    std::vector<TreeBlow> MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds,
+                                     Core::RandomGenerator& random, FlyingDebris& debris);
 
     // Poses every plant for the picture. The factor says how much of the time between the last two ticks has passed, see
     // Core::FixedTimestep.

@@ -6,6 +6,7 @@
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <initializer_list>
 
 namespace SmallCaliber::World
@@ -105,6 +106,48 @@ namespace SmallCaliber::World
             camera.Update(goal, Wide, TickSeconds);
 
         EXPECT_NEAR(glm::distance(camera.GetCamera(Wide, 1.0f).target, goal), 0.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, AfterABlowItDriftsSoftlyPastThePointAndComesBack)
+    {
+        constexpr float Speed = 8.0f; // In meters per second
+
+        // Returns how far the camera looks past the place where the car has stopped.
+        const auto hit = [](float lostSpeed)
+        {
+            LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+            glm::vec3 car(0.0f);
+            for (int tick = 0; tick < 60; ++tick)
+            {
+                car.x += Speed * TickSeconds;
+                camera.Update(car, Wide, TickSeconds);
+            }
+
+            camera.Push(glm::vec3(lostSpeed, 0.0f, 0.0f));
+            float farthest = -Speed;
+            float previousPlace = camera.GetCamera(Wide, 1.0f).target.x;
+            float previousSpeed = Speed;
+            for (int tick = 0; tick < 120; ++tick)
+            {
+                camera.Update(car, Wide, TickSeconds);
+                const float place = camera.GetCamera(Wide, 1.0f).target.x;
+                const float speed = (place - previousPlace) / TickSeconds;
+                farthest = std::max(farthest, place - car.x);
+
+                // No jump: the speed changes little by little.
+                EXPECT_LT(speed, Speed * 1.25f);
+                EXPECT_NEAR(speed, previousSpeed, 1.5f);
+                previousPlace = place;
+                previousSpeed = speed;
+            }
+            EXPECT_NEAR(camera.GetCamera(Wide, 1.0f).target.x, car.x, 0.1f);
+
+            return farthest;
+        };
+
+        EXPECT_LT(hit(0.0f), 0.01f);
+        EXPECT_GT(hit(Speed), 0.4f);
+        EXPECT_LT(hit(Speed), 0.75f);
     }
 
     TEST(LevelCameraTests, NeverTurns)

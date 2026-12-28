@@ -1,6 +1,7 @@
 #include "World/LevelCamera.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -54,6 +55,7 @@ namespace SmallCaliber::World
     {
         m_target = LimitToLevel(point, aspectRatio);
         m_previousTarget = m_target;
+        m_push = m_previousThrow = m_throw = m_throwSpeed = glm::vec3(0.0f);
     }
 
     void LevelCamera::Update(const glm::vec3& point, float aspectRatio, float seconds)
@@ -63,11 +65,30 @@ namespace SmallCaliber::World
         m_previousTarget = m_target;
         const float step = 1.0f - std::exp(-seconds / m_settings.followTime);
         m_target = glm::mix(m_target, LimitToLevel(point, aspectRatio), step);
+
+        // The camera drifts after the push on a spring that does not swing, while the push itself fades away. So it neither
+        // starts nor stops with a jerk, and is hardly faster than the car was before the blow.
+        constexpr float FadeTime = 0.3f;  // In seconds
+        constexpr float Frequency = 8.0f; // In radians per second
+        m_push *= std::exp(-seconds / FadeTime);
+        m_previousThrow = m_throw;
+        m_throwSpeed += ((m_push - m_throw) * Frequency - m_throwSpeed * 2.0f) * (Frequency * seconds);
+        m_throw += m_throwSpeed * seconds;
+    }
+
+    void LevelCamera::Push(const glm::vec3& lostVelocity)
+    {
+        constexpr float Strength = 0.2f; // In meters for every lost meter per second. The camera gets about a third as far
+        constexpr float MaxPush = 2.0f;  // In meters
+
+        m_push += lostVelocity * Strength;
+        if (const float length = glm::length(m_push); length > MaxPush)
+            m_push *= MaxPush / length;
     }
 
     Renderer::Camera LevelCamera::GetCamera(float aspectRatio, float interpolationFactor) const
     {
-        const glm::vec3 target = glm::mix(m_previousTarget, m_target, interpolationFactor);
+        const glm::vec3 target = glm::mix(m_previousTarget + m_previousThrow, m_target + m_throw, interpolationFactor);
         const glm::vec3 directionToCamera(0.0f, std::sin(m_settings.tilt), std::cos(m_settings.tilt));
 
         return Renderer::Camera{

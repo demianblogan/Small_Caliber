@@ -630,8 +630,9 @@ what is near the picture has to be drawn.
 - **Trees and bushes** (`Plant`). Only big trees are obstacles of the physics, round ones. After a blow the crown
   trembles and loses a few leaves; `TankDrive::lostSpeed` tells how hard the blow was, so pushing on does nothing.
   `MovePlants` compares the hulls with all other plants: the bumper pushes a small tree over, which lies for a
-  moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. Neither
-  slows a tank down.
+  moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. A small
+  tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
+  against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

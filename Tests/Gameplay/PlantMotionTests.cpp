@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -49,7 +50,7 @@ namespace SmallCaliber::Gameplay
                 m_physics.Step(TickTime);
                 MoveTanks(m_registry, m_physics, TickTime);
                 m_debris.Update(TickTime);
-                MovePlants(m_registry, m_ground, TickTime, m_random, m_debris);
+                m_blows.append_range(MovePlants(m_registry, m_ground, TickTime, m_random, m_debris));
             }
         }
 
@@ -63,6 +64,7 @@ namespace SmallCaliber::Gameplay
         World::GroundMap m_ground{glm::vec2(64.0f)};
         Core::RandomGenerator m_random;
         FlyingDebris m_debris;
+        std::vector<TreeBlow> m_blows;
         entt::entity m_tank = entt::null;
     };
 
@@ -123,6 +125,37 @@ namespace SmallCaliber::Gameplay
         ResetPlants(m_registry);
         EXPECT_FALSE(m_registry.all_of<World::Hidden>(tree));
         EXPECT_EQ(m_registry.get<Plant>(tree).shape.lean, glm::vec2(0.0f));
+    }
+
+    TEST_F(PlantMotionTests, BigTreeTakesTheWholeSpeed)
+    {
+        AddPlant(PlantKind::Oak);
+        Drive(Up, 3.0f);
+
+        glm::vec3 lost(0.0f);
+        for (const TreeBlow& blow : m_blows)
+        {
+            EXPECT_EQ(blow.tank, m_tank);
+            lost += blow.lostVelocity;
+        }
+        EXPECT_NEAR(lost.z, -TankHandling{}.maxSpeed, 0.8f);
+    }
+
+    TEST_F(PlantMotionTests, SmallTreeSlowsTheTankDownOnlyALittleAndOnce)
+    {
+        AddPlant(PlantKind::Birch);
+        float slowest = TankHandling{}.maxSpeed;
+        Drive(Up, 0.75f);
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            Drive(Up, TickTime * 0.5f);
+            slowest = std::min(slowest, m_registry.get<TankDrive>(m_tank).speed);
+        }
+
+        ASSERT_EQ(m_blows.size(), 1);
+        EXPECT_LT(m_blows.front().lostVelocity.z, -2.0f);
+        EXPECT_NEAR(slowest, TankHandling{}.maxSpeed * 0.65f, 0.1f);
+        EXPECT_FLOAT_EQ(m_registry.get<TankDrive>(m_tank).speed, TankHandling{}.maxSpeed);
     }
 
     TEST_F(PlantMotionTests, SlowTankPushesSmallTreeOver)

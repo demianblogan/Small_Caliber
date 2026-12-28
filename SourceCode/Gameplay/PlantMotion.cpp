@@ -13,8 +13,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numbers>
+#include <span>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -24,11 +26,13 @@ namespace SmallCaliber::Gameplay
         // The rectangle of a tank on the ground. Its own axes are to the right and backwards.
         struct Hull
         {
+            entt::entity tank = entt::null;
             glm::vec2 middle{0.0f};
             glm::vec2 right{1.0f, 0.0f};
             glm::vec2 backwards{0.0f, 1.0f};
             glm::vec2 halfSize{1.0f};
             glm::vec2 driveDirection{0.0f}; // Length 1
+            glm::vec2 velocity{0.0f};       // In meters per second
             float lostSpeed = 0.0f;         // See TankDrive
         };
 
@@ -40,11 +44,13 @@ namespace SmallCaliber::Gameplay
             {
                 const glm::vec2 backwards(std::sin(placement.heading), std::cos(placement.heading));
                 hulls.push_back(Hull{
+                    .tank = entity,
                     .middle = glm::vec2(placement.position.x, placement.position.z),
                     .right = glm::vec2(backwards.y, -backwards.x),
                     .backwards = backwards,
                     .halfSize = rig.hullSize * 0.5f,
                     .driveDirection = drive.isReversing ? backwards : -backwards,
+                    .velocity = -backwards * drive.speed,
                     .lostSpeed = drive.lostSpeed,
                 });
             }
@@ -133,7 +139,7 @@ namespace SmallCaliber::Gameplay
         };
 
         void ShakeBigTree(Plant& plant, const PlantView& view, std::span<const Hull> hulls, const World::GroundMap& ground,
-                          float seconds, Core::RandomGenerator& random, FlyingDebris& debris)
+                          float seconds, Core::RandomGenerator& random, FlyingDebris& debris, std::vector<TreeBlow>& blows)
         {
             constexpr float TouchDistance = 0.15f; // In meters
             constexpr float MinLostSpeed = 0.8f;   // In meters per second: a tank that only pushes loses less in a tick
@@ -150,7 +156,10 @@ namespace SmallCaliber::Gameplay
                 if (!isTouched || hull.lostSpeed < MinLostSpeed)
                     continue;
 
-                plant.leanSpeed += hull.driveDirection * (hull.lostSpeed * BlowStrength);
+                const glm::vec2 lostVelocity = hull.driveDirection * hull.lostSpeed;
+                blows.push_back(TreeBlow{.tank = hull.tank, .lostVelocity = glm::vec3(lostVelocity.x, 0.0f, lostVelocity.y)});
+
+                plant.leanSpeed += lostVelocity * BlowStrength;
                 if (const float speed = glm::length(plant.leanSpeed); speed > MaxLeanSpeed)
                     plant.leanSpeed *= MaxLeanSpeed / speed;
 
@@ -179,9 +188,10 @@ namespace SmallCaliber::Gameplay
 
         // Returns true when the tree is gone.
         bool MoveSmallTree(Plant& plant, const PlantView& view, std::span<const Hull> hulls, const World::GroundMap& ground,
-                           float seconds, Core::RandomGenerator& random, FlyingDebris& debris)
+                           float seconds, Core::RandomGenerator& random, FlyingDebris& debris, std::vector<TreeBlow>& blows)
         {
-            constexpr float BumperHeight = 0.9f; // In meters
+            constexpr float BrakingShare = 0.35f; // Of the speed of the tank
+            constexpr float BumperHeight = 0.9f;  // In meters
             constexpr float Gravity = 9.8f;
             constexpr float LyingAngle = glm::radians(82.0f);
             constexpr float PressAngle = glm::radians(60.0f);
@@ -200,6 +210,9 @@ namespace SmallCaliber::Gameplay
                                                        { return CalculateGap(candidate, view.position) < radius; });
                 if (hull == hulls.end())
                     return false;
+
+                const glm::vec2 lostVelocity = hull->velocity * BrakingShare;
+                blows.push_back(TreeBlow{.tank = hull->tank, .lostVelocity = glm::vec3(lostVelocity.x, 0.0f, lostVelocity.y)});
 
                 plant.isFelled = true;
                 plant.fallDirection = ChooseFallDirection(*hull, view.position);
@@ -300,10 +313,11 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    void MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds, Core::RandomGenerator& random,
-                    FlyingDebris& debris)
+    std::vector<TreeBlow> MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds,
+                                     Core::RandomGenerator& random, FlyingDebris& debris)
     {
         const std::vector<Hull> hulls = CollectHulls(registry);
+        std::vector<TreeBlow> blows;
         for (const auto [entity, plant, placement] :
              registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
         {
@@ -314,17 +328,29 @@ namespace SmallCaliber::Gameplay
             switch (view.traits.size)
             {
                 case PlantSize::BigTree:
-                    ShakeBigTree(plant, view, hulls, ground, seconds, random, debris);
+                    ShakeBigTree(plant, view, hulls, ground, seconds, random, debris, blows);
                     break;
                 case PlantSize::SmallTree:
-                    if (MoveSmallTree(plant, view, hulls, ground, seconds, random, debris))
+                {
+                    const std::size_t earlierBlows = blows.size();
+                    if (MoveSmallTree(plant, view, hulls, ground, seconds, random, debris, blows))
                         registry.emplace<World::Hidden>(entity);
+
+                    // A big tree has stopped the tank in the physics, a small one is not there.
+                    for (const TreeBlow& blow : std::span(blows).subspan(earlierBlows))
+                    {
+                        float& speed = registry.get<TankDrive>(blow.tank).speed;
+                        speed -= std::copysign(std::min(glm::length(blow.lostVelocity), std::abs(speed)), speed);
+                    }
                     break;
+                }
                 case PlantSize::Bush:
                     CrushBush(plant, view, hulls, ground, random, debris);
                     break;
             }
         }
+
+        return blows;
     }
 
     void PosePlants(entt::registry& registry, float interpolationFactor)
