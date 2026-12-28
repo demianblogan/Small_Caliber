@@ -6,6 +6,7 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/ShaderConstants.h"
 #include "Renderer/Texture.h"
+#include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
@@ -25,7 +26,8 @@ namespace SmallCaliber::Renderer
                                                                        DescriptorHeap& descriptorHeap, const GroundData& data);
 
         // What the shaders need in a frame. The matrix takes a point of the world to its place in the previous picture.
-        [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection) const noexcept;
+        [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
+                                                   const WindState& previousWind) const noexcept;
 
         // The pipeline and the constants must be bound.
         static void Draw(ID3D12GraphicsCommandList* commandList);

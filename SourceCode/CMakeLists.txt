@@ -158,6 +158,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Grass.cpp
+    Renderer/Grass.h
+    Renderer/GrassData.cpp
+    Renderer/GrassData.h
     Renderer/Ground.cpp
     Renderer/Ground.h
     Renderer/GroundData.cpp
@@ -209,6 +213,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/UpscalerFrame.h
     Renderer/Visibility.cpp
     Renderer/Visibility.h
+    Renderer/Wind.cpp
+    Renderer/Wind.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
@@ -282,6 +288,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
+    Renderer/Shaders/Grass.hlsl
+    Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl
     Renderer/Shaders/GroundMotion.hlsl
     Renderer/Shaders/Mark.hlsl
@@ -294,6 +302,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl
     SHARED
+        Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
 )

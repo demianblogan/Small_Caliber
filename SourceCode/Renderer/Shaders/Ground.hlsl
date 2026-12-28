@@ -134,6 +134,17 @@ PixelOutput PixelMain(PixelInput input)
     Material meadow = ReadMeadow(texCoord, spots.b);
     meadow.color *= lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
 
+    // The painted blades would look like noise between the thick ones of Grass.hlsl, so only a plain green is left of them.
+    static const float3 PlainColor = float3(0.050, 0.110, 0.028);
+    static const float PlainShare = 0.85;
+    meadow.color = lerp(meadow.color, PlainColor * lerp(1.0, DryTint, spots.r), PlainShare);
+    meadow.slope *= 1.0 - PlainShare;
+
+    // The grass takes the light from the ground, so between the blades it is dark. Where they become fewer, at the edge of the
+    // meadow, more light comes through.
+    static const float GrassShade = 0.85;
+    meadow.color *= 1.0 - GrassShade * smoothstep(0.25, 0.75, amounts.x);
+
     Material dirt = (Material)0;
     Material sand = (Material)0;
     [branch] if (amounts.y > 0.0)

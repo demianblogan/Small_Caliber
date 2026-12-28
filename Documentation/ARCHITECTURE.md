@@ -116,7 +116,8 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Anti-aliasing    | TAA, FSR or DLSS, see below                                       |
 
 **Development machine.** The game is developed on an integrated Intel UHD
-Graphics (11th generation), so it has to run well there. It has feature level
+Graphics (11th generation). It is slow, so it shows early what a new thing costs, but the
+finished game does not have to reach 60 FPS on it. It has feature level
 12_1, Shader Model 6.7 and resource binding tier 3, but no Enhanced Barriers:
 the renderer uses the older resource barriers, which every card knows.
 
@@ -368,8 +369,26 @@ The time of the video card at 1920 × 1080 without anti-aliasing:
 |-------------------------|-------------|-------------|
 | A plane with squares    | 7.5 ms      | 9.2 ms      |
 | Meadow, dirt and sand   | 7.9 ms      | 9.4 ms      |
+| With grass              | 10.4 ms     |             |
 
 The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
+
+**The grass** is an even carpet of thick round blades, about 20 for a square meter and up to 80 cm high, that lean
+to one side like combed hair, with flowers between them. The first version had 200 thin blades for a square
+meter. From the height of the camera a pixel covers about 2 cm, so they shimmered with every movement, also with the
+TAA, and a frame took 15.6 ms.
+
+Nothing is stored for a blade: random numbers that belong to its place in the world say where it stands and how it
+looks (`GrassShape.hlsli`), and the map of the ground says whether it grows there at all. The processor only
+selects the seen ones among square tiles of 2 m (`GrassData`), and one command draws them all.
+
+The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at different speeds, so the waves
+do not visibly repeat, and every blade trembles by itself. The pass for depth and motion works out the wind of
+the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
+
+The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between the blades almost black, which costs
+nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
+than on the ground.
 
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
@@ -481,7 +500,7 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
 occlusion, HDR and the smoothing of the picture.
 
-At 60 FPS a frame may take 16.7 ms. Before 0.3.0 the passes were made faster. The time of the
+Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
 
 | Pass                   | Test ground, before | After | Heavy scene, before | After |

@@ -33,6 +33,8 @@ The camera looks from above, never turns and is far from every object. So:
 - **Tops matter most**: roofs, turrets, tree crowns. Undersides are not modeled.
 - **Detail stops at what can be seen** at 1920 × 1080 from the game camera. The
   main menu may show a tank closer.
+- **Nature is simpler than machines.** Grass is made of a few thick round blades: thin ones shimmer
+  whenever the camera moves. Its shapes may be those of a cartoon, its colors are calm and natural.
 - **Nothing hides a tank.** Tall objects are kept low or stand where nobody
   drives behind them. The crown of a tree becomes half transparent while a tank is
   under it; its shadow stays.

@@ -123,7 +123,14 @@ namespace SmallCaliber::Renderer
 
         // In meters.
         glm::vec2 mapSize{1.0f};
-        glm::vec2 unused{0.0f};
+
+        // The wind now and in the previous frame, see WindState.
+        float time = 0.0f;
+        float previousTime = 0.0f;
+        glm::vec2 largeGusts{0.0f};
+        glm::vec2 smallGusts{0.0f};
+        glm::vec2 previousLargeGusts{0.0f};
+        glm::vec2 previousSmallGusts{0.0f};
     };
 
     // How much of the sky every pixel of the picture sees.

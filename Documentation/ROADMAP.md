@@ -98,8 +98,6 @@ the picture is smooth on every video card.
 | 9 | `perf/texture-compression`   | ✅     | Compressed textures; a thicker antenna that the anti-aliasing does not remove; the speed of the game, written down for comparison; release 0.3.0 |
 
 The light and the effects were compared on a page with variants before the code.
-The finished game has to reach 60 FPS (16.7 ms per frame) on the development machine, a slow
-card, at 1920 × 1080. Grass, trees and enemies come later, so 0.3 leaves room for them.
 
 **Done when:** the tank drives through soft shadows, the player can choose
 between TAA, FSR and DLSS, and the interface stays sharp with all of them.
@@ -122,8 +120,9 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 9 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading; the speed of the game, written down for comparison; release 0.4.0 |
 
 The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
-destroy things. The speed is measured in every branch, because the finished game has to
-reach 60 FPS on the development machine and enemies, weather and fire are still to come.
+destroy things. The speed is measured once in every branch, before and after. There is no
+limit for the time of a frame: the game has to be beautiful and waste nothing, but the slow
+card of the development machine does not decide what it may show.
 
 **Done when:** level 1 can be driven through from edge to edge, both levels were made in
-the editor, and the game keeps 60 FPS at 1920 × 1080 on the development machine.
+the editor.

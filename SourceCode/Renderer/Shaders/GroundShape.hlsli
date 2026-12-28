@@ -18,7 +18,14 @@ struct GroundConstants
 
     // In meters.
     float2 mapSize;
-    float2 unused;
+
+    // The wind now and in the previous frame, see Wind.h.
+    float time;
+    float previousTime;
+    float2 largeGusts;
+    float2 smallGusts;
+    float2 previousLargeGusts;
+    float2 previousSmallGusts;
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);

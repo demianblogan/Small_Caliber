@@ -148,8 +148,8 @@ namespace SmallCaliber::Renderer
         if (!rootSignature.has_value())
             return std::unexpected(rootSignature.error());
 
-        // Triangles seen from behind are not drawn. A front side is counter-clockwise, as in glTF; Direct3D expects the
-        // opposite by default.
+        // Triangles seen from behind are not drawn. A front side is counter-clockwise, as in glTF; Direct3D expects
+        // the opposite by default.
         CD3DX12_RASTERIZER_DESC rasterizer(D3D12_DEFAULT);
         rasterizer.FrontCounterClockwise = TRUE;
 

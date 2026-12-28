@@ -14,8 +14,8 @@ namespace SmallCaliber::Gameplay
     {
         // In meters.
         constexpr float Width = 1.05f;
-        constexpr float HeightAboveGround = 0.2f;
-        constexpr float ClearDistance = 4.5f; // From the middle of the tank
+        constexpr float HeightAboveGround = 0.8f; // Over the grass
+        constexpr float ClearDistance = 4.5f;     // From the middle of the tank
         constexpr float FadeDistance = 10.0f;
 
         constexpr double Speed = 0.63; // Meters per second

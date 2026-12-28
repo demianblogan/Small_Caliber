@@ -15,6 +15,7 @@
 #include "Renderer/FSRUpscaler.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/Grass.h"
 #include "Renderer/Ground.h"
 #include "Renderer/ImageData.h"
 #include "Renderer/Jitter.h"
@@ -27,6 +28,7 @@
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
 #include "Renderer/UploadBuffer.h"
+#include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/trigonometric.hpp>
@@ -96,11 +98,13 @@ namespace SmallCaliber::Renderer
             CloudMap,
             Motion,
             GroundMotion,
+            GrassMotion,
             TapeMotion,
             AmbientOcclusion,
             AmbientOcclusionBlur,
             Mesh,
             Ground,
+            Grass,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
@@ -129,6 +133,11 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{
+                    .shaderName = "GrassMotion",
+                    .renderTargetFormat = MotionFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
                     .shaderName = "TapeMotion",
                     .isDepthKnown = true,
                     .renderTargetFormat = MotionFormat,
@@ -145,6 +154,12 @@ namespace SmallCaliber::Renderer
                 },
                 GraphicsPipelineDescription{
                     .shaderName = "Ground",
+                    .isDepthKnown = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "Grass",
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
@@ -195,6 +210,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer tape;
             UploadBuffer sky;
             UploadBuffer ground;
+            UploadBuffer grassTiles;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -236,6 +252,8 @@ namespace SmallCaliber::Renderer
         std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
         std::vector<ModelParts> modelParts; // One for each of the models
         std::optional<Ground> ground;       // Empty until the game has chosen one
+        std::optional<Grass> grass;         // Belongs to the ground
+        std::optional<WindState> lastWind;  // Of the last frame, empty before the first one
         DrawList drawList;                  // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
@@ -340,10 +358,15 @@ namespace SmallCaliber::Renderer
             if (!created.has_value())
                 return std::unexpected(created.error());
 
+            std::expected<Grass, std::string> createdGrass = Grass::Create(*uploader, data);
+            if (!createdGrass.has_value())
+                return std::unexpected(createdGrass.error());
+
             if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
                 return uploaded;
 
             ground = std::move(*created);
+            grass = std::move(*createdGrass);
 
             return {};
         }
@@ -498,16 +521,38 @@ namespace SmallCaliber::Renderer
             DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
         }
 
-        // Its depth and its motion. After the things that stand on it: what they hide is not drawn.
+        // Both need the pipeline and the constants of the camera and of the light.
+
+        void DrawGround() const
+        {
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            Ground::Draw(commandList.Get());
+        }
+
+        void DrawGrass() const
+        {
+            if (grass->GetSeenTiles().empty())
+                return;
+
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].grassTiles.GetAddress());
+            grass->Draw(commandList.Get());
+        }
+
+        // The depth and the motion of the ground and of its grass. After the things that stand on it: what they hide is not
+        // drawn. In the same way the grass hides the ground.
         void DrawGroundShape(const CameraConstants& cameraConstants) const
         {
             if (!ground.has_value())
                 return;
 
+            BindPipeline(PipelineKind::GrassMotion);
+            GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
+            DrawGrass();
+
             BindPipeline(PipelineKind::GroundMotion);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            Ground::Draw(commandList.Get());
+            DrawGround();
         }
 
         void DrawCloudMap(const SunConstants& sunConstants) const
@@ -550,8 +595,9 @@ namespace SmallCaliber::Renderer
                 return;
 
             bindPipeline(PipelineKind::Ground);
-            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            Ground::Draw(commandList.Get());
+            DrawGround();
+            bindPipeline(PipelineKind::Grass);
+            DrawGrass();
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -883,8 +929,16 @@ namespace SmallCaliber::Renderer
 
             if (ground.has_value())
             {
-                const GroundConstants groundConstants = ground->GetConstants(previousViewProjection);
+                const WindState wind = CalculateWind(scene.time);
+                const GroundConstants groundConstants =
+                    ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind));
+                lastWind = wind;
                 if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
+                    !written.has_value())
+                    return written;
+
+                grass->SelectTiles(viewProjection);
+                if (const auto written = frame.grassTiles.Write(device, std::as_bytes(std::span(grass->GetSeenTiles())));
                     !written.has_value())
                     return written;
             }

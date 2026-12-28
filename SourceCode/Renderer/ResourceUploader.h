@@ -26,7 +26,7 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> CreateBuffer(
             std::span<const std::byte> data, std::string_view name);
 
-        // The same for a texture, which only pixel shaders may read. The format must fit the one of the data.
+        // The same for a texture, which vertex and pixel shaders may read. The format must fit the one of the data.
         [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> CreateTexture(
             const TextureData& data, DXGI_FORMAT format, std::string_view name);
 
