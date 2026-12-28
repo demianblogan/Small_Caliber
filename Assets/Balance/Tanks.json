@@ -5,6 +5,10 @@
         "acceleration": 14.0,
         "braking": 22.0,
         "turn_speed_degrees": 160.0,
-        "turret_turn_speed_degrees": 360.0
+        "turret_turn_speed_degrees": 360.0,
+        "pitch_sway_percent": 100.0,
+        "roll_sway_percent": 100.0,
+        "sway_frequency": 1.5,
+        "sway_damping_percent": 45.0
     }
 }

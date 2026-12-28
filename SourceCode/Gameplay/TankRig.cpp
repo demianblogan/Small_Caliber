@@ -1,6 +1,7 @@
 #include "Gameplay/TankRig.h"
 
 #include "Core/Math/Angle.h"
+#include "Gameplay/HullSway.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 #include "World/SceneObjects.h"
@@ -134,6 +135,17 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    TrackMovement CalculateMovement(const TankTracks& tracks, float seconds)
+    {
+        TrackMovement movement;
+        for (std::size_t side = 0; side < SideCount; ++side)
+            movement.speeds[side] = (tracks.distances[side] - tracks.previousDistances[side]) / seconds;
+        movement.speed = (movement.speeds[LeftSide] + movement.speeds[RightSide]) * 0.5f;
+        movement.turnSpeed = (movement.speeds[RightSide] - movement.speeds[LeftSide]) * 0.5f / tracks.distanceFromMiddle;
+
+        return movement;
+    }
+
     std::expected<TankRig, std::string> CreateTankRig(const Renderer::ModelData& model)
     {
         TankRig rig;
@@ -183,6 +195,8 @@ namespace SmallCaliber::Gameplay
         rig.hullSize = FindHullSize(model);
         if (rig.hullSize == glm::vec2(0.0f))
             return std::unexpected("The model of the tank has no hull");
+        rig.hull =
+            static_cast<std::size_t>(std::ranges::find(model.nodes, "Hull", &Renderer::ModelNode::name) - model.nodes.begin());
 
         if (!FindTurret(model, rig))
             return std::unexpected("The model of the tank has no turret with a barrel");
@@ -190,13 +204,18 @@ namespace SmallCaliber::Gameplay
         return rig;
     }
 
-    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn,
+    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn, const HullTilt& tilt,
                   std::vector<glm::mat4>& nodeTransforms)
     {
         constexpr glm::vec3 VerticalAxis(0.0f, 1.0f, 0.0f);
+        constexpr glm::vec3 BackwardsAxis(0.0f, 0.0f, 1.0f);
 
         nodeTransforms = rig.restTransforms;
-        nodeTransforms[rig.turret] = glm::rotate(nodeTransforms[rig.turret], turretTurn, VerticalAxis);
+
+        // Both are roots of the model, so both have to lean.
+        const glm::mat4 lean = glm::rotate(glm::rotate(glm::mat4(1.0f), tilt.pitch, AxleDirection), tilt.roll, BackwardsAxis);
+        nodeTransforms[rig.hull] = lean * nodeTransforms[rig.hull];
+        nodeTransforms[rig.turret] = lean * glm::rotate(nodeTransforms[rig.turret], turretTurn, VerticalAxis);
 
         // Forward is -Z: the upper side of a wheel moves there, which is a negative turn around the X axis.
         for (const TankRig::Wheel& wheel : rig.wheels)
@@ -209,8 +228,8 @@ namespace SmallCaliber::Gameplay
 
     void PoseTanks(entt::registry& registry, float interpolationFactor)
     {
-        for (const auto [entity, rig, tracks, turret, pose] :
-             registry.view<const TankRig, const TankTracks, const TankTurret, World::Pose>().each())
+        for (const auto [entity, rig, tracks, turret, sway, pose] :
+             registry.view<const TankRig, const TankTracks, const TankTurret, const HullSway, World::Pose>().each())
         {
             std::array<float, SideCount> distances{};
             for (std::size_t side = 0; side < SideCount; ++side)
@@ -220,7 +239,12 @@ namespace SmallCaliber::Gameplay
             const float hullHeading = World::InterpolatePlacement(registry, entity, interpolationFactor).heading;
             const float turretTurn = InterpolateHeading(turret, interpolationFactor) - hullHeading;
 
-            PoseTank(rig, distances, turretTurn, pose.nodeTransforms);
+            const HullTilt tilt{
+                .pitch = glm::mix(sway.previousTilt.pitch, sway.tilt.pitch, interpolationFactor),
+                .roll = glm::mix(sway.previousTilt.roll, sway.tilt.roll, interpolationFactor),
+            };
+
+            PoseTank(rig, distances, turretTurn, tilt, pose.nodeTransforms);
         }
     }
 }

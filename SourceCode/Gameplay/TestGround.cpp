@@ -4,7 +4,6 @@
 #include "Renderer/GroundData.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
-#include "World/GroundMap.h"
 
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
@@ -106,20 +105,21 @@ namespace SmallCaliber::Gameplay
         return Blocks;
     }
 
-    std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
-                                                      Renderer::RenderSystem& renderSystem, std::span<const Block> blocks)
+    std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
+                                                                  Renderer::RenderSystem& renderSystem,
+                                                                  std::span<const Block> blocks)
     {
         std::expected<Renderer::GroundData, std::string> ground =
             Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        const World::GroundMap map = CreateGroundMap();
+        World::GroundMap map = CreateGroundMap();
         ground->map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear);
         ground->mapSize = map.GetSize();
 
         if (const auto set = renderSystem.SetGround(*ground); !set.has_value())
-            return set;
+            return std::unexpected(set.error());
 
         const std::expected<Renderer::ModelHandle, std::string> block = renderSystem.AddModel(
             CreateSimpleModel(Renderer::CreateCube(1.0f), CreatePixel(Paint, Renderer::ColorSpace::sRGB)), "Block");
@@ -148,6 +148,6 @@ namespace SmallCaliber::Gameplay
 
         physics.AddBorder(glm::vec2(TestGroundSize.width, TestGroundSize.depth));
 
-        return {};
+        return map;
     }
 }

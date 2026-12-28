@@ -50,6 +50,7 @@ add_library(SmallCaliberCore STATIC
     Core/Logging/LogHistory.h
     Core/Math/Angle.cpp
     Core/Math/Angle.h
+    Core/Math/RandomGenerator.h
     Core/Profiling/Profiler.h
     Core/Profiling/VideoCardTimeline.cpp
     Core/Profiling/VideoCardTimeline.h
@@ -70,12 +71,21 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimSettings.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
+    Gameplay/Emitter.h
+    Gameplay/ExhaustSmoke.cpp
+    Gameplay/ExhaustSmoke.h
+    Gameplay/FlyingDebris.cpp
+    Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/HeavyScene.cpp
     Gameplay/HeavyScene.h
+    Gameplay/HullSway.cpp
+    Gameplay/HullSway.h
     Gameplay/Player.cpp
     Gameplay/Player.h
+    Gameplay/PuffCloud.cpp
+    Gameplay/PuffCloud.h
     Gameplay/StartPlace.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h
@@ -87,6 +97,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
+    Gameplay/TrackEffects.cpp
+    Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
     Gameplay/TrackPrints.h
 
@@ -140,6 +152,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/DLSSPreset.h
     Renderer/DLSSUpscaler.cpp
     Renderer/DLSSUpscaler.h
+    Renderer/DebrisPiece.h
     Renderer/DebugInterfaceRenderer.cpp
     Renderer/DebugInterfaceRenderer.h
     Renderer/DescriptorHeap.cpp
@@ -187,6 +200,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/PictureCapture.cpp
     Renderer/PictureCapture.h
     Renderer/PostEffectSettings.h
+    Renderer/Puff.h
     Renderer/RenderGraph.cpp
     Renderer/RenderGraph.h
     Renderer/RenderSystem.cpp
@@ -294,6 +308,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
+    Renderer/Shaders/Debris.hlsl
     Renderer/Shaders/Grass.hlsl
     Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl
@@ -301,6 +316,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
+    Renderer/Shaders/Puff.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl
     Renderer/Shaders/TemporalAntiAliasing.hlsl
@@ -312,6 +328,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
+        Renderer/Shaders/Particle.hlsli
 )
 
 # --- Assets ------------------------------------------------------------------

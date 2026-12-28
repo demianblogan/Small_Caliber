@@ -112,19 +112,22 @@ wind and keeps the traces of the tank, made in the editor of the game.
 |---|---------------------------|--------|---------------------------------------------------------------------|
 | 1 | `feat/ground`             | ✅     | Meadow, dirt and sand, chosen on a page with variants; a map that says what lies where, with natural edges between them |
 | 2 | `feat/grass`              | ✅     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; the menu Graphics in the developer console, where the grass can be turned off |
-| 3 | `feat/driving-effects`   | ⏳     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
+| 3 | `feat/driving-effects`   | ✅     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
 | 4 | `feat/trees-and-bushes`   | ⏳     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; crowns become half transparent above a tank |
 | 5 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |
 | 6 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
 | 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
 | 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
 | 9 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
-| 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading; the speed of the game, written down for comparison; release 0.4.0 |
+| 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading |
+| 11 | `perf/deep-optimization` | ⏳     | The whole frame is measured pass by pass; techniques that the renderer does not use yet are tried one by one, and those that make the game faster without making it uglier stay; the speed, written down for comparison; release 0.4.0 |
 
 The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
 destroy things. The speed is measured once in every branch, before and after. There is no
 limit for the time of a frame: the game has to be beautiful and waste nothing, but the slow
-card of the development machine does not decide what it may show.
+card of the development machine does not decide what it may show. The pictures become richer
+with every branch, so the last one is only for speed: as many FPS as possible with the same
+picture.
 
 **Done when:** level 1 can be driven through from edge to edge, both levels were made in
 the editor.

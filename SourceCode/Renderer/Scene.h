@@ -3,10 +3,12 @@
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/Camera.h"
 #include "Renderer/DLSSPreset.h"
+#include "Renderer/DebrisPiece.h"
 #include "Renderer/FSRPreset.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
 #include "Renderer/PostEffectSettings.h"
+#include "Renderer/Puff.h"
 #include "Renderer/SceneLight.h"
 #include "Renderer/Tape.h"
 #include "Renderer/TrackPrint.h"
@@ -59,7 +61,13 @@ namespace SmallCaliber::Renderer
         // Take a point of a node to its place in the parent, in the same way as ModelNode::transform.
         std::vector<glm::mat4> nodeTransforms;
 
-        // Drawn after the objects, which can hide it.
+        // Drawn after the objects, which can hide them.
+        std::vector<DebrisPiece> debris;
+
+        // Drawn in this order after the objects, which can hide them, and over the debris. The farthest ones must come first.
+        std::vector<Puff> puffs;
+
+        // Drawn after the puffs.
         std::vector<TapePiece> tape;
 
         // Drawn in this order, a later one over the earlier ones.
