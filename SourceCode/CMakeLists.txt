@@ -332,7 +332,9 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
+        Renderer/Shaders/MeshShape.hlsli
         Renderer/Shaders/Particle.hlsli
+        Renderer/Shaders/Wind.hlsli
 )
 
 # --- Assets ------------------------------------------------------------------

@@ -2,6 +2,7 @@
 
 #include "Core/Profiling/Profiler.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <optional>
@@ -52,23 +53,37 @@ namespace SmallCaliber::Renderer
             std::vector<InstanceData> onlySun;
             std::vector<InstanceData> both;
             std::vector<InstanceData> onlyCamera;
+            std::vector<InstanceData> transparent; // Those that the sun sees are in its list as well
 
             void Clear()
             {
                 onlySun.clear();
                 both.clear();
                 onlyCamera.clear();
+                transparent.clear();
             }
 
-            // The list for a copy, or nothing if nobody sees it.
-            std::vector<InstanceData>* Find(bool isSeenByCamera, bool isSeenBySun)
+            void Add(const InstanceData& instance, bool isSeenByCamera, bool isSeenBySun)
             {
-                if (isSeenByCamera)
-                    return isSeenBySun ? &both : &onlyCamera;
+                const bool isTransparent = instance.opacity < 1.0f;
+                if (isSeenByCamera && isTransparent)
+                    transparent.push_back(instance);
 
-                return isSeenBySun ? &onlySun : nullptr;
+                if (isSeenByCamera && !isTransparent)
+                    (isSeenBySun ? both : onlyCamera).push_back(instance);
+                else if (isSeenBySun)
+                    onlySun.push_back(instance);
             }
         };
+
+        // The wind moves the top of a plant out of its ball.
+        BoundingSphere AddWind(BoundingSphere sphere, float windBend)
+        {
+            const float height = std::max(sphere.middle.y + sphere.radius, 0.0f);
+            sphere.radius += windBend * height * height;
+
+            return sphere;
+        }
 
         // Appends the copies to the list and tells where they are.
         DrawBatch AppendInstances(const SortedInstances& sorted, std::vector<InstanceData>& instances)
@@ -77,12 +92,16 @@ namespace SmallCaliber::Renderer
             instances.insert(instances.end(), sorted.onlySun.begin(), sorted.onlySun.end());
             instances.insert(instances.end(), sorted.both.begin(), sorted.both.end());
             instances.insert(instances.end(), sorted.onlyCamera.begin(), sorted.onlyCamera.end());
+            const std::size_t firstTransparent = instances.size();
+            instances.insert(instances.end(), sorted.transparent.begin(), sorted.transparent.end());
 
             return DrawBatch{
                 .seenByCamera = {.first = static_cast<std::uint32_t>(first + sorted.onlySun.size()),
                                  .count = static_cast<std::uint32_t>(sorted.both.size() + sorted.onlyCamera.size())},
                 .seenBySun = {.first = static_cast<std::uint32_t>(first),
                               .count = static_cast<std::uint32_t>(sorted.onlySun.size() + sorted.both.size())},
+                .transparent = {.first = static_cast<std::uint32_t>(firstTransparent),
+                                .count = static_cast<std::uint32_t>(sorted.transparent.size())},
             };
         }
     }
@@ -154,29 +173,32 @@ namespace SmallCaliber::Renderer
                     for (const std::size_t node : part.nodes)
                     {
                         const glm::mat4& world = transforms[firstTransform + object * nodes.size() + node];
-                        const BoundingSphere sphere = TransformSphere(part.sphere, world);
+                        const BoundingSphere sphere = AddWind(TransformSphere(part.sphere, world), objects[object]->windBend);
                         const bool isSeenBySun =
                             objects[object]->isThrowingShadow && sunSpace.has_value() && sunSpace->Contains(sphere);
-                        std::vector<InstanceData>* const instances = sorted.Find(cameraSpace.Contains(sphere), isSeenBySun);
-                        if (instances == nullptr)
+                        const bool isSeenByCamera = cameraSpace.Contains(sphere);
+                        if (!isSeenByCamera && !isSeenBySun)
                             continue;
 
                         const glm::mat4& previousWorld =
                             previousPlaces[object].has_value()
                                 ? drawList.previousPlaces.transforms[*previousPlaces[object] + node]
                                 : world;
-                        instances->push_back(InstanceData{
+                        const InstanceData instance{
                             .world = world,
                             .paintColor = objects[object]->paintColor,
+                            .windBend = objects[object]->windBend,
                             .previousPicture = previousCamera * previousWorld,
-                        });
+                            .opacity = node >= objects[object]->firstTransparentNode ? objects[object]->opacity : 1.0f,
+                        };
+                        sorted.Add(instance, isSeenByCamera, isSeenBySun);
                     }
                 }
 
                 DrawBatch batch = AppendInstances(sorted, drawList.instances);
                 batch.model = static_cast<std::uint32_t>(model);
                 batch.mesh = static_cast<std::uint32_t>(mesh);
-                if (batch.seenByCamera.count > 0 || batch.seenBySun.count > 0)
+                if (batch.seenByCamera.count > 0 || batch.seenBySun.count > 0 || batch.transparent.count > 0)
                     drawList.batches.push_back(batch);
             }
         }

@@ -30,7 +30,8 @@ namespace SmallCaliber::Renderer
         std::uint32_t model = 0;
         std::uint32_t mesh = 0;
         InstanceRange seenByCamera;
-        InstanceRange seenBySun; // Only those that throw a shadow
+        InstanceRange seenBySun;   // Only those that throw a shadow
+        InstanceRange transparent; // Seen by the camera, but not in the first range: they are drawn after everything else
     };
 
     // What the draw list has to know about a model.

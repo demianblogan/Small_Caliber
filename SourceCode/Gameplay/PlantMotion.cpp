@@ -353,8 +353,41 @@ namespace SmallCaliber::Gameplay
         return blows;
     }
 
+    void FadeCrowns(entt::registry& registry, const glm::vec3& cameraPosition, float seconds)
+    {
+        constexpr float TankHeight = 1.0f; // Of its middle, in meters
+        constexpr float TankRadius = 1.6f;
+        constexpr float SoftWidth = 1.4f; // The crown fades little by little while the tank drives this far under it
+        constexpr float FadeTime = 0.25f; // In seconds
+
+        const auto tanks = registry.view<const World::Placement, const TankRig>();
+        for (const auto [entity, plant, placement, transparency] :
+             registry.view<Plant, const World::Placement, const World::Transparency>().each())
+        {
+            const PlantTraits& traits = GetPlantTraits(plant.kind);
+            const glm::vec3 crown = placement.position + glm::vec3(0.0f, traits.crownHeight * placement.scale.y, 0.0f);
+
+            float goal = 0.0f;
+            if (!plant.isFelled)
+                for (const auto [tank, tankPlacement, rig] : tanks.each())
+                {
+                    // How far the crown is from the line between the tank and the camera.
+                    const glm::vec3 middle = tankPlacement.position + glm::vec3(0.0f, TankHeight, 0.0f);
+                    const glm::vec3 toCamera = glm::normalize(cameraPosition - middle);
+                    const float distance = glm::length(glm::cross(crown - middle, toCamera));
+                    const float overlap = traits.crownRadius * placement.scale.x + TankRadius - distance;
+                    goal = std::max(goal, std::clamp(overlap / SoftWidth, 0.0f, 1.0f));
+                }
+
+            const float step = seconds / FadeTime;
+            plant.shape.fade += std::clamp(goal - plant.shape.fade, -step, step);
+        }
+    }
+
     void PosePlants(entt::registry& registry, float interpolationFactor)
     {
+        constexpr float LowestOpacity = 0.5f;
+
         // The crown of a big tree turns around this point of the trunk, which stands still. In meters.
         constexpr glm::vec3 CrownPivot(0.0f, 1.5f, 0.0f);
 
@@ -368,6 +401,10 @@ namespace SmallCaliber::Gameplay
             const glm::vec2 worldLean = glm::mix(plant.previousShape.lean, plant.shape.lean, interpolationFactor);
             const float crush = glm::mix(plant.previousShape.crush, plant.shape.crush, interpolationFactor);
             const float sink = glm::mix(plant.previousShape.sink, plant.shape.sink, interpolationFactor);
+
+            const float fade = glm::mix(plant.previousShape.fade, plant.shape.fade, interpolationFactor);
+            if (World::Transparency* transparency = registry.try_get<World::Transparency>(entity); transparency != nullptr)
+                transparency->opacity = glm::mix(1.0f, LowestOpacity, fade);
 
             const float sine = std::sin(placement.heading);
             const float cosine = std::cos(placement.heading);

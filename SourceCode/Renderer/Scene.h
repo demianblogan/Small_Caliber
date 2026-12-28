@@ -47,6 +47,15 @@ namespace SmallCaliber::Renderer
         // Not needed for the ground: there is nothing below it, and it would cover the whole shadow map.
         bool isThrowingShadow = true;
 
+        // Below 1 the things behind the object are seen through it. Only for the nodes from this one on, the ones before stay
+        // as they are. The shadow does not change.
+        float opacity = 1.0f;
+        std::size_t firstTransparentNode = 0;
+
+        // How far the wind moves a point one meter above the ground, in meters. It grows with the square of the height, as for
+        // a rod that is fixed in the ground. 0 for everything that is stiff.
+        float windBend = 0.0f;
+
         // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
         // nodes stay as they are in the model.
         std::optional<std::size_t> firstNodeTransform;

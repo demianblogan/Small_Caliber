@@ -20,6 +20,7 @@ namespace SmallCaliber::Gameplay
         glm::vec2 lean{0.0f};
         float crush = 0.0f; // 0 is untouched, 1 is pressed flat
         float sink = 0.0f;  // How deep it is in the ground, in meters
+        float fade = 0.0f;  // 0 is an ordinary crown, 1 the most transparent one
     };
 
     // A component of every tree and bush.
@@ -54,6 +55,10 @@ namespace SmallCaliber::Gameplay
     // stays like that.
     std::vector<TreeBlow> MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds,
                                      Core::RandomGenerator& random, FlyingDebris& debris);
+
+    // Called once per tick after MovePlants(). The crown of a standing tree becomes half transparent while it is between a
+    // tank and the camera.
+    void FadeCrowns(entt::registry& registry, const glm::vec3& cameraPosition, float seconds);
 
     // Poses every plant for the picture. The factor says how much of the time between the last two ticks has passed, see
     // Core::FixedTimestep.

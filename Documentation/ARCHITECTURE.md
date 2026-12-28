@@ -386,6 +386,13 @@ The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at
 do not visibly repeat, and every blade trembles by itself. The pass for depth and motion works out the wind of
 the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 
+Trees and bushes bend in the same gusts (`MeshShape.hlsli`), the more, the higher a point is above the ground:
+`SceneObject::windBend` says how much. Their branches also tremble a little, and their shadows move with them.
+
+A mesh with an `opacity` below 1 is left out of the pass for depth and motion, so everything behind it is drawn. It comes
+after the rest of the scene: first its depth, then its colors, and so only its side next to the camera is seen. The sun
+sees it as before.
+
 The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between the blades almost black, which costs
 nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
 than on the ground.
@@ -633,6 +640,7 @@ what is near the picture has to be drawn.
   moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. A small
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
+  The crown of a tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

@@ -14,7 +14,7 @@ namespace SmallCaliber::Renderer
         constexpr double LargeGustSpeed = 4.7;
         constexpr double SmallGustSpeed = 3.3;
 
-        // How many meters the texture covers. The same numbers are in GrassShape.hlsli.
+        // How many meters the texture covers. The same numbers are in Wind.hlsli.
         constexpr double LargeGustLength = 110.0;
         constexpr double SmallGustLength = 43.0;
 

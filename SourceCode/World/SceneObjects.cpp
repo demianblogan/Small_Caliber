@@ -50,12 +50,18 @@ namespace SmallCaliber::World
                 scene.nodeTransforms.append_range(pose->nodeTransforms);
             }
 
+            const Transparency* found = registry.try_get<Transparency>(entity);
+            const Transparency transparency = found != nullptr ? *found : Transparency{};
+
             scene.objects.push_back(Renderer::SceneObject{
                 .model = appearance.model,
                 .id = entt::to_integral(entity),
                 .transform = glm::scale(turned, placement.scale),
                 .paintColor = appearance.paintColor,
                 .isThrowingShadow = appearance.isThrowingShadow,
+                .opacity = transparency.opacity,
+                .firstTransparentNode = transparency.firstNode,
+                .windBend = appearance.windBend,
                 .firstNodeTransform = firstNodeTransform,
             });
         }

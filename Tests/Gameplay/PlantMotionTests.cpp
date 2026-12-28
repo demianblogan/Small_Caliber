@@ -207,4 +207,51 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(x, std::sin(0.5f), 0.001f);
         EXPECT_NEAR(z, 0.0f, 0.001f);
     }
+
+    TEST_F(PlantMotionTests, CrownFadesOnlyWhileItHidesATank)
+    {
+        const entt::entity tree = AddPlant(PlantKind::Oak);
+        const auto getFade = [&](const glm::vec3& tankPosition)
+        {
+            // The camera looks from above and from below on the screen, as in the game.
+            m_registry.get<World::Placement>(m_tank).position = tankPosition;
+            for (int tick = 0; tick < 30; ++tick)
+                FadeCrowns(m_registry, tankPosition + glm::vec3(0.0f, 32.0f, 18.0f), TickTime);
+
+            return m_registry.get<Plant>(tree).shape.fade;
+        };
+
+        // The crown covers what is behind the tree, and leaves free what is as far in front of it.
+        EXPECT_FLOAT_EQ(getFade(glm::vec3(0.0f, 0.0f, -PlantDistance - 3.0f)), 1.0f);
+        EXPECT_FLOAT_EQ(getFade(glm::vec3(0.0f, 0.0f, -PlantDistance + 5.0f)), 0.0f);
+        EXPECT_FLOAT_EQ(getFade(glm::vec3(10.0f, 0.0f, -PlantDistance)), 0.0f);
+    }
+
+    TEST_F(PlantMotionTests, CrownFadesSoftlyAndTheTrunkStays)
+    {
+        const entt::entity tree = AddPlant(PlantKind::Oak);
+        const glm::vec3 behind(0.0f, 0.0f, -PlantDistance - 3.0f);
+        m_registry.get<World::Placement>(m_tank).position = behind;
+        FadeCrowns(m_registry, behind + glm::vec3(0.0f, 32.0f, 18.0f), TickTime);
+        PosePlants(m_registry, 1.0f);
+
+        const World::Transparency& transparency = m_registry.get<World::Transparency>(tree);
+        EXPECT_EQ(transparency.firstNode, 1);
+        EXPECT_LT(transparency.opacity, 1.0f);
+        EXPECT_GT(transparency.opacity, 0.9f);
+    }
+
+    TEST_F(PlantMotionTests, FelledTreeAndBushDoNotFade)
+    {
+        const entt::entity bush = AddPlant(PlantKind::Hazel);
+        EXPECT_FALSE(m_registry.all_of<World::Transparency>(bush));
+        m_registry.destroy(bush);
+
+        const entt::entity tree = AddPlant(PlantKind::Birch);
+        m_registry.get<Plant>(tree).isFelled = true;
+        const glm::vec3 behind(0.0f, 0.0f, -PlantDistance - 1.5f);
+        m_registry.get<World::Placement>(m_tank).position = behind;
+        FadeCrowns(m_registry, behind + glm::vec3(0.0f, 32.0f, 18.0f), TickTime);
+        EXPECT_FLOAT_EQ(m_registry.get<Plant>(tree).shape.fade, 0.0f);
+    }
 }

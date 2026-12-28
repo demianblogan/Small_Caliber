@@ -215,6 +215,7 @@ namespace SmallCaliber::Gameplay
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
+        FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);

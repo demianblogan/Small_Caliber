@@ -1,32 +1,5 @@
 #include "Lighting.hlsli"
-
-// The same structs are in ShaderConstants.h.
-struct InstanceData
-{
-    // Takes a point of the mesh to its place in the world.
-    float4x4 world;
-
-    // The color of the player.
-    float3 paintColor;
-    float unused;
-
-    // Takes a point of the mesh to its place in the previous picture.
-    float4x4 previousPicture;
-};
-
-struct BatchConstants
-{
-    // Places in the descriptor heap.
-    uint colorTexture;
-    uint surfaceTexture;
-    uint normalTexture;
-
-    // Where the copies start in the buffer of instances.
-    uint firstInstance;
-};
-
-ConstantBuffer<BatchConstants> Batch : register(b0);
-StructuredBuffer<InstanceData> Instances : register(t0);
+#include "MeshShape.hlsli"
 
 struct VertexInput
 {
@@ -46,6 +19,7 @@ struct PixelInput
     float4 worldTangent : TANGENT;
     float2 texCoord : TEXCOORD;
     nointerpolation float3 paintColor : PAINT_COLOR;
+    nointerpolation float opacity : OPACITY;
 };
 
 struct PixelOutput
@@ -56,7 +30,7 @@ struct PixelOutput
 PixelInput VertexMain(VertexInput input)
 {
     const InstanceData instance = Instances[Batch.firstInstance + input.copy];
-    precise const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
+    precise const float4 worldPosition = CalculateMeshPlace(instance, input.position, SurfaceSampler);
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);
@@ -66,6 +40,7 @@ PixelInput VertexMain(VertexInput input)
     output.worldTangent = float4(mul((float3x3)instance.world, input.tangent.xyz), input.tangent.w);
     output.texCoord = input.texCoord;
     output.paintColor = instance.paintColor;
+    output.opacity = instance.opacity;
 
     return output;
 }
@@ -106,7 +81,7 @@ PixelOutput PixelMain(PixelInput input)
     surface.sunVisibility = 1.0;
 
     PixelOutput output;
-    output.color = float4(CalculateLight(surface, input.position), 1.0);
+    output.color = float4(CalculateLight(surface, input.position), input.opacity);
 
     return output;
 }
