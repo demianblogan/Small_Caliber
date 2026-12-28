@@ -101,8 +101,8 @@ end.
 
 | Thing                       | What happens to a tank                              |
 |-----------------------------|-----------------------------------------------------|
-| Deep water                  | It cannot drive in                                  |
-| Ford, brook                 | It drives through                                   |
+| Deep water                  | It cannot drive in; dark blue shows how deep it is  |
+| Ford, brook                 | It drives through, 15 % slower, and splashes        |
 | Bridge                      | It drives across; the railings keep it on the bridge |
 | Big tree, rock              | It has to drive around                              |
 | Small tree, lamp post       | It knocks it down, and the thing sinks into the ground |

@@ -421,6 +421,18 @@ and the shreds are lighter than the grass, otherwise nobody would see them.
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
 
+**Water** flows in the beds that `GroundMap` digs along a curve: a brook of 35 cm or a river of 1.2 m. The blue channel of the
+map holds the depth. `GroundPieces` divides the ground into fine cells only where a bed is, and `Ground.hlsl` lowers them
+and makes the banks wet. All water has its surface 10 cm below the meadow. `WaterData` cuts a stream into
+segments of 0.5 m, and each knows the stones near it. `Water.hlsl` paints waves, strips and foam in the axes of the
+stream and lets the bed shine through. The patterns of foam drift with the same speed everywhere, because one that depends
+on the place would tear them more and more.
+
+**Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
+them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and
+spray (`Puff`): a splash when a tank drives in, foam behind its tracks, drops from the hull and wet prints
+when it has come out. The shader reads the map, so foam ends at the bank and wet prints at the water.
+
 **Smoke of the exhaust** consists of puffs, too. `ExhaustSmoke` lets them out of the pipe: a thin haze while the tank
 stands, thick and dark smoke while it starts or turns.
 
@@ -634,6 +646,11 @@ what is near the picture has to be drawn.
   the hull as far as the obstacles allow, `MoveTanks` takes the result over. A
   tank slides along a wall without friction, and the wall hardly turns it: the
   player decides where the hull points.
+- **Water and bridges.** `GroundMap` knows how high the ground and how deep the water is at every place.
+  `PutTanksOnGround` lays a plane through 18 points under the tracks: the tank sinks into a brook and leans on banks and
+  ramps (`Stance`), while the physics stays flat. A river is an obstacle: `CreateDeepWaterOutlines` gives
+  closed lines a little inside of its banks, with a gap for every bridge, and `PhysicsWorld::AddOutline` stops tanks there.
+  On a `Bridge` the height is that of its planks and there is no water; its railings are ordinary obstacles.
 - **Trees and bushes** (`Plant`). Only big trees are obstacles of the physics, round ones. After a blow the crown
   trembles and loses a few leaves; `TankDrive::lostSpeed` tells how hard the blow was, so pushing on does nothing.
   `MovePlants` compares the hulls with all other plants: the bumper pushes a small tree over, which lies for a

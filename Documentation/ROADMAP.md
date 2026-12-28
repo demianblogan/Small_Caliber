@@ -115,7 +115,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 3 | `feat/driving-effects`   | ✅     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
 | 4 | `feat/trees-and-bushes`   | ✅     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; all of them sway in the wind; crowns become half transparent above a tank; blows against trees are felt by the camera |
 | 5 | `feat/props`              | ✅     | Rocks that stop a tank; fences that it breaks into boards; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: piles of logs, stumps, sandbags and a large tent stop a tank; crates fall apart, barrels roll away or are crushed, hay and small tents are pressed flat, a signpost and a cold campfire are knocked over |
-| 6 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
+| 6 | `feat/water`              | ✅     | A brook that a tank can cross and a deep, dark river that stops it; a wooden bridge; a tank stands lower in water and leans on banks and ramps; splashes, foam that the current carries away, dripping water and wet tracks. A lake waits for a level that needs it |
 | 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
 | 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
 | 9 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
@@ -123,7 +123,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 11 | `perf/deep-optimization` | ⏳     | The whole frame is measured pass by pass; techniques that the renderer does not use yet are tried one by one, and those that make the game faster without making it uglier stay; the speed, written down for comparison; release 0.4.0 |
 
 Models are made for the level that is built next and not in advance: lamp posts wait for the
-village of level 2, the bridge for the river of level 3.
+village of level 2. The bridge for the river of level 3 is ready.
 
 The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
 destroy things. The speed is measured once in every branch, before and after. There is no
