@@ -179,6 +179,23 @@ void AddStone(inout StoneWater water, float2 place, float4 stone)
                             smoothstep(0.60 - 0.36 * fade, 0.86 - 0.36 * fade, torn) * smoothstep(0.05, 0.30, fade) * 0.9);
 }
 
+// How much of a white cloud is mirrored at a point, from 0 to 1. The waves shake its edges. The clouds move with the same wind
+// as their shadows, see CloudMap.hlsl.
+float CalculateMirroredCloud(float3 worldPosition, float2 waveSlope)
+{
+    // Lower than real clouds, or the picture in the water would race away with every movement of the camera. In meters.
+    static const float CloudHeight = 9.0;
+    static const float SpotSize = 6.0; // The pattern of the wind begins anew after 1536 m: after 256 spots, as the noise does
+    static const float Shaking = 0.9;
+
+    const float3 fromCamera = normalize(worldPosition - Camera.position);
+    const float2 ground = worldPosition.xz + fromCamera.xz / max(-fromCamera.y, 0.2) * CloudHeight + waveSlope * Shaking;
+    const float2 place = (ground - Sky.cloudOffset) / SpotSize;
+    const float density = CalculateNoise(place) * 0.68 + CalculateNoise(place * 2.0 + 31.0) * 0.32;
+
+    return smoothstep(0.55, 0.67, density);
+}
+
 PixelOutput PixelMain(PixelInput input)
 {
     static const float3 ShallowColor = float3(0.13, 0.56, 0.52);
@@ -220,6 +237,13 @@ PixelOutput PixelMain(PixelInput input)
     const float abyss = smoothstep(0.45, 1.05, depth);
     color = lerp(color, AbyssColor * (0.80 + 0.5 * smoothstep(0.35, 0.70, height)), abyss);
     color += float3(0.04, 0.13, 0.13) * (1.0 - 0.75 * abyss) * CalculateLightNet(place * 1.1 - waveSlope) * 0.9;
+
+    // From above water mirrors only a little. In the dark river it is seen best.
+    static const float3 SkyColor = float3(0.16, 0.42, 0.66);
+    static const float3 CloudColor = float3(0.42, 0.72, 0.90);
+    const float cloud = CalculateMirroredCloud(input.worldPosition, waveSlope);
+    color = lerp(color, SkyColor, 0.05 * deep);
+    color = lerp(color, CloudColor, cloud * lerp(0.07, 0.23, abyss));
 
     // The strips are hollow, so they look like drawn lines.
     const float streaks = CalculateCarriedStreaks(place, current) * (1.0 - 0.35 * stones.calm);
