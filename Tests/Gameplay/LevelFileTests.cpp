@@ -1,0 +1,182 @@
+#include "Gameplay/LevelFile.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <format>
+#include <string>
+#include <string_view>
+
+namespace SmallCaliber::Gameplay
+{
+    namespace
+    {
+        // Written as LevelFile writes it, with everything that a level can have.
+        constexpr std::string_view WholeLevel = R"({
+    "title": "The Scouts",
+    "light": {
+        "sun": {"height_degrees": 45, "heading_degrees": 128, "color": [1, 0.914, 0.786], "brightness": 4.2},
+        "sky": {
+            "zenith_color": [0.195, 0.275, 0.43],
+            "horizon_color": [0.42, 0.47, 0.52],
+            "ground_color": [0.08, 0.1, 0.04],
+            "brightness": 1
+        },
+        "cloud_shadow_percent": 30
+    },
+    "border": [
+        {"place": [-20, -40]},
+        {"place": [20, -40], "has_tape": false},
+        {"place": [20, 10]},
+        {"place": [60, 10]},
+        {"place": [60, 40]},
+        {"place": [-20, 40]}
+    ],
+    "player": {"place": [0, 35], "heading_degrees": 15.5},
+    "enemies": [
+        {"kind": "Grunt", "place": [50, 20], "heading_degrees": 90},
+        {"kind": "Grunt", "place": [0, -30]}
+    ],
+    "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
+    "patches": [{"kind": "Dirt", "place": [5, 5], "radii": [6, 4]}],
+    "streams": [
+        {
+            "kind": "Brook",
+            "width": 3.5,
+            "has_edge_stones": true,
+            "points": [[-30, 12], [-12, 14], [10, 11], [30, 15], [70, 12]],
+            "fords": [[1, 13]]
+        },
+        {"kind": "River", "width": 7, "has_edge_stones": false, "points": [[-30, -60], [30, -60]]}
+    ],
+    "objects": [
+        {"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1},
+        {"kind": "Boulder", "place": [-4, 2]}
+    ],
+    "fences": [{"kind": "RailFence", "place": [9, -1.8], "heading_degrees": 10, "section_count": 5}],
+    "blocks": [{"place": [3, 3], "size": [1, 1.5, 12], "color": [0.3, 0.285, 0.26]}]
+}
+)";
+
+        // The whole level with one place changed.
+        std::string Change(std::string_view from, std::string_view to)
+        {
+            std::string text(WholeLevel);
+            const std::size_t position = text.find(from);
+            EXPECT_NE(position, std::string::npos) << from;
+
+            return text.replace(position, from.size(), to);
+        }
+
+        std::string GetError(std::string_view text)
+        {
+            const auto level = ParseLevel(text);
+
+            return level.has_value() ? "" : level.error();
+        }
+    }
+
+    TEST(LevelFileTests, ReadsEverything)
+    {
+        const auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+
+        EXPECT_EQ(level->title, "The Scouts");
+        EXPECT_FLOAT_EQ(level->light.sun.headingInDegrees, 128.0f);
+        EXPECT_FLOAT_EQ(level->light.sky.zenithColor.y, 0.275f);
+        EXPECT_EQ(level->light.clouds.shadowStrength, 30);
+        ASSERT_EQ(level->border.size(), 6u);
+        EXPECT_TRUE(level->border[0].hasTape);
+        EXPECT_FALSE(level->border[1].hasTape);
+        EXPECT_EQ(level->playerPlace, glm::vec2(0.0f, 35.0f));
+        EXPECT_EQ(level->enemies.size(), 2u);
+        ASSERT_EQ(level->roads.size(), 1u);
+        EXPECT_EQ(level->roads[0].points[1], glm::vec2(2.5f, 0.0f));
+        ASSERT_EQ(level->patches.size(), 1u);
+        EXPECT_EQ(level->patches[0].kind, PatchKind::Dirt);
+        ASSERT_EQ(level->streams.size(), 2u);
+        EXPECT_EQ(level->streams[0].fords.size(), 1u);
+        EXPECT_EQ(level->streams[1].kind, StreamKind::River);
+        ASSERT_EQ(level->fences.size(), 1u);
+        EXPECT_EQ(level->fences[0].sectionCount, 5);
+        ASSERT_EQ(level->blocks.size(), 1u);
+        EXPECT_FLOAT_EQ(level->blocks[0].size.z, 12.0f);
+    }
+
+    TEST(LevelFileTests, PlantsAndPropsAreOneListInTheFile)
+    {
+        const auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+
+        ASSERT_EQ(level->plants.size(), 1u);
+        EXPECT_EQ(level->plants[0].kind, PlantKind::Oak);
+        EXPECT_FLOAT_EQ(level->plants[0].scale, 1.1f);
+        ASSERT_EQ(level->props.size(), 1u);
+        EXPECT_EQ(level->props[0].kind, PropKind::Boulder);
+        EXPECT_FLOAT_EQ(level->props[0].z, 2.0f);
+        EXPECT_FLOAT_EQ(level->props[0].scale, 1.0f);
+    }
+
+    TEST(LevelFileTests, WritesWhatItHasRead)
+    {
+        const auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+
+        EXPECT_EQ(ConvertToJSON(*level), WholeLevel);
+    }
+
+    TEST(LevelFileTests, MessageNamesTheLineAndTheMistake)
+    {
+        const std::string text = Change("\"Oak\"", "\"Oakk\"");
+        const auto line = std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(text.find("Oakk")), '\n') + 1;
+
+        EXPECT_EQ(GetError(text), std::format("Line {}: there is no kind \"Oakk\" here", line));
+    }
+
+    TEST(LevelFileTests, MistakesAreReported)
+    {
+        EXPECT_NE(GetError(Change("\"scale\"", "\"scael\"")).find("\"scael\" is not known"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"section_count\": 5", "\"section_count\": 0")).find("section_count"), std::string::npos);
+        EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5]")).find("[x, z]"), std::string::npos);
+        EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5, -1100]")).find("from -250 to 250"), std::string::npos);
+        EXPECT_NE(GetError(Change("[2.5, 0]", "[0, 40]")).find("the same"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"Brook\"", "\"River\"")).find("bridge"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"RailFence\"", "\"Crate\"")).find("PicketFence"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"title\": \"The Scouts\",", "")).find("\"title\" is missing"), std::string::npos);
+    }
+
+    TEST(LevelFileTests, TextThatIsNotALevelIsReported)
+    {
+        EXPECT_NE(GetError("").find("not valid JSON"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"border\": [", "\"border\": ")).find("line "), std::string::npos);
+        EXPECT_FALSE(ParseLevel("[1, 2]").has_value());
+        EXPECT_FALSE(ParseLevel("{}").has_value());
+    }
+
+    TEST(LevelFileTests, BorderHasToBeOneClosedLine)
+    {
+        // The corner inside of the zigzag is moved beyond the opposite side.
+        EXPECT_NE(GetError(Change("[20, 10]", "[-30, 10]")).find("crosses itself"), std::string::npos);
+        EXPECT_NE(GetError(Change("[-20, 40]}", "[-20, -40]}")).find("do not repeat"), std::string::npos);
+        EXPECT_NE(GetError(Change("[60, 40]", "[60, 10]")).find("the same"), std::string::npos);
+    }
+
+    TEST(LevelFileTests, SavedLevelIsLoaded)
+    {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "SmallCaliberLevelFileTests";
+        const auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+
+        const auto saved = SaveLevel(folder / "Level.json", *level);
+        const auto loaded = LoadLevel(folder / "Level.json");
+        const auto missing = LoadLevel(folder / "Missing.json");
+        std::filesystem::remove_all(folder);
+
+        ASSERT_TRUE(saved.has_value()) << saved.error();
+        ASSERT_TRUE(loaded.has_value()) << loaded.error();
+        EXPECT_EQ(ConvertToJSON(*loaded), WholeLevel);
+        ASSERT_FALSE(missing.has_value());
+        EXPECT_NE(missing.error().find("Missing.json"), std::string::npos);
+    }
+}

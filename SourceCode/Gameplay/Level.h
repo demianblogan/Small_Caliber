@@ -1,0 +1,121 @@
+#pragma once
+
+#include "Gameplay/Plants.h"
+#include "Gameplay/Props.h"
+#include "Renderer/SceneLight.h"
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <array>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace SmallCaliber::Gameplay
+{
+    // No level reaches farther from the origin than that along X and Z, in meters.
+    constexpr float MaxLevelReach = 250.0f;
+
+    // A corner of the area where tanks can drive. The next corner of the list is connected with it, the last one with the
+    // first.
+    struct BorderCorner
+    {
+        glm::vec2 place{0.0f}; // X and Z
+
+        // On the side to the next corner. Without the tape something else has to show that nobody can drive on, for example a
+        // dense forest.
+        bool hasTape = true;
+    };
+
+    enum class EnemyKind
+    {
+        Grunt,
+    };
+
+    // In the order of EnemyKind.
+    inline constexpr std::array<std::string_view, 1> EnemyNames{"Grunt"};
+
+    struct EnemyPlace
+    {
+        EnemyKind kind = EnemyKind::Grunt;
+        glm::vec2 place{0.0f};
+        float headingInDegrees = 0.0f;
+    };
+
+    // A road of earth along a smooth curve through the points.
+    struct Road
+    {
+        std::vector<glm::vec2> points;
+        float width = 4.4f;
+        bool hasGrassStrip = true; // Between the wheel tracks
+    };
+
+    enum class PatchKind
+    {
+        Dirt,
+        Sand,
+    };
+
+    // In the order of PatchKind.
+    inline constexpr std::array<std::string_view, 2> PatchNames{"Dirt", "Sand"};
+
+    // An ellipse of bare ground.
+    struct GroundPatch
+    {
+        PatchKind kind = PatchKind::Dirt;
+        glm::vec2 place{0.0f}; // Of its middle
+        glm::vec2 radii{1.0f};
+        float headingInDegrees = 0.0f;
+    };
+
+    enum class StreamKind
+    {
+        Brook, // A tank can cross it everywhere
+        River, // Stops a tank
+    };
+
+    // In the order of StreamKind.
+    inline constexpr std::array<std::string_view, 2> StreamNames{"Brook", "River"};
+
+    // The water flows along a smooth curve from the first point to the last one.
+    struct Stream
+    {
+        StreamKind kind = StreamKind::Brook;
+        std::vector<glm::vec2> points;
+        float width = 3.5f;
+        std::vector<glm::vec2> fords; // Where a road leads through a brook
+        bool hasEdgeStones = true;    // Small ones along both banks
+    };
+
+    // A plain box that stops tanks, for trying things out.
+    struct Block
+    {
+        float x = 0.0f;
+        float z = 0.0f;
+        glm::vec3 size{1.0f};
+        float headingInDegrees = 0.0f;
+        glm::vec3 color{1.0f}; // In linear numbers
+    };
+
+    // Everything that the designer of a level has decided. How it is written to a file is in LevelFile.h.
+    struct Level
+    {
+        std::string title;
+        Renderer::SceneLight light;
+        std::vector<BorderCorner> border;
+
+        glm::vec2 playerPlace{0.0f};
+        float playerHeadingInDegrees = 0.0f;
+        std::vector<EnemyPlace> enemies;
+
+        std::vector<Road> roads;
+        std::vector<GroundPatch> patches;
+        std::vector<Stream> streams;
+
+        std::vector<PlantPlace> plants;
+        std::vector<PropPlace> props;
+        std::vector<FenceRow> fences;
+        std::vector<Block> blocks;
+    };
+}

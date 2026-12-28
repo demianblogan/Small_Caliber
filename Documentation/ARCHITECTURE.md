@@ -672,8 +672,21 @@ what is near the picture has to be drawn.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
-- **A level** (planned for 0.4) keeps its things, roads and rivers in JSON and the painted
-  ground in a picture beside it. Things stand anywhere and not on a grid.
+- **A level** is a JSON file with its light, border, roads, water, objects and enemies
+  (`Level`, `LevelFile`). Things stand anywhere and not on a grid. The file is made to be written by hand as well
+  as by the editor: every object has one line, and what is as usual (no rotation, the ordinary size) is left out.
+
+  ```json
+  "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
+  "enemies": [{"kind": "Grunt", "place": [5, -30], "heading_degrees": 180}],
+  "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
+  "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
+  ```
+
+  A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
+  line through its corners, so a level can have any shape; a side without the tape needs something that visibly
+  closes the way. A level with a mistake is not loaded, and the message names the line.
+- The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the
   default and reported in the log.

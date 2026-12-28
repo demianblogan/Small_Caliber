@@ -84,6 +84,9 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HeavyScene.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
+    Gameplay/Level.h
+    Gameplay/LevelFile.cpp
+    Gameplay/LevelFile.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/PlantMotion.cpp

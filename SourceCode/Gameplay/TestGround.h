@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/Level.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Props.h"
 #include "Physics/PhysicsWorld.h"
@@ -9,7 +10,6 @@
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
-#include <glm/vec3.hpp>
 
 #include <expected>
 #include <span>
@@ -29,16 +29,6 @@ namespace SmallCaliber::Gameplay
                 .groundColor = {0.08f, 0.10f, 0.04f},
                 .brightness = 1.0f},
         .clouds = {.shadowStrength = 30},
-    };
-
-    // An obstacle that stands on the ground.
-    struct Block
-    {
-        float x = 0.0f;
-        float z = 0.0f;
-        glm::vec3 size{1.0f};
-        float headingInDegrees = 0.0f;
-        glm::vec3 color{1.0f}; // In linear numbers
     };
 
     // The usual ones: room to drive fast in the middle, narrow places at the sides, and turned walls to slide along.
