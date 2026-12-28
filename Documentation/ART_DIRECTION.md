@@ -94,6 +94,9 @@ The camera looks from above, never turns and is far from every object. So:
 
   The color of a tank is `RGB + alpha × color of the player`, so one model
   serves every player.
+- **Tanks are as vivid as the landscape.** The first paint had the colors of real metal and mud and looked
+  dull on the meadow. Now the colors of the players are bright, metal, mud and canvas are more saturated and
+  lighter than real ones, the paint has a slight gloss, and plates that look up are lighter than the sides.
 - The ground is made by `Tools/Textures/MakeGroundTextures.py`, blade by blade, from random numbers. Its
   materials were chosen on a page with variants: a summer meadow with clover, dry blades and small
   flowers, dark earth with stones, and golden sand with ripples of the wind.

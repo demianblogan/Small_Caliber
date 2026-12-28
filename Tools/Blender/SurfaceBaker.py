@@ -77,6 +77,14 @@ class _Graph:
             self.Set(node.inputs[index], value)
         return node.outputs[2]
 
+    def MakeVivid(self, color, saturation, brightness):
+        """Moves a color away from grey and makes it lighter."""
+        grey = self.Node("ShaderNodeVectorMath", {0: color, 1: (0.2126, 0.7152, 0.0722)}, operation="DOT_PRODUCT").outputs["Value"]
+        channels = self.Node("ShaderNodeSeparateColor", {0: color}).outputs
+        vivid = [self.Multiply(self.Math("MAXIMUM", self.Mix(saturation, grey, channel), 0.0), brightness)
+                 for channel in (channels[0], channels[1], channels[2])]
+        return self.Combine(*vivid)
+
     def Noise(self, position, scale, detail=4.0, stretch=None):
         if stretch is not None:
             position = self.Node("ShaderNodeVectorMath", {0: position, 1: stretch}, operation="MULTIPLY").outputs[0]
@@ -230,6 +238,16 @@ class SurfaceBaker:
         if surface.weave:
             threads = g.Node("ShaderNodeTexWave", {"Vector": position, "Scale": 45.0, "Distortion": 4.0}).outputs[1]
             bump = g.Add(bump, g.Multiply(threads, 0.25))
+
+        # The landscape is bright, so a tank in the colors of real metal and mud looks dull in it.
+        color = g.MakeVivid(color, 1.45, 1.7)
+
+        # Seen from above, a hull of one color is flat. Plates that look up are lighter than the sides, also in the shade, and
+        # a little white makes them lighter than the pure color of the player.
+        upward = g.Math("MAXIMUM", normal.outputs["Z"], 0.0)
+        glow = g.Multiply(g.Multiply(paint, upward), 0.025)
+        color = g.Node("ShaderNodeVectorMath", {0: color, 1: g.Combine(glow, glow, glow)}, operation="ADD").outputs[0]
+        paint = g.Math("MINIMUM", g.Multiply(paint, g.Mix(upward, 0.72, 1.12)), 1.0)
 
         bumped = g.Node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.004, "Height": bump}).outputs[0]
         self._AddPass(g, "Color", g.Node("ShaderNodeEmission", {"Color": color}).outputs[0])
