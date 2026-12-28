@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
+#include "Gameplay/Emitter.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/TankRig.h"
@@ -20,10 +21,9 @@ namespace SmallCaliber::Gameplay
         // How hard the tracks dig into the ground, from 0 to 1: much when the tank starts or turns, nothing when it rolls on.
         float strain = 0.0f;
 
-        // Less than one thing may be due in a tick. What is left over waits here for the next ones.
-        std::array<float, SideCount> duePuffs{};
-        std::array<float, SideCount> dueClods{};
-        std::array<float, SideCount> dueShreds{};
+        std::array<Emitter, SideCount> puffs;
+        std::array<Emitter, SideCount> clods;
+        std::array<Emitter, SideCount> shreds;
     };
 
     // Called after MoveTanks(): throws up what lies under both tracks of every tank, the more, the faster a track runs and the

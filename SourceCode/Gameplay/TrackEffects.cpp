@@ -149,16 +149,6 @@ namespace SmallCaliber::Gameplay
                 .seed = random.Generate(0.0f, 1.0f),
             };
         }
-
-        // Adds what comes in this tick to what is due and takes the whole things out of it.
-        int TakeDue(float& due, float added)
-        {
-            due += added;
-            const float count = std::floor(due);
-            due -= count;
-
-            return static_cast<int>(count);
-        }
     }
 
     void AddTrackEffects(entt::registry& registry, const World::GroundMap& ground, float seconds,
@@ -181,13 +171,8 @@ namespace SmallCaliber::Gameplay
             registry.view<TrackEffects, const TankRig, const TankTracks, const TankDrive, const World::Placement>();
         for (const auto [entity, effects, rig, tracks, drive, placement] : tanks.each())
         {
-            std::array<float, SideCount> speeds{};
-            for (std::size_t side = 0; side < SideCount; ++side)
-                speeds[side] = (tracks.distances[side] - tracks.previousDistances[side]) / seconds;
-
-            const float speed = (speeds[LeftSide] + speeds[RightSide]) * 0.5f;
-            const float turnSpeed = (speeds[RightSide] - speeds[LeftSide]) * 0.5f / tracks.distanceFromMiddle;
-            UpdateStrain(effects, speed, turnSpeed, drive.handling, seconds);
+            const TrackMovement movement = CalculateMovement(tracks, seconds);
+            UpdateStrain(effects, movement.speed, movement.turnSpeed, drive.handling, seconds);
 
             // On the ground: X and Z. At the heading 0 the tank points to -Z.
             const glm::vec2 position(placement.position.x, placement.position.z);
@@ -196,11 +181,11 @@ namespace SmallCaliber::Gameplay
 
             for (std::size_t side = 0; side < SideCount; ++side)
             {
-                if (std::abs(speeds[side]) < MinSpeed)
+                if (std::abs(movement.speeds[side]) < MinSpeed)
                     continue;
 
                 // Everything flies up where the track leaves the ground: at its front end when it runs backwards.
-                const float way = speeds[side] > 0.0f ? 1.0f : -1.0f;
+                const float way = movement.speeds[side] > 0.0f ? 1.0f : -1.0f;
                 const TankRig::Contact& contact = rig.tracks[side].contact;
                 const glm::vec2 place =
                     position + right * contact.middle.x + backwards * (contact.middle.y + contact.size.y * 0.5f * way);
@@ -208,22 +193,22 @@ namespace SmallCaliber::Gameplay
                 const glm::vec2 direction = backwards * way;
                 const World::GroundShares shares = ground.Read(place);
                 const float meadow = 1.0f - shares.dirt - shares.sand;
-                const float speedShare = std::min(std::abs(speeds[side]) / drive.handling.maxSpeed, 1.0f);
+                const float speedShare = std::min(std::abs(movement.speeds[side]) / drive.handling.maxSpeed, 1.0f);
 
                 const DustKind dust = MixDust(shares);
                 const float puffStrength = std::pow(speedShare, PuffSpeedPower) + effects.strain * PuffStrainShare;
                 const float puffRate = PuffsPerSecond * dust.amount * puffStrength;
-                for (int count = TakeDue(effects.duePuffs[side], puffRate * seconds); count > 0; --count)
+                for (int count = effects.puffs[side].Release(puffRate, seconds); count > 0; --count)
                     puffs.Add(CreatePuff(place, direction, dust, random));
 
                 const float clodRate =
                     ClodsPerSecond * glm::mix(1.0f, MeadowClodShare, meadow) * (speedShare * ClodSpeedShare + effects.strain);
-                for (int count = TakeDue(effects.dueClods[side], clodRate * seconds); count > 0; --count)
+                for (int count = effects.clods[side].Release(clodRate, seconds); count > 0; --count)
                     debris.Add(CreateClod(place, direction, shares, random));
 
                 const float shredRate =
                     ShredsPerSecond * meadow * (speedShare * ShredSpeedShare + effects.strain * ShredStrainShare);
-                for (int count = TakeDue(effects.dueShreds[side], shredRate * seconds); count > 0; --count)
+                for (int count = effects.shreds[side].Release(shredRate, seconds); count > 0; --count)
                     debris.Add(CreateShred(place, direction, random));
             }
         }

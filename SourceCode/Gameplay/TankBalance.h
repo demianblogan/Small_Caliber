@@ -29,7 +29,7 @@ namespace SmallCaliber::Gameplay
         float min = 0.0f;
         float max = 0.0f;
 
-        // The file and the developer console show the value divided by this: angles are in degrees there.
+        // The file and the developer console show the value divided by this: angles are in degrees there, shares in percent.
         float unit = 1.0f;
     };
 
@@ -48,6 +48,13 @@ namespace SmallCaliber::Gameplay
                          .min = 30.0f,
                          .max = 1080.0f,
                          .unit = glm::radians(1.0f)},
+        HandlingProperty{
+            .key = "pitch_sway_percent", .value = &TankHandling::pitchSway, .min = 0.0f, .max = 300.0f, .unit = 0.01f},
+        HandlingProperty{
+            .key = "roll_sway_percent", .value = &TankHandling::rollSway, .min = 0.0f, .max = 300.0f, .unit = 0.01f},
+        HandlingProperty{.key = "sway_frequency", .value = &TankHandling::swayFrequency, .min = 0.5f, .max = 4.0f},
+        HandlingProperty{
+            .key = "sway_damping_percent", .value = &TankHandling::swayDamping, .min = 5.0f, .max = 100.0f, .unit = 0.01f},
     };
 
     // The balance as JSON and back. A value that is missing or makes no sense becomes the default one and is reported in the

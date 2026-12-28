@@ -25,10 +25,11 @@ namespace SmallCaliber::Gameplay
             m_rig = std::move(*rig);
         }
 
-        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right, float turretTurn = 0.0f) const
+        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right, float turretTurn = 0.0f,
+                                                  const HullTilt& tilt = {}) const
         {
             std::vector<glm::mat4> transforms;
-            PoseTank(m_rig, {left, right}, turretTurn, transforms);
+            PoseTank(m_rig, {left, right}, turretTurn, tilt, transforms);
 
             return transforms;
         }
@@ -139,6 +140,23 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(transforms[m_rig.turret][3], m_rig.restTransforms[m_rig.turret][3]);
     }
 
+    TEST_F(TankRigTests, HullAndTurretLeanAboveTheTracks)
+    {
+        const std::vector<glm::mat4> transforms = Pose(0.0f, 0.0f, 0.0f, HullTilt{.pitch = 0.1f, .roll = 0.05f});
+
+        // The front, which is -Z, and the right side go up.
+        for (const std::size_t node : {m_rig.hull, m_rig.turret})
+        {
+            EXPECT_GT((transforms[node] * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f)).y, 0.05f);
+            EXPECT_GT((transforms[node] * glm::vec4(1.0f, 0.0f, 0.0f, 0.0f)).y, 0.02f);
+        }
+
+        const std::size_t wheel = m_rig.wheels.front().node;
+        const std::size_t link = m_rig.tracks[LeftSide].links.front();
+        EXPECT_EQ(transforms[wheel], m_rig.restTransforms[wheel]);
+        EXPECT_EQ(transforms[link][3], Pose(0.0f, 0.0f)[link][3]);
+    }
+
     TEST_F(TankRigTests, SizeOfTheHullIsFound)
     {
         EXPECT_NEAR(m_rig.hullSize.x, 2.42f, 0.01f);
@@ -149,6 +167,18 @@ namespace SmallCaliber::Gameplay
     {
         EXPECT_NEAR(m_rig.muzzleHeight, 1.46f, 0.01f);
         EXPECT_NEAR(m_rig.muzzleDistance, 2.28f, 0.01f);
+    }
+
+    TEST(TrackMovementTests, SpeedsFollowFromTheWayOfTheTracks)
+    {
+        // Counter-clockwise the right track runs farther.
+        const TankTracks tracks{.distanceFromMiddle = 2.0f, .distances = {1.1f, 1.5f}, .previousDistances = {1.0f, 1.0f}};
+        const TrackMovement movement = CalculateMovement(tracks, 0.1f);
+
+        EXPECT_NEAR(movement.speeds[LeftSide], 1.0f, 0.001f);
+        EXPECT_NEAR(movement.speeds[RightSide], 5.0f, 0.001f);
+        EXPECT_NEAR(movement.speed, 3.0f, 0.001f);
+        EXPECT_NEAR(movement.turnSpeed, 1.0f, 0.001f);
     }
 
     TEST_F(TankRigTests, ModelWithoutTracksIsRefused)

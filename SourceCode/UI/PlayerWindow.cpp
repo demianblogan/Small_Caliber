@@ -13,6 +13,7 @@ namespace SmallCaliber::UI
         {
             const char* name = nullptr;
             const char* format = nullptr;
+            const char* newSection = nullptr; // The title above the slider if a section starts with it
         };
 
         // In the order of Gameplay::HandlingProperties.
@@ -23,6 +24,10 @@ namespace SmallCaliber::UI
             Slider{.name = "Braking", .format = "%.1f m/s\u00B2"},
             Slider{.name = "Hull Turning", .format = "%.0f\u00B0/s"},
             Slider{.name = "Turret Turning", .format = "%.0f\u00B0/s"},
+            Slider{.name = "Start and Braking", .format = "%.0f%%", .newSection = "Swaying Hull"},
+            Slider{.name = "Turns", .format = "%.0f%%"},
+            Slider{.name = "Swings per Second", .format = "%.1f"},
+            Slider{.name = "Damping", .format = "%.0f%%"},
         };
         static_assert(Sliders.size() == Gameplay::HandlingProperties.size());
 
@@ -32,6 +37,9 @@ namespace SmallCaliber::UI
             for (std::size_t index = 0; index < Sliders.size(); ++index)
             {
                 const Gameplay::HandlingProperty& property = Gameplay::HandlingProperties[index];
+                if (Sliders[index].newSection != nullptr)
+                    ImGui::SeparatorText(Sliders[index].newSection);
+
                 float value = handling.*property.value / property.unit;
                 // A number typed after Ctrl+click stays in the range, too.
                 if (ImGui::SliderFloat(Sliders[index].name, &value, property.min, property.max, Sliders[index].format,

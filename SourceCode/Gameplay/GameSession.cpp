@@ -2,7 +2,9 @@
 
 #include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
+#include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
+#include "Gameplay/HullSway.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
@@ -50,6 +52,8 @@ namespace SmallCaliber::Gameplay
             registry.emplace<TankTracks>(tank);
             registry.emplace<TankDrive>(tank);
             registry.emplace<TrackEffects>(tank);
+            registry.emplace<ExhaustSmoke>(tank);
+            registry.emplace<HullSway>(tank);
             registry.emplace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
 
             return tank;
@@ -137,6 +141,8 @@ namespace SmallCaliber::Gameplay
             drive = TankDrive{.handling = drive.handling};
             tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
             m_registry.replace<TrackEffects>(tank);
+            m_registry.replace<ExhaustSmoke>(tank);
+            m_registry.replace<HullSway>(tank);
         }
 
         m_previousTime = 0.0;
@@ -186,9 +192,11 @@ namespace SmallCaliber::Gameplay
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
         AddTrackPrints(m_registry, m_newTrackPrints);
+        SwayHulls(m_registry, seconds);
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
+        AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 

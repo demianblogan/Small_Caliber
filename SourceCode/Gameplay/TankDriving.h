@@ -18,6 +18,12 @@ namespace SmallCaliber::Gameplay
         float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
         float turretTurnSpeed = glm::radians(360.0f);
 
+        // How the hull sways on its springs. This is only seen, see HullSway.
+        float pitchSway = 1.0f;     // At the start and when braking: 0 is not at all, 2 twice as far as usual
+        float rollSway = 1.0f;      // The same for turns
+        float swayFrequency = 1.5f; // How often the hull would swing in a second
+        float swayDamping = 0.45f;  // Near 0 it swings for a long time, at 1 it comes back without swinging
+
         [[nodiscard]] bool operator==(const TankHandling&) const = default;
     };
 

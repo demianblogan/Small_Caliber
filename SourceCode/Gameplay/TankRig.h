@@ -31,6 +31,23 @@ namespace SmallCaliber::Gameplay
         std::array<float, SideCount> previousDistances{}; // One tick earlier
     };
 
+    // How fast a tank has moved in the last tick.
+    struct TrackMovement
+    {
+        std::array<float, SideCount> speeds{}; // Of the tracks, in meters per second, negative backwards
+        float speed = 0.0f;                    // Of the middle of the tank
+        float turnSpeed = 0.0f;                // In radians per second, counter-clockwise
+    };
+
+    [[nodiscard]] TrackMovement CalculateMovement(const TankTracks& tracks, float seconds);
+
+    // How far the hull leans on its springs, in radians.
+    struct HullTilt
+    {
+        float pitch = 0.0f; // Above 0 the front is up
+        float roll = 0.0f;  // Above 0 the right side is up
+    };
+
     // A component: which nodes of the model move and how. Found by their names, see Documentation/ART_DIRECTION.md.
     struct TankRig
     {
@@ -72,19 +89,25 @@ namespace SmallCaliber::Gameplay
         // How much ground the hull covers, along X and along Z. The barrel does not count.
         glm::vec2 hullSize{0.0f};
 
+        std::size_t hull = 0;
         std::size_t turret = 0;
 
         // The end of the barrel, where shells come out: above the ground and from the axis of the turret.
         float muzzleHeight = 0.0f;
         float muzzleDistance = 0.0f;
+
+        // The end of the exhaust pipe: to the right, up and backwards from the middle of the tank on the ground. The model has
+        // no node for it.
+        glm::vec3 exhaust{-0.55f, 1.12f, 2.10f};
     };
 
     // Returns a message if the model is not a tank.
     [[nodiscard]] std::expected<TankRig, std::string> CreateTankRig(const Renderer::ModelData& model);
 
     // Turns the wheels and moves the links for this way of the tracks, and turns the turret by this angle from the front of
-    // the hull, counter-clockwise. Writes the matrices of all nodes.
-    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn,
+    // the hull, counter-clockwise. The hull leans together with the turret, the wheels and tracks stay on the ground. Writes
+    // the matrices of all nodes.
+    void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn, const HullTilt& tilt,
                   std::vector<glm::mat4>& nodeTransforms);
 
     // Poses every tank for the picture. The factor says how much of the time between the last two ticks has passed, see
