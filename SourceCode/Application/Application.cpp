@@ -4,6 +4,8 @@
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
+#include "Gameplay/HeavyScene.h"
+#include "Gameplay/LevelFile.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Platform/ProcessorName.h"
 #include "Platform/Sleep.h"
@@ -76,9 +78,16 @@ namespace SmallCaliber
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
-        std::expected<Gameplay::GameSession, std::string> gameSession =
-            Gameplay::GameSession::Create(*renderSystem, CalculateAspectRatio(window->GetSizeInPixels()),
-                                          options.isSceneHeavy ? Gameplay::TestScene::Heavy : Gameplay::TestScene::Ordinary);
+        std::expected<Gameplay::Level, std::string> level =
+            Gameplay::LoadLevel(Platform::GetExecutableDirectory() / "Assets" / "Levels" / "TestGround" / "Level.json");
+        if (!level.has_value())
+            return std::unexpected(level.error());
+
+        if (options.isSceneHeavy)
+            level = Gameplay::CreateHeavyScene(std::move(*level));
+
+        std::expected<Gameplay::GameSession, std::string> gameSession = Gameplay::GameSession::Create(
+            *renderSystem, *level, CalculateAspectRatio(window->GetSizeInPixels()), options.isSceneHeavy);
         if (!gameSession.has_value())
             return std::unexpected(gameSession.error());
 

@@ -87,6 +87,15 @@ namespace SmallCaliber::World
         EXPECT_EQ(ReadAmounts(map, glm::vec2(9.0f, 0.0f)), glm::ivec2(0));
     }
 
+    TEST(GroundMapTests, DirtCanBeAnEllipseToo)
+    {
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.PaintDirt(glm::vec2(0.0f), glm::vec2(15.0f, 4.0f), 0.0f);
+
+        EXPECT_EQ(ReadAmounts(map, glm::vec2(6.0f, 0.0f)), glm::ivec2(255, 0));
+        EXPECT_EQ(ReadAmounts(map, glm::vec2(0.0f, 7.0f)), glm::ivec2(0));
+    }
+
     TEST(GroundMapTests, ReadsWhatLiesAtAPlace)
     {
         constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};

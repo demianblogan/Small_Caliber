@@ -46,7 +46,8 @@ namespace SmallCaliber::World
         // grass is left.
         void PaintRoad(std::span<const glm::vec2> points, float width, bool hasGrassStrip);
 
-        // Sand in the shape of an ellipse. The heading is in radians.
+        // Bare earth and sand in the shape of an ellipse. The heading is in radians, clockwise from above.
+        void PaintDirt(glm::vec2 center, glm::vec2 radii, float heading);
         void PaintSand(glm::vec2 center, glm::vec2 radii, float heading);
 
         // A brook along a smooth curve through all the points, at least two; the water flows from the first to the last one.
@@ -115,6 +116,9 @@ namespace SmallCaliber::World
         // and forth, so that no edge is perfectly smooth.
         void VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,
                          const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const;
+
+        // The channel is the one of the map image.
+        void PaintEllipse(std::size_t channel, glm::vec2 center, glm::vec2 radii, float heading);
 
         void Dig(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords, const Bed& bed);
 

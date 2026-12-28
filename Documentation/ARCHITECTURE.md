@@ -686,6 +686,9 @@ what is near the picture has to be drawn.
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
   closes the way. A level with a mistake is not loaded, and the message names the line.
+- `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
+  water that end behind the border go on over the edge of the map by themselves. Until there is a campaign
+  the game starts with `Assets/Levels/TestGround/Level.json`.
 - The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the

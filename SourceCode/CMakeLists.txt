@@ -85,6 +85,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h
+    Gameplay/LevelBuilding.cpp
+    Gameplay/LevelBuilding.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
     Gameplay/ModelLoading.cpp
@@ -116,8 +118,6 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankStance.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
-    Gameplay/TestGround.cpp
-    Gameplay/TestGround.h
     Gameplay/TrackEffects.cpp
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp

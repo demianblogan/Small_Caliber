@@ -6,6 +6,7 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
+#include "Gameplay/LevelBuilding.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
@@ -16,7 +17,6 @@
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankStance.h"
 #include "Gameplay/TankTurret.h"
-#include "Gameplay/TestGround.h"
 #include "Gameplay/TrackEffects.h"
 #include "Gameplay/TrackPrints.h"
 #include "Gameplay/WaterEffects.h"
@@ -41,6 +41,11 @@ namespace SmallCaliber::Gameplay
 
         // For the tanks that nobody plays.
         constexpr glm::vec3 OtherColor(0.850f, 0.030f, 0.015f);
+
+        StartPlace CreateStartPlace(glm::vec2 place, float headingInDegrees)
+        {
+            return StartPlace{.position = glm::vec3(place.x, 0.0f, place.y), .heading = glm::radians(headingInDegrees)};
+        }
 
         entt::entity CreateTank(entt::registry& registry, Physics::PhysicsWorld& physics, Renderer::ModelHandle model,
                                 const TankRig& rig, const glm::vec3& color, const StartPlace& start)
@@ -94,33 +99,14 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, float aspectRatio,
-                                                                TestScene testScene)
+    std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                                float aspectRatio, bool areTanksCircling)
     {
         entt::registry registry;
         Physics::PhysicsWorld physics;
-        const std::vector<Block> heavyBlocks = testScene == TestScene::Heavy ? CreateHeavySceneBlocks() : std::vector<Block>{};
-        const std::span<const Block> blocks = testScene == TestScene::Heavy ? heavyBlocks : GetTestGroundBlocks();
-        std::expected<World::GroundMap, std::string> ground =
-            CreateTestGround(registry, physics, renderSystem, blocks, testScene == TestScene::Ordinary);
+        std::expected<World::GroundMap, std::string> ground = BuildLevel(level, registry, physics, renderSystem);
         if (!ground.has_value())
             return std::unexpected(ground.error());
-
-        // The heavy scene has no room for them.
-        if (testScene == TestScene::Ordinary)
-        {
-            const std::expected<PlantModels, std::string> plants = LoadModels(renderSystem, PlantNames);
-            if (!plants.has_value())
-                return std::unexpected(plants.error());
-
-            AddPlants(registry, physics, *plants, GetTestGroundPlants());
-
-            const std::expected<PropModels, std::string> props = LoadProps(renderSystem);
-            if (!props.has_value())
-                return std::unexpected(props.error());
-
-            AddProps(registry, physics, *props, GetTestGroundProps(), *ground);
-        }
 
         std::expected<Renderer::ModelData, std::string> tankData =
             Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
@@ -136,22 +122,29 @@ namespace SmallCaliber::Gameplay
         if (!tankModel.has_value())
             return std::unexpected(tankModel.error());
 
-        const entt::entity playerTank = CreateTank(registry, physics, *tankModel, *rig, PlayerColor, StartPlace{});
+        const entt::entity playerTank = CreateTank(registry, physics, *tankModel, *rig, PlayerColor,
+                                                   CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees));
         registry.emplace<Player>(playerTank, Player{.number = 0});
-        if (testScene == TestScene::Heavy)
+        for (const EnemyPlace& enemy : level.enemies)
+            CreateTank(registry, physics, *tankModel, *rig, OtherColor, CreateStartPlace(enemy.place, enemy.headingInDegrees));
+        if (areTanksCircling)
             AddCirclingTanks(registry, physics, *tankModel, *rig);
 
-        World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
+        const World::LevelSize levelSize = CalculateLevelSize(level);
+        World::LevelCamera camera(World::ViewSettings{}, levelSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), std::move(physics), std::move(*ground), camera);
+        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, levelSize, camera);
     }
 
     GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
+                             const Renderer::SceneLight& light, const World::LevelSize& levelSize,
                              const World::LevelCamera& camera)
         : m_registry(std::move(registry))
         , m_physics(std::move(physics))
         , m_ground(std::move(ground))
+        , m_light(light)
+        , m_levelSize(levelSize)
         , m_camera(camera)
     {}
 
@@ -203,7 +196,7 @@ namespace SmallCaliber::Gameplay
 
     const Renderer::SceneLight& GameSession::GetLevelLight() const noexcept
     {
-        return TestGroundLight;
+        return m_light;
     }
 
     void GameSession::SetControls(const Input::TankControls& controls)
@@ -271,7 +264,7 @@ namespace SmallCaliber::Gameplay
         m_surfaceMarks.Collect(interpolationFactor, scene.surfaceMarks);
 
         scene.tape.clear();
-        AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);
+        AddBorderTape(m_levelSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);
 
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())

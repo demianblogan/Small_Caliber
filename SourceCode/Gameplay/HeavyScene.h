@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Gameplay/Level.h"
 #include "Gameplay/StartPlace.h"
-#include "Gameplay/TestGround.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -14,6 +14,9 @@ namespace SmallCaliber::Gameplay
 
     // Crates and stones, always at the same places. They leave room for the player and for the tanks below.
     [[nodiscard]] std::vector<Block> CreateHeavySceneBlocks();
+
+    // The same ground and light, but only these blocks on it: there is no room for anything else.
+    [[nodiscard]] Level CreateHeavyScene(Level testGround);
 
     // Of the tanks that drive in circles. No circle touches another one.
     [[nodiscard]] std::vector<StartPlace> CreateHeavySceneTanks();
