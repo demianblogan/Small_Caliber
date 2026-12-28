@@ -7,6 +7,6 @@
 namespace SmallCaliber::Gameplay
 {
     // Called after MoveTanks(): both tracks of every tank with a World::Stance follow the ground. In the bed of a brook the
-    // tank stands lower, and on the banks it leans. In water it drives a little slower, see TankDrive.
+    // tank stands lower, on a bridge higher, and on the slopes it leans. In water it drives a little slower, see TankDrive.
     void PutTanksOnGround(entt::registry& registry, const World::GroundMap& ground);
 }

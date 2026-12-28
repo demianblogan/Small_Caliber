@@ -22,6 +22,18 @@ namespace SmallCaliber::World
         float sand = 0.0f;
     };
 
+    // A bridge that is a little higher in its middle. Lengths are in meters.
+    struct Bridge
+    {
+        glm::vec2 place{0.0f}; // Of its middle, X and Z
+        float heading = 0.0f;  // In radians. At 0 it leads to the right, counter-clockwise from there
+        float length = 12.0f;
+        float width = 4.8f;
+        float flatLength = 3.0f; // In the middle. Both ramps take the rest
+        float lowHeight = 0.04f; // Of the planks at both ends
+        float highHeight = 0.54f;
+    };
+
     // Says what covers the ground at every place of a level: at first a meadow everywhere, then roads and sand are painted on
     // it and brooks are dug into it. The map is a rectangle around the origin; what lies at its edge goes on behind it. All
     // lengths are in meters.
@@ -42,6 +54,12 @@ namespace SmallCaliber::World
         // one sees the bed. Has to come after the roads and the sand, because it washes them away.
         void DigBrook(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords);
 
+        // The same, but so deep that no tank can cross it, see CreateDeepWaterOutlines(). It has no fords.
+        void DigRiver(std::span<const glm::vec2> points, float width);
+
+        // Leads over the water. Has to come after it. No grass is left under it, or its tips would come through the planks.
+        void AddBridge(const Bridge& bridge);
+
         // Lets the water flow around a round thing. Nothing happens if there is no water at the place.
         void AddWaterStone(glm::vec2 place, float radius);
 
@@ -54,10 +72,15 @@ namespace SmallCaliber::World
         // Sand lies on top of the earth.
         [[nodiscard]] GroundShares Read(glm::vec2 place) const;
 
-        // How high the ground is: 0 on the meadow, less in the bed of a brook.
+        // How high the ground is: 0 on the meadow, less in the bed of a brook, also under a bridge.
         [[nodiscard]] float ReadHeight(glm::vec2 place) const;
 
-        // How deep the water is, 0 on dry ground.
+        // The same, but on a bridge it is the height of its planks: where a tank stands.
+        [[nodiscard]] float ReadDrivingHeight(glm::vec2 place) const;
+
+        [[nodiscard]] bool IsOnBridge(glm::vec2 place) const;
+
+        // How deep the water is, 0 on dry ground and on a bridge.
         [[nodiscard]] float ReadWaterDepth(glm::vec2 place) const;
 
         // Where the water flows and how fast, along X and Z in meters per second. 0 on dry ground.
@@ -65,7 +88,19 @@ namespace SmallCaliber::World
 
         [[nodiscard]] const std::vector<Renderer::WaterStream>& GetStreams() const noexcept;
 
+        // Closed lines around all water that stops a tank. They run a little inside of the banks and leave out the bridges,
+        // so a river with a bridge has two of them.
+        [[nodiscard]] std::vector<std::vector<glm::vec2>> CreateDeepWaterOutlines() const;
+
     private:
+        // The cross section of a brook or a river, in meters.
+        struct Bed
+        {
+            float depth = 0.0f;
+            float bankInside = 0.0f; // How far the bank reaches into the water
+            float speed = 0.0f;      // Of the water, per second
+        };
+
         // How far edges are moved at most, and how often they go back and forth.
         struct Unevenness
         {
@@ -81,8 +116,12 @@ namespace SmallCaliber::World
         void VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,
                          const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const;
 
+        void Dig(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords, const Bed& bed);
+
         glm::vec2 m_size;
         Renderer::ImageData m_image;
         std::vector<Renderer::WaterStream> m_streams;
+        std::vector<std::size_t> m_deepStreams; // Their places in the other list
+        std::vector<Bridge> m_bridges;
     };
 }

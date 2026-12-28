@@ -191,8 +191,8 @@ namespace SmallCaliber::Gameplay
                 const glm::vec2 place =
                     position + right * contact.middle.x + backwards * (contact.middle.y + contact.size.y * 0.5f * way);
 
-                // Under water nothing is dry enough to fly.
-                if (ground.ReadWaterDepth(place) > 0.0f)
+                // Under water nothing is dry enough to fly, and the planks of a bridge are clean.
+                if (ground.ReadWaterDepth(place) > 0.0f || ground.IsOnBridge(place))
                     continue;
 
                 const glm::vec2 direction = backwards * way;

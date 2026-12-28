@@ -2,9 +2,12 @@
 
 #include <box2d/box2d.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Physics
 {
@@ -82,6 +85,30 @@ namespace SmallCaliber::Physics
         const b2ShapeDef definition = b2DefaultShapeDef();
         const b2Circle shape{.center = b2Vec2{0.0f, 0.0f}, .radius = radius};
         b2CreateCircleShape(body, &definition, &shape);
+    }
+
+    void PhysicsWorld::AddOutline(std::span<const glm::vec2> points)
+    {
+        assert(points.size() >= 4);
+
+        std::vector<b2Vec2> line;
+        float doubledArea = 0.0f; // Above 0 if the line runs counter-clockwise
+        for (std::size_t index = 0; index < points.size(); ++index)
+        {
+            const b2Vec2 point = ToBox2D(glm::vec3(points[index].x, 0.0f, points[index].y));
+            const glm::vec2& following = points[(index + 1) % points.size()];
+            doubledArea += b2Cross(point, ToBox2D(glm::vec3(following.x, 0.0f, following.y)));
+            line.push_back(point);
+        }
+        // Only one side of the line stops things: with this direction it is the outer one.
+        if (doubledArea < 0.0f)
+            std::ranges::reverse(line);
+
+        b2ChainDef definition = b2DefaultChainDef();
+        definition.points = line.data();
+        definition.pointCount = static_cast<int>(line.size());
+        definition.isLoop = true;
+        b2CreateChain(AddBody(m_world, Box{}, b2_staticBody), &definition);
     }
 
     void PhysicsWorld::AddBorder(const glm::vec2& size)

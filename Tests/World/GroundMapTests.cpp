@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <span>
 #include <vector>
 
@@ -167,5 +169,55 @@ namespace SmallCaliber::World
         EXPECT_NEAR(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).x, 0.0f, 1e-4f);
         EXPECT_LT(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).y, -0.5f);
         EXPECT_EQ(map.ReadCurrent(glm::vec2(5.0f, 0.0f)), glm::vec2(0.0f));
+    }
+
+    TEST(GroundMapTests, OnlyTheRiverStopsTanks)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap brook(glm::vec2(30.0f, 40.0f));
+        brook.DigBrook(Points, 3.5f, {});
+        EXPECT_TRUE(brook.CreateDeepWaterOutlines().empty());
+
+        GroundMap river(glm::vec2(30.0f, 40.0f));
+        river.DigRiver(Points, 7.0f);
+        EXPECT_GT(river.ReadWaterDepth(glm::vec2(0.0f)), 1.0f);
+        EXPECT_FLOAT_EQ(river.ReadWaterDepth(glm::vec2(5.0f, 0.0f)), 0.0f);
+
+        const std::vector<std::vector<glm::vec2>> outlines = river.CreateDeepWaterOutlines();
+        ASSERT_EQ(outlines.size(), 1);
+        for (const glm::vec2& point : outlines.front())
+            EXPECT_NEAR(std::abs(point.x), 3.2f, 0.01f);
+    }
+
+    TEST(GroundMapTests, BridgeLeadsOverTheRiver)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap map(glm::vec2(30.0f, 40.0f));
+        map.DigRiver(Points, 7.0f);
+        const Bridge bridge{.place = glm::vec2(0.0f, 2.0f)};
+        map.AddBridge(bridge);
+
+        // Dry on its planks, but the river goes on below.
+        EXPECT_FLOAT_EQ(map.ReadWaterDepth(bridge.place), 0.0f);
+        EXPECT_LT(map.ReadHeight(bridge.place), -1.0f);
+        EXPECT_FLOAT_EQ(map.ReadDrivingHeight(bridge.place), bridge.highHeight);
+        EXPECT_NEAR(map.ReadDrivingHeight(glm::vec2(5.99f, 2.0f)), bridge.lowHeight, 0.001f);
+        EXPECT_GT(map.ReadWaterDepth(glm::vec2(0.0f, 5.0f)), 1.0f);
+
+        // One part of the river before the bridge and one behind it.
+        const std::vector<std::vector<glm::vec2>> outlines = map.CreateDeepWaterOutlines();
+        ASSERT_EQ(outlines.size(), 2);
+        for (const std::vector<glm::vec2>& outline : outlines)
+            for (const glm::vec2& point : outline)
+                EXPECT_FALSE(map.IsOnBridge(point));
+    }
+
+    TEST(GroundMapTests, BridgeCanBeTurned)
+    {
+        GroundMap map(glm::vec2(30.0f));
+        map.AddBridge(Bridge{.heading = std::numbers::pi_v<float> * 0.25f}); // To the upper right
+
+        EXPECT_TRUE(map.IsOnBridge(glm::vec2(3.5f, -3.5f)));
+        EXPECT_FALSE(map.IsOnBridge(glm::vec2(3.5f, 3.5f)));
     }
 }

@@ -585,6 +585,59 @@ def MakeSignpost():
     return Palette((.330, .175, .075), (.740, .720, .660), (.270, .220, .165)), nodes
 
 
+def MakeWoodenBridge():
+    """Planks across the way, over beams on piles that stand in the bed of the river. It is higher in the middle, and railings
+    keep a tank on it. The same measures are in World::Bridge and Props.cpp."""
+    random, bridge = numpy.random.default_rng(12), PropMesh()
+    LENGTH, WIDTH, FLAT, LOW, HIGH = 12.0, 4.8, 3.0, 0.04, 0.54
+    PLANK, WORN, BEAM, RAIL, IRON = range(5)
+
+    def FindHeight(x):
+        share = min(max((abs(x) - FLAT / 2) / (LENGTH / 2 - FLAT / 2), 0), 1)
+        return HIGH + (LOW - HIGH) * share * share * (3 - 2 * share)
+
+    def AddBeam(start, end, y, above, size, column, brightness):
+        """From one x to another one, always at the same height above the planks."""
+        first, last = FindHeight(start) + above, FindHeight(end) + above
+        bridge.AddBoard(((start + end) / 2, y, (first + last) / 2), (math.hypot(end - start, last - first) + 0.04, *size),
+                        column, brightness, math.atan2(last - first, end - start))
+
+    PLANKS = 38
+    step = LENGTH / PLANKS
+    for index in range(PLANKS):
+        x = (index + 0.5) * step - LENGTH / 2
+        slope = math.atan2(FindHeight(x + step / 2) - FindHeight(x - step / 2), step)
+        width, side = WIDTH + 0.25 + random.uniform(-0.12, 0.10), random.uniform(-0.05, 0.05)
+        brightness = random.uniform(0.80, 1.16)
+        lift = random.uniform(-0.012, 0.0)
+        # Tracks have worn the planks in two strips, so the middle of a plank has another color there.
+        bridge.AddBoard((x, side, FindHeight(x) - 0.045 + lift), (step - 0.035, width, 0.09), PLANK, brightness, slope,
+                        0.018, None)
+        for y in (-1.15, 1.15):
+            bridge.AddBoard((x, y + random.uniform(-0.04, 0.04), FindHeight(x) - 0.040 + lift),
+                            (step - 0.075, random.uniform(0.70, 0.95), 0.09), WORN, brightness, slope, 0.008, None)
+        for y in (-2.02, 2.02):
+            bridge.AddBoard((x, y, FindHeight(x) + 0.002 + lift), (0.05, 0.05, 0.02), IRON, 1.0, slope, 0.006, None)
+
+    POSTS = (-5.6, -3.75, -2.1, 0.0, 2.1, 3.75, 5.6)
+    for y in (-2.4, 2.4):
+        for x in POSTS:
+            isPile = abs(x) == 2.1
+            low = -1.35 if isPile else FindHeight(x) - 0.25
+            top = FindHeight(x) + 1.02
+            size = 0.24 if isPile else 0.17
+            bridge.AddBoard((x, y, (low + top) / 2), (size, size, top - low), BEAM, random.uniform(0.92, 1.08), 0, 0.035)
+        for start, end in zip(POSTS, POSTS[1:]):
+            AddBeam(start, end, y, 0.92, (0.15, 0.11), RAIL, random.uniform(0.92, 1.08))
+            AddBeam(start, end, y, 0.50, (0.08, 0.13), RAIL, random.uniform(0.86, 1.02))
+            AddBeam(start, end, y - math.copysign(0.17, y), 0.07, (0.16, 0.15), BEAM, random.uniform(0.95, 1.1))
+            AddBeam(start, end, y - math.copysign(0.10, y), -0.20, (0.16, 0.22), BEAM, 0.8)
+    for x in (-2.1, 2.1):
+        bridge.AddBoard((x, 0, FindHeight(x) - 0.34), (0.22, 5.3, 0.22), BEAM, 0.8)
+    return Palette((.330, .190, .085), (.420, .275, .145), (.185, .105, .050), (.370, .205, .090), (.060, .058, .056)), {
+        "Bridge": bridge}
+
+
 def AddAsh(mesh, random, coal, powder, scorched):
     """What is left on the ground after a fire: pale ash in the middle, coal around it, and scorched earth that ends in single
     spots. It is flat and consists of small triangles, each with a color of its own."""
@@ -681,6 +734,7 @@ PROPS = {
     "HayBale": MakeHayBale,
     "Signpost": MakeSignpost,
     "Campfire": MakeCampfire,
+    "WoodenBridge": MakeWoodenBridge,
 }
 
 

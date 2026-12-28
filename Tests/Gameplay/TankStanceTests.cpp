@@ -84,4 +84,17 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_FLOAT_EQ(m_registry.get<World::Stance>(m_tank).previousLean.height, first.height);
     }
+
+    TEST_F(TankStanceTests, DrivesOverABridge)
+    {
+        m_ground.AddBridge(World::Bridge{.heading = glm::radians(90.0f)});
+
+        const World::Lean lean = Put(0.0f, 0.0f);
+        EXPECT_NEAR(lean.height, 0.54f, 0.05f);
+        EXPECT_NEAR(lean.pitch, 0.0f, 0.001f);
+        EXPECT_FLOAT_EQ(GetSpeedShare(), 1.0f); // It is not in the water
+
+        EXPECT_GT(Put(3.7f, 0.0f).pitch, glm::radians(3.0f)); // Up the ramp
+        EXPECT_LT(Put(-3.7f, 0.0f).pitch, glm::radians(-3.0f));
+    }
 }

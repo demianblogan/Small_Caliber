@@ -85,7 +85,7 @@ namespace SmallCaliber::Gameplay
                 const float share = static_cast<float>(index % PointsPerTrack) / static_cast<float>(PointsPerTrack - 1);
                 const glm::vec2 offset(contact.middle.x, contact.middle.y + (share - 0.5f) * contact.size.y);
                 const glm::vec2 place = position + right * offset.x + backwards * offset.y;
-                points[index] = TrackPoint{.place = offset, .groundHeight = ground.ReadHeight(place)};
+                points[index] = TrackPoint{.place = offset, .groundHeight = ground.ReadDrivingHeight(place)};
                 waterDepth += ground.ReadWaterDepth(place) / static_cast<float>(points.size());
             }
 

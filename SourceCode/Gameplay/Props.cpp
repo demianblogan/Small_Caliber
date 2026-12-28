@@ -80,6 +80,9 @@ namespace SmallCaliber::Gameplay
         static constexpr std::array ThickLogs{FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f)}};
         static constexpr std::array Stump{FootprintPart{.radius = 0.50f}};
         static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f)}};
+        static constexpr std::array WoodenBridge{
+            FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f)},
+            FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f)}};
         static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
         static const std::array SandbagArc = []
         {
@@ -121,6 +124,8 @@ namespace SmallCaliber::Gameplay
                 return SandbagArc;
             case PropKind::ArmyTent:
                 return ArmyTent;
+            case PropKind::WoodenBridge:
+                return WoodenBridge;
             default:
                 return {};
         }
@@ -165,12 +170,31 @@ namespace SmallCaliber::Gameplay
         add(post, static_cast<float>(row.sectionCount) * FenceSectionLength);
     }
 
+    void AddBridge(const PropPlace& place, World::GroundMap& ground)
+    {
+        assert(place.kind == PropKind::WoodenBridge);
+
+        // As in Tools/Props/MakeProps.py.
+        constexpr glm::vec2 PileDistance(2.1f, 2.4f); // From the middle
+        constexpr float PileRadius = 0.17f;
+
+        const World::Bridge bridge{.place = glm::vec2(place.x, place.z), .heading = glm::radians(place.headingInDegrees)};
+        ground.AddBridge(bridge);
+
+        const glm::vec2 right(std::cos(bridge.heading), -std::sin(bridge.heading));
+        const glm::vec2 backwards(std::sin(bridge.heading), std::cos(bridge.heading));
+        for (const float along : {-PileDistance.x, PileDistance.x})
+            for (const float across : {-PileDistance.y, PileDistance.y})
+                ground.AddWaterStone(bridge.place + right * along + backwards * across, PileRadius);
+    }
+
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
                   std::span<const PropPlace> places, const World::GroundMap& ground)
     {
         for (const PropPlace& place : places)
         {
-            const glm::vec3 position(place.x, ground.ReadHeight(glm::vec2(place.x, place.z)), place.z);
+            const bool isBridge = place.kind == PropKind::WoodenBridge;
+            const glm::vec3 position(place.x, isBridge ? 0.0f : ground.ReadHeight(glm::vec2(place.x, place.z)), place.z);
             const entt::entity prop = registry.create();
             registry.emplace<World::Placement>(prop, World::Placement{
                                                          .position = position,

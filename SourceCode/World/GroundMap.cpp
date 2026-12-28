@@ -97,6 +97,23 @@ namespace SmallCaliber::World
             return share;
         }
 
+        // In the axes of the bridge: along it and across it.
+        glm::vec2 FindPlaceOnBridge(const Bridge& bridge, glm::vec2 place)
+        {
+            const glm::vec2 way = place - bridge.place;
+            const float cosine = std::cos(bridge.heading);
+            const float sine = std::sin(bridge.heading);
+
+            return glm::vec2(way.x * cosine - way.y * sine, way.x * sine + way.y * cosine);
+        }
+
+        bool IsOnBridge(const Bridge& bridge, glm::vec2 place)
+        {
+            const glm::vec2 way = glm::abs(FindPlaceOnBridge(bridge, place));
+
+            return way.x <= bridge.length * 0.5f && way.y <= bridge.width * 0.5f;
+        }
+
         float ReadShare(std::byte value)
         {
             return static_cast<float>(std::to_integer<int>(value)) / 255.0f;
@@ -201,13 +218,39 @@ namespace SmallCaliber::World
 
     void GroundMap::DigBrook(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords)
     {
-        constexpr float Depth = 0.35f;
+        Dig(points, width, fords, Bed{.depth = 0.35f, .bankInside = 0.55f, .speed = 0.75f});
+    }
+
+    void GroundMap::DigRiver(std::span<const glm::vec2> points, float width)
+    {
+        m_deepStreams.push_back(m_streams.size());
+        Dig(points, width, {}, Bed{.depth = 1.2f, .bankInside = 1.6f, .speed = 1.0f});
+    }
+
+    void GroundMap::AddBridge(const Bridge& bridge)
+    {
+        constexpr float EarthMargin = 0.4f; // Around the bridge
+
+        m_bridges.push_back(bridge);
+
+        Bridge covered = bridge;
+        covered.length += EarthMargin * 2.0f;
+        covered.width += EarthMargin * 2.0f;
+        const glm::vec2 reach(glm::length(glm::vec2(covered.length, covered.width)) * 0.5f + RoughEdge.distance);
+        VisitPixels(bridge.place - reach, bridge.place + reach, RoughEdge,
+                    [&](std::size_t pixel, glm::vec2 place)
+                    {
+                        if (World::IsOnBridge(covered, place))
+                            m_image.pixels[pixel * BytesPerPixel + Red] = StoreShare(1.0f);
+                    });
+    }
+
+    void GroundMap::Dig(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords, const Bed& bed)
+    {
         constexpr float FordDepth = 0.30f;
         constexpr float FordWidening = 0.35f; // To each side. The same number is in Water.hlsl
-        constexpr float Speed = 0.75f;        // In meters per second
 
         // From the edge of the water, on average.
-        constexpr float BankInside = 0.55f;
         constexpr float BankOutside = 0.35f;
         constexpr float EarthWidth = 1.0f;
         constexpr float EarthSoftness = 0.5f;
@@ -250,13 +293,13 @@ namespace SmallCaliber::World
             amounts[Green] =
                 StoreShare(ReadShare(amounts[Green]) * glm::smoothstep(edge - BankOutside, edge + EarthWidth, pixel.distance));
 
-            const float dugOut = 1.0f - glm::smoothstep(edge - BankInside, edge + BankOutside, pixel.distance);
-            const float depth = glm::mix(Depth, FordDepth, pixel.ford) * dugOut / Renderer::MaxGroundDepth;
+            const float dugOut = 1.0f - glm::smoothstep(edge - bed.bankInside, edge + BankOutside, pixel.distance);
+            const float depth = glm::mix(bed.depth, FordDepth, pixel.ford) * dugOut / Renderer::MaxGroundDepth;
             amounts[Blue] = StoreShare(std::max(ReadShare(amounts[Blue]), depth));
         }
 
         Renderer::WaterStream stream{
-            .points = CreateWaterPoints(curve), .stones = {}, .halfWidth = width * 0.5f, .speed = Speed};
+            .points = CreateWaterPoints(curve), .stones = {}, .halfWidth = width * 0.5f, .speed = bed.speed};
         for (Renderer::WaterPoint& point : stream.points)
             point.ford = CalculateFordShare(point.place, fords);
         m_streams.push_back(std::move(stream));
@@ -264,7 +307,7 @@ namespace SmallCaliber::World
 
     void GroundMap::AddWaterStone(glm::vec2 place, float radius)
     {
-        if (ReadWaterDepth(place) <= 0.0f)
+        if (ReadHeight(place) >= Renderer::WaterHeight)
             return;
 
         const auto findDistance = [&place](const Renderer::WaterStream& stream)
@@ -323,14 +366,32 @@ namespace SmallCaliber::World
                         glm::mix(readDepth(first.x, second.y), readDepth(second.x, second.y), share.x), share.y);
     }
 
+    float GroundMap::ReadDrivingHeight(glm::vec2 place) const
+    {
+        const auto bridge =
+            std::ranges::find_if(m_bridges, [&place](const Bridge& other) { return World::IsOnBridge(other, place); });
+        if (bridge == m_bridges.end())
+            return ReadHeight(place);
+
+        const float fromMiddle = std::abs(FindPlaceOnBridge(*bridge, place).x);
+
+        return glm::mix(bridge->highHeight, bridge->lowHeight,
+                        glm::smoothstep(bridge->flatLength * 0.5f, bridge->length * 0.5f, fromMiddle));
+    }
+
+    bool GroundMap::IsOnBridge(glm::vec2 place) const
+    {
+        return std::ranges::any_of(m_bridges, [&place](const Bridge& bridge) { return World::IsOnBridge(bridge, place); });
+    }
+
     float GroundMap::ReadWaterDepth(glm::vec2 place) const
     {
-        return std::max(Renderer::WaterHeight - ReadHeight(place), 0.0f);
+        return IsOnBridge(place) ? 0.0f : std::max(Renderer::WaterHeight - ReadHeight(place), 0.0f);
     }
 
     glm::vec2 GroundMap::ReadCurrent(glm::vec2 place) const
     {
-        if (ReadWaterDepth(place) <= 0.0f)
+        if (ReadHeight(place) >= Renderer::WaterHeight)
             return glm::vec2(0.0f);
 
         float shortestWay = std::numeric_limits<float>::max();
@@ -349,6 +410,46 @@ namespace SmallCaliber::World
     const std::vector<Renderer::WaterStream>& GroundMap::GetStreams() const noexcept
     {
         return m_streams;
+    }
+
+    std::vector<std::vector<glm::vec2>> GroundMap::CreateDeepWaterOutlines() const
+    {
+        // From the edge of the water. So the front of a tank reaches over it, but its tracks stay almost dry.
+        constexpr float BankWidth = 0.3f;
+
+        std::vector<std::vector<glm::vec2>> outlines;
+        for (const std::size_t index : m_deepStreams)
+        {
+            const Renderer::WaterStream& stream = m_streams[index];
+            std::vector<glm::vec2> leftBank;
+            std::vector<glm::vec2> rightBank;
+            const auto close = [&]
+            {
+                if (leftBank.size() >= 2)
+                {
+                    leftBank.insert(leftBank.end(), rightBank.rbegin(), rightBank.rend());
+                    outlines.push_back(leftBank);
+                }
+                leftBank.clear();
+                rightBank.clear();
+            };
+
+            for (const Renderer::WaterPoint& point : stream.points)
+            {
+                const glm::vec2 toBank = point.across * (stream.halfWidth - BankWidth);
+                if (IsOnBridge(point.place) || IsOnBridge(point.place - toBank) || IsOnBridge(point.place + toBank))
+                {
+                    close();
+                    continue;
+                }
+
+                leftBank.push_back(point.place - toBank);
+                rightBank.push_back(point.place + toBank);
+            }
+            close();
+        }
+
+        return outlines;
     }
 
     void GroundMap::VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,

@@ -1,10 +1,13 @@
 #include "Physics/PhysicsWorld.h"
 
 #include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Physics
 {
@@ -114,5 +117,27 @@ namespace SmallCaliber::Physics
 
         Move(second, body, glm::vec3(1.0f, 0.0f, 0.0f), 0.0f);
         EXPECT_NEAR(second.GetState(body).position.x, 1.0f, Tolerance);
+    }
+
+    TEST(PhysicsWorldTests, OutlineStopsBoxesFromOutsideInBothDirections)
+    {
+        std::vector<glm::vec2> points{{3.0f, -4.0f}, {3.0f, 0.0f}, {3.0f, 4.0f}, {6.0f, 4.0f}, {6.0f, -4.0f}};
+        for (int direction = 0; direction < 2; ++direction)
+        {
+            PhysicsWorld physics;
+            physics.AddOutline(points);
+
+            const BodyHandle body = physics.AddMovingBox(Box{});
+            Move(physics, body, glm::vec3(8.0f, 0.0f, 0.0f), 0.0f);
+            EXPECT_NEAR(physics.GetState(body).position.x, 2.5f, 0.05f);
+
+            // It slides along the line, also over its corners.
+            const BodyHandle sliding = physics.AddMovingBox(Box{.position = glm::vec3(2.4f, 0.0f, 2.0f)});
+            physics.SetPlace(body, glm::vec3(-20.0f, 0.0f, 0.0f), 0.0f);
+            Move(physics, sliding, glm::vec3(3.0f, 0.0f, -3.0f), 0.0f);
+            EXPECT_NEAR(physics.GetState(sliding).position.z, -1.0f, 0.1f);
+
+            std::ranges::reverse(points);
+        }
     }
 }

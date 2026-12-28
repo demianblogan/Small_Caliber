@@ -97,6 +97,31 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(drive(PropKind::RailFence), 12.0f, 0.1f);
     }
 
+    TEST(PropsTests, OnlyTheRailingsOfABridgeStopAMovingBox)
+    {
+        // Returns how far the box gets on its way to the right.
+        const auto drive = [](float headingInDegrees)
+        {
+            entt::registry registry;
+            Physics::PhysicsWorld physics;
+            const std::array places{
+                PropPlace{.kind = PropKind::WoodenBridge, .x = 9.0f, .headingInDegrees = headingInDegrees}};
+            AddProps(registry, physics, PropModels{}, places, World::GroundMap(glm::vec2(8.0f)));
+
+            const Physics::BodyHandle box = physics.AddMovingBox(Physics::Box{.size = glm::vec2(3.0f)});
+            for (int tick = 0; tick < 180; ++tick)
+            {
+                physics.SetMovement(box, glm::vec3(6.0f, 0.0f, 0.0f), 0.0f);
+                physics.Step(1.0f / 60.0f);
+            }
+
+            return physics.GetState(box).position.x;
+        };
+
+        EXPECT_NEAR(drive(0.0f), 18.0f, 0.1f);
+        EXPECT_NEAR(drive(90.0f), 9.0f - 2.55f - 1.5f, 0.1f);
+    }
+
     // From the middle of the thing to its farthest corner, at least that of a post.
     float CalculateReach(const PropPlace& prop)
     {

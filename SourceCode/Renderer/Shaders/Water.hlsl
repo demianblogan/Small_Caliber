@@ -183,6 +183,7 @@ PixelOutput PixelMain(PixelInput input)
 {
     static const float3 ShallowColor = float3(0.13, 0.56, 0.52);
     static const float3 DeepColor = float3(0.012, 0.25, 0.40);
+    static const float3 AbyssColor = float3(0.006, 0.115, 0.235);
     static const float3 FoamColor = float3(0.86, 0.95, 0.95);
 
     const float2 ground = input.worldPosition.xz;
@@ -214,7 +215,11 @@ PixelOutput PixelMain(PixelInput input)
 
     float3 color =
         lerp(ShallowColor, DeepColor, smoothstep(0.10, 0.95, deep)) * (0.82 + 0.42 * smoothstep(0.35, 0.70, height));
-    color += float3(0.04, 0.13, 0.13) * CalculateLightNet(place * 1.1 - waveSlope) * 0.9;
+
+    // A river is so dark in its middle that everybody sees: nobody can drive there.
+    const float abyss = smoothstep(0.45, 1.05, depth);
+    color = lerp(color, AbyssColor * (0.80 + 0.5 * smoothstep(0.35, 0.70, height)), abyss);
+    color += float3(0.04, 0.13, 0.13) * (1.0 - 0.75 * abyss) * CalculateLightNet(place * 1.1 - waveSlope) * 0.9;
 
     // The strips are hollow, so they look like drawn lines.
     const float streaks = CalculateCarriedStreaks(place, current) * (1.0 - 0.35 * stones.calm);
@@ -243,7 +248,7 @@ PixelOutput PixelMain(PixelInput input)
     const float glint = pow(saturate(dot(glintNormal, normalize(toView + Sun.directionToSun))), 240.0) * 0.15;
 
     // The bed is seen a little, more at the banks and in a ford.
-    const float cover = 0.94 - 0.26 * (1.0 - deep);
+    const float cover = 0.94 - 0.26 * (1.0 - deep) + 0.05 * abyss;
 
     PixelOutput output;
     output.color.rgb = color * light * LightShare + Sun.color * (glint * sunVisibility);
