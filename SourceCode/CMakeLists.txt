@@ -87,6 +87,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
+    Gameplay/TrackPrints.cpp
+    Gameplay/TrackPrints.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -158,6 +160,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Grass.cpp
+    Renderer/Grass.h
+    Renderer/GrassData.cpp
+    Renderer/GrassData.h
     Renderer/Ground.cpp
     Renderer/Ground.h
     Renderer/GroundData.cpp
@@ -204,11 +210,16 @@ add_library(SmallCaliberCore STATIC
     Renderer/TextureData.h
     Renderer/TextureTransitions.cpp
     Renderer/TextureTransitions.h
+    Renderer/TrackMap.cpp
+    Renderer/TrackMap.h
+    Renderer/TrackPrint.h
     Renderer/UploadBuffer.cpp
     Renderer/UploadBuffer.h
     Renderer/UpscalerFrame.h
     Renderer/Visibility.cpp
     Renderer/Visibility.h
+    Renderer/Wind.cpp
+    Renderer/Wind.h
 
     UI/ControlSettings.cpp
     UI/ControlSettings.h
@@ -221,6 +232,7 @@ add_library(SmallCaliberCore STATIC
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
+    UI/GraphicsSettings.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp
@@ -282,6 +294,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
+    Renderer/Shaders/Grass.hlsl
+    Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl
     Renderer/Shaders/GroundMotion.hlsl
     Renderer/Shaders/Mark.hlsl
@@ -291,9 +305,11 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/TapeMotion.hlsl
     Renderer/Shaders/TemporalAntiAliasing.hlsl
     Renderer/Shaders/ToneMapping.hlsl
+    Renderer/Shaders/TrackPrint.hlsl
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl
     SHARED
+        Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
 )

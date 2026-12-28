@@ -60,7 +60,9 @@ namespace SmallCaliber::Renderer
         , m_mapSize(mapSize)
     {}
 
-    GroundConstants Ground::GetConstants(const glm::mat4& previousViewProjection) const noexcept
+    GroundConstants Ground::GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
+                                         const WindState& previousWind, UINT trackTexture,
+                                         bool isGrassVolumetric) const noexcept
     {
         return GroundConstants{
             .previousViewProjection = previousViewProjection,
@@ -73,6 +75,14 @@ namespace SmallCaliber::Renderer
             .spotTexture = m_spots.GetDescriptorIndex(),
             .mapTexture = m_map.GetDescriptorIndex(),
             .mapSize = m_mapSize,
+            .time = wind.time,
+            .previousTime = previousWind.time,
+            .largeGusts = wind.largeGusts,
+            .smallGusts = wind.smallGusts,
+            .previousLargeGusts = previousWind.largeGusts,
+            .previousSmallGusts = previousWind.smallGusts,
+            .trackTexture = trackTexture,
+            .volumetricGrass = isGrassVolumetric ? 1.0f : 0.0f,
         };
     }
 

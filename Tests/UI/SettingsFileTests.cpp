@@ -15,14 +15,15 @@ namespace SmallCaliber::UI
                 {
                     .screenMode = Platform::ScreenMode::Windowed,
                     .windowedResolution = {.width = 1600, .height = 900},
-                    .antiAliasing = Renderer::AntiAliasing::Off,
-                    .FSRQuality = Renderer::FSRPreset::Performance,
-                    .DLSSQuality = Renderer::DLSSPreset::DLAA,
                     .isVSyncOn = false,
                     .FPSLimit = 120,
                     .performanceDisplay = PerformanceDisplay::FPSOnly,
                     .consoleScale = 125,
                 },
+            .graphics = {.antiAliasing = Renderer::AntiAliasing::Off,
+                         .FSRQuality = Renderer::FSRPreset::Performance,
+                         .DLSSQuality = Renderer::DLSSPreset::DLAA,
+                         .isGrassVolumetric = false},
             .lighting = {.areShadowsOn = false,
                          .shadowSoftness = 250,
                          .isOcclusionOn = false,
@@ -71,7 +72,6 @@ namespace SmallCaliber::UI
         const auto settings = ParseSettings(R"({"display": {
             "screen_mode": "Fullscreen",
             "windowed_resolution": {"width": -5, "height": 900},
-            "fsr_quality": "Fast",
             "is_vsync_on": 1,
             "fps_limit": 3,
             "show_performance": 7,
@@ -79,6 +79,26 @@ namespace SmallCaliber::UI
         }})");
 
         EXPECT_EQ(settings, Settings{.display = {.consoleScale = 150}});
+    }
+
+    TEST(SettingsFileTests, WrongGraphicsAreDefault)
+    {
+        const auto settings = ParseSettings(R"({"graphics": {
+            "anti_aliasing": "FSR",
+            "fsr_quality": "Fast",
+            "is_grass_volumetric": 0
+        }})");
+
+        EXPECT_EQ(settings, Settings{.graphics = {.antiAliasing = Renderer::AntiAliasing::FSR}});
+    }
+
+    TEST(SettingsFileTests, AntiAliasingOfAnOldFileIsKept)
+    {
+        const Settings expected{.graphics = {.antiAliasing = Renderer::AntiAliasing::Off}};
+        EXPECT_EQ(ParseSettings(R"({"display": {"anti_aliasing": "Off"}})"), expected);
+
+        // The new place wins.
+        EXPECT_EQ(ParseSettings(R"({"display": {"anti_aliasing": "FSR"}, "graphics": {"anti_aliasing": "Off"}})"), expected);
     }
 
     TEST(SettingsFileTests, WrongValuesOfTheConsoleAreDefault)

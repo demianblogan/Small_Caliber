@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <string_view>
 
 namespace SmallCaliber::Gameplay
@@ -82,6 +83,36 @@ namespace SmallCaliber::Gameplay
             return length;
         }
 
+        // The links that lie on the ground and the width of one of them.
+        TankRig::Contact FindContact(const TankRig::Track& track, const Renderer::MeshData& link)
+        {
+            constexpr float Tolerance = 0.02f; // In meters
+
+            const auto isLower = [](const TankRig::LinkPlace& a, const TankRig::LinkPlace& b)
+            { return a.position.y < b.position.y; };
+            const glm::vec3 lowest = std::ranges::min_element(track.places, isLower)->position;
+
+            float front = lowest.z;
+            float rear = lowest.z;
+            for (const TankRig::LinkPlace& place : track.places)
+            {
+                if (place.position.y > lowest.y + Tolerance)
+                    continue;
+
+                front = std::min(front, place.position.z);
+                rear = std::max(rear, place.position.z);
+            }
+
+            float halfWidth = 0.0f;
+            for (const Renderer::Vertex& vertex : link.vertices)
+                halfWidth = std::max(halfWidth, std::abs(vertex.position.x));
+
+            return TankRig::Contact{
+                .middle = glm::vec2(lowest.x, (front + rear) * 0.5f),
+                .size = glm::vec2(halfWidth * 2.0f, rear - front + track.linkLength),
+            };
+        }
+
         void PoseTrack(const TankRig::Track& track, float distance, std::vector<glm::mat4>& nodeTransforms)
         {
             const auto count = static_cast<float>(track.places.size());
@@ -136,6 +167,12 @@ namespace SmallCaliber::Gameplay
             track.linkLength = FindLinkLength(track.places);
             if (track.linkLength <= 0.0f)
                 return std::unexpected(std::format("The model of the tank has no track on the side \"{}\"", SideNames[side]));
+
+            const std::optional<std::size_t> linkMesh = model.nodes[track.links.front()].mesh;
+            if (!linkMesh.has_value())
+                return std::unexpected("The links of the tracks have no shape");
+
+            track.contact = FindContact(track, model.meshes[*linkMesh]);
         }
 
         const bool hasGoodWheels =

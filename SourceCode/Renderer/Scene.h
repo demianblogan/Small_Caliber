@@ -9,6 +9,7 @@
 #include "Renderer/PostEffectSettings.h"
 #include "Renderer/SceneLight.h"
 #include "Renderer/Tape.h"
+#include "Renderer/TrackPrint.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -63,6 +64,14 @@ namespace SmallCaliber::Renderer
 
         // Drawn in this order, a later one over the earlier ones.
         std::vector<Mark> marks;
+
+        // Only what has come since the last frame: the renderer remembers the older ones until they are erased, which happens
+        // before the new ones are added.
+        std::vector<TrackPrint> newTrackPrints;
+        bool areTracksErased = false;
+
+        // Otherwise the meadow is flat.
+        bool isGrassVolumetric = true;
 
         // Since the start of the level, in seconds. The wind moves the clouds with it.
         double time = 0.0;

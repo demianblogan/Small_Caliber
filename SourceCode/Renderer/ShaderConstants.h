@@ -123,7 +123,27 @@ namespace SmallCaliber::Renderer
 
         // In meters.
         glm::vec2 mapSize{1.0f};
-        glm::vec2 unused{0.0f};
+
+        // The wind now and in the previous frame, see WindState.
+        float time = 0.0f;
+        float previousTime = 0.0f;
+        glm::vec2 largeGusts{0.0f};
+        glm::vec2 smallGusts{0.0f};
+        glm::vec2 previousLargeGusts{0.0f};
+        glm::vec2 previousSmallGusts{0.0f};
+
+        // A place in the descriptor heap, see TrackMap.
+        std::uint32_t trackTexture = 0;
+
+        // 1 if the blades of the grass are drawn, 0 for a flat meadow.
+        float volumetricGrass = 1.0f;
+        float unused[2] = {}; // Up to a multiple of 16 bytes
+    };
+
+    // For drawing into the map of the tracks.
+    struct TrackMapConstants
+    {
+        glm::vec2 levelSize{1.0f}; // In meters
     };
 
     // How much of the sky every pixel of the picture sees.

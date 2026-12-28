@@ -18,10 +18,33 @@ struct GroundConstants
 
     // In meters.
     float2 mapSize;
+
+    // The wind now and in the previous frame, see Wind.h.
+    float time;
+    float previousTime;
+    float2 largeGusts;
+    float2 smallGusts;
+    float2 previousLargeGusts;
+    float2 previousSmallGusts;
+
+    // A place in the descriptor heap, see TrackMap.h.
+    uint trackTexture;
+
+    // 1 if the blades of the grass are drawn, 0 for a flat meadow.
+    float volumetricGrass;
     float2 unused;
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);
+
+// Where tracks have pressed the ground. X is its height: -1 in the deepest prints, above 0 where earth was pushed aside. Y and
+// Z are the direction in which the grass lies, with a length from 0 to 1. All are 0 where nobody has driven.
+float3 ReadTracks(SamplerState mapSampler, float2 place)
+{
+    const Texture2D<float4> trackTexture = ResourceDescriptorHeap[Ground.trackTexture];
+
+    return (trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).rgb * 1023.0 - 512.0) / 511.0;
+}
 
 static const uint GroundVertexCount = 6;
 

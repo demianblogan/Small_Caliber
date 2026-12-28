@@ -48,12 +48,21 @@ namespace SmallCaliber::Gameplay
             float angle = 0.0f; // Around the X axis
         };
 
+        // Where a track lies on the ground when the tank stands at the origin, in meters: to the right and backwards from the
+        // middle of the tank.
+        struct Contact
+        {
+            glm::vec2 middle{0.0f};
+            glm::vec2 size{0.0f}; // The width and the length
+        };
+
         // The links and their places have the same order: when the tank drives forward, a link moves to the next place.
         struct Track
         {
             std::vector<std::size_t> links;
             std::vector<LinkPlace> places;
             float linkLength = 1.0f;
+            Contact contact;
         };
 
         std::vector<glm::mat4> restTransforms; // Of all nodes, relative to their parents

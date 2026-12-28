@@ -9,6 +9,7 @@
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TestGround.h"
+#include "Gameplay/TrackPrints.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
@@ -133,6 +134,8 @@ namespace SmallCaliber::Gameplay
 
         m_previousTime = 0.0;
         m_time = 0.0;
+        m_newTrackPrints.clear();
+        m_areTracksErased = true;
         m_camera.Reset(FindMiddleOfPlayers(m_registry), aspectRatio);
     }
 
@@ -173,6 +176,7 @@ namespace SmallCaliber::Gameplay
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
+        AddTrackPrints(m_registry, m_newTrackPrints);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 
@@ -193,6 +197,11 @@ namespace SmallCaliber::Gameplay
         std::vector<glm::vec3> playerPositions;
         for (const entt::entity tank : m_registry.view<const Player>())
             playerPositions.push_back(World::InterpolatePlacement(m_registry, tank, interpolationFactor).position);
+
+        // The old list goes back and keeps its memory.
+        scene.newTrackPrints.clear();
+        std::swap(scene.newTrackPrints, m_newTrackPrints);
+        scene.areTracksErased = std::exchange(m_areTracksErased, false);
 
         scene.tape.clear();
         AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);

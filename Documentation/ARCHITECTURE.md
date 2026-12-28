@@ -116,7 +116,8 @@ WaitForNextFrame → ProcessEvents → FixedUpdate (0..n times) → UpdateScene 
 | Anti-aliasing    | TAA, FSR or DLSS, see below                                       |
 
 **Development machine.** The game is developed on an integrated Intel UHD
-Graphics (11th generation), so it has to run well there. It has feature level
+Graphics (11th generation). It is slow, so it shows early what a new thing costs, but the
+finished game does not have to reach 60 FPS on it. It has feature level
 12_1, Shader Model 6.7 and resource binding tier 3, but no Enhanced Barriers:
 the renderer uses the older resource barriers, which every card knows.
 
@@ -168,7 +169,7 @@ has no light of its own, so its colors are matched to ACES.
 how bright it is and which color it has, and the same for the sky. The sky has three
 colors, above, at the horizon and from the ground. A smooth surface shows the one that it
 reflects, a rough one collects the light of the whole half of the world in front of it. The
-window **Lighting** of the developer console changes the light for a try. That is not
+window **Graphics → Lighting** of the developer console changes the light for a try. That is not
 saved, unlike the settings in the same window: a saved sun would replace the one of every
 level.
 
@@ -185,7 +186,7 @@ The sun is not a point, so the edge of a shadow is sharp next to the thing that 
 it and becomes softer with the distance. The shader first looks at 12 places of the map
 to find this distance and then averages 20 places in a circle that grows with it. The
 circle is turned differently in every pixel, which leaves a fine grain at very soft edges
-without the TAA. The window **Lighting** of the developer console switches the
+without the TAA. The window **Graphics → Lighting** of the developer console switches the
 shadows off and changes their softness.
 
 What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
@@ -337,7 +338,7 @@ what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasin
 used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
 0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
 could be measured. The aim and the interface are drawn later, so neither changes them. Both
-have a slider in the window **Post Effects**.
+have a slider in the window **Graphics → Post Effects**.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -368,8 +369,35 @@ The time of the video card at 1920 × 1080 without anti-aliasing:
 |-------------------------|-------------|-------------|
 | A plane with squares    | 7.5 ms      | 9.2 ms      |
 | Meadow, dirt and sand   | 7.9 ms      | 9.4 ms      |
+| With grass and tracks   | 10.9 ms     | 12.3 ms     |
 
 The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
+
+**The grass** is an even carpet of thick round blades, about 20 for a square meter and up to 80 cm high, that lean
+to one side like combed hair, with flowers between them. The first version had 200 thin blades for a square
+meter. From the height of the camera a pixel covers about 2 cm, so they shimmered with every movement, also with the
+TAA, and a frame took 15.6 ms.
+
+Nothing is stored for a blade: random numbers that belong to its place in the world say where it stands and how it
+looks (`GrassShape.hlsli`), and the map of the ground says whether it grows there at all. The processor only
+selects the seen ones among square tiles of 2 m (`GrassData`), and one command draws them all.
+
+The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at different speeds, so the waves
+do not visibly repeat, and every blade trembles by itself. The pass for depth and motion works out the wind of
+the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
+
+The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between the blades almost black, which costs
+nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
+than on the ground.
+
+The grass costs about a quarter of the time of a frame, so **Graphics → Volumetric Grass** turns it off. Then
+`Ground.hlsl` draws the painted meadow without the dark ground, and the tracks as prints in it.
+
+**Tracks** stay until the level starts anew. `TrackMap` is a picture of the whole level from above, with about
+3 cm for a pixel. In every tick the game says where the tracks of moving tanks press on the ground
+(`TrackPrint`), and each print is drawn into the map once, so old ones cost nothing. The map holds the height of the
+ground and the direction in which the grass lies. The blades read it and lie down, and `Ground.hlsl` makes prints
+out of the height: deep ones in sand, weaker ones in dirt.
 
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
@@ -481,7 +509,7 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
 occlusion, HDR and the smoothing of the picture.
 
-At 60 FPS a frame may take 16.7 ms. Before 0.3.0 the passes were made faster. The time of the
+Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
 
 | Pass                   | Test ground, before | After | Heavy scene, before | After |
@@ -518,7 +546,7 @@ goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
 **Anti-aliasing and upscaling.** The player chooses one of three or none in
-**Display → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
+**Graphics → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
 |----------|-------------------------------|------------------------------------------------|

@@ -148,8 +148,8 @@ namespace SmallCaliber::Renderer
         if (!rootSignature.has_value())
             return std::unexpected(rootSignature.error());
 
-        // Triangles seen from behind are not drawn. A front side is counter-clockwise, as in glTF; Direct3D expects the
-        // opposite by default.
+        // Triangles seen from behind are not drawn. A front side is counter-clockwise, as in glTF; Direct3D expects
+        // the opposite by default.
         CD3DX12_RASTERIZER_DESC rasterizer(D3D12_DEFAULT);
         rasterizer.FrontCounterClockwise = TRUE;
 
@@ -169,6 +169,12 @@ namespace SmallCaliber::Renderer
             blend.RenderTarget[0].BlendEnable = TRUE;
             blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
             blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        }
+        if (description.hasCoverageByChannel)
+        {
+            blend.RenderTarget[0].BlendEnable = TRUE;
+            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC1_COLOR;
+            blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC1_COLOR;
         }
 
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
@@ -251,6 +257,11 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const TemporalAntiAliasingConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const TrackMapConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

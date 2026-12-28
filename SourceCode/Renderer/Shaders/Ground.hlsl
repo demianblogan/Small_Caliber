@@ -106,6 +106,35 @@ float3 CalculateShares(float3 amounts, float3 heights)
     return shares / (shares.x + shares.y + shares.z);
 }
 
+// What tracks have done to the bare ground at a point.
+struct Print
+{
+    float depth; // From 0 to 1
+    float2 slope;
+};
+
+// The share of a material says how deep a track goes into it: sand is soft, dirt is hard.
+Print ReadPrint(float2 place, float softness)
+{
+    static const float DepthInSand = 0.075; // In meters
+
+    const Texture2D<float4> trackTexture = ResourceDescriptorHeap[Ground.trackTexture];
+    float2 size;
+    trackTexture.GetDimensions(size.x, size.y);
+    const float2 pixel = Ground.mapSize / size;
+
+    const float left = ReadTracks(MapSampler, place - float2(pixel.x, 0.0)).x;
+    const float right = ReadTracks(MapSampler, place + float2(pixel.x, 0.0)).x;
+    const float above = ReadTracks(MapSampler, place - float2(0.0, pixel.y)).x;
+    const float below = ReadTracks(MapSampler, place + float2(0.0, pixel.y)).x;
+
+    Print print;
+    print.depth = saturate(-ReadTracks(MapSampler, place).x) * softness;
+    print.slope = float2(left - right, above - below) / (2.0 * pixel) * (DepthInSand * softness);
+
+    return print;
+}
+
 PixelOutput PixelMain(PixelInput input)
 {
     static const float PatternLength = 8.0; // In meters, see Tools/Textures/MakeGroundTextures.py
@@ -134,6 +163,24 @@ PixelOutput PixelMain(PixelInput input)
     Material meadow = ReadMeadow(texCoord, spots.b);
     meadow.color *= lerp(1.0, DryTint, spots.r) * lerp(1.0, DarkTint, spots.g);
 
+    // The painted blades would look like noise between the thick ones of Grass.hlsl, so only a plain green is left of them. A
+    // flat meadow has nothing else and keeps them.
+    static const float3 PlainColor = float3(0.050, 0.110, 0.028);
+    static const float PlainShare = 0.85;
+    meadow.color = lerp(meadow.color, PlainColor * lerp(1.0, DryTint, spots.r), PlainShare * Ground.volumetricGrass);
+    meadow.slope *= 1.0 - PlainShare * Ground.volumetricGrass;
+
+    // The grass takes the light from the ground, so between the blades it is dark. Where they become fewer, at the edge of the
+    // meadow, more light comes through.
+    static const float GrassShade = 0.85;
+    meadow.color *= 1.0 - GrassShade * Ground.volumetricGrass * smoothstep(0.25, 0.75, amounts.x);
+
+    // Under a track the grass is torn, and the earth looks out.
+    static const float3 TornColor = float3(0.060, 0.047, 0.024);
+    const float pressed = length(ReadTracks(MapSampler, place).yz);
+    const float torn = smoothstep(0.4, 0.9, pressed);
+    meadow.color = lerp(meadow.color, TornColor, torn * lerp(0.45, 0.85, Ground.volumetricGrass));
+
     Material dirt = (Material)0;
     Material sand = (Material)0;
     [branch] if (amounts.y > 0.0)
@@ -149,11 +196,18 @@ PixelOutput PixelMain(PixelInput input)
 
     const float3 shares = CalculateShares(amounts, float3(meadow.height, dirt.height, sand.height));
     const float height = dot(shares, float3(meadow.height, dirt.height, sand.height));
-    const float2 slope = meadow.slope * shares.x + dirt.slope * shares.y + sand.slope * shares.z;
+    float2 slope = meadow.slope * shares.x + dirt.slope * shares.y + sand.slope * shares.z;
+
+    // In the meadow the lying grass shows the track. If the meadow is flat, it gets a print, too.
+    const float softness = shares.z + 0.7 * shares.y + 0.7 * shares.x * (1.0 - Ground.volumetricGrass);
+    Print print = (Print)0;
+    [branch] if (pressed > 0.01 && softness > 0.0) print = ReadPrint(place, softness);
+    slope = slope * (1.0 - 0.6 * print.depth) + print.slope;
+    slope *= min(1.0, 0.9 / max(length(slope), 0.001));
 
     Surface surface;
     surface.position = input.worldPosition;
-    surface.color = meadow.color * shares.x + dirt.color * shares.y + sand.color * shares.z;
+    surface.color = (meadow.color * shares.x + dirt.color * shares.y + sand.color * shares.z) * (1.0 - 0.35 * print.depth);
     surface.normal = float3(slope.x, sqrt(saturate(1.0 - dot(slope, slope))), slope.y);
     surface.shapeNormal = float3(0.0, 1.0, 0.0);
     surface.roughness = 0.95;
@@ -161,6 +215,7 @@ PixelOutput PixelMain(PixelInput input)
 
     // Between the blades it is darker, between stones only a little.
     surface.skyVisibility = 1.0 - (1.0 - smoothstep(0.0, 0.75, height)) * lerp(0.21, 0.75, shares.x);
+    surface.skyVisibility *= 1.0 - 0.3 * print.depth;
     surface.sunVisibility = 1.0 - (1.0 - smoothstep(0.1, 0.6, height)) * 0.55 * shares.x;
 
     PixelOutput output;

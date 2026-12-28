@@ -2,9 +2,6 @@
 
 #include "Platform/DisplayResolutions.h"
 #include "Platform/ScreenMode.h"
-#include "Renderer/AntiAliasing.h"
-#include "Renderer/DLSSPreset.h"
-#include "Renderer/FSRPreset.h"
 
 #include <array>
 #include <string_view>
@@ -22,7 +19,7 @@ namespace SmallCaliber::UI
     // In the order of the values.
     inline constexpr std::array<std::string_view, 3> PerformanceDisplayNames{"Off", "FPS Only", "Detailed"};
 
-    // What the player and the developer choose about the picture.
+    // How the picture comes to the screen. What is in it belongs to GraphicsSettings.
     struct DisplaySettings
     {
         Platform::ScreenMode screenMode = Platform::ScreenMode::Borderless;
@@ -30,12 +27,6 @@ namespace SmallCaliber::UI
         // The size of the window. Empty until something is chosen; Platform::ChooseResolution() then takes the default.
         // Without a border the picture is always as large as the screen, and a preset of FSR or DLSS makes the game faster.
         Platform::WindowSize windowedResolution;
-
-        Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::TAA;
-
-        // Each is used only with its own kind of anti-aliasing.
-        Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::Quality;
-        Renderer::DLSSPreset DLSSQuality = Renderer::DLSSPreset::Quality;
 
         bool isVSyncOn = true;
 

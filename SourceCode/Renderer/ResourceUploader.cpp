@@ -127,7 +127,8 @@ namespace SmallCaliber::Renderer
 
         // A texture is stored in different ways for copying and for reading, so the card has to change it.
         const CD3DX12_RESOURCE_BARRIER startReading = CD3DX12_RESOURCE_BARRIER::Transition(
-            texture->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            texture->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
+            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         m_commandList->ResourceBarrier(1, &startReading);
         m_stagingBuffers.push_back(std::move(*staging));
 

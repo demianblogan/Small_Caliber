@@ -23,6 +23,10 @@ namespace SmallCaliber::Renderer
         // The new color covers the old one only as much as its alpha says, and nothing is hidden behind it.
         bool isTransparent = false;
 
+        // Like isTransparent, but the pixel shader says for each channel by itself how much of it covers the old one, with a
+        // second color.
+        bool hasCoverageByChannel = false;
+
         // The depth of the same things was drawn before. Only what is seen in the end is drawn, and the depth stays as it is.
         bool isDepthKnown = false;
 
@@ -54,6 +58,7 @@ namespace SmallCaliber::Renderer
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const AmbientOcclusionBlurConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const TemporalAntiAliasingConstants& constants);
         static void SetConstants(ID3D12GraphicsCommandList* commandList, const ToneMappingConstants& constants);
+        static void SetConstants(ID3D12GraphicsCommandList* commandList, const TrackMapConstants& constants);
         static void SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);    // Of SkyConstants
         static void SetGround(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address); // Of GroundConstants
         static void SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address);

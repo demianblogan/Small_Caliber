@@ -37,7 +37,8 @@ does not have to make them all.
 
 **Grass (0.4).** Where a landscape has grass, it consists of real blades that
 sway in the wind. Tanks press it down and leave a trail of flattened grass
-behind them. From 0.5 on, the weather decides how strong the wind is.
+behind them. From 0.5 on, the weather decides how strong the wind is. The blast of an
+explosion bends it from 0.6 on, together with the shots.
 
 **Help with aiming (0.7, an idea).** A stick gives only a direction, so hitting a
 distant tank with it is harder than with the mouse. When there are enemies to shoot
@@ -98,8 +99,6 @@ the picture is smooth on every video card.
 | 9 | `perf/texture-compression`   | ✅     | Compressed textures; a thicker antenna that the anti-aliasing does not remove; the speed of the game, written down for comparison; release 0.3.0 |
 
 The light and the effects were compared on a page with variants before the code.
-The finished game has to reach 60 FPS (16.7 ms per frame) on the development machine, a slow
-card, at 1920 × 1080. Grass, trees and enemies come later, so 0.3 leaves room for them.
 
 **Done when:** the tank drives through soft shadows, the player can choose
 between TAA, FSR and DLSS, and the interface stays sharp with all of them.
@@ -112,18 +111,20 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | # | Branch                    | Status | Steps                                                               |
 |---|---------------------------|--------|---------------------------------------------------------------------|
 | 1 | `feat/ground`             | ✅     | Meadow, dirt and sand, chosen on a page with variants; a map that says what lies where, with natural edges between them |
-| 2 | `feat/grass`              | ⏳     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; a test blast from the developer console |
-| 3 | `feat/trees-and-bushes`   | ⏳     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; crowns become half transparent above a tank |
-| 4 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |
-| 5 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
-| 6 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
-| 7 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
-| 8 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
-| 9 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading; the speed of the game, written down for comparison; release 0.4.0 |
+| 2 | `feat/grass`              | ✅     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; the menu Graphics in the developer console, where the grass can be turned off |
+| 3 | `feat/driving-effects`   | ⏳     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
+| 4 | `feat/trees-and-bushes`   | ⏳     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; crowns become half transparent above a tank |
+| 5 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |
+| 6 | `feat/water`              | ⏳     | A river with a current and a lake; deep water stops a tank, a ford and a wooden bridge lead across |
+| 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
+| 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
+| 9 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
+| 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading; the speed of the game, written down for comparison; release 0.4.0 |
 
 The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
-destroy things. The speed is measured in every branch, because the finished game has to
-reach 60 FPS on the development machine and enemies, weather and fire are still to come.
+destroy things. The speed is measured once in every branch, before and after. There is no
+limit for the time of a frame: the game has to be beautiful and waste nothing, but the slow
+card of the development machine does not decide what it may show.
 
 **Done when:** level 1 can be driven through from edge to edge, both levels were made in
-the editor, and the game keeps 60 FPS at 1920 × 1080 on the development machine.
+the editor.

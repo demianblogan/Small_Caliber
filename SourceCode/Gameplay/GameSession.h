@@ -65,5 +65,9 @@ namespace SmallCaliber::Gameplay
         // Since the start of the level at the last two ticks, in seconds.
         double m_previousTime = 0.0;
         double m_time = 0.0;
+
+        // What the renderer does not know yet.
+        std::vector<Renderer::TrackPrint> m_newTrackPrints;
+        bool m_areTracksErased = true;
     };
 }
