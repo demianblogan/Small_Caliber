@@ -11,85 +11,17 @@
 #
 # Z is up here; the file has Y up, as the game. Lengths are in meters.
 
-import json
 import math
-import struct
 import sys
-import zlib
 from pathlib import Path
 
 import numpy
 
-PALETTE_COLUMNS = 8
-PALETTE_SIZE = 64      # In pixels
-MAX_BRIGHTNESS = 2.0   # Of the last row of the palette
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Models"))
+from PaletteModel import Mesh, Normalize, Palette, Repeat, SaveModel
 
 
-def Normalize(vectors):
-    return vectors / numpy.maximum(numpy.linalg.norm(vectors, axis=-1, keepdims=True), 1e-6)
-
-
-def Repeat(vector, count):
-    return numpy.repeat(numpy.asarray(vector, float)[None], count, 0)
-
-
-def MakeIcosphere(subdivisions):
-    """The corners of a round thing with the radius 1 and its triangles."""
-    t = (1 + math.sqrt(5)) / 2
-    corners = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
-               (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
-    triangles = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
-                 (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
-                 (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-    corners = [numpy.array(corner) / math.hypot(*corner) for corner in corners]
-    for _ in range(subdivisions):
-        middles = {}
-
-        def FindMiddle(a, b):
-            key = (min(a, b), max(a, b))
-            if key not in middles:
-                middles[key] = len(corners)
-                corners.append(Normalize(corners[a] + corners[b]))
-            return middles[key]
-
-        smaller = []
-        for a, b, c in triangles:
-            ab, bc, ca = FindMiddle(a, b), FindMiddle(b, c), FindMiddle(c, a)
-            smaller += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
-        triangles = smaller
-    return numpy.array(corners), numpy.array(triangles)
-
-
-class Palette:
-    """In linear numbers."""
-
-    def __init__(self, *colors):
-        assert len(colors) <= PALETTE_COLUMNS
-        self.colors = numpy.array(colors, float)
-
-    def MakePicture(self):
-        brightness = (numpy.arange(PALETTE_SIZE) + 0.5) / PALETTE_SIZE * MAX_BRIGHTNESS
-        columns = numpy.minimum(numpy.arange(PALETTE_SIZE) * PALETTE_COLUMNS // PALETTE_SIZE, len(self.colors) - 1)
-        color = numpy.clip(self.colors[columns][None] * brightness[:, None, None], 0, 1)
-        color = numpy.where(color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055)
-        # Alpha is the amount of paint: a plant has none.
-        return numpy.concatenate([color * 255 + 0.5, numpy.zeros((PALETTE_SIZE, PALETTE_SIZE, 1))], 2).astype(numpy.uint8)
-
-
-class Mesh:
-    def __init__(self):
-        self.positions, self.normals, self.places, self.triangles = [], [], [], []
-        self.count = 0
-
-    def Add(self, positions, normals, column, brightness, triangles):
-        """The column of the palette and the brightness are given for every corner."""
-        self.positions.append(positions)
-        self.normals.append(Normalize(normals))
-        self.places.append(numpy.stack([(column + 0.5) / PALETTE_COLUMNS,
-                                        numpy.clip(brightness / MAX_BRIGHTNESS, 0.01, 0.99)], 1))
-        self.triangles.append(triangles + self.count)
-        self.count += len(positions)
-
+class PlantMesh(Mesh):
     def AddFigures(self, corners, triangles, directions, across, out, points, sizes, shade, column, brightness):
         """Many flat things of the same shape. Corners: across the thing, along it and out of its surface."""
         count = len(points)
@@ -132,11 +64,6 @@ class Mesh:
                         Repeat(point + out * 0.09, 5), numpy.full((5, 1), radius), Repeat(face, 5), numpy.full(5, petals),
                         numpy.outer(numpy.full(5, random.uniform(0.85, 1.1)), (0.75, 1.0, 1.0, 1.1)))
         self.AddBall(point + out * 0.10, numpy.full(3, radius * 0.3), middle, 1.0, 0)
-
-    def AddBall(self, center, radii, column, brightness, subdivisions):
-        corners, triangles = MakeIcosphere(subdivisions)
-        self.Add(corners * radii + center, corners / radii, numpy.full(len(corners), column),
-                 numpy.full(len(corners), brightness), triangles)
 
     def AddLimb(self, random, path, radii, column, sides=10, flare=0.0, dark=None):
         """A trunk or a branch. Flare makes it wider at the ground, dark is the color of the marks on a birch."""
@@ -222,7 +149,7 @@ def MakeOak():
     random = numpy.random.default_rng(4)
     lumps = (MakeRing(random, 7, 2.35, 3.2, 1.0, 0.7, 0.2) + MakeRing(random, 5, 1.25, 4.3, 0.92, 0.75, 0.15, 0.5) +
              [((0.1, 0, 5.1), (0.9, 0.9, 0.7))])
-    trunk, crown = Mesh(), Mesh()
+    trunk, crown = PlantMesh(), PlantMesh()
     trunk.AddLimb(random, [(0, 0, -0.1), (0.05, 0, 1.2), (0, 0.05, 2.4), (0, 0, 4.2)], [0.46, 0.36, 0.32, 0.15], 4, 12, 0.75)
     for index, (center, _) in enumerate(lumps[:7]):
         trunk.AddLimb(random, [(0, 0, 1.7 + 0.1 * index), numpy.array(center) * (0.55, 0.55, 0.8), center],
@@ -238,7 +165,7 @@ def MakePine():
     clouds = [((1.75, 0.35, 3.5), 1.05), ((-1.35, 1.25, 3.9), 1.0), ((-0.75, -1.55, 3.3), 1.05), ((0.75, 1.45, 4.7), 0.85),
               ((-1.0, -0.15, 5.1), 0.85), ((0.75, -0.65, 5.4), 0.95), ((0.0, 0.25, 6.1), 1.05)]
     lumps = [(center, (radius, radius, radius * 0.42)) for center, radius in clouds]
-    trunk, crown = Mesh(), Mesh()
+    trunk, crown = PlantMesh(), PlantMesh()
     trunk.AddLimb(random, [(0, 0, -0.1), (0.1, 0.05, 2), (-0.05, 0.1, 4), (0, 0.2, 6)], [0.40, 0.30, 0.22, 0.07], 4, 12, 0.6)
     for center, _ in clouds[:6]:
         trunk.AddLimb(random, [(0, 0.05, center[2] - 0.9), numpy.array(center) * (0.6, 0.6, 1) - (0, 0, 0.35), center],
@@ -250,7 +177,7 @@ def MakePine():
 def MakeBirch():
     palette = Palette((.150, .270, .045), (.185, .310, .055), (.120, .230, .040), (.030, .065, .012), (.86, .84, .78), (.03, .028, .025))
     random = numpy.random.default_rng(6)
-    trunk, crown, lumps = Mesh(), Mesh(), []
+    trunk, crown, lumps = PlantMesh(), PlantMesh(), []
     for x, y, z in ((-0.50, 0.25, 4.1), (0.55, 0.35, 3.6), (0.05, -0.55, 3.2)):
         trunk.AddLimb(random, [(x * 0.12, y * 0.12, -0.1), (x * 0.45, y * 0.45, z * 0.45), (x, y, z + 0.35)],
                       [0.115, 0.085, 0.03], 4, 8, 0.3, dark=5)
@@ -264,7 +191,7 @@ def MakeSpruce():
     """Skirts of needles one above the other; from above every skirt is a star."""
     palette = Palette((.036, .108, .034), (.047, .132, .041), (.028, .088, .029), (.006, .020, .007), (.12, .07, .045))
     random = numpy.random.default_rng(9)
-    trunk, crown = Mesh(), Mesh()
+    trunk, crown = PlantMesh(), PlantMesh()
     trunk.AddLimb(random, [(0, 0, -0.1), (0, 0, 4.6)], [0.13, 0.03], 4, 8, 0.4)
     skirts = 7
     for skirt in range(skirts):
@@ -293,7 +220,7 @@ def MakeHazel():
     palette = Palette((.058, .138, .024), (.074, .165, .028), (.046, .115, .021), (.008, .022, .005))
     random = numpy.random.default_rng(21)
     lumps = MakeRing(random, 5, 0.72, 0.62, 0.58, 0.9) + [((0.05, 0, 1.15), (0.68, 0.68, 0.52))]
-    crown = Mesh()
+    crown = PlantMesh()
     AddCrown(crown, random, lumps, 1100, 0.36, 0.58, (0, 1, 2), 3, lift=0.7)
     return palette, None, crown
 
@@ -302,7 +229,7 @@ def MakeDogRose():
     palette = Palette((.038, .115, .028), (.050, .140, .034), (.008, .024, .007), (.78, .50, .54), (.70, .48, .06))
     random = numpy.random.default_rng(22)
     lumps = MakeRing(random, 5, 0.55, 0.42, 0.5, 0.95) + [((0, 0.05, 0.7), (0.58, 0.58, 0.5))]
-    crown = Mesh()
+    crown = PlantMesh()
     points, out = AddCrown(crown, random, lumps, 1500, 0.22, 0.42, (0, 1), 2)
     placed = []
     for index in random.permutation(len(points)):
@@ -320,7 +247,7 @@ def MakeJuniper():
     random = numpy.random.default_rng(23)
     lumps = [((x * 1.25, y * 1.25, z * 0.95), (0.36, 0.36, z * 1.1)) for x, y, z in
              ((0, 0, 0.85), (0.42, 0.12, 0.62), (-0.36, 0.28, 0.70), (-0.22, -0.42, 0.58), (0.28, -0.38, 0.50), (0.08, 0.50, 0.52))]
-    crown = Mesh()
+    crown = PlantMesh()
     AddCrown(crown, random, lumps, 2000, 0.27, 0.17, (0, 1, 2), 3, lift=0.5, down=-1.6)
     return palette, None, crown
 
@@ -336,95 +263,12 @@ PLANTS = {
 }
 
 
-# --- The files ---------------------------------------------------------------
-
-def MakePNG(pixels):
-    height, width, _ = pixels.shape
-    rows = numpy.concatenate([numpy.zeros((height, 1), numpy.uint8), pixels.reshape(height, -1)], 1)
-
-    def Chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + Chunk(b"IHDR", header) + Chunk(b"IDAT", zlib.compress(rows.tobytes(), 9)) +
-            Chunk(b"IEND", b""))
-
-
-class ModelFile:
-    def __init__(self):
-        self.numbers = b""
-        self.description = {"asset": {"version": "2.0", "generator": "MakePlants.py"}, "scene": 0, "scenes": [{"nodes": []}],
-                            "nodes": [], "meshes": [], "accessors": [], "bufferViews": [], "images": [], "textures": []}
-
-    def _AddBytes(self, data):
-        self.numbers += b"\0" * (-len(self.numbers) % 4)
-        self.description["bufferViews"].append({"buffer": 0, "byteOffset": len(self.numbers), "byteLength": len(data)})
-        self.numbers += data
-        return len(self.description["bufferViews"]) - 1
-
-    def _AddNumbers(self, values, componentType, kind, **more):
-        self.description["accessors"].append({"bufferView": self._AddBytes(values.tobytes()), "componentType": componentType,
-                                              "count": len(values), "type": kind, **more})
-        return len(self.description["accessors"]) - 1
-
-    def AddNode(self, name, mesh):
-        FLOAT, UNSIGNED = 5126, 5125
-        positions = numpy.concatenate(mesh.positions)[:, [0, 2, 1]] * (1, 1, -1)
-        normals = numpy.concatenate(mesh.normals)[:, [0, 2, 1]] * (1, 1, -1)
-        # The palette has no dents, so any direction along the surface will do.
-        isUpright = numpy.abs(normals[:, 1:2]) > 0.9
-        tangents = Normalize(numpy.cross(normals, numpy.where(isUpright, (1.0, 0, 0), (0, 1.0, 0))))
-        tangents = numpy.concatenate([tangents, numpy.ones((len(tangents), 1))], 1)
-        positions = positions.astype(numpy.float32)
-        attributes = {
-            "POSITION": self._AddNumbers(positions, FLOAT, "VEC3", min=positions.min(0).tolist(),
-                                         max=positions.max(0).tolist()),
-            "NORMAL": self._AddNumbers(normals.astype(numpy.float32), FLOAT, "VEC3"),
-            "TANGENT": self._AddNumbers(tangents.astype(numpy.float32), FLOAT, "VEC4"),
-            "TEXCOORD_0": self._AddNumbers(numpy.concatenate(mesh.places).astype(numpy.float32), FLOAT, "VEC2"),
-        }
-        indices = self._AddNumbers(numpy.concatenate(mesh.triangles).astype(numpy.uint32).reshape(-1), UNSIGNED, "SCALAR")
-        self.description["meshes"].append(
-            {"name": name, "primitives": [{"attributes": attributes, "indices": indices, "material": 0}]})
-        self.description["scenes"][0]["nodes"].append(len(self.description["nodes"]))
-        self.description["nodes"].append({"name": name, "mesh": len(self.description["meshes"]) - 1})
-
-    def AddTexture(self, pixels):
-        self.description["images"].append({"bufferView": self._AddBytes(MakePNG(pixels)), "mimeType": "image/png"})
-        self.description["textures"].append({"source": len(self.description["images"]) - 1})
-        return {"index": len(self.description["textures"]) - 1}
-
-    def Save(self, path):
-        self.numbers += b"\0" * (-len(self.numbers) % 4)
-        self.description["buffers"] = [{"byteLength": len(self.numbers)}]
-        text = json.dumps(self.description, separators=(",", ":")).encode()
-        text += b" " * (-len(text) % 4)
-        size = 12 + 8 + len(text) + 8 + len(self.numbers)
-        path.write_bytes(struct.pack("<4sII", b"glTF", 2, size) + struct.pack("<I4s", len(text), b"JSON") + text +
-                         struct.pack("<I4s", len(self.numbers), b"BIN\0") + self.numbers)
-
-
 def Main():
     folder = Path(sys.argv[1])
     for name, make in PLANTS.items():
         palette, trunk, crown = make()
-        file = ModelFile()
-        if trunk is not None:
-            file.AddNode("Trunk", trunk)
-        file.AddNode("Crown", crown)
-
-        def MakePlain(*color):
-            return numpy.full((4, 4, 4), color, numpy.uint8)
-
-        file.description["materials"] = [{
-            "pbrMetallicRoughness": {
-                "baseColorTexture": file.AddTexture(palette.MakePicture()),
-                "metallicRoughnessTexture": file.AddTexture(MakePlain(255, 215, 0, 255)),  # Open to the sky, rough
-            },
-            "normalTexture": file.AddTexture(MakePlain(128, 128, 255, 255)),
-        }]
         path = folder / f"{name}.glb"
-        file.Save(path)
+        SaveModel(path, "MakePlants.py", palette, {"Trunk": trunk, "Crown": crown})
         triangles = sum(len(part) for mesh in (trunk, crown) if mesh is not None for part in mesh.triangles)
         print(f"{name}: {triangles} triangles, {path.stat().st_size // 1024} KB")
 

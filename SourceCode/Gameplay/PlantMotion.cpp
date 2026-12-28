@@ -1,6 +1,7 @@
 #include "Gameplay/PlantMotion.h"
 
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/TankHulls.h"
 #include "Gameplay/TankRig.h"
 #include "World/Components.h"
 
@@ -14,7 +15,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <numbers>
 #include <span>
 #include <vector>
@@ -23,81 +23,6 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        // The rectangle of a tank on the ground. Its own axes are to the right and backwards.
-        struct Hull
-        {
-            entt::entity tank = entt::null;
-            glm::vec2 middle{0.0f};
-            glm::vec2 right{1.0f, 0.0f};
-            glm::vec2 backwards{0.0f, 1.0f};
-            glm::vec2 halfSize{1.0f};
-            glm::vec2 driveDirection{0.0f}; // Length 1
-            glm::vec2 velocity{0.0f};       // In meters per second
-            float lostSpeed = 0.0f;         // See TankDrive
-        };
-
-        std::vector<Hull> CollectHulls(const entt::registry& registry)
-        {
-            std::vector<Hull> hulls;
-            for (const auto [entity, placement, rig, drive] :
-                 registry.view<const World::Placement, const TankRig, const TankDrive>().each())
-            {
-                const glm::vec2 backwards(std::sin(placement.heading), std::cos(placement.heading));
-                hulls.push_back(Hull{
-                    .tank = entity,
-                    .middle = glm::vec2(placement.position.x, placement.position.z),
-                    .right = glm::vec2(backwards.y, -backwards.x),
-                    .backwards = backwards,
-                    .halfSize = rig.hullSize * 0.5f,
-                    .driveDirection = drive.isReversing ? backwards : -backwards,
-                    .velocity = -backwards * drive.speed,
-                    .lostSpeed = drive.lostSpeed,
-                });
-            }
-
-            return hulls;
-        }
-
-        glm::vec2 ConvertToHull(const Hull& hull, const glm::vec2& direction)
-        {
-            return glm::vec2(glm::dot(direction, hull.right), glm::dot(direction, hull.backwards));
-        }
-
-        // From the edge of the hull to the point, negative inside.
-        float CalculateGap(const Hull& hull, const glm::vec2& point)
-        {
-            const glm::vec2 outside = glm::abs(ConvertToHull(hull, point - hull.middle)) - hull.halfSize;
-
-            return glm::length(glm::max(outside, glm::vec2(0.0f))) + std::min(std::max(outside.x, outside.y), 0.0f);
-        }
-
-        // How far a point inside of the hull is from its edge in this direction.
-        float CalculateWayOut(const Hull& hull, const glm::vec2& point, const glm::vec2& direction)
-        {
-            const glm::vec2 place = ConvertToHull(hull, point - hull.middle);
-            const glm::vec2 way = ConvertToHull(hull, direction);
-            float shortest = std::numeric_limits<float>::max();
-            for (int axis = 0; axis < 2; ++axis)
-                if (std::abs(way[axis]) > 0.001f)
-                    shortest =
-                        std::min(shortest, (hull.halfSize[axis] - place[axis] * glm::sign(way[axis])) / std::abs(way[axis]));
-
-            return std::max(shortest, 0.0f);
-        }
-
-        // Away from the side that the tree touches. A tree near a corner falls more to the side.
-        glm::vec2 ChooseFallDirection(const Hull& hull, const glm::vec2& trunk)
-        {
-            constexpr float SideShare = 0.45f;
-
-            const glm::vec2 place = ConvertToHull(hull, trunk - hull.middle) / hull.halfSize; // From -1 to 1
-            const glm::vec2 direction = std::abs(place.y) > std::abs(place.x)
-                                            ? hull.backwards * glm::sign(place.y) + hull.right * (place.x * SideShare)
-                                            : hull.right * glm::sign(place.x) + hull.backwards * (place.y * SideShare);
-
-            return glm::normalize(direction);
-        }
-
         // Drops leaves from the edge of the crown: from above, those in the middle would not be seen.
         void DropLeaves(const PlantTraits& traits, float scale, const glm::vec2& crownMiddle, float crownHeight, int count,
                         const World::GroundMap& ground, Core::RandomGenerator& random, FlyingDebris& debris)

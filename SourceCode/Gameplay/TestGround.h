@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gameplay/Plants.h"
+#include "Gameplay/Props.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneLight.h"
@@ -13,6 +14,7 @@
 #include <expected>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -44,6 +46,9 @@ namespace SmallCaliber::Gameplay
 
     // Every kind of tree and bush, alone and in groups, away from the roads and the sand.
     [[nodiscard]] std::span<const PlantPlace> GetTestGroundPlants() noexcept;
+
+    // Rocks, fences, and the camp and the clearing of level 1.
+    [[nodiscard]] std::vector<PropPlace> GetTestGroundProps();
 
     // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,
     // sand and the blocks. Returns what covers the ground. Later, levels come from files.

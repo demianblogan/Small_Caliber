@@ -26,9 +26,9 @@ struct PixelOutput
 
 float3 CalculateBladeColor(Plant plant, float share)
 {
-    static const float3 Lime = float3(0.125, 0.230, 0.045);
-    static const float3 Green = float3(0.085, 0.180, 0.038);
-    static const float3 Deep = float3(0.058, 0.140, 0.038);
+    static const float3 Lime = float3(0.108, 0.258, 0.037);
+    static const float3 Green = float3(0.073, 0.207, 0.033);
+    static const float3 Deep = float3(0.050, 0.163, 0.034);
 
     // Every blade has one of three greens, and large areas are lighter or darker than others.
     const float tone = plant.moreRandom.y + (plant.spots.r - plant.spots.g) * 0.35;

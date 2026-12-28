@@ -21,20 +21,24 @@ add_executable(SmallCaliberTests
     Core/VersionTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
+    Gameplay/BreakablesTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/HullSwayTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp
+    Gameplay/PropsTests.cpp
     Gameplay/PlayerTests.cpp
     Gameplay/PuffCloudTests.cpp
+    Gameplay/RollingBarrelTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankTurretTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp
+    Gameplay/TumblingPieceTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp
     Input/KeyboardTests.cpp

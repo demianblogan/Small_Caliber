@@ -1,0 +1,186 @@
+#include "Gameplay/Props.h"
+
+#include "Gameplay/ModelLoading.h"
+#include "World/Components.h"
+
+#include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <utility>
+
+namespace SmallCaliber::Gameplay
+{
+    namespace
+    {
+        // Nothing for a thing that stays whole.
+        std::optional<Breakage> GetBreakage(PropKind kind)
+        {
+            constexpr glm::vec3 Wood(0.42f, 0.25f, 0.11f);
+            constexpr glm::vec3 WhiteWood(0.66f, 0.62f, 0.54f);
+            constexpr glm::vec3 Straw(0.50f, 0.32f, 0.07f);
+
+            switch (kind)
+            {
+                case PropKind::RailFence:
+                case PropKind::RailFencePost:
+                case PropKind::Signpost:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 4};
+                case PropKind::PicketFence:
+                case PropKind::PicketFencePost:
+                    return Breakage{.splinterColor = WhiteWood, .splinterCount = 4};
+                case PropKind::Crate:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 1}; // It has many parts
+                case PropKind::HayBale:
+                    return Breakage{.splinterColor = Straw, .splinterCount = 90, .flatShare = 0.32f};
+                case PropKind::RidgeTent:
+                    return Breakage{.flatShare = 0.16f};
+                case PropKind::Barrel:
+                case PropKind::BlueBarrel:
+                case PropKind::Campfire:
+                    return Breakage{};
+                default:
+                    return std::nullopt;
+            }
+        }
+
+        void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
+        {
+            const float heading = glm::radians(place.headingInDegrees);
+            const glm::vec2 right(std::cos(heading), -std::sin(heading));
+            const glm::vec2 backwards(std::sin(heading), std::cos(heading));
+            for (const FootprintPart& part : GetFootprint(place.kind))
+            {
+                const glm::vec2 middle = (right * part.middle.x + backwards * part.middle.y) * place.scale;
+                const glm::vec3 position(place.x + middle.x, 0.0f, place.z + middle.y);
+                if (part.radius > 0.0f)
+                    physics.AddRoundObstacle(position, part.radius * place.scale);
+                else
+                    physics.AddObstacle(Physics::Box{
+                        .position = position, .size = part.size * place.scale, .heading = heading + part.heading});
+            }
+        }
+    }
+
+    std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept
+    {
+        // The models have these measures, see Tools/Props/MakeProps.py.
+        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f}};
+        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f}};
+        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f)}};
+        static constexpr std::array ThickLogs{FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f)}};
+        static constexpr std::array Stump{FootprintPart{.radius = 0.50f}};
+        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f)}};
+        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
+        static const std::array SandbagArc = []
+        {
+            constexpr float Radius = 2.6f;
+            constexpr float MiddleZ = -1.7f; // Of the circle
+            constexpr float Step = 0.61f;    // In radians
+            constexpr glm::vec2 Size(1.7f, 0.55f);
+
+            std::array<FootprintPart, 5> parts;
+            for (std::size_t index = 0; index < parts.size(); ++index)
+            {
+                const float angle = (static_cast<float>(index) - 2.0f) * Step;
+                parts[index] = FootprintPart{
+                    .middle = glm::vec2(std::sin(angle) * Radius, std::cos(angle) * Radius + MiddleZ),
+                    .size = Size,
+                    .heading = angle,
+                };
+            }
+
+            return parts;
+        }();
+
+        switch (kind)
+        {
+            case PropKind::Boulder:
+                return Boulder;
+            case PropKind::FlatBoulder:
+                return FlatBoulder;
+            case PropKind::LogPile:
+                return LogPile;
+            case PropKind::ThickLogs:
+                return ThickLogs;
+            case PropKind::Stump:
+            case PropKind::StumpWithAxe:
+                return Stump;
+            case PropKind::SandbagWall:
+                return SandbagWall;
+            case PropKind::SandbagArc:
+                return SandbagArc;
+            case PropKind::ArmyTent:
+                return ArmyTent;
+            default:
+                return {};
+        }
+    }
+
+    std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem)
+    {
+        PropModels props;
+        const auto findParts = [&](std::size_t index, const Renderer::ModelData& model)
+        {
+            if (GetBreakage(static_cast<PropKind>(index)).has_value())
+                props.breakableParts[index] = FindBreakableParts(model);
+        };
+
+        const auto handles = LoadModels(renderSystem, PropNames, findParts);
+        if (!handles.has_value())
+            return std::unexpected(handles.error());
+
+        props.handles = *handles;
+
+        return props;
+    }
+
+    void AddFence(const FenceRow& row, std::vector<PropPlace>& places)
+    {
+        assert(row.section == PropKind::RailFence || row.section == PropKind::PicketFence);
+
+        const float heading = glm::radians(row.headingInDegrees);
+        const glm::vec2 direction(std::cos(heading), -std::sin(heading));
+        const auto add = [&](PropKind kind, float distance)
+        {
+            places.push_back(PropPlace{.kind = kind,
+                                       .x = row.x + direction.x * distance,
+                                       .z = row.z + direction.y * distance,
+                                       .headingInDegrees = row.headingInDegrees});
+        };
+
+        for (int section = 0; section < row.sectionCount; ++section)
+            add(row.section, (static_cast<float>(section) + 0.5f) * FenceSectionLength); // Its middle
+
+        const PropKind post = row.section == PropKind::RailFence ? PropKind::RailFencePost : PropKind::PicketFencePost;
+        add(post, static_cast<float>(row.sectionCount) * FenceSectionLength);
+    }
+
+    void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
+                  std::span<const PropPlace> places)
+    {
+        for (const PropPlace& place : places)
+        {
+            const glm::vec3 position(place.x, 0.0f, place.z);
+            const entt::entity prop = registry.create();
+            registry.emplace<World::Placement>(prop, World::Placement{
+                                                         .position = position,
+                                                         .heading = glm::radians(place.headingInDegrees),
+                                                         .scale = glm::vec3(place.scale),
+                                                     });
+            registry.emplace<World::Appearance>(prop,
+                                                World::Appearance{.model = models.handles[std::to_underlying(place.kind)]});
+
+            AddObstacles(physics, place);
+            if (const std::optional<Breakage> breakage = GetBreakage(place.kind))
+                registry.emplace<Breakable>(prop,
+                                            CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+        }
+    }
+}

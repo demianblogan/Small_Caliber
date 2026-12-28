@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <utility>
 
 namespace SmallCaliber::Physics
@@ -89,6 +90,20 @@ namespace SmallCaliber::Physics
             EXPECT_NEAR(position.x, direction.x * 5.5f, 0.05f);
             EXPECT_NEAR(position.z, direction.z * 2.5f, 0.05f);
         }
+    }
+
+    TEST(PhysicsWorldTests, FindsObstaclesButNotMovingBoxes)
+    {
+        PhysicsWorld physics;
+        physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)});
+        static_cast<void>(physics.AddMovingBox(Box{.position = glm::vec3(5.0f, 0.0f, 0.0f)}));
+
+        const std::optional<glm::vec3> side = physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -6.0f));
+        ASSERT_TRUE(side.has_value());
+        EXPECT_NEAR(side->z, 1.0f, Tolerance); // It looks back to the first point
+
+        EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -4.0f)).has_value()); // Too short
+        EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), glm::vec3(8.0f, 0.0f, 0.0f)).has_value());
     }
 
     TEST(PhysicsWorldTests, WorldCanBeMovedToAnotherObject)

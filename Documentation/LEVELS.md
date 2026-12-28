@@ -23,17 +23,44 @@ change from one block to the next is sharp.
 
 | # | Place                                     | Time and weather                       |
 |---|-------------------------------------------|----------------------------------------|
-| 1 | Fields and meadows with a few trees       | Sunny day                              |
+| 1 | Meadows that lead into a forest           | Sunny day                              |
 | 2 | A village among meadows and forests       | Pleasant evening                       |
 | 3 | A river bank with meadows                 | Beautiful night                        |
 | 4 | Wheat fields around a windmill            | Foggy morning, dew on the ground       |
 | 5 | Swamp                                     | Cloudy day                             |
 
 - The same grass grows on all five; light and weather make the difference.
-- **Level 1** has a narrow, shallow brook that a tank can cross everywhere.
+- **Level 1** has a narrow, shallow brook that a tank can cross everywhere; its plan is
+  [below](#level-1-the-scouts-).
 - **Level 3** has a deep river with a bridge. Version 0.4 makes a draft of it by day, the
   night follows in 0.5.
 - None of them has rain.
+
+### Level 1: the scouts ✅
+
+**Story.** The player is a recruit of a tank division, and this is the first battle. The
+general has a task: enemy scouts hide somewhere in the forest, find and destroy all of
+them.
+
+**Enemies.** Five Grunts, the most ordinary tank of [ENEMIES.md](ENEMIES.md). Here they do
+not wander: each one stands still until it notices the player and then hunts as usual. The
+level is won when all five are destroyed.
+
+**Map.** 70 × 150 m, about 1.5 × 5 screens. The player starts at the bottom and moves up;
+the higher, the denser the forest. From the bottom to the top:
+
+| Part         | What is there                                                      | Enemies        |
+|--------------|--------------------------------------------------------------------|----------------|
+| Start        | A dirt road through a meadow, single oaks and birches              | None           |
+| Pasture      | On the right: a rail fence and hay bales, all of it can be crushed | 1              |
+| Brook        | From the left to the right edge, the road leads through it         | None           |
+| Boulders     | On the left: rocks between birches, cover for both sides; a signpost at the fork of the road | 1 |
+| Clearing     | On the right: stumps, and piles of logs that stop shells           | 1              |
+| Dense forest | Pines and spruces; the road leads straight to the camp, a side path on the left leads to its flank | None |
+| Camp         | Sandbags, tents, crates, barrels and a campfire                    | 2              |
+
+The first three enemies stand so far apart that the player can fight each of them alone. The
+sight of 18 m is a starting value.
 
 ## 6–10: Desert
 
