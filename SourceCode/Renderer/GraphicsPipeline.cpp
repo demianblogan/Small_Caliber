@@ -31,6 +31,7 @@ namespace SmallCaliber::Renderer
             Sun,       // b2
             Sky,       // b3
             Occlusion, // b4
+            Ground,    // b5
             Instances, // t0
             Count,
         };
@@ -68,6 +69,7 @@ namespace SmallCaliber::Renderer
             constexpr UINT SunIndex = std::to_underlying(RootParameter::Sun);
             constexpr UINT SkyIndex = std::to_underlying(RootParameter::Sky);
             constexpr UINT OcclusionIndex = std::to_underlying(RootParameter::Occlusion);
+            constexpr UINT GroundIndex = std::to_underlying(RootParameter::Ground);
             constexpr UINT InstancesIndex = std::to_underlying(RootParameter::Instances);
             std::array<CD3DX12_ROOT_PARAMETER1, std::to_underlying(RootParameter::Count)> parameters;
             parameters[DrawIndex].InitAsConstants(MaxDrawValueCount, 0);
@@ -77,6 +79,8 @@ namespace SmallCaliber::Renderer
 
             // A buffer needs only its address. It is written before the card starts with the frame.
             parameters[SkyIndex].InitAsConstantBufferView(3, 0, D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
+            parameters[GroundIndex].InitAsConstantBufferView(5, 0,
+                                                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
             parameters[InstancesIndex].InitAsShaderResourceView(0, 0,
                                                                 D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE);
 
@@ -259,6 +263,11 @@ namespace SmallCaliber::Renderer
     void GraphicsPipeline::SetSky(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
     {
         commandList->SetGraphicsRootConstantBufferView(std::to_underlying(RootParameter::Sky), address);
+    }
+
+    void GraphicsPipeline::SetGround(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)
+    {
+        commandList->SetGraphicsRootConstantBufferView(std::to_underlying(RootParameter::Ground), address);
     }
 
     void GraphicsPipeline::SetInstances(ID3D12GraphicsCommandList* commandList, D3D12_GPU_VIRTUAL_ADDRESS address)

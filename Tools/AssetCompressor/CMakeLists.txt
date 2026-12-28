@@ -6,19 +6,19 @@ find_package(directxtex CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 
-add_executable(ModelCompressor
+add_executable(AssetCompressor
     Main.cpp
     ${PROJECT_SOURCE_DIR}/SourceCode/Core/Files/BinaryFile.cpp
     ${PROJECT_SOURCE_DIR}/SourceCode/Core/Files/Path.cpp
     ${PROJECT_SOURCE_DIR}/SourceCode/Renderer/ImageData.cpp
 )
-target_include_directories(ModelCompressor PRIVATE ${PROJECT_SOURCE_DIR}/SourceCode ${Stb_INCLUDE_DIR})
-target_link_libraries(ModelCompressor PRIVATE
+target_include_directories(AssetCompressor PRIVATE ${PROJECT_SOURCE_DIR}/SourceCode ${Stb_INCLUDE_DIR})
+target_link_libraries(AssetCompressor PRIVATE
     Microsoft::DirectXTex
     nlohmann_json::nlohmann_json
 )
-set_target_properties(ModelCompressor PROPERTIES
+set_target_properties(AssetCompressor PROPERTIES
     MSVC_RUNTIME_LIBRARY MultiThreadedDLL
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Tools # Not beside the game
 )
-small_caliber_set_compiler_options(ModelCompressor)
+small_caliber_set_compiler_options(AssetCompressor)

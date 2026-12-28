@@ -92,6 +92,9 @@ The camera looks from above, never turns and is far from every object. So:
 
   The color of a tank is `RGB + alpha × color of the player`, so one model
   serves every player.
+- The ground is made by `Tools/Textures/MakeGroundTextures.py`, blade by blade, from random numbers. Its
+  materials were chosen on a page with variants: a summer meadow with clover, dry blades and small
+  flowers, dark earth with stones, and golden sand with ripples of the wind.
 - Moving parts are separate named nodes: `Hull`, `Turret`, `Barrel`,
   `WheelLeft1`, `LinkLeft1` and so on. The numbers of the links follow the way
   they move when the tank drives forward.

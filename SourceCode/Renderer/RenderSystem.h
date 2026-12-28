@@ -2,6 +2,7 @@
 
 #include "Core/Time/Clock.h"
 #include "Platform/Window.h"
+#include "Renderer/GroundData.h"
 #include "Renderer/ModelData.h"
 #include "Renderer/PassTime.h"
 #include "Renderer/Scene.h"
@@ -52,6 +53,9 @@ namespace SmallCaliber::Renderer
         // Brings a model to the video card, where it stays as long as the renderer. Waits until it is there. The name (ASCII)
         // is shown in messages of the debug layer and in RenderDoc.
         [[nodiscard]] std::expected<ModelHandle, std::string> AddModel(ModelData data, std::string_view name);
+
+        // The ground is drawn in every frame from now on and replaces the last one. Waits until it is on the video card.
+        [[nodiscard]] std::expected<void, std::string> SetGround(const GroundData& data);
 
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.

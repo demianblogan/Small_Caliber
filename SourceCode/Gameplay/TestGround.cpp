@@ -1,5 +1,7 @@
 #include "Gameplay/TestGround.h"
 
+#include "Platform/ExecutableDirectory.h"
+#include "Renderer/GroundData.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
 
@@ -24,10 +26,6 @@ namespace SmallCaliber::Gameplay
         using Color = std::array<std::uint8_t, 4>;
 
         constexpr Color Paint{0, 0, 0, 255};
-        constexpr Color LightGrass{82, 124, 48, 0};
-        constexpr Color DarkGrass{75, 115, 44, 0};
-        constexpr Color Line{98, 137, 64, 0};
-        constexpr Color OuterGrass{62, 97, 38, 0};
 
         // In linear numbers.
         constexpr glm::vec3 Concrete(0.300f, 0.285f, 0.260f);
@@ -65,27 +63,6 @@ namespace SmallCaliber::Gameplay
                 Renderer::ImageData{.width = 1, .height = 1, .pixels = std::vector(bytes.begin(), bytes.end())}, colorSpace);
         }
 
-        // Four squares in two shades with thin lines between them.
-        Renderer::TextureData CreateSquares()
-        {
-            constexpr int Size = 512;
-            constexpr int SquareSize = Size / 2;
-            constexpr int LineWidth = 4;
-
-            Renderer::ImageData image{.width = Size, .height = Size, .pixels = {}};
-            image.pixels.reserve(std::size_t{Size} * Size * Paint.size());
-            for (int y = 0; y < Size; ++y)
-                for (int x = 0; x < Size; ++x)
-                {
-                    const bool isLine = x % SquareSize < LineWidth || y % SquareSize < LineWidth;
-                    const bool isLight = (x / SquareSize + y / SquareSize) % 2 == 0;
-                    for (const std::uint8_t value : isLine ? Line : isLight ? LightGrass : DarkGrass)
-                        image.pixels.push_back(std::byte{value});
-                }
-
-            return Renderer::CreateTextureData(std::move(image), Renderer::ColorSpace::sRGB);
-        }
-
         // A model of one mesh whose surface is flat and dull everywhere.
         Renderer::ModelData CreateSimpleModel(Renderer::MeshData mesh, Renderer::TextureData colorTexture)
         {
@@ -110,23 +87,13 @@ namespace SmallCaliber::Gameplay
     std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
                                                       Renderer::RenderSystem& renderSystem, std::span<const Block> blocks)
     {
-        // The texture shows two squares in each direction.
-        constexpr float SquareLength = 5.0f;
-        const std::expected<Renderer::ModelHandle, std::string> ground = renderSystem.AddModel(
-            CreateSimpleModel(Renderer::CreatePlane(TestGroundSize.width, TestGroundSize.depth, SquareLength * 2.0f),
-                              CreateSquares()),
-            "Test ground");
+        const std::expected<Renderer::GroundData, std::string> ground =
+            Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        // Large enough to fill every picture at the edge of the level.
-        constexpr float OuterGroundLength = 500.0f;
-        const std::expected<Renderer::ModelHandle, std::string> outerGround =
-            renderSystem.AddModel(CreateSimpleModel(Renderer::CreatePlane(OuterGroundLength, OuterGroundLength, SquareLength),
-                                                    CreatePixel(OuterGrass, Renderer::ColorSpace::sRGB)),
-                                  "Outer ground");
-        if (!outerGround.has_value())
-            return std::unexpected(outerGround.error());
+        if (const auto set = renderSystem.SetGround(*ground); !set.has_value())
+            return set;
 
         const std::expected<Renderer::ModelHandle, std::string> block = renderSystem.AddModel(
             CreateSimpleModel(Renderer::CreateCube(1.0f), CreatePixel(Paint, Renderer::ColorSpace::sRGB)), "Block");
@@ -139,11 +106,6 @@ namespace SmallCaliber::Gameplay
             registry.emplace<World::Placement>(thing, placement);
             registry.emplace<World::Appearance>(thing, appearance);
         };
-
-        addThing(World::Placement{}, World::Appearance{.model = *ground, .isThrowingShadow = false});
-        // A little lower, otherwise the two surfaces would flicker through each other.
-        addThing(World::Placement{.position = glm::vec3(0.0f, -0.05f, 0.0f)},
-                 World::Appearance{.model = *outerGround, .isThrowingShadow = false});
 
         for (const Block& description : blocks)
         {

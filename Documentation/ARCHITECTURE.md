@@ -349,6 +349,15 @@ all copies of a mesh are drawn with one command. The matrices of the copies are
 in a buffer that is written anew for every frame. The 128 links of the tracks
 take four commands.
 
+**The ground** is one flat square without a vertex buffer, far larger than the picture at the edge
+of a level (`GroundShape.hlsli`). It is no model: the game gives its textures to the renderer once with
+`SetGround()`, and it has shaders of its own. It is drawn after the things that stand on it, so
+nothing is calculated for what they hide. `Ground.hlsl` hides that the texture repeats every 8 m: a second,
+turned copy covers the first one in spots, and large areas are drier or darker than others. The height of
+the blades is in the alpha of the color; from it come the shadows between them.
+
+The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
+
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of
@@ -373,7 +382,7 @@ wheels) and share three textures. What the textures hold is described in
 [ART_DIRECTION.md](ART_DIRECTION.md).
 
 **Textures** of models are compressed by the build. In `Assets/` a model holds PNG
-pictures, which other programs can open. `Tools/ModelCompressor` puts textures into
+pictures, which other programs can open. `Tools/AssetCompressor` puts textures into
 the copy next to the game that the card reads as they are, with all smaller copies (mip
 levels):
 
@@ -385,11 +394,12 @@ levels):
 A tank takes 8 MB of video memory instead of 34 MB, and the game starts in 0.3 s instead of
 0.5 s, because it neither unpacks pictures nor calculates mip levels. The time of a frame
 stays the same. The build compresses only a model that has changed, which takes half a
-minute. The thorough search of BC7 was not done after six minutes, so the quick one is used;
+minute. The textures of the ground are single PNG files in `Assets/Textures/` and are compressed in the same way;
+`Tools/Textures/MakeTextures.ps1` makes them. The thorough search of BC7 was not done after six minutes, so the quick one is used;
 from the camera of the game nobody can tell the pictures apart.
 
 Colors are averaged as light in the mip levels and not as the numbers in the file. The
-textures that the game makes itself, such as the ground of the test ground, stay
+textures that the game makes itself, such as the color of the blocks on the test ground, stay
 uncompressed. Shaders take textures from the descriptor heap by index, so nothing is bound
 for a single object.
 

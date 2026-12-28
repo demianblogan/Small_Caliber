@@ -1,10 +1,14 @@
 #include "Renderer/TextureData.h"
 
+#include "Core/Files/BinaryFile.h"
+#include "Core/Files/Path.h"
+
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
 #include <utility>
 
@@ -132,6 +136,19 @@ namespace SmallCaliber::Renderer
                 TextureLevel{.width = width, .height = height, .bytes = std::vector(rest.begin(), rest.begin() + size)});
             rest = rest.subspan(size);
         }
+
+        return texture;
+    }
+
+    std::expected<TextureData, std::string> LoadDDS(const std::filesystem::path& path)
+    {
+        const std::expected<std::vector<std::byte>, std::string> file = Core::ReadBinaryFile(path);
+        if (!file.has_value())
+            return std::unexpected(file.error());
+
+        std::expected<TextureData, std::string> texture = ParseDDS(*file);
+        if (!texture.has_value())
+            return std::unexpected(std::format("{}: {}", Core::ConvertToUTF8(path), texture.error()));
 
         return texture;
     }

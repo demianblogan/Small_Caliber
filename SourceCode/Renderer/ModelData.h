@@ -40,7 +40,7 @@ namespace SmallCaliber::Renderer
     };
 
     // Reads the content of a .glb file that a script in Tools/Blender has made. The textures inside are either PNG pictures,
-    // as in the repository, or compressed by Tools/ModelCompressor, as next to the game.
+    // as in the repository, or compressed by Tools/AssetCompressor, as next to the game.
     [[nodiscard]] std::expected<ModelData, std::string> ParseModel(std::span<const std::byte> file);
 
     // The same for a file on the disk. A message names it.

@@ -15,6 +15,7 @@
 #include "Renderer/FSRUpscaler.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
+#include "Renderer/Ground.h"
 #include "Renderer/ImageData.h"
 #include "Renderer/Jitter.h"
 #include "Renderer/Mesh.h"
@@ -94,10 +95,12 @@ namespace SmallCaliber::Renderer
             Shadow,
             CloudMap,
             Motion,
+            GroundMotion,
             TapeMotion,
             AmbientOcclusion,
             AmbientOcclusionBlur,
             Mesh,
+            Ground,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
@@ -121,6 +124,11 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{
+                    .shaderName = "GroundMotion",
+                    .renderTargetFormat = MotionFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
                     .shaderName = "TapeMotion",
                     .isDepthKnown = true,
                     .renderTargetFormat = MotionFormat,
@@ -131,6 +139,12 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
                     .inputLayout = Mesh::GetInputLayout(),
+                    .isDepthKnown = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "Ground",
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
@@ -180,6 +194,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer marks;
             UploadBuffer tape;
             UploadBuffer sky;
+            UploadBuffer ground;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -220,6 +235,7 @@ namespace SmallCaliber::Renderer
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
         std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
         std::vector<ModelParts> modelParts; // One for each of the models
+        std::optional<Ground> ground;       // Empty until the game has chosen one
         DrawList drawList;                  // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
@@ -308,6 +324,28 @@ namespace SmallCaliber::Renderer
             modelParts.push_back(std::move(parts));
 
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
+        }
+
+        std::expected<void, std::string> SetGround(const GroundData& data)
+        {
+            // The frames in work still use the old one.
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            std::expected<Ground, std::string> created = Ground::Create(device.GetDevice(), *uploader, descriptorHeap, data);
+            if (!created.has_value())
+                return std::unexpected(created.error());
+
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return uploaded;
+
+            ground = std::move(*created);
+
+            return {};
         }
 
         // Makes the chosen upscaler ready or releases the last one, and decides what the frame uses.
@@ -460,6 +498,18 @@ namespace SmallCaliber::Renderer
             DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
         }
 
+        // Its depth and its motion. After the things that stand on it: what they hide is not drawn.
+        void DrawGroundShape(const CameraConstants& cameraConstants) const
+        {
+            if (!ground.has_value())
+                return;
+
+            BindPipeline(PipelineKind::GroundMotion);
+            GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            Ground::Draw(commandList.Get());
+        }
+
         void DrawCloudMap(const SunConstants& sunConstants) const
         {
             constexpr UINT VertexCount = 3;
@@ -483,13 +533,25 @@ namespace SmallCaliber::Renderer
         void DrawScene(const CameraConstants& cameraConstants, const SunConstants& sunConstants,
                        const OcclusionConstants& occlusionConstants) const
         {
-            BindPipeline(PipelineKind::Mesh);
-            GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
-            GraphicsPipeline::SetConstants(commandList.Get(), occlusionConstants);
-            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
+            const auto bindPipeline = [&](PipelineKind pipeline)
+            {
+                BindPipeline(pipeline);
+                GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
+                GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
+                GraphicsPipeline::SetConstants(commandList.Get(), occlusionConstants);
+                GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
+            };
+
+            bindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             DrawBatches(&DrawBatch::seenByCamera);
+
+            if (!ground.has_value())
+                return;
+
+            bindPipeline(PipelineKind::Ground);
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            Ground::Draw(commandList.Get());
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -684,6 +746,7 @@ namespace SmallCaliber::Renderer
                                 [&]
                                 {
                                     DrawShapes(PipelineKind::Motion, cameraConstants);
+                                    DrawGroundShape(cameraConstants);
                                     if (!IsUpscalerUsed())
                                         DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
                                 });
@@ -792,6 +855,8 @@ namespace SmallCaliber::Renderer
                 .camera = viewProjection,
                 .sun = scene.lighting.areShadowsOn ? std::optional(sunView.viewProjection) : std::nullopt,
             };
+            // The draw list replaces the camera of the last frame by the new one.
+            const glm::mat4 previousViewProjection = drawList.previousCamera.value_or(viewProjection);
             BuildDrawList(scene, modelParts, views, drawList);
 
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
@@ -815,6 +880,14 @@ namespace SmallCaliber::Renderer
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
+
+            if (ground.has_value())
+            {
+                const GroundConstants groundConstants = ground->GetConstants(previousViewProjection);
+                if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
+                    !written.has_value())
+                    return written;
+            }
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
                 !reset.has_value())
@@ -967,6 +1040,15 @@ namespace SmallCaliber::Renderer
             return std::unexpected(m_state->ExplainFailure(model.error()));
 
         return model;
+    }
+
+    std::expected<void, std::string> RenderSystem::SetGround(const GroundData& data)
+    {
+        const std::expected<void, std::string> set = m_state->SetGround(data);
+        if (!set.has_value())
+            return std::unexpected(m_state->ExplainFailure(set.error()));
+
+        return {};
     }
 
     std::expected<void, std::string> RenderSystem::DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
