@@ -34,7 +34,8 @@ float3 CalculateBladeColor(Plant plant, float share)
     const float tone = plant.moreRandom.y + (plant.spots.r - plant.spots.g) * 0.35;
     const float3 color = tone > 0.62 ? Lime : tone > 0.22 ? Green : Deep;
 
-    return color * lerp(0.88, 1.06, share);
+    // Pressed blades have lost some of their freshness.
+    return color * lerp(0.88, 1.06, share) * lerp(1.0, 0.60, plant.pressed);
 }
 
 float3 GetPetalColor(Plant plant)

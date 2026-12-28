@@ -61,7 +61,7 @@ namespace SmallCaliber::Renderer
     {}
 
     GroundConstants Ground::GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
-                                         const WindState& previousWind) const noexcept
+                                         const WindState& previousWind, UINT trackTexture) const noexcept
     {
         return GroundConstants{
             .previousViewProjection = previousViewProjection,
@@ -80,6 +80,7 @@ namespace SmallCaliber::Renderer
             .smallGusts = wind.smallGusts,
             .previousLargeGusts = previousWind.largeGusts,
             .previousSmallGusts = previousWind.smallGusts,
+            .trackTexture = trackTexture,
         };
     }
 

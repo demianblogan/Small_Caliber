@@ -27,7 +27,7 @@ namespace SmallCaliber::Renderer
 
         // What the shaders need in a frame. The matrix takes a point of the world to its place in the previous picture.
         [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
-                                                   const WindState& previousWind) const noexcept;
+                                                   const WindState& previousWind, UINT trackTexture) const noexcept;
 
         // The pipeline and the constants must be bound.
         static void Draw(ID3D12GraphicsCommandList* commandList);

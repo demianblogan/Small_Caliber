@@ -87,6 +87,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
+    Gameplay/TrackPrints.cpp
+    Gameplay/TrackPrints.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -208,6 +210,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/TextureData.h
     Renderer/TextureTransitions.cpp
     Renderer/TextureTransitions.h
+    Renderer/TrackMap.cpp
+    Renderer/TrackMap.h
+    Renderer/TrackPrint.h
     Renderer/UploadBuffer.cpp
     Renderer/UploadBuffer.h
     Renderer/UpscalerFrame.h
@@ -299,6 +304,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/TapeMotion.hlsl
     Renderer/Shaders/TemporalAntiAliasing.hlsl
     Renderer/Shaders/ToneMapping.hlsl
+    Renderer/Shaders/TrackPrint.hlsl
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl
     SHARED

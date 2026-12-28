@@ -35,6 +35,7 @@ struct Plant
     float height;      // In meters
     float size;        // 1 in the middle of the meadow, less at its edge
     float2 lean;       // How far the tip leans to +X and +Z, for a height of 1
+    float pressed;     // 1 where a track has pressed it down
     float2 side;       // The direction of its width on the ground
     float4 random;     // From 0 to 1
     float4 moreRandom; // From 0 to 1
@@ -54,6 +55,37 @@ float4 GetRandomNumbers(int2 cell)
     value ^= value >> 16;
 
     return float4(value & 0xFFFFFF) / 16777216.0;
+}
+
+// Lays the plant down where a track has driven over it.
+void PressPlant(inout Plant plant)
+{
+    const float2 lying = ReadTracks(PlaceSampler, plant.root).yz;
+    plant.pressed = saturate(length(lying));
+
+    // Nothing is left of a flower.
+    if (plant.isFlower && plant.pressed > 0.3)
+        plant.isThere = false;
+
+    // A blade beside the track would hang over it and hide it. The track has pushed it aside, so it stands upright.
+    const float2 hanging = ReadTracks(PlaceSampler, plant.root + plant.lean * (plant.height * 0.6)).yz;
+    const float pushed = saturate(length(hanging)) * (1.0 - plant.pressed);
+    plant.lean *= 1.0 - 0.8 * pushed;
+    plant.height *= 1.0 - 0.25 * pushed;
+
+    // Not quite parallel, or it would look combed.
+    if (plant.pressed > 0.05)
+    {
+        const float2 along = lying / plant.pressed;
+        const float2 across = float2(-along.y, along.x);
+        const float2 flat = (along + across * ((plant.random.w - 0.5) * 1.1)) * (3.5 + 2.0 * plant.moreRandom.y);
+        plant.lean = lerp(plant.lean, flat, plant.pressed);
+        plant.side = normalize(float2(-plant.lean.y, plant.lean.x));
+
+        // Broken and pushed into the earth, so less of them is seen.
+        plant.height *= 1.0 - 0.45 * plant.pressed;
+        plant.size *= 1.0 - 0.25 * plant.pressed;
+    }
 }
 
 // The vertex number counts through the whole tile: first all blades, then all flowers.
@@ -101,6 +133,8 @@ Plant GetPlant(uint vertex, uint tileIndex)
         plant.height = GrassHeight * (0.95 + 0.25 * plant.moreRandom.z);
     }
 
+    PressPlant(plant);
+
     return plant;
 }
 
@@ -120,7 +154,8 @@ float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float ti
     const float gust = smoothstep(0.25, 0.8, large * 0.65 + small * 0.35);
     const float trembling = sin(time * (1.6 + 1.2 * plant.random.x) + plant.moreRandom.y * 6.2831853);
 
-    return (Direction * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength;
+    return (Direction * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength *
+           (1.0 - 0.95 * plant.pressed);
 }
 
 // How far up the blade the vertex is, from 0 to 1.

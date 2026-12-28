@@ -390,6 +390,12 @@ The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between 
 nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
 than on the ground.
 
+**Tracks** stay until the level starts anew. `TrackMap` is a picture of the whole level from above, with about
+3 cm for a pixel. In every tick the game says where the tracks of moving tanks press on the ground
+(`TrackPrint`), and each print is drawn into the map once, so old ones cost nothing. The map holds the height of the
+ground and the direction in which the grass lies. The blades read it and lie down, and `Ground.hlsl` makes prints
+out of the height: deep ones in sand, weaker ones in dirt.
+
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of

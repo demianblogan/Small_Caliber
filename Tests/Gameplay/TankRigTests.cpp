@@ -57,6 +57,17 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(m_rig.tracks[LeftSide].linkLength, 0.13f, 0.01f);
     }
 
+    TEST_F(TankRigTests, TracksLieOnTheGroundAtBothSides)
+    {
+        const TankRig::Contact& left = m_rig.tracks[LeftSide].contact;
+        const TankRig::Contact& right = m_rig.tracks[RightSide].contact;
+        EXPECT_NEAR(left.middle.x, -1.0f, 0.01f);
+        EXPECT_NEAR(right.middle.x, 1.0f, 0.01f);
+        EXPECT_NEAR(left.size.x, 0.36f, 0.01f);
+        EXPECT_GT(left.size.y, 2.0f);
+        EXPECT_LT(left.size.y, m_rig.hullSize.y);
+    }
+
     TEST_F(TankRigTests, NothingMovesWithoutAWay)
     {
         const std::vector<glm::mat4> transforms = Pose(0.0f, 0.0f);

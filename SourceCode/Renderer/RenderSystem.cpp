@@ -27,6 +27,7 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
+#include "Renderer/TrackMap.h"
 #include "Renderer/UploadBuffer.h"
 #include "Renderer/Wind.h"
 
@@ -110,6 +111,7 @@ namespace SmallCaliber::Renderer
             TemporalAntiAliasing,
             ToneMapping,
             Mark,
+            TrackPrint,
         };
 
         std::expected<std::vector<GraphicsPipeline>, std::string> CreatePipelines(ID3D12Device* device)
@@ -177,6 +179,11 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
+                GraphicsPipelineDescription{
+                    .shaderName = "TrackPrint",
+                    .hasCoverageByChannel = true,
+                    .renderTargetFormat = TrackMap::Format,
+                },
             };
 
             std::vector<GraphicsPipeline> pipelines;
@@ -211,6 +218,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer sky;
             UploadBuffer ground;
             UploadBuffer grassTiles;
+            UploadBuffer trackPrints;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -253,6 +261,7 @@ namespace SmallCaliber::Renderer
         std::vector<ModelParts> modelParts; // One for each of the models
         std::optional<Ground> ground;       // Empty until the game has chosen one
         std::optional<Grass> grass;         // Belongs to the ground
+        std::optional<TrackMap> trackMap;   // The same
         std::optional<WindState> lastWind;  // Of the last frame, empty before the first one
         DrawList drawList;                  // Kept between frames: it remembers where everything was
 
@@ -362,9 +371,14 @@ namespace SmallCaliber::Renderer
             if (!createdGrass.has_value())
                 return std::unexpected(createdGrass.error());
 
+            std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, data.mapSize);
+            if (!createdTrackMap.has_value())
+                return std::unexpected(createdTrackMap.error());
+
             if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
                 return uploaded;
 
+            trackMap = std::move(*createdTrackMap);
             ground = std::move(*created);
             grass = std::move(*createdGrass);
 
@@ -756,6 +770,11 @@ namespace SmallCaliber::Renderer
             // Before the pipelines, because their shaders take textures from the heap.
             descriptorHeap.Bind(commandList.Get());
 
+            if (trackMap.has_value())
+                trackMap->Draw(commandList.Get(), pipelines[static_cast<std::size_t>(PipelineKind::TrackPrint)],
+                               frames[frameIndex].trackPrints.GetAddress(), scene.newTrackPrints.size(),
+                               scene.areTracksErased);
+
             renderGraph.StartFrame();
             const GraphTexture sceneColor = renderGraph.AddTexture(
                 "Scene color", {.size = sceneSize, .format = SceneFormat, .clearColor = BackgroundColor});
@@ -930,10 +949,14 @@ namespace SmallCaliber::Renderer
             if (ground.has_value())
             {
                 const WindState wind = CalculateWind(scene.time);
-                const GroundConstants groundConstants =
-                    ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind));
+                const GroundConstants groundConstants = ground->GetConstants(
+                    previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex());
                 lastWind = wind;
                 if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
+                    !written.has_value())
+                    return written;
+
+                if (const auto written = frame.trackPrints.Write(device, std::as_bytes(std::span(scene.newTrackPrints)));
                     !written.has_value())
                     return written;
 
