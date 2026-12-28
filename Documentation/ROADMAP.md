@@ -111,7 +111,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 
 | # | Branch                    | Status | Steps                                                               |
 |---|---------------------------|--------|---------------------------------------------------------------------|
-| 1 | `feat/ground`             | 🔨     | Meadow, dirt and sand, chosen on a page with variants; a map that says what lies where, with natural edges between them |
+| 1 | `feat/ground`             | ✅     | Meadow, dirt and sand, chosen on a page with variants; a map that says what lies where, with natural edges between them |
 | 2 | `feat/grass`              | ⏳     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; a test blast from the developer console |
 | 3 | `feat/trees-and-bushes`   | ⏳     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; crowns become half transparent above a tank |
 | 4 | `feat/props`              | ⏳     | Rocks that stop a tank; fences, lamp posts and small things that it knocks down |

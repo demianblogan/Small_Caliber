@@ -362,6 +362,13 @@ ellipses, with uneven edges. Where two materials meet, the shader lets the highe
 the earth and stones look out of the sand. Dirt and sand are read only where they are, in a branch. There
 the card needs `SampleGrad`, which is slower than `SampleBias` on Intel, so the meadow is read without a branch.
 
+The time of the video card at 1920 × 1080 without anti-aliasing:
+
+| Ground                  | Test ground | Heavy scene |
+|-------------------------|-------------|-------------|
+| A plane with squares    | 7.5 ms      | 9.2 ms      |
+| Meadow, dirt and sand   | 7.9 ms      | 9.4 ms      |
+
 The light is the same for the ground and for models, so both take it from `Lighting.hlsli`.
 
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
