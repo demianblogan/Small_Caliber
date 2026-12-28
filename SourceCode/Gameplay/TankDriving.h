@@ -43,6 +43,9 @@ namespace SmallCaliber::Gameplay
         // How much of the speed an obstacle has taken away in the last tick, never negative.
         float lostSpeed = 0.0f;
 
+        // How much of its speed the ground leaves to the tank: 1 where it is dry, less in water.
+        float groundSpeedShare = 1.0f;
+
         // The tank follows the order with its rear in front, see DriveTanks().
         bool isReversing = false;
     };

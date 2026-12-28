@@ -14,6 +14,7 @@
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/TankStance.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TestGround.h"
 #include "Gameplay/TrackEffects.h"
@@ -59,6 +60,7 @@ namespace SmallCaliber::Gameplay
             registry.emplace<TrackEffects>(tank);
             registry.emplace<ExhaustSmoke>(tank);
             registry.emplace<HullSway>(tank);
+            registry.emplace<World::Stance>(tank);
             registry.emplace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
 
             return tank;
@@ -80,9 +82,10 @@ namespace SmallCaliber::Gameplay
         {
             const TankRig& rig = registry.get<TankRig>(tank);
             const glm::vec3 position = World::InterpolatePlacement(registry, tank, interpolationFactor).position;
+            const World::Lean lean = World::InterpolateLean(registry, tank, interpolationFactor);
 
             return BarrelView{
-                .position = position + glm::vec3(0.0f, rig.muzzleHeight, 0.0f),
+                .position = position + glm::vec3(0.0f, rig.muzzleHeight + lean.height, 0.0f),
                 .heading = InterpolateHeading(registry.get<TankTurret>(tank), interpolationFactor),
                 .muzzleDistance = rig.muzzleDistance,
             };
@@ -96,7 +99,8 @@ namespace SmallCaliber::Gameplay
         Physics::PhysicsWorld physics;
         const std::vector<Block> heavyBlocks = testScene == TestScene::Heavy ? CreateHeavySceneBlocks() : std::vector<Block>{};
         const std::span<const Block> blocks = testScene == TestScene::Heavy ? heavyBlocks : GetTestGroundBlocks();
-        std::expected<World::GroundMap, std::string> ground = CreateTestGround(registry, physics, renderSystem, blocks);
+        std::expected<World::GroundMap, std::string> ground =
+            CreateTestGround(registry, physics, renderSystem, blocks, testScene == TestScene::Ordinary);
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
@@ -113,7 +117,7 @@ namespace SmallCaliber::Gameplay
             if (!props.has_value())
                 return std::unexpected(props.error());
 
-            AddProps(registry, physics, *props, GetTestGroundProps());
+            AddProps(registry, physics, *props, GetTestGroundProps(), *ground);
         }
 
         std::expected<Renderer::ModelData, std::string> tankData =
@@ -164,6 +168,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<TrackEffects>(tank);
             m_registry.replace<ExhaustSmoke>(tank);
             m_registry.replace<HullSway>(tank);
+            m_registry.replace<World::Stance>(tank);
         }
 
         ResetPlants(m_registry);
@@ -214,6 +219,7 @@ namespace SmallCaliber::Gameplay
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
+        PutTanksOnGround(m_registry, m_ground);
         AddTrackPrints(m_registry, m_newTrackPrints);
         SwayHulls(m_registry, seconds);
         m_puffs.Update(seconds);

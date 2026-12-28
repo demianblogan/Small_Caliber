@@ -190,6 +190,10 @@ namespace SmallCaliber::Gameplay
                 const glm::vec2 place =
                     position + right * contact.middle.x + backwards * (contact.middle.y + contact.size.y * 0.5f * way);
 
+                // Under water nothing is dry enough to fly.
+                if (ground.ReadWaterDepth(place) > 0.0f)
+                    continue;
+
                 const glm::vec2 direction = backwards * way;
                 const World::GroundShares shares = ground.Read(place);
                 const float meadow = 1.0f - shares.dirt - shares.sand;

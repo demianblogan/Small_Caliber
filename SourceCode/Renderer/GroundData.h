@@ -1,15 +1,20 @@
 #pragma once
 
 #include "Renderer/TextureData.h"
+#include "Renderer/WaterData.h"
 
 #include <glm/vec2.hpp>
 
 #include <expected>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
+    // How deep the ground is dug out where the blue of its map is 255, in meters. The same number is in GroundShape.hlsli.
+    constexpr float MaxGroundDepth = 1.275f;
+
     // What the ground can be made of. The alpha of the color is the height.
     struct GroundMaterialData
     {
@@ -25,10 +30,12 @@ namespace SmallCaliber::Renderer
         GroundMaterialData sand;
         TextureData spots;
 
-        // What lies where: red is dirt, green is sand, and where there is neither, the meadow grows. It is a rectangle around
-        // the origin with this size in meters. See World::GroundMap.
+        // What lies where: red is dirt, green is sand, and where there is neither, the meadow grows. Blue is how deep the
+        // ground is dug out. It is a rectangle around the origin with this size in meters. See World::GroundMap.
         TextureData map;
         glm::vec2 mapSize{1.0f};
+
+        std::vector<WaterStream> streams; // May be empty
     };
 
     // Reads the compressed textures from the folder Textures next to the game. The map is left empty: it belongs to a level.

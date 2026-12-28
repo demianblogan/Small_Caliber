@@ -16,6 +16,9 @@ namespace SmallCaliber::World
     [[nodiscard]] Placement InterpolatePlacement(const entt::registry& registry, entt::entity entity,
                                                  float interpolationFactor);
 
+    // How a thing leans at the same moment. Without a Stance it stands upright.
+    [[nodiscard]] Lean InterpolateLean(const entt::registry& registry, entt::entity entity, float interpolationFactor);
+
     // Lists every entity that has a Placement and an Appearance, and its Pose. The old objects are replaced.
     void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene);
 }

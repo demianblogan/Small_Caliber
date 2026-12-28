@@ -1,5 +1,7 @@
 #include "World/GroundMap.h"
 
+#include "Renderer/GroundData.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
@@ -9,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace SmallCaliber::World
@@ -19,9 +22,7 @@ namespace SmallCaliber::World
         constexpr std::size_t BytesPerPixel = 4;
         constexpr std::size_t Red = 0;
         constexpr std::size_t Green = 1;
-
-        // How far the edges are moved at most.
-        constexpr float Unevenness = 0.34f;
+        constexpr std::size_t Blue = 2;
 
         // A number from 0 to 1 that looks random but is always the same for the same corner.
         float CalculateRandomNumber(int x, int y)
@@ -55,30 +56,45 @@ namespace SmallCaliber::World
             return glm::distance(place, start + line * share);
         }
 
-        // Many short lines that together look like a smooth curve through the points (Catmull-Rom).
-        std::vector<glm::vec2> CreateCurve(std::span<const glm::vec2> points)
+        // Points along the brook at equal distances. The curve is the one of CreateCurve().
+        std::vector<Renderer::WaterPoint> CreateWaterPoints(const std::vector<glm::vec2>& curve)
         {
-            constexpr int PartsPerPoint = 12;
+            constexpr float Step = 0.5f; // In meters
 
-            std::vector<glm::vec2> curve{points.front()};
-            for (std::size_t index = 0; index + 1 < points.size(); ++index)
+            std::vector<glm::vec2> places{curve.front()};
+            float rest = Step; // Up to the next point
+            for (std::size_t index = 0; index + 1 < curve.size(); ++index)
             {
-                const glm::vec2 start = points[index];
-                const glm::vec2 end = points[index + 1];
-                const glm::vec2 startDirection = (end - points[index > 0 ? index - 1 : 0]) * 0.5f;
-                const glm::vec2 endDirection = (points[std::min(index + 2, points.size() - 1)] - start) * 0.5f;
-
-                for (int part = 1; part <= PartsPerPoint; ++part)
-                {
-                    const float t = static_cast<float>(part) / static_cast<float>(PartsPerPoint);
-                    const float t2 = t * t;
-                    const float t3 = t2 * t;
-                    curve.push_back((2.0f * t3 - 3.0f * t2 + 1.0f) * start + (t3 - 2.0f * t2 + t) * startDirection +
-                                    (3.0f * t2 - 2.0f * t3) * end + (t3 - t2) * endDirection);
-                }
+                const float length = glm::distance(curve[index], curve[index + 1]);
+                float way = rest;
+                for (; way <= length; way += Step)
+                    places.push_back(glm::mix(curve[index], curve[index + 1], way / length));
+                rest = way - length;
             }
 
-            return curve;
+            std::vector<Renderer::WaterPoint> points;
+            for (std::size_t index = 0; index < places.size(); ++index)
+            {
+                const glm::vec2 direction =
+                    glm::normalize(places[std::min(index + 1, places.size() - 1)] - places[index > 0 ? index - 1 : 0]);
+                points.push_back(Renderer::WaterPoint{.place = places[index],
+                                                      .across = glm::vec2(-direction.y, direction.x),
+                                                      .distance = static_cast<float>(index) * Step});
+            }
+
+            return points;
+        }
+
+        // 1 in the middle of a ford, 0 far away from all of them.
+        float CalculateFordShare(glm::vec2 place, std::span<const glm::vec2> fords)
+        {
+            constexpr float Length = 2.3f; // In meters
+
+            float share = 0.0f;
+            for (const glm::vec2& ford : fords)
+                share = std::max(share, std::exp(-glm::dot(place - ford, place - ford) / (Length * Length)));
+
+            return share;
         }
 
         float ReadShare(std::byte value)
@@ -90,6 +106,31 @@ namespace SmallCaliber::World
         {
             return static_cast<std::byte>(std::lround(glm::clamp(share, 0.0f, 1.0f) * 255.0f));
         }
+    }
+
+    std::vector<glm::vec2> CreateCurve(std::span<const glm::vec2> points)
+    {
+        constexpr int PartsPerPoint = 12;
+
+        std::vector<glm::vec2> curve{points.front()};
+        for (std::size_t index = 0; index + 1 < points.size(); ++index)
+        {
+            const glm::vec2 start = points[index];
+            const glm::vec2 end = points[index + 1];
+            const glm::vec2 startDirection = (end - points[index > 0 ? index - 1 : 0]) * 0.5f;
+            const glm::vec2 endDirection = (points[std::min(index + 2, points.size() - 1)] - start) * 0.5f;
+
+            for (int part = 1; part <= PartsPerPoint; ++part)
+            {
+                const float t = static_cast<float>(part) / static_cast<float>(PartsPerPoint);
+                const float t2 = t * t;
+                const float t3 = t2 * t;
+                curve.push_back((2.0f * t3 - 3.0f * t2 + 1.0f) * start + (t3 - 2.0f * t2 + t) * startDirection +
+                                (3.0f * t2 - 2.0f * t3) * end + (t3 - t2) * endDirection);
+            }
+        }
+
+        return curve;
     }
 
     GroundMap::GroundMap(glm::vec2 size)
@@ -114,12 +155,13 @@ namespace SmallCaliber::World
         // The parts of the curve overlap, so first the shortest distance to any of them is looked for.
         std::vector<float> distances(m_image.pixels.size() / BytesPerPixel, std::numeric_limits<float>::max());
         const std::vector<glm::vec2> curve = CreateCurve(points);
-        const glm::vec2 reach(width * 0.5f + Softness + Unevenness);
+        const glm::vec2 reach(width * 0.5f + Softness + RoughEdge.distance);
         for (std::size_t index = 0; index + 1 < curve.size(); ++index)
         {
             const glm::vec2 start = curve[index];
             const glm::vec2 end = curve[index + 1];
-            VisitPixels(glm::min(start, end) - reach, glm::max(start, end) + reach, [&](std::size_t pixel, glm::vec2 place)
+            VisitPixels(glm::min(start, end) - reach, glm::max(start, end) + reach, RoughEdge,
+                        [&](std::size_t pixel, glm::vec2 place)
                         { distances[pixel] = std::min(distances[pixel], CalculateDistanceToLine(place, start, end)); });
         }
 
@@ -143,8 +185,8 @@ namespace SmallCaliber::World
 
         const glm::vec2 axis(std::cos(heading), std::sin(heading));
         const float smallerRadius = std::min(radii.x, radii.y);
-        const glm::vec2 reach(std::max(radii.x, radii.y) * (1.0f + Softness / smallerRadius) + Unevenness);
-        VisitPixels(center - reach, center + reach,
+        const glm::vec2 reach(std::max(radii.x, radii.y) * (1.0f + Softness / smallerRadius) + RoughEdge.distance);
+        VisitPixels(center - reach, center + reach, RoughEdge,
                     [&](std::size_t pixel, glm::vec2 place)
                     {
                         const glm::vec2 way = place - center;
@@ -155,6 +197,86 @@ namespace SmallCaliber::World
                         std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
                         sand = StoreShare(std::max(ReadShare(sand), 1.0f - glm::smoothstep(-Softness, Softness, distance)));
                     });
+    }
+
+    void GroundMap::DigBrook(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords)
+    {
+        constexpr float Depth = 0.35f;
+        constexpr float FordDepth = 0.30f;
+        constexpr float FordWidening = 0.35f; // To each side. The same number is in Water.hlsl
+        constexpr float Speed = 0.75f;        // In meters per second
+
+        // From the edge of the water, on average.
+        constexpr float BankInside = 0.55f;
+        constexpr float BankOutside = 0.35f;
+        constexpr float EarthWidth = 1.0f;
+        constexpr float EarthSoftness = 0.5f;
+        assert(points.size() >= 2 && width > 0.0f);
+
+        // The parts of the curve overlap, so first the shortest distance to any of them is looked for.
+        struct Pixel
+        {
+            float distance = std::numeric_limits<float>::max();
+            float ford = 0.0f;
+        };
+
+        std::vector<Pixel> pixels(m_image.pixels.size() / BytesPerPixel);
+        const std::vector<glm::vec2> curve = CreateCurve(points);
+        const glm::vec2 reach(width * 0.5f + FordWidening + EarthWidth + EarthSoftness + WashedEdge.distance);
+        for (std::size_t index = 0; index + 1 < curve.size(); ++index)
+        {
+            const glm::vec2 start = curve[index];
+            const glm::vec2 end = curve[index + 1];
+            VisitPixels(glm::min(start, end) - reach, glm::max(start, end) + reach, WashedEdge,
+                        [&](std::size_t pixel, glm::vec2 place)
+                        {
+                            const float distance = CalculateDistanceToLine(place, start, end);
+                            if (distance < pixels[pixel].distance)
+                                pixels[pixel] = Pixel{.distance = distance, .ford = CalculateFordShare(place, fords)};
+                        });
+        }
+
+        for (std::size_t index = 0; index < pixels.size(); ++index)
+        {
+            const Pixel& pixel = pixels[index];
+            const float edge = width * 0.5f + FordWidening * pixel.ford;
+            if (pixel.distance > edge + EarthWidth + EarthSoftness)
+                continue;
+
+            const std::span<std::byte> amounts = std::span(m_image.pixels).subspan(index * BytesPerPixel, BytesPerPixel);
+            const float earth =
+                1.0f - glm::smoothstep(edge + EarthWidth - EarthSoftness, edge + EarthWidth + EarthSoftness, pixel.distance);
+            amounts[Red] = StoreShare(std::max(ReadShare(amounts[Red]), earth));
+            amounts[Green] =
+                StoreShare(ReadShare(amounts[Green]) * glm::smoothstep(edge - BankOutside, edge + EarthWidth, pixel.distance));
+
+            const float dugOut = 1.0f - glm::smoothstep(edge - BankInside, edge + BankOutside, pixel.distance);
+            const float depth = glm::mix(Depth, FordDepth, pixel.ford) * dugOut / Renderer::MaxGroundDepth;
+            amounts[Blue] = StoreShare(std::max(ReadShare(amounts[Blue]), depth));
+        }
+
+        Renderer::WaterStream stream{
+            .points = CreateWaterPoints(curve), .stones = {}, .halfWidth = width * 0.5f, .speed = Speed};
+        for (Renderer::WaterPoint& point : stream.points)
+            point.ford = CalculateFordShare(point.place, fords);
+        m_streams.push_back(std::move(stream));
+    }
+
+    void GroundMap::AddWaterStone(glm::vec2 place, float radius)
+    {
+        if (ReadWaterDepth(place) <= 0.0f)
+            return;
+
+        const auto findDistance = [&place](const Renderer::WaterStream& stream)
+        {
+            float distance = std::numeric_limits<float>::max();
+            for (const Renderer::WaterPoint& point : stream.points)
+                distance = std::min(distance, glm::distance(point.place, place));
+
+            return distance;
+        };
+        std::ranges::min_element(m_streams, {}, findDistance)
+            ->stones.push_back(Renderer::WaterStone{.place = place, .radius = radius});
     }
 
     const Renderer::ImageData& GroundMap::GetImage() const noexcept
@@ -179,11 +301,41 @@ namespace SmallCaliber::World
         return GroundShares{.dirt = ReadShare(m_image.pixels[offset + Red]) * (1.0f - sand), .sand = sand};
     }
 
-    void GroundMap::VisitPixels(glm::vec2 lowest, glm::vec2 highest,
+    float GroundMap::ReadHeight(glm::vec2 place) const
+    {
+        // Between the middles of four pixels, as the video card does it.
+        const glm::vec2 last = glm::vec2(m_image.width, m_image.height) - 1.0f;
+        const glm::vec2 pixel =
+            glm::clamp((place / m_size + 0.5f) * glm::vec2(m_image.width, m_image.height) - 0.5f, glm::vec2(0.0f), last);
+        const glm::ivec2 first(pixel);
+        const glm::ivec2 second = glm::min(first + 1, glm::ivec2(last));
+        const glm::vec2 share = pixel - glm::vec2(first);
+        const auto readDepth = [this](int x, int y)
+        {
+            const std::size_t index =
+                static_cast<std::size_t>(y) * static_cast<std::size_t>(m_image.width) + static_cast<std::size_t>(x);
+
+            return ReadShare(m_image.pixels[index * BytesPerPixel + Blue]);
+        };
+
+        return -Renderer::MaxGroundDepth *
+               glm::mix(glm::mix(readDepth(first.x, first.y), readDepth(second.x, first.y), share.x),
+                        glm::mix(readDepth(first.x, second.y), readDepth(second.x, second.y), share.x), share.y);
+    }
+
+    float GroundMap::ReadWaterDepth(glm::vec2 place) const
+    {
+        return std::max(Renderer::WaterHeight - ReadHeight(place), 0.0f);
+    }
+
+    const std::vector<Renderer::WaterStream>& GroundMap::GetStreams() const noexcept
+    {
+        return m_streams;
+    }
+
+    void GroundMap::VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,
                                 const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const
     {
-        constexpr float HillsPerMeter = 2.3f;
-
         const glm::vec2 imageSize(m_image.width, m_image.height);
         const glm::vec2 pixelsPerMeter = imageSize / m_size;
         const glm::ivec2 first(glm::clamp(glm::floor((lowest + m_size * 0.5f) * pixelsPerMeter), glm::vec2(0.0f), imageSize));
@@ -192,9 +344,10 @@ namespace SmallCaliber::World
             for (int x = first.x; x < last.x; ++x)
             {
                 const glm::vec2 place = (glm::vec2(x, y) + 0.5f) / pixelsPerMeter - m_size * 0.5f;
-                const glm::vec2 noise(CalculateNoise(place * HillsPerMeter), CalculateNoise(place * HillsPerMeter + 40.0f));
+                const glm::vec2 noise(CalculateNoise(place * unevenness.hillsPerMeter),
+                                      CalculateNoise(place * unevenness.hillsPerMeter + 40.0f));
                 visit(static_cast<std::size_t>(y) * static_cast<std::size_t>(m_image.width) + static_cast<std::size_t>(x),
-                      place + (noise * 2.0f - 1.0f) * Unevenness);
+                      place + (noise * 2.0f - 1.0f) * unevenness.distance);
             }
     }
 }

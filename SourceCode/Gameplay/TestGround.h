@@ -50,10 +50,11 @@ namespace SmallCaliber::Gameplay
     // Rocks, fences, and the camp and the clearing of level 1.
     [[nodiscard]] std::vector<PropPlace> GetTestGroundProps();
 
-    // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,
-    // sand and the blocks. Returns what covers the ground. Later, levels come from files.
+    // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road, sand and the blocks.
+    // If there are no blocks in its way, a brook crosses the road. Returns what covers the ground. Later, levels come from
+    // files.
     [[nodiscard]] std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry,
                                                                                 Physics::PhysicsWorld& physics,
                                                                                 Renderer::RenderSystem& renderSystem,
-                                                                                std::span<const Block> blocks);
+                                                                                std::span<const Block> blocks, bool hasBrook);
 }

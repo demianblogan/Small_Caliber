@@ -1,5 +1,6 @@
 #include "World/GroundMap.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <gtest/gtest.h>
@@ -7,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <span>
+#include <vector>
 
 namespace SmallCaliber::World
 {
@@ -100,5 +103,58 @@ namespace SmallCaliber::World
         // Behind the edge the ground goes on.
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 500.0f)).dirt, 0.0f);
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(-500.0f, -500.0f)).sand, 0.0f);
+    }
+
+    TEST(GroundMapTests, BrookIsDugIntoTheGround)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.PaintSand(glm::vec2(0.0f), glm::vec2(5.0f, 5.0f), 0.0f);
+        map.DigBrook(Points, 3.5f, {});
+
+        EXPECT_NEAR(map.ReadHeight(glm::vec2(0.0f)), -0.35f, 0.01f);
+        EXPECT_NEAR(map.ReadWaterDepth(glm::vec2(0.0f)), 0.25f, 0.01f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f)).dirt, 1.0f); // The sand is washed away
+
+        // The banks are dry.
+        EXPECT_FLOAT_EQ(map.ReadHeight(glm::vec2(0.0f, 3.5f)), 0.0f);
+        EXPECT_FLOAT_EQ(map.ReadWaterDepth(glm::vec2(0.0f, 3.5f)), 0.0f);
+        EXPECT_FLOAT_EQ(map.ReadHeight(glm::vec2(500.0f)), 0.0f);
+    }
+
+    TEST(GroundMapTests, BrookHasPointsAtEqualDistances)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(0.0f, 4.0f), glm::vec2(15.0f, 0.0f)};
+        constexpr glm::vec2 Ford(0.0f, 4.0f);
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.DigBrook(Points, 3.5f, std::span(&Ford, 1));
+
+        ASSERT_EQ(map.GetStreams().size(), 1);
+        const std::vector<Renderer::WaterPoint>& points = map.GetStreams().front().points;
+        ASSERT_GT(points.size(), 60);
+        for (std::size_t index = 1; index < points.size(); ++index)
+        {
+            const glm::vec2 way = points[index].place - points[index - 1].place;
+            EXPECT_NEAR(glm::length(way), 0.5f, 0.01f);
+            EXPECT_NEAR(points[index].distance - points[index - 1].distance, 0.5f, 1e-4f);
+
+            // The current goes to +X, so its right side is +Z, which is down on the screen.
+            EXPECT_GT(points[index].across.y, 0.5f);
+        }
+        EXPECT_LT(points.front().ford, 0.01f);
+        EXPECT_GT(points[points.size() / 2].ford, 0.9f);
+    }
+
+    TEST(GroundMapTests, OnlyStonesInTheWaterChangeTheCurrent)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.AddWaterStone(glm::vec2(0.0f), 0.5f); // There is no brook yet
+        map.DigBrook(Points, 3.5f, {});
+        map.AddWaterStone(glm::vec2(2.0f, 0.5f), 0.5f);
+        map.AddWaterStone(glm::vec2(2.0f, 6.0f), 0.5f);
+
+        ASSERT_EQ(map.GetStreams().front().stones.size(), 1);
+        EXPECT_EQ(map.GetStreams().front().stones.front().place, glm::vec2(2.0f, 0.5f));
     }
 }

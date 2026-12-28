@@ -4,6 +4,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
+#include "World/GroundMap.h"
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
@@ -106,7 +107,10 @@ namespace SmallCaliber::Gameplay
     // Appends all sections and the last post.
     void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
 
-    // Things with a footprint become obstacles, light ones break.
+    // A rock with a smaller scale is so low that a tank drives over it.
+    constexpr float MinObstacleScale = 0.5f;
+
+    // Things with a footprint become obstacles, light ones break. All of them stand on the ground, also in the bed of a brook.
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
-                  std::span<const PropPlace> places);
+                  std::span<const PropPlace> places, const World::GroundMap& ground);
 }

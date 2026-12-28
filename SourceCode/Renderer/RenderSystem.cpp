@@ -29,6 +29,7 @@
 #include "Renderer/SwapChain.h"
 #include "Renderer/TrackMap.h"
 #include "Renderer/UploadBuffer.h"
+#include "Renderer/Water.h"
 #include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
@@ -107,6 +108,7 @@ namespace SmallCaliber::Renderer
             Mesh,
             Ground,
             Grass,
+            Water,
             Debris,
             Puff,
             TransparentDepth,
@@ -168,6 +170,12 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{
                     .shaderName = "Grass",
                     .isDepthKnown = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "Water",
+                    .isTransparent = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
@@ -294,6 +302,7 @@ namespace SmallCaliber::Renderer
         std::vector<ModelParts> modelParts; // One for each of the models
         std::optional<Ground> ground;       // Empty until the game has chosen one
         std::optional<Grass> grass;         // Belongs to the ground
+        std::optional<Water> water;         // The same, empty if there is none
         std::optional<TrackMap> trackMap;   // The same
         std::optional<WindState> lastWind;  // Of the last frame, empty before the first one
         DrawList drawList;                  // Kept between frames: it remembers where everything was
@@ -404,6 +413,17 @@ namespace SmallCaliber::Renderer
             if (!createdGrass.has_value())
                 return std::unexpected(createdGrass.error());
 
+            std::optional<Water> createdWater;
+            if (!data.streams.empty())
+            {
+                std::expected<Water, std::string> result =
+                    Water::Create(device.GetDevice(), *uploader, descriptorHeap, data.streams);
+                if (!result.has_value())
+                    return std::unexpected(result.error());
+
+                createdWater = std::move(*result);
+            }
+
             std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, data.mapSize);
             if (!createdTrackMap.has_value())
                 return std::unexpected(createdTrackMap.error());
@@ -414,6 +434,7 @@ namespace SmallCaliber::Renderer
             trackMap = std::move(*createdTrackMap);
             ground = std::move(*created);
             grass = std::move(*createdGrass);
+            water = std::move(createdWater);
 
             return {};
         }
@@ -574,7 +595,7 @@ namespace SmallCaliber::Renderer
         void DrawGround() const
         {
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            Ground::Draw(commandList.Get());
+            ground->Draw(commandList.Get());
         }
 
         void DrawGrass() const
@@ -646,6 +667,14 @@ namespace SmallCaliber::Renderer
                 DrawGround();
                 bindPipeline(PipelineKind::Grass);
                 DrawGrass();
+            }
+
+            // Over the bed and everything that stands in it.
+            if (water.has_value())
+            {
+                bindPipeline(PipelineKind::Water);
+                GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+                water->Draw(commandList.Get());
             }
 
             bindPipeline(PipelineKind::Debris);
@@ -1007,8 +1036,9 @@ namespace SmallCaliber::Renderer
             if (ground.has_value())
             {
                 const WindState wind = CalculateWind(scene.time);
-                groundConstants = ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind),
-                                                       trackMap->GetDescriptorIndex(), scene.isGrassVolumetric);
+                groundConstants =
+                    ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
+                                         scene.isGrassVolumetric, water.has_value() ? water->GetNoiseTexture() : 0);
                 lastWind = wind;
             }
             if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));

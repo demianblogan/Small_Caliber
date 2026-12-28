@@ -78,7 +78,7 @@ namespace SmallCaliber::Gameplay
             entt::registry registry;
             Physics::PhysicsWorld physics;
             const std::array places{PropPlace{.kind = kind, .z = -6.0f}};
-            AddProps(registry, physics, PropModels{}, places);
+            AddProps(registry, physics, PropModels{}, places, World::GroundMap(glm::vec2(8.0f)));
 
             const Physics::BodyHandle box = physics.AddMovingBox(Physics::Box{.size = glm::vec2(2.0f)});
             for (int tick = 0; tick < 120; ++tick)
@@ -113,7 +113,9 @@ namespace SmallCaliber::Gameplay
         {
             const glm::vec2 place(prop.x, prop.z);
             EXPECT_LT(std::abs(prop.x), TestGroundSize.width * 0.5f);
-            EXPECT_LT(std::abs(prop.z), TestGroundSize.depth * 0.5f);
+            // The brook goes on behind the border, and so do its low stones.
+            if (prop.scale >= MinObstacleScale)
+                EXPECT_LT(std::abs(prop.z), TestGroundSize.depth * 0.5f);
             EXPECT_GT(glm::length(place), 5.0f); // The player starts in the middle
 
             const float radius = CalculateReach(prop);

@@ -107,6 +107,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankHulls.h
     Gameplay/TankRig.cpp
     Gameplay/TankRig.h
+    Gameplay/TankStance.cpp
+    Gameplay/TankStance.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
@@ -197,6 +199,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Ground.h
     Renderer/GroundData.cpp
     Renderer/GroundData.h
+    Renderer/GroundPieces.cpp
+    Renderer/GroundPieces.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
     Renderer/Jitter.cpp
@@ -248,6 +252,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/UpscalerFrame.h
     Renderer/Visibility.cpp
     Renderer/Visibility.h
+    Renderer/Water.cpp
+    Renderer/Water.h
+    Renderer/WaterData.cpp
+    Renderer/WaterData.h
     Renderer/Wind.cpp
     Renderer/Wind.h
 
@@ -338,11 +346,13 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/TemporalAntiAliasing.hlsl
     Renderer/Shaders/ToneMapping.hlsl
     Renderer/Shaders/TrackPrint.hlsl
+    Renderer/Shaders/Water.hlsl
     VERTEX_ONLY
         Renderer/Shaders/Shadow.hlsl
     SHARED
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
+        Renderer/Shaders/GroundSurface.hlsli
         Renderer/Shaders/Lighting.hlsli
         Renderer/Shaders/MeshShape.hlsli
         Renderer/Shaders/Particle.hlsli

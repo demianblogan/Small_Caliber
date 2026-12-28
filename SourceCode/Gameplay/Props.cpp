@@ -52,6 +52,9 @@ namespace SmallCaliber::Gameplay
 
         void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
         {
+            if (place.scale < MinObstacleScale)
+                return;
+
             const float heading = glm::radians(place.headingInDegrees);
             const glm::vec2 right(std::cos(heading), -std::sin(heading));
             const glm::vec2 backwards(std::sin(heading), std::cos(heading));
@@ -163,11 +166,11 @@ namespace SmallCaliber::Gameplay
     }
 
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
-                  std::span<const PropPlace> places)
+                  std::span<const PropPlace> places, const World::GroundMap& ground)
     {
         for (const PropPlace& place : places)
         {
-            const glm::vec3 position(place.x, 0.0f, place.z);
+            const glm::vec3 position(place.x, ground.ReadHeight(glm::vec2(place.x, place.z)), place.z);
             const entt::entity prop = registry.create();
             registry.emplace<World::Placement>(prop, World::Placement{
                                                          .position = position,

@@ -29,9 +29,24 @@ namespace SmallCaliber::World
         return placement;
     }
 
+    Lean InterpolateLean(const entt::registry& registry, entt::entity entity, float interpolationFactor)
+    {
+        const Stance* stance = registry.try_get<Stance>(entity);
+        if (stance == nullptr)
+            return Lean{};
+
+        return Lean{
+            .height = glm::mix(stance->previousLean.height, stance->lean.height, interpolationFactor),
+            .pitch = glm::mix(stance->previousLean.pitch, stance->lean.pitch, interpolationFactor),
+            .roll = glm::mix(stance->previousLean.roll, stance->lean.roll, interpolationFactor),
+        };
+    }
+
     void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene)
     {
+        constexpr glm::vec3 RightAxis(1.0f, 0.0f, 0.0f);
         constexpr glm::vec3 VerticalAxis(0.0f, 1.0f, 0.0f);
+        constexpr glm::vec3 BackwardsAxis(0.0f, 0.0f, 1.0f);
 
         scene.objects.clear();
         scene.nodeTransforms.clear();
@@ -40,8 +55,11 @@ namespace SmallCaliber::World
             const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
             const Appearance& appearance = registry.get<Appearance>(entity);
 
-            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), placement.position);
+            const Lean lean = InterpolateLean(registry, entity, interpolationFactor);
+
+            const glm::mat4 placed = glm::translate(glm::mat4(1.0f), placement.position + glm::vec3(0.0f, lean.height, 0.0f));
             const glm::mat4 turned = glm::rotate(placed, placement.heading, VerticalAxis);
+            const glm::mat4 leaning = glm::rotate(glm::rotate(turned, lean.pitch, RightAxis), lean.roll, BackwardsAxis);
 
             std::optional<std::size_t> firstNodeTransform;
             if (const Pose* pose = registry.try_get<Pose>(entity); pose != nullptr)
@@ -56,7 +74,7 @@ namespace SmallCaliber::World
             scene.objects.push_back(Renderer::SceneObject{
                 .model = appearance.model,
                 .id = entt::to_integral(entity),
-                .transform = glm::scale(turned, placement.scale),
+                .transform = glm::scale(leaning, placement.scale),
                 .paintColor = appearance.paintColor,
                 .isThrowingShadow = appearance.isThrowingShadow,
                 .opacity = transparency.opacity,

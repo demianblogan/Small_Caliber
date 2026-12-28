@@ -27,11 +27,11 @@ namespace SmallCaliber::Renderer
 
         // What the shaders need in a frame. The matrix takes a point of the world to its place in the previous picture.
         [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
-                                                   const WindState& previousWind, UINT trackTexture,
-                                                   bool isGrassVolumetric) const noexcept;
+                                                   const WindState& previousWind, UINT trackTexture, bool isGrassVolumetric,
+                                                   UINT waterNoiseTexture) const noexcept;
 
         // The pipeline and the constants must be bound.
-        static void Draw(ID3D12GraphicsCommandList* commandList);
+        void Draw(ID3D12GraphicsCommandList* commandList) const;
 
     private:
         struct Material
@@ -40,7 +40,16 @@ namespace SmallCaliber::Renderer
             Texture normals;
         };
 
-        Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize) noexcept;
+        // The buffer of the pieces of GroundPieces: first the flat ones.
+        struct Pieces
+        {
+            Microsoft::WRL::ComPtr<D3D12MA::Allocation> buffer;
+            UINT flatCount = 0;
+            UINT bedCount = 0;
+        };
+
+        Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize,
+               Pieces pieces) noexcept;
 
         [[nodiscard]] static std::expected<Material, std::string> CreateMaterial(ID3D12Device* device,
                                                                                  ResourceUploader& uploader,
@@ -54,5 +63,6 @@ namespace SmallCaliber::Renderer
         Texture m_spots;
         Texture m_map;
         glm::vec2 m_mapSize;
+        Pieces m_pieces;
     };
 }

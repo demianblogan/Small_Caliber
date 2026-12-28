@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <vector>
@@ -112,5 +113,24 @@ namespace SmallCaliber::World
         EXPECT_FLOAT_EQ(scene.objects[0].opacity, 0.3f);
         EXPECT_EQ(scene.objects[0].firstTransparentNode, 1);
         EXPECT_FLOAT_EQ(scene.objects[0].windBend, 0.2f);
+    }
+
+    TEST(SceneObjectsTests, LeaningThingIsDrawnBetweenItsLastTwoStances)
+    {
+        entt::registry registry;
+        const entt::entity thing = registry.create();
+        registry.emplace<Appearance>(thing);
+        registry.emplace<Placement>(thing);
+        registry.emplace<Stance>(thing, Stance{.lean = {.height = -0.4f, .pitch = 0.2f}});
+
+        Renderer::Scene scene;
+        CollectSceneObjects(registry, 0.5f, scene);
+        ASSERT_EQ(scene.objects.size(), 1);
+
+        // The front, which is -Z, is up.
+        const glm::vec3 middle(scene.objects[0].transform[3]);
+        const glm::vec3 front(scene.objects[0].transform * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f));
+        EXPECT_NEAR(middle.y, -0.2f, 1e-5f);
+        EXPECT_NEAR(front.y - middle.y, std::sin(0.1f), 1e-5f);
     }
 }

@@ -5,6 +5,7 @@
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -35,7 +36,7 @@ namespace SmallCaliber::Gameplay
         const std::array Blocks{
             Block{-46.0f, -6.0f, {1.0f, 1.5f, 12.0f}, 0.0f, Concrete},
             Block{-39.0f, -6.0f, {1.0f, 1.5f, 12.0f}, 0.0f, Concrete},
-            Block{-30.0f, 14.0f, {14.0f, 1.5f, 1.0f}, 30.0f, Concrete},
+            Block{-42.0f, 13.0f, {12.0f, 1.5f, 1.0f}, 0.0f, Concrete},
             Block{-46.0f, 18.0f, {3.0f, 1.6f, 3.0f}, 20.0f, Wood},
             Block{-42.0f, 22.0f, {2.0f, 1.2f, 2.0f}, 50.0f, Wood},
             Block{-20.0f, -10.0f, {2.0f, 1.2f, 2.0f}, 0.0f, Wood},
@@ -129,9 +130,66 @@ namespace SmallCaliber::Gameplay
             FenceRow{PropKind::PicketFence, 40.0f, 11.8f, 0.0f, 4},
         };
 
+        // From the upper to the lower edge, through the road.
+        constexpr std::array Brook{glm::vec2(-27.0f, -40.0f), glm::vec2(-27.5f, -28.0f), glm::vec2(-29.6f, -18.0f),
+                                   glm::vec2(-28.4f, -8.0f),  glm::vec2(-30.6f, 1.6f),   glm::vec2(-29.8f, 11.0f),
+                                   glm::vec2(-31.0f, 19.0f),  glm::vec2(-28.6f, 27.0f),  glm::vec2(-29.5f, 40.0f)};
+        constexpr glm::vec2 BrookFord(-30.6f, 1.6f); // Where the road leads through it
+
+        // Two rows of stones across the brook show the way through the ford, and others lie along the banks and in the water.
+        void AddBrookStones(std::vector<PropPlace>& props)
+        {
+            constexpr float HalfFordLength = 2.6f;
+            constexpr float StoneDistance = 0.95f;
+            for (const float row : {-1.0f, 1.0f})
+                for (int stone = 0; stone < 4; ++stone)
+                {
+                    const float side = (static_cast<float>(stone) - 1.5f) * StoneDistance;
+                    props.push_back(PropPlace{
+                        .kind = stone % 2 == 0 ? PropKind::Boulder : PropKind::FlatBoulder,
+                        .x = BrookFord.x + side - 0.1f * row,
+                        .z = BrookFord.y + row * HalfFordLength + 0.1f * static_cast<float>(stone % 2),
+                        .headingInDegrees = 70.0f * static_cast<float>(stone) + 40.0f * row,
+                        .scale = stone % 2 == 0 ? 0.28f : 0.26f,
+                    });
+                }
+
+            // The first two stop a tank.
+            props.push_back(PropPlace{PropKind::Boulder, -28.7f, -12.4f, 30.0f, 0.55f});
+            props.push_back(PropPlace{PropKind::Boulder, -30.9f, 16.2f, 200.0f, 0.52f});
+            props.push_back(PropPlace{PropKind::FlatBoulder, -29.7f, -11.0f, 110.0f, 0.32f});
+            props.push_back(PropPlace{PropKind::Boulder, -29.4f, -4.6f, 260.0f, 0.34f});
+            props.push_back(PropPlace{PropKind::Boulder, -29.7f, 9.0f, 80.0f, 0.36f});
+
+            // Small ones at the edge of the water, in no order.
+            struct EdgeStone
+            {
+                float side = 0.0f; // From the middle of the brook
+                float scale = 1.0f;
+            };
+
+            constexpr std::array EdgeStones{EdgeStone{-1.75f, 0.17f}, EdgeStone{1.95f, 0.11f},  EdgeStone{1.60f, 0.22f},
+                                            EdgeStone{-2.10f, 0.12f}, EdgeStone{-1.55f, 0.13f}, EdgeStone{2.15f, 0.16f},
+                                            EdgeStone{1.70f, 0.13f}};
+            constexpr std::size_t CurveStep = 2;
+            const std::vector<glm::vec2> curve = World::CreateCurve(Brook);
+            for (std::size_t index = 0; index + CurveStep < curve.size(); index += CurveStep)
+            {
+                constexpr float FordReach = 3.6f;
+                if (glm::distance(curve[index], BrookFord) < FordReach)
+                    continue;
+
+                const glm::vec2 direction = glm::normalize(curve[index + 1] - curve[index]);
+                const EdgeStone& stone = EdgeStones[index / CurveStep % EdgeStones.size()];
+                const glm::vec2 place = curve[index] + glm::vec2(-direction.y, direction.x) * stone.side;
+                props.push_back(
+                    PropPlace{PropKind::Boulder, place.x, place.y, static_cast<float>(index) * 47.0f, stone.scale});
+            }
+        }
+
         // A road from the left to the right edge with a path that turns off to the top, and two places with sand. None of them
         // leads through a block.
-        World::GroundMap CreateGroundMap()
+        World::GroundMap CreateGroundMap(bool hasBrook)
         {
             constexpr std::array Road{glm::vec2(-70.0f, 6.0f),  glm::vec2(-52.0f, 6.0f), glm::vec2(-38.0f, 5.0f),
                                       glm::vec2(-24.0f, -2.0f), glm::vec2(-6.0f, -3.0f), glm::vec2(8.0f, 2.0f),
@@ -149,6 +207,17 @@ namespace SmallCaliber::Gameplay
             map.PaintSand(glm::vec2(13.0f, 15.5f), glm::vec2(11.0f, 5.5f), 0.15f);
             map.PaintSand(glm::vec2(4.0f, 12.5f), glm::vec2(5.0f, 3.5f), 0.5f);
             map.PaintSand(glm::vec2(-24.5f, -14.5f), glm::vec2(6.0f, 4.5f), -0.3f);
+            if (!hasBrook)
+                return map;
+
+            constexpr float BrookWidth = 3.5f;
+            map.DigBrook(Brook, BrookWidth, std::span(&BrookFord, 1));
+
+            // As wide as the rocks are where they come out of the water.
+            constexpr float RockRadius = 1.43f;
+            for (const PropPlace& prop : GetTestGroundProps())
+                if (prop.kind == PropKind::Boulder || prop.kind == PropKind::FlatBoulder)
+                    map.AddWaterStone(glm::vec2(prop.x, prop.z), RockRadius * prop.scale);
 
             return map;
         }
@@ -193,22 +262,24 @@ namespace SmallCaliber::Gameplay
         props.append_range(Things);
         for (const FenceRow& fence : Fences)
             AddFence(fence, props);
+        AddBrookStones(props);
 
         return props;
     }
 
     std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
                                                                   Renderer::RenderSystem& renderSystem,
-                                                                  std::span<const Block> blocks)
+                                                                  std::span<const Block> blocks, bool hasBrook)
     {
         std::expected<Renderer::GroundData, std::string> ground =
             Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        World::GroundMap map = CreateGroundMap();
+        World::GroundMap map = CreateGroundMap(hasBrook);
         ground->map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear);
         ground->mapSize = map.GetSize();
+        ground->streams = map.GetStreams();
 
         if (const auto set = renderSystem.SetGround(*ground); !set.has_value())
             return std::unexpected(set.error());
