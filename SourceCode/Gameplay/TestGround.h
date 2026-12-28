@@ -47,7 +47,7 @@ namespace SmallCaliber::Gameplay
     // Every kind of tree and bush, alone and in groups, away from the roads and the sand.
     [[nodiscard]] std::span<const PlantPlace> GetTestGroundPlants() noexcept;
 
-    // Rocks and two kinds of fences: along the road and in front of the brick blocks.
+    // Rocks, fences, and the camp and the clearing of level 1.
     [[nodiscard]] std::vector<PropPlace> GetTestGroundProps();
 
     // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,

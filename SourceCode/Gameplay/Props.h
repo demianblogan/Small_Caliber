@@ -6,6 +6,7 @@
 #include "Renderer/Scene.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/vec2.hpp>
 
 #include <array>
 #include <expected>
@@ -28,23 +29,54 @@ namespace SmallCaliber::Gameplay
         RailFencePost,
         PicketFence,
         PicketFencePost,
+
+        // A clearing in the forest
+        LogPile,
+        ThickLogs,
+        Stump,
+        StumpWithAxe,
+
+        // A camp of soldiers
+        SandbagWall,
+        SandbagArc,
+        RidgeTent,
+        ArmyTent,
+        Crate,
+        Barrel,
+        BlueBarrel,
+        Campfire,
+
+        // Meadows and roads
+        HayBale,
+        Signpost,
     };
 
     // In the order of PropKind: the names of the files in Assets/Models.
-    inline constexpr std::array<std::string_view, 6> PropNames{"Boulder",       "FlatBoulder", "RailFence",
-                                                               "RailFencePost", "PicketFence", "PicketFencePost"};
+    inline constexpr std::array<std::string_view, 20> PropNames{
+        "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost", "LogPile",
+        "ThickLogs", "Stump",       "StumpWithAxe", "SandbagWall",   "SandbagArc",  "RidgeTent",       "ArmyTent",
+        "Crate",     "Barrel",      "BlueBarrel",   "Campfire",      "HayBale",     "Signpost"};
 
     // Found by the number of the kind.
     struct PropModels
     {
         std::array<Renderer::ModelHandle, PropNames.size()> handles;
-        std::array<std::vector<FencePieceShape>, PropNames.size()> fencePieces; // Empty for rocks
+        std::array<std::vector<FencePieceShape>, PropNames.size()> fencePieces; // Empty for everything else
     };
 
     [[nodiscard]] std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem);
 
-    // In meters. 0 for a thing that does not stop a tank.
-    [[nodiscard]] float GetRockRadius(PropKind kind) noexcept;
+    // A part of the place that a thing takes away from tanks: round or a rectangle. In meters, in the axes of the model.
+    struct FootprintPart
+    {
+        glm::vec2 middle{0.0f}; // Along X and Z
+        float radius = 0.0f;    // 0 for a rectangle
+        glm::vec2 size{0.0f};
+        float heading = 0.0f; // In radians
+    };
+
+    // Empty for a thing that does not stop a tank.
+    [[nodiscard]] std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept;
 
     // One thing of a level.
     struct PropPlace
@@ -74,7 +106,7 @@ namespace SmallCaliber::Gameplay
     // Appends all sections and the last post.
     void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
 
-    // Rocks become obstacles, and fences get the parts into which they break.
+    // Things with a footprint become obstacles, and fences get the parts into which they break.
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
                   std::span<const PropPlace> places);
 }

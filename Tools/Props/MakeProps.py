@@ -1,10 +1,11 @@
-# Makes the models of rocks and fences from random numbers. The same numbers come out every time, so a model changes only when
-# this file does.
+# Makes the models of rocks, fences and the things of level 1 from random numbers. The same numbers come out every time, so
+# a model changes only when this file does.
 #
 #   python MakeProps.py <folder>
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
-# closes the row. Every part that flies away when a tank breaks the fence is a node of its own; the game finds the posts by the name "Post".
+# closes the row. Every part that flies away when a tank breaks the fence is a node of its own; the game finds the posts by
+# the name "Post".
 #
 # Needs numpy; Blender brings a Python with it, see MakeProps.ps1. Z is up here, lengths are in meters.
 
@@ -77,11 +78,13 @@ class PropMesh(Mesh):
         light = brightness * (0.80 + 0.20 * numpy.clip(points[:, 2] / 0.8, 0, 1))
         self.Add(points, numpy.repeat(fronts, 3, 0), numpy.full(count, column), light, numpy.arange(count).reshape(-1, 3))
 
-    def AddBoard(self, middle, size, column, brightness, tilt=0.0, cut=0.02):
-        """A box with its edges cut off. The tilt turns it around the axis from the front to the back."""
+    def AddBoard(self, middle, size, column, brightness, tilt=0.0, cut=0.02, turn=None):
+        """A box with its edges cut off. The tilt turns it around the axis from the front to the back; a matrix can turn it in
+        any way instead."""
         middle, half = numpy.array(middle, float), numpy.array(size, float) / 2
         cosine, sine = math.cos(tilt), math.sin(tilt)
-        turn = numpy.array([(cosine, 0, -sine), (0, 1, 0), (sine, 0, cosine)])
+        if turn is None:
+            turn = numpy.array([(cosine, 0, -sine), (0, 1, 0), (sine, 0, cosine)])
 
         def FindCorner(axis, signs):
             """The corner of the side that looks along the axis."""
@@ -142,6 +145,98 @@ class PropMesh(Mesh):
             following = (k + 1) % 5
             triangles += [(front[k], front[following], back[following]), (front[k], back[following], back[k])]
         self.AddSolid(numpy.array((x, y, (low + high) / 2)), triangles, column, brightness)
+
+
+    def AddSurface(self, positions, normals, column, brightness, triangles):
+        """Turns every triangle to the side to which its normals point."""
+        a, b, c = (positions[triangles[:, corner]] for corner in range(3))
+        isTurned = (numpy.cross(b - a, c - a) * normals[triangles].sum(1)).sum(1) < 0
+        triangles = numpy.where(isTurned[:, None], triangles[:, ::-1], triangles)
+        self.Add(positions, normals, numpy.full(len(positions), column), numpy.broadcast_to(brightness, len(positions)),
+                 triangles)
+
+    def AddRound(self, base, profile, column, brightness, axis=(0, 0, 1), sides=16, random=None, spots=0.12):
+        """What a lathe makes: the profile is a list of radii and distances along the axis, from the base on. It is smooth
+        around the axis and has an edge at every point of the profile. With random numbers its brightness gets spots."""
+        axis = Normalize(numpy.array(axis, float))
+        first = Normalize(numpy.cross(axis, (0, 1, 0) if abs(axis[1]) < 0.9 else (1, 0, 0)))
+        angles = numpy.arange(sides + 1) * 2 * math.pi / sides
+        around = numpy.cos(angles)[:, None] * first + numpy.sin(angles)[:, None] * numpy.cross(axis, first)
+        count = sides + 1
+        for (startRadius, start), (endRadius, end) in zip(profile, profile[1:]):
+            positions = numpy.concatenate([around * startRadius + axis * start, around * endRadius + axis * end]) + base
+            normals = Normalize(numpy.tile(around * (end - start) - axis * (endRadius - startRadius), (2, 1)))
+            k = numpy.arange(sides)
+            triangles = numpy.concatenate([numpy.stack([k, k + 1, k + count + 1], 1),
+                                           numpy.stack([k, k + count + 1, k + count], 1)])
+            light = numpy.full(len(positions), float(brightness))
+            if random is not None:
+                light *= 1 + spots * MakeNoise(random, positions, 0.5, 3)
+            self.AddSurface(positions, normals, column, light, triangles)
+
+    def AddRod(self, start, end, radius, column, brightness, sides=8):
+        start, end = numpy.array(start, float), numpy.array(end, float)
+        length = numpy.linalg.norm(end - start)
+        self.AddRound(start, [(0, 0), (radius, 0), (radius, length), (0, length)], column, brightness, end - start, sides)
+
+    def AddCutWood(self, middle, radius, axis, columns, brightness):
+        """The end of a log with its rings. The columns are those of the fresh wood and of the rings."""
+        fresh, ring = columns
+        for outer, inner, column in ((0.98, 0.60, fresh), (0.60, 0.52, ring), (0.52, 0.24, fresh), (0.24, 0, ring)):
+            self.AddRound(middle, [(radius * outer, 0), (radius * inner, 0)], column, brightness, axis, 14)
+
+    def AddCloth(self, place, away, column, brightness, random, steps=(10, 10)):
+        """Cloth over a frame. The function gives its points for two numbers from 0 to 1; it looks away from a point."""
+        rows, columns = steps
+        points = numpy.array([[place(i / rows, j / columns) for j in range(columns + 1)] for i in range(rows + 1)], float)
+        normals = numpy.cross(numpy.gradient(points, axis=0), numpy.gradient(points, axis=1))
+        # Where the cloth ends in one point, it has the direction of the rest.
+        isPoint = numpy.linalg.norm(normals, axis=2) < 1e-6
+        normals[isPoint] = normals[~isPoint].mean(0)
+        normals = Normalize(normals)
+        if ((points - away) * normals).sum() < 0:
+            normals = -normals
+        k = (numpy.arange(rows)[:, None] * (columns + 1) + numpy.arange(columns)).reshape(-1)
+        triangles = numpy.concatenate([numpy.stack([k, k + 1, k + columns + 2], 1),
+                                       numpy.stack([k, k + columns + 2, k + columns + 1], 1)])
+        points, normals = points.reshape(-1, 3), normals.reshape(-1, 3)
+        self.AddSurface(points, normals, column, brightness * (1 + 0.10 * MakeNoise(random, points, 0.9, 3)), triangles)
+
+    def AddPlate(self, points, middle, column, brightness, thickness=0.02):
+        """A flat piece with corners in a row, seen from the side that looks away from the middle."""
+        points = numpy.array(points, float)
+        front = Normalize(numpy.cross(points[1] - points[0], points[2] - points[0]))
+        if ((points.mean(0) - middle) * front).sum() < 0:
+            front = -front
+        back = points - front * thickness
+        count = len(points)
+        triangles = [(points[0], points[k], points[k + 1]) for k in range(1, count - 1)]
+        for k in range(count):
+            following = (k + 1) % count
+            triangles += [(points[k], points[following], back[following]), (points[k], back[following], back[k])]
+        self.AddSolid(back.mean(0), triangles, column, brightness)
+
+    def AddSack(self, random, place, heading, column, seam):
+        """A flat pillow with a seam at both ends."""
+        points, triangles = MakeIcosphere(2)
+        size = (numpy.abs(points[:, 0]) ** 3.2 + numpy.abs(points[:, 1]) ** 3.2 + numpy.abs(points[:, 2]) ** 2.2) ** (1 / 3.2)
+        points = points / size[:, None]
+        ends = numpy.abs(points[:, 0]) ** 5
+        points = points * numpy.stack([numpy.full(len(points), 0.42), 0.26 * (1 - 0.22 * ends), 0.14 * (1 - 0.55 * ends)], 1)
+        normals = Normalize(points / numpy.array((0.42, 0.26, 0.14)) ** 2)
+        turn = MakeTurn(heading, random.normal() * 0.05)
+        brightness = random.uniform(0.74, 1.2)
+        self.AddSurface(points @ turn.T + place, normals @ turn.T, column,
+                        brightness * (1 + 0.10 * MakeNoise(random, points, 0.3, 2)), triangles)
+        for end in (-1, 1):
+            self.AddBoard(turn @ (end * 0.42, 0, 0) + place, (0.06, 0.30, 0.045), seam, brightness, cut=0.01, turn=turn)
+
+
+def MakeTurn(heading, pitch=0.0, roll=0.0):
+    """First the roll around X, then the pitch around Y, then the heading around the vertical axis."""
+    (a, b, c), (d, e, f) = numpy.cos((heading, pitch, roll)), numpy.sin((heading, pitch, roll))
+    return (numpy.array([(a, -d, 0), (d, a, 0), (0, 0, 1)]) @ numpy.array([(b, 0, e), (0, 1, 0), (-e, 0, b)]) @
+            numpy.array([(1, 0, 0), (0, c, -f), (0, f, c)]))
 
 
 def MakeHalves(random, half, middle, size, column, freshColumn, brightness, tilt=0.0):
@@ -235,6 +330,278 @@ def MakePicketFencePost():
     return PICKET_COLORS, {"Post": post}
 
 
+LOG_COLORS = Palette((.185, .110, .060), (.640, .440, .215), (.420, .255, .110), (.270, .220, .165), (.330, .350, .370))
+BARK, FRESH_WOOD, RING, GREY_WOOD, STEEL = range(5)
+
+
+def AddLog(mesh, random, x, z, length, radius, turn=0.0):
+    """Lies from the front to the back."""
+    radius *= random.uniform(0.93, 1.05)
+    axis = numpy.array((math.sin(turn), math.cos(turn), 0))
+    base = numpy.array((x, random.uniform(-0.09, 0.09), z)) - axis * length / 2
+    brightness = random.uniform(0.80, 1.18)
+    mesh.AddRound(base, [(radius * 0.98, 0), (radius, 0.08), (radius * 1.02, length / 2), (radius * 0.96, length)], BARK,
+                  brightness, axis, 14, random, 0.25)
+    mesh.AddCutWood(base, radius, -axis, (FRESH_WOOD, RING), 1.0)
+    mesh.AddCutWood(base + axis * length, radius * 0.98, axis, (FRESH_WOOD, RING), 1.0)
+
+
+def AddLogRows(mesh, random, counts, length, radius):
+    for row, count in enumerate(counts):
+        for index in range(count):
+            AddLog(mesh, random, (index - (count - 1) / 2) * 2.05 * radius, radius * (1 + 1.74 * row), length, radius,
+                   random.normal() * 0.008)
+
+
+def MakeLogPile():
+    """Nine thin logs between stakes."""
+    random, logs = numpy.random.default_rng(21), PropMesh()
+    AddLogRows(logs, random, (4, 3, 2), 4.0, 0.27)
+    for y in (-1.3, 1.3):
+        for side in (-1, 1):
+            logs.AddBoard((side * 1.19, y, 0.60), (0.1, 0.1, 1.4), GREY_WOOD, random.uniform(0.9, 1.1), side * 0.06)
+    return LOG_COLORS, {"Logs": logs}
+
+
+def MakeThickLogs():
+    """Five thick logs, and one that has rolled down."""
+    random, logs = numpy.random.default_rng(22), PropMesh()
+    AddLogRows(logs, random, (3, 2), 4.6, 0.42)
+    AddLog(logs, random, 1.95, 0.36, 3.9, 0.36, 0.09)
+    return LOG_COLORS, {"Logs": logs}
+
+
+def AddStump(mesh, random, radius, height):
+    """Its roots spread at the ground."""
+    SIDES, ROOTS = 30, 5
+    start = random.uniform(0, 2 * math.pi, 2)
+    angles = numpy.arange(SIDES + 1) * 2 * math.pi / SIDES
+    root = numpy.maximum(numpy.cos(angles * ROOTS + start[0]), 0) ** 1.5
+    rings = []
+    for z, spread in ((-0.05, 1.1), (0.08, 0.75), (0.22, 0.35), (height * 0.7, 0.06), (height, 0)):
+        reach = radius * (1 + spread * (0.75 * root + 0.12) + 0.04 * numpy.sin(angles * 3 + start[1]))
+        rings.append(numpy.stack([numpy.cos(angles) * reach, numpy.sin(angles) * reach, numpy.full(SIDES + 1, z)], 1))
+    mesh.AddCloth(lambda a, b: rings[round(a * 4)][round(b * SIDES)], (0, 0, height / 2), BARK, 1.0, random, (4, SIDES))
+    mesh.AddCutWood((0, 0, height), radius * 1.05, (0, 0, 1), (FRESH_WOOD, RING), 1.05)
+
+
+def MakeStump():
+    random, stump = numpy.random.default_rng(24), PropMesh()
+    AddStump(stump, random, 0.44, 0.85)
+    return LOG_COLORS, {"Stump": stump}
+
+
+def MakeStumpWithAxe():
+    random, stump = numpy.random.default_rng(25), PropMesh()
+    AddStump(stump, random, 0.48, 0.85)
+    stump.AddRod((0.10, -0.05, 0.92), (0.78, -0.25, 1.42), 0.032, FRESH_WOOD, 0.75)
+    head = MakeTurn(-0.29, -0.63)
+    stump.AddBoard((0.10, -0.05, 0.94), (0.30, 0.06, 0.20), STEEL, 1.0, cut=0.015, turn=head)
+    stump.AddBoard((0.02, -0.03, 0.88), (0.10, 0.03, 0.30), STEEL, 1.4, cut=0.01, turn=head)
+    for _ in range(9):
+        angle, distance = random.uniform(0, 2 * math.pi), random.uniform(0.8, 1.3)
+        stump.AddBoard((math.cos(angle) * distance, math.sin(angle) * distance, 0.60), (0.26, 0.10, 0.05), FRESH_WOOD,
+                       random.uniform(0.85, 1.1), cut=0.01, turn=MakeTurn(angle * 2, *random.normal(0, 0.3, 2)))
+    return LOG_COLORS, {"Stump": stump}
+
+
+SACK_COLORS = Palette((.470, .365, .205), (.300, .230, .125))
+
+
+def MakeSandbagWall():
+    random, sacks = numpy.random.default_rng(31), PropMesh()
+    for row in range(5):
+        for index in range(6 - row % 2):
+            place = ((index - 2.5 + row % 2 / 2) * 0.90, random.normal() * 0.02, 0.13 + row * 0.25)
+            sacks.AddSack(random, place, random.normal() * 0.04, 0, 1)
+    return SACK_COLORS, {"Sacks": sacks}
+
+
+def MakeSandbagArc():
+    """Half a circle that protects a tank from the front. Its radius is 2.6 m."""
+    random, sacks = numpy.random.default_rng(32), PropMesh()
+    for row in range(5):
+        count = 10 - row % 2
+        for index in range(count):
+            angle = (index - (count - 1) / 2) * 0.342
+            place = (math.sin(angle) * 2.6, 1.7 - math.cos(angle) * 2.6, 0.13 + row * 0.25)
+            sacks.AddSack(random, place, angle + random.normal() * 0.04, 0, 1)
+    return SACK_COLORS, {"Sacks": sacks}
+
+
+TENT_COLORS = Palette((.215, .230, .100), (.290, .305, .145), (.018, .020, .014), (.560, .490, .340), (.270, .220, .165))
+CLOTH, LIGHT_CLOTH, DARKNESS, ROPE, POLE = range(5)
+
+
+def AddRope(mesh, start, end):
+    mesh.AddRod(start, end, 0.018, ROPE, 1.0, 5)
+    mesh.AddBoard((end[0], end[1], 0.10), (0.07, 0.07, 0.34), POLE, 1.0)
+
+
+def MakeRidgeTent():
+    """For two or three soldiers. The cloth hangs a little between the poles."""
+    random, tent = numpy.random.default_rng(41), PropMesh()
+    LENGTH, WIDTH, HEIGHT = 1.9, 1.45, 1.80  # Half of the length and of the width
+    for side in (-1, 1):
+        def FindPlace(along, down):
+            hang = math.sin(math.pi * along)
+            return (side * (WIDTH * down - 0.10 * math.sin(math.pi * down) * (0.5 + 0.5 * hang)), (along * 2 - 1) * LENGTH,
+                    HEIGHT * (1 - down) - 0.10 * hang * (1 - down))
+
+        tent.AddCloth(FindPlace, (0, 0, 0.3), CLOTH, 1.0, random)
+        tent.AddPlate([(side * WIDTH * 0.96, -LENGTH - 0.01, 0), (side * 0.42, -LENGTH - 0.05, 0),
+                       (side * 0.03, -LENGTH - 0.02, HEIGHT - 0.04)], (0, 0, 0.5), LIGHT_CLOTH, 1.1)
+        for y in (-LENGTH * 0.9, 0, LENGTH * 0.9):
+            AddRope(tent, (side * WIDTH * 0.52, y, HEIGHT * 0.45), (side * (WIDTH + 0.6), y, 0.1))
+    for y in (-LENGTH + 0.04, LENGTH - 0.04):
+        tent.AddPlate([(-WIDTH * 0.95, y, 0), (WIDTH * 0.95, y, 0), (0, y, HEIGHT - 0.06)], (0, 0, 0.5),
+                      DARKNESS if y < 0 else CLOTH, 1.0)
+        end = math.copysign(LENGTH, y)
+        AddRope(tent, (0, end, HEIGHT), (0, end * 1.6, 0.1))
+    tent.AddRod((0, -LENGTH - 0.08, -0.05), (0, -LENGTH - 0.08, HEIGHT + 0.14), 0.04, POLE, 1.0)
+    return TENT_COLORS, {"Tent": tent}
+
+
+def MakeArmyTent():
+    """The large one of the staff, with walls, windows and an entrance at the front."""
+    random, tent = numpy.random.default_rng(42), PropMesh()
+    WIDTH, LENGTH, WALL, HEIGHT, EDGE = 1.75, 2.6, 1.30, 2.45, 0.18
+    ridge = LENGTH - 1.0
+    tent.AddBoard((0, 0, WALL / 2 - 0.05), (WIDTH * 2, LENGTH * 2, WALL + 0.1), CLOTH, 0.9)
+    corners = [numpy.array((x * (WIDTH + EDGE), y * (LENGTH + EDGE), WALL - 0.10))
+               for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    front, back = numpy.array((0, -ridge, HEIGHT)), numpy.array((0, ridge, HEIGHT))
+    for a, b, c, d in ((corners[0], corners[3], back, front), (corners[1], corners[2], back, front),
+                       (corners[0], corners[1], front, front), (corners[3], corners[2], back, back)):
+        def FindPlace(along, up):
+            low, high = a + (b - a) * along, d + (c - d) * along
+            return low + (high - low) * up - numpy.array((0, 0, 0.07)) * math.sin(math.pi * up) * math.sin(math.pi * along)
+
+        tent.AddCloth(FindPlace, (0, 0, 0.5), LIGHT_CLOTH, 0.92, random)
+        tent.AddRod(a, b, 0.04, CLOTH, 0.8, 6)  # The hem
+    for start, end in ((corners[0], front), (corners[1], front), (corners[2], back), (corners[3], back), (front, back)):
+        tent.AddRod(start, end, 0.035, CLOTH, 0.8, 6)
+    for side in (-1, 1):
+        for y in (-0.95, 0.95):
+            tent.AddBoard((side * WIDTH, y, 0.78), (0.05, 0.72, 0.44), DARKNESS, 1.0)
+        tent.AddBoard((side * 0.58, -LENGTH - 0.03, 0.58), (0.20, 0.10, 1.2), LIGHT_CLOTH, 1.1)
+        for y in (-LENGTH, -LENGTH / 3, LENGTH / 3, LENGTH):
+            AddRope(tent, (side * (WIDTH + EDGE), y, WALL - 0.08), (side * (WIDTH + 1.05), y, 0.1))
+    tent.AddBoard((0, -LENGTH, 0.55), (0.98, 0.06, 1.15), DARKNESS, 1.0)
+    return TENT_COLORS, {"Tent": tent}
+
+
+CRATE_COLORS = Palette((.300, .155, .065), (.420, .240, .110), (.150, .075, .030))
+
+
+def MakeCrate():
+    """1 m high, with a frame of lighter boards."""
+    random, crate = numpy.random.default_rng(7), PropMesh()
+    crate.AddBoard((0, 0, 0.49), (0.92, 0.92, 0.92), 2, 1.0)
+    turns = [MakeTurn(quarter * math.pi / 2) for quarter in range(4)]
+    for index in range(5):
+        k = (index - 2) * 0.196
+        crate.AddBoard((k, 0, 0.965), (0.18, 0.98, 0.06), 0, random.uniform(0.8, 1.2))
+        for turn in turns:
+            crate.AddBoard(turn @ (k, -0.47, 0.49), (0.18, 0.05, 0.94), 0, random.uniform(0.8, 1.2), turn=turn)
+    for side in (-1, 1):
+        crate.AddBoard((0, side * 0.43, 1.01), (1.02, 0.13, 0.05), 1, random.uniform(0.95, 1.05))
+    for turn in turns:
+        for z in (0.09, 0.91):
+            crate.AddBoard(turn @ (0, -0.52, z), (1.05, 0.05, 0.14), 1, random.uniform(0.95, 1.05), turn=turn)
+    return CRATE_COLORS, {"Crate": crate}
+
+
+def AddBarrel(mesh, random):
+    mesh.AddRound((0, 0, 0), [(0.29, 0), (0.33, 0.02), (0.30, 0.05), (0.30, 0.29), (0.335, 0.32), (0.30, 0.35), (0.30, 0.62),
+                              (0.335, 0.65), (0.30, 0.68), (0.30, 0.94), (0.33, 0.97), (0.30, 0.99), (0.28, 0.96), (0, 0.96)],
+                  0, 1.0, sides=20, random=random, spots=0.10)
+    mesh.AddRound((0.14, 0.09, 0.95), [(0.05, 0), (0.05, 0.05), (0, 0.05)], 1, 1.0, sides=8)
+
+
+def MakeBarrel():
+    barrel = PropMesh()
+    AddBarrel(barrel, numpy.random.default_rng(8))
+    return Palette((.640, .235, .020), (.040, .040, .040)), {"Barrel": barrel}
+
+
+def MakeBlueBarrel():
+    barrel = PropMesh()
+    AddBarrel(barrel, numpy.random.default_rng(9))
+    return Palette((.045, .140, .285), (.040, .040, .040)), {"Barrel": barrel}
+
+
+def MakeHayBale():
+    """A roll that lies on its side, with stalks that stick out."""
+    random, hay = numpy.random.default_rng(9), PropMesh()
+    RADIUS, LENGTH, STALKS = 0.78, 1.4, 1500
+    axis = numpy.array((1.0, 0, 0))
+    base = numpy.array((-LENGTH / 2, 0, RADIUS - 0.03))
+    hay.AddRound(base, [(RADIUS * 0.96, 0), (RADIUS, 0.06), (RADIUS, LENGTH - 0.06), (RADIUS * 0.96, LENGTH)], 0, 0.85,
+                 axis, 28, random, 0.2)
+    for end, direction in ((base, -axis), (base + axis * LENGTH, axis)):  # The layers of the roll
+        for layer in range(9):
+            outer = RADIUS * 0.96 * (1 - layer / 9)
+            hay.AddRound(end, [(outer, 0), (outer - RADIUS * 0.96 / 9, 0)], layer % 2, 0.9, direction, 24)
+    angles = random.uniform(0, 2 * math.pi, STALKS)
+    out = numpy.stack([numpy.zeros(STALKS), numpy.cos(angles), numpy.sin(angles)], 1)
+    along = numpy.stack([random.normal(0, 0.35, STALKS), -numpy.sin(angles), numpy.cos(angles)], 1) + out * 0.25
+    starts = base + axis * random.uniform(0.03, LENGTH - 0.03, STALKS)[:, None] + out * RADIUS * 0.99
+    along = Normalize(along) * random.uniform(0.16, 0.34, STALKS)[:, None]
+    side = Normalize(numpy.cross(along, out)) * 0.018
+    positions = numpy.stack([starts - side, starts + side, starts + along], 1).reshape(-1, 3)
+    for column in range(3):
+        chosen = numpy.repeat(numpy.arange(STALKS) % 3 == column, 3)
+        count = STALKS // 3
+        hay.AddSurface(positions[chosen], numpy.repeat(out, 3, 0)[chosen], column,
+                       numpy.repeat(random.uniform(0.8, 1.2, count), 3), numpy.arange(count * 3).reshape(-1, 3))
+    return Palette((.560, .390, .110), (.430, .285, .070), (.660, .500, .190)), {"Hay": hay}
+
+
+def MakeSignpost():
+    """Two boards that point to different sides."""
+    random, sign = numpy.random.default_rng(10), PropMesh()
+    WOOD, WHITE, POST = 0, 1, 2
+    sign.AddBoard((0, 0, 1.0), (0.14, 0.14, 2.3), POST, 1.0)
+    for height, heading in ((1.86, 0.12), (1.46, math.pi - 0.20)):
+        turn = MakeTurn(heading)
+        front = -1 if abs(heading) < 1 else 1  # To the camera
+        outline = [(-0.28, -0.15), (0.85, -0.15), (1.08, 0), (0.85, 0.15), (-0.28, 0.15)]
+        y = front * 0.13
+        sign.AddPlate([turn @ (x, y, z) + (0, 0, height) for x, z in outline], turn @ (0.4, 0, 0) + (0, 0, height), WOOD,
+                      random.uniform(0.95, 1.1), 0.06)
+        for index in range(5):
+            sign.AddBoard(turn @ (index * 0.18 - 0.04, y * 1.05, 0) + (0, 0, height), (0.11, 0.02, 0.08), WHITE, 1.0, cut=0.004,
+                          turn=turn)
+    return Palette((.330, .175, .075), (.740, .720, .660), (.270, .220, .165)), {"Signpost": sign}
+
+
+def MakeCampfire():
+    """A ring of stones with burnt wood, and two logs to sit on."""
+    random, fire = numpy.random.default_rng(51), PropMesh()
+    WOOD, FRESH, INNER, STONE, ASH = range(5)
+    fire.AddRound((0, 0, 0), [(0.95, 0.01), (0.80, 0.05), (0, 0.08)], ASH, 1.0, sides=20, random=random, spots=0.3)
+    points, triangles = MakeIcosphere(1)
+    for index in range(11):
+        angle = index * 2 * math.pi / 11
+        size = random.uniform(0.17, 0.22) * numpy.array((1.1, 0.9, 0.85))
+        stone = points * size * (1 + 0.12 * MakeNoise(random, points, 0.9, 1))[:, None]
+        fire.AddSolid((0, 0, 0), stone[triangles] @ MakeTurn(angle).T, STONE, random.uniform(0.8, 1.15))
+        fire.positions[-1] = fire.positions[-1] + (math.cos(angle) * 0.75, math.sin(angle) * 0.75, 0.12)
+    for index in range(6):
+        angle = index * math.pi / 3 + 0.2
+        way = numpy.array((math.cos(angle), math.sin(angle), 0))
+        fire.AddRod(way * 0.55 + (0, 0, 0.06), way * -0.04 + (0, 0, 0.46), 0.06, ASH, 1.6)
+    for angle in (0.5, 2.6):
+        middle = numpy.array((math.cos(angle) * 1.65, math.sin(angle) * 1.65, 0.20))
+        axis = numpy.array((-math.sin(angle), math.cos(angle), 0))
+        fire.AddRound(middle - axis * 0.85, [(0.21, 0), (0.22, 0.8), (0.20, 1.7)], WOOD, 1.0, axis, 14, random, 0.25)
+        for end in (-1, 1):
+            fire.AddCutWood(middle + axis * 0.85 * end, 0.205, axis * end, (FRESH, INNER), 1.0)
+    return Palette((.185, .110, .060), (.640, .440, .215), (.420, .255, .110), (.300, .295, .280), (.040, .034, .030)), {
+        "Campfire": fire}
+
+
 PROPS = {
     "Boulder": MakeBoulder,
     "FlatBoulder": MakeFlatBoulder,
@@ -242,6 +609,20 @@ PROPS = {
     "RailFencePost": MakeRailFencePost,
     "PicketFence": MakePicketFence,
     "PicketFencePost": MakePicketFencePost,
+    "LogPile": MakeLogPile,
+    "ThickLogs": MakeThickLogs,
+    "Stump": MakeStump,
+    "StumpWithAxe": MakeStumpWithAxe,
+    "SandbagWall": MakeSandbagWall,
+    "SandbagArc": MakeSandbagArc,
+    "RidgeTent": MakeRidgeTent,
+    "ArmyTent": MakeArmyTent,
+    "Crate": MakeCrate,
+    "Barrel": MakeBarrel,
+    "BlueBarrel": MakeBlueBarrel,
+    "HayBale": MakeHayBale,
+    "Signpost": MakeSignpost,
+    "Campfire": MakeCampfire,
 }
 
 

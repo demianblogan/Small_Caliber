@@ -7,9 +7,11 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <utility>
 
 namespace SmallCaliber::Gameplay
@@ -24,19 +26,83 @@ namespace SmallCaliber::Gameplay
 
             return glm::vec3(0.42f, 0.25f, 0.11f);
         }
+
+        bool IsFence(PropKind kind)
+        {
+            return kind == PropKind::RailFence || kind == PropKind::RailFencePost || kind == PropKind::PicketFence ||
+                   kind == PropKind::PicketFencePost;
+        }
+
+        void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
+        {
+            const float heading = glm::radians(place.headingInDegrees);
+            const glm::vec2 right(std::cos(heading), -std::sin(heading));
+            const glm::vec2 backwards(std::sin(heading), std::cos(heading));
+            for (const FootprintPart& part : GetFootprint(place.kind))
+            {
+                const glm::vec2 middle = (right * part.middle.x + backwards * part.middle.y) * place.scale;
+                const glm::vec3 position(place.x + middle.x, 0.0f, place.z + middle.y);
+                if (part.radius > 0.0f)
+                    physics.AddRoundObstacle(position, part.radius * place.scale);
+                else
+                    physics.AddObstacle(Physics::Box{
+                        .position = position, .size = part.size * place.scale, .heading = heading + part.heading});
+            }
+        }
     }
 
-    float GetRockRadius(PropKind kind) noexcept
+    std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept
     {
         // The models have these measures, see Tools/Props/MakeProps.py.
+        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f}};
+        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f}};
+        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f)}};
+        static constexpr std::array ThickLogs{FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f)}};
+        static constexpr std::array Stump{FootprintPart{.radius = 0.50f}};
+        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f)}};
+        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
+        static const std::array SandbagArc = []
+        {
+            constexpr float Radius = 2.6f;
+            constexpr float MiddleZ = -1.7f; // Of the circle
+            constexpr float Step = 0.61f;    // In radians
+            constexpr glm::vec2 Size(1.7f, 0.55f);
+
+            std::array<FootprintPart, 5> parts;
+            for (std::size_t index = 0; index < parts.size(); ++index)
+            {
+                const float angle = (static_cast<float>(index) - 2.0f) * Step;
+                parts[index] = FootprintPart{
+                    .middle = glm::vec2(std::sin(angle) * Radius, std::cos(angle) * Radius + MiddleZ),
+                    .size = Size,
+                    .heading = angle,
+                };
+            }
+
+            return parts;
+        }();
+
         switch (kind)
         {
             case PropKind::Boulder:
-                return 1.50f;
+                return Boulder;
             case PropKind::FlatBoulder:
-                return 1.55f;
+                return FlatBoulder;
+            case PropKind::LogPile:
+                return LogPile;
+            case PropKind::ThickLogs:
+                return ThickLogs;
+            case PropKind::Stump:
+            case PropKind::StumpWithAxe:
+                return Stump;
+            case PropKind::SandbagWall:
+                return SandbagWall;
+            case PropKind::SandbagArc:
+                return SandbagArc;
+            case PropKind::ArmyTent:
+                return ArmyTent;
             default:
-                return 0.0f;
+                return {};
         }
     }
 
@@ -45,7 +111,7 @@ namespace SmallCaliber::Gameplay
         PropModels props;
         const auto findPieces = [&](std::size_t index, const Renderer::ModelData& model)
         {
-            if (GetRockRadius(static_cast<PropKind>(index)) == 0.0f)
+            if (IsFence(static_cast<PropKind>(index)))
                 props.fencePieces[index] = FindFencePieces(model);
         };
 
@@ -94,11 +160,9 @@ namespace SmallCaliber::Gameplay
             registry.emplace<World::Appearance>(prop,
                                                 World::Appearance{.model = models.handles[std::to_underlying(place.kind)]});
 
-            if (const float radius = GetRockRadius(place.kind); radius > 0.0f)
-            {
-                physics.AddRoundObstacle(position, radius * place.scale);
+            AddObstacles(physics, place);
+            if (!IsFence(place.kind))
                 continue;
-            }
 
             assert(place.scale == 1.0f);
             Fence& fence = registry.emplace<Fence>(prop, Fence{.splinterColor = GetSplinterColor(place.kind)});
