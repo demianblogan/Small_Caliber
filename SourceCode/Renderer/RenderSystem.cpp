@@ -106,6 +106,7 @@ namespace SmallCaliber::Renderer
             Mesh,
             Ground,
             Grass,
+            Puff,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
@@ -166,6 +167,12 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                GraphicsPipelineDescription{
+                    .shaderName = "Puff",
+                    .isTransparent = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
                 // A part of the scene, so it has the targets of the meshes.
                 GraphicsPipelineDescription{
                     .shaderName = "Tape",
@@ -214,6 +221,7 @@ namespace SmallCaliber::Renderer
             // Where the things of the frame are.
             UploadBuffer instances;
             UploadBuffer marks;
+            UploadBuffer puffs;
             UploadBuffer tape;
             UploadBuffer sky;
             UploadBuffer ground;
@@ -589,7 +597,7 @@ namespace SmallCaliber::Renderer
         }
 
         // Everything that takes light, in linear numbers.
-        void DrawScene(const CameraConstants& cameraConstants, const SunConstants& sunConstants,
+        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants,
                        const OcclusionConstants& occlusionConstants) const
         {
             const auto bindPipeline = [&](PipelineKind pipeline)
@@ -605,13 +613,16 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             DrawBatches(&DrawBatch::seenByCamera);
 
-            if (!ground.has_value())
-                return;
+            if (ground.has_value())
+            {
+                bindPipeline(PipelineKind::Ground);
+                DrawGround();
+                bindPipeline(PipelineKind::Grass);
+                DrawGrass();
+            }
 
-            bindPipeline(PipelineKind::Ground);
-            DrawGround();
-            bindPipeline(PipelineKind::Grass);
-            DrawGrass();
+            bindPipeline(PipelineKind::Puff);
+            DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -836,7 +847,7 @@ namespace SmallCaliber::Renderer
                                                                                   : OcclusionConstants::NoOcclusion,
                                         .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
                                     };
-                                    DrawScene(cameraConstants, passConstants, occlusionConstants);
+                                    DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
                                     if (!IsUpscalerUsed())
                                         DrawTape(PipelineKind::Tape, scene, steadyCamera);
                                 });
@@ -928,6 +939,8 @@ namespace SmallCaliber::Renderer
                 !written.has_value())
                 return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
+                return written;
+            if (const auto written = frame.puffs.Write(device, std::as_bytes(std::span(scene.puffs))); !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
                 return written;

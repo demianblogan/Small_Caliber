@@ -167,6 +167,18 @@ namespace SmallCaliber::World
         return m_size;
     }
 
+    GroundShares GroundMap::Read(glm::vec2 place) const
+    {
+        const glm::vec2 imageSize(m_image.width, m_image.height);
+        const glm::ivec2 pixel(glm::clamp((place / m_size + 0.5f) * imageSize, glm::vec2(0.0f), imageSize - 1.0f));
+        const std::size_t offset =
+            (static_cast<std::size_t>(pixel.y) * static_cast<std::size_t>(m_image.width) + static_cast<std::size_t>(pixel.x)) *
+            BytesPerPixel;
+        const float sand = ReadShare(m_image.pixels[offset + Green]);
+
+        return GroundShares{.dirt = ReadShare(m_image.pixels[offset + Red]) * (1.0f - sand), .sand = sand};
+    }
+
     void GroundMap::VisitPixels(glm::vec2 lowest, glm::vec2 highest,
                                 const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const
     {

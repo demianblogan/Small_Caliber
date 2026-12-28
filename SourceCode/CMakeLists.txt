@@ -50,6 +50,7 @@ add_library(SmallCaliberCore STATIC
     Core/Logging/LogHistory.h
     Core/Math/Angle.cpp
     Core/Math/Angle.h
+    Core/Math/RandomGenerator.h
     Core/Profiling/Profiler.h
     Core/Profiling/VideoCardTimeline.cpp
     Core/Profiling/VideoCardTimeline.h
@@ -76,6 +77,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HeavyScene.h
     Gameplay/Player.cpp
     Gameplay/Player.h
+    Gameplay/PuffCloud.cpp
+    Gameplay/PuffCloud.h
     Gameplay/StartPlace.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h
@@ -87,6 +90,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TestGround.cpp
     Gameplay/TestGround.h
+    Gameplay/TrackDust.cpp
+    Gameplay/TrackDust.h
     Gameplay/TrackPrints.cpp
     Gameplay/TrackPrints.h
 
@@ -187,6 +192,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/PictureCapture.cpp
     Renderer/PictureCapture.h
     Renderer/PostEffectSettings.h
+    Renderer/Puff.h
     Renderer/RenderGraph.cpp
     Renderer/RenderGraph.h
     Renderer/RenderSystem.cpp
@@ -301,6 +307,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mark.hlsl
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
+    Renderer/Shaders/Puff.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl
     Renderer/Shaders/TemporalAntiAliasing.hlsl

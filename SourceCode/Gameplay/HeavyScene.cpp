@@ -1,5 +1,6 @@
 #include "Gameplay/HeavyScene.h"
 
+#include "Core/Math/RandomGenerator.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
@@ -12,7 +13,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <random>
 
 namespace SmallCaliber::Gameplay
 {
@@ -22,21 +22,6 @@ namespace SmallCaliber::Gameplay
 
         // In meters. A circle has a radius of about two meters, and the hull reaches out of it.
         constexpr float RoomOfTank = 4.6f;
-
-        // The random numbers of the standard library are the same everywhere, but not what it makes of them.
-        class PlaceGenerator
-        {
-        public:
-            float Generate(float low, float high)
-            {
-                constexpr float Largest = static_cast<float>(std::mt19937::max());
-
-                return low + (high - low) * static_cast<float>(m_engine()) / Largest;
-            }
-
-        private:
-            std::mt19937 m_engine{1};
-        };
 
         // The way of the player goes from the middle to the upper edge and then to the left.
         bool IsOnWayOfPlayer(const glm::vec2& place)
@@ -68,7 +53,7 @@ namespace SmallCaliber::Gameplay
                                     glm::vec3(0.360f, 0.110f, 0.050f)};
 
         const std::vector<StartPlace> tanks = CreateHeavySceneTanks();
-        PlaceGenerator generator;
+        Core::RandomGenerator generator;
         std::vector<Block> blocks;
         while (blocks.size() < BlockCount)
         {

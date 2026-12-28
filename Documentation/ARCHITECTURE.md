@@ -399,6 +399,13 @@ The grass costs about a quarter of the time of a frame, so **Graphics → Volume
 ground and the direction in which the grass lies. The blades read it and lie down, and `Ground.hlsl` makes prints
 out of the height: deep ones in sand, weaker ones in dirt.
 
+**Dust** consists of large soft balls (`Puff`), not of many small dots, which would shimmer like the thin grass. Each is
+a square that faces the camera; `Puff.hlsl` gives it lumps and lights it like a ball, with the shadows of the scene. The
+puffs are drawn after everything solid, the farthest first. They have no depth and no motion of their own.
+`PuffCloud` moves them in ticks, `TrackDust` lets them rise behind the tracks. How many depends on the ground, on the
+speed and on how hard the tracks dig: a tank that starts or turns throws up more. With 31 driving tanks the dust costs
+about 0.1 ms.
+
 **Marks** are flat figures over the scene, such as the aim. The shader calculates
 the distance to their edge, so they are smooth at any size and need neither
 textures nor anti-aliasing. They are drawn with the interface, in the full size of

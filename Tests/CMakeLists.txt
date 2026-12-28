@@ -23,10 +23,12 @@ add_executable(SmallCaliberTests
     Gameplay/BorderTapeTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/PlayerTests.cpp
+    Gameplay/PuffCloudTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankTurretTests.cpp
+    Gameplay/TrackDustTests.cpp
     Gameplay/TrackPrintsTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp

@@ -81,4 +81,24 @@ namespace SmallCaliber::World
         EXPECT_EQ(ReadAmounts(map, glm::vec2(0.0f, 6.0f)), glm::ivec2(0, 255));
         EXPECT_EQ(ReadAmounts(map, glm::vec2(9.0f, 0.0f)), glm::ivec2(0));
     }
+
+    TEST(GroundMapTests, ReadsWhatLiesAtAPlace)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.PaintRoad(Points, 6.0f, false);
+        map.PaintSand(glm::vec2(8.0f, 0.0f), glm::vec2(5.0f, 5.0f), 0.0f);
+
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 0.0f)).dirt, 1.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 0.0f)).sand, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 9.0f)).dirt, 0.0f);
+
+        // Sand covers the road.
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(8.0f, 0.0f)).sand, 1.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(8.0f, 0.0f)).dirt, 0.0f);
+
+        // Behind the edge the ground goes on.
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 500.0f)).dirt, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(-500.0f, -500.0f)).sand, 0.0f);
+    }
 }

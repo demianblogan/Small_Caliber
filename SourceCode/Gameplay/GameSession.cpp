@@ -9,6 +9,7 @@
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TestGround.h"
+#include "Gameplay/TrackDust.h"
 #include "Gameplay/TrackPrints.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
@@ -16,6 +17,7 @@
 #include "World/SceneObjects.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <span>
@@ -47,6 +49,7 @@ namespace SmallCaliber::Gameplay
             registry.emplace<TankRig>(tank, rig);
             registry.emplace<TankTracks>(tank);
             registry.emplace<TankDrive>(tank);
+            registry.emplace<TrackDust>(tank);
             registry.emplace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
 
             return tank;
@@ -84,8 +87,9 @@ namespace SmallCaliber::Gameplay
         Physics::PhysicsWorld physics;
         const std::vector<Block> heavyBlocks = testScene == TestScene::Heavy ? CreateHeavySceneBlocks() : std::vector<Block>{};
         const std::span<const Block> blocks = testScene == TestScene::Heavy ? heavyBlocks : GetTestGroundBlocks();
-        if (const auto created = CreateTestGround(registry, physics, renderSystem, blocks); !created.has_value())
-            return std::unexpected(created.error());
+        std::expected<World::GroundMap, std::string> ground = CreateTestGround(registry, physics, renderSystem, blocks);
+        if (!ground.has_value())
+            return std::unexpected(ground.error());
 
         std::expected<Renderer::ModelData, std::string> tankData =
             Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
@@ -109,12 +113,14 @@ namespace SmallCaliber::Gameplay
         World::LevelCamera camera(World::ViewSettings{}, TestGroundSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), std::move(physics), camera);
+        return GameSession(std::move(registry), std::move(physics), std::move(*ground), camera);
     }
 
-    GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, const World::LevelCamera& camera)
+    GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
+                             const World::LevelCamera& camera)
         : m_registry(std::move(registry))
         , m_physics(std::move(physics))
+        , m_ground(std::move(ground))
         , m_camera(camera)
     {}
 
@@ -130,12 +136,14 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
             drive = TankDrive{.handling = drive.handling};
             tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
+            m_registry.replace<TrackDust>(tank);
         }
 
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
         m_areTracksErased = true;
+        m_puffs.Clear();
         m_camera.Reset(FindMiddleOfPlayers(m_registry), aspectRatio);
     }
 
@@ -177,6 +185,8 @@ namespace SmallCaliber::Gameplay
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
         AddTrackPrints(m_registry, m_newTrackPrints);
+        m_puffs.Update(seconds);
+        ThrowUpDust(m_registry, m_ground, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
 
@@ -202,6 +212,8 @@ namespace SmallCaliber::Gameplay
         scene.newTrackPrints.clear();
         std::swap(scene.newTrackPrints, m_newTrackPrints);
         scene.areTracksErased = std::exchange(m_areTracksErased, false);
+
+        m_puffs.Collect(glm::normalize(scene.camera.position - scene.camera.target), interpolationFactor, scene.puffs);
 
         scene.tape.clear();
         AddBorderTape(TestGroundSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);

@@ -3,6 +3,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneLight.h"
+#include "World/GroundMap.h"
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
@@ -41,8 +42,9 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] std::span<const Block> GetTestGroundBlocks() noexcept;
 
     // Fills the registry and the physics with a level for trying things out: a meadow with a dirt road,
-    // sand and the blocks. Later, levels come from files.
-    [[nodiscard]] std::expected<void, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,
-                                                                    Renderer::RenderSystem& renderSystem,
-                                                                    std::span<const Block> blocks);
+    // sand and the blocks. Returns what covers the ground. Later, levels come from files.
+    [[nodiscard]] std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry,
+                                                                                Physics::PhysicsWorld& physics,
+                                                                                Renderer::RenderSystem& renderSystem,
+                                                                                std::span<const Block> blocks);
 }

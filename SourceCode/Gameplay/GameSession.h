@@ -1,13 +1,16 @@
 #pragma once
 
+#include "Core/Math/RandomGenerator.h"
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
+#include "Gameplay/PuffCloud.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "Renderer/SceneLight.h"
+#include "World/GroundMap.h"
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
@@ -54,10 +57,12 @@ namespace SmallCaliber::Gameplay
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
-        GameSession(entt::registry registry, Physics::PhysicsWorld physics, const World::LevelCamera& camera);
+        GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
+                    const World::LevelCamera& camera);
 
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
+        World::GroundMap m_ground;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
@@ -69,5 +74,9 @@ namespace SmallCaliber::Gameplay
         // What the renderer does not know yet.
         std::vector<Renderer::TrackPrint> m_newTrackPrints;
         bool m_areTracksErased = true;
+
+        // Dust.
+        PuffCloud m_puffs;
+        Core::RandomGenerator m_effectRandom;
     };
 }
