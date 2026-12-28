@@ -82,12 +82,16 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HeavyScene.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
+    Gameplay/ModelLoading.cpp
+    Gameplay/ModelLoading.h
     Gameplay/PlantMotion.cpp
     Gameplay/PlantMotion.h
     Gameplay/Plants.cpp
     Gameplay/Plants.h
     Gameplay/Player.cpp
     Gameplay/Player.h
+    Gameplay/Props.cpp
+    Gameplay/Props.h
     Gameplay/PuffCloud.cpp
     Gameplay/PuffCloud.h
     Gameplay/StartPlace.h

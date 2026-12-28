@@ -81,6 +81,24 @@ namespace SmallCaliber::Gameplay
             PlantPlace{PlantKind::Juniper, -17.5f, 15.0f, 45.0f, 1.0f},
         };
 
+        constexpr std::array Rocks{
+            PropPlace{PropKind::Boulder, 3.2f, -15.2f, 20.0f, 1.0f},
+            PropPlace{PropKind::FlatBoulder, 5.9f, -14.0f, 80.0f, 0.70f},
+            PropPlace{PropKind::FlatBoulder, -24.5f, 6.5f, 0.0f, 1.0f},
+            PropPlace{PropKind::Boulder, -22.8f, 8.6f, 210.0f, 0.65f},
+            PropPlace{PropKind::Boulder, 23.5f, 15.0f, 120.0f, 1.2f},
+            PropPlace{PropKind::FlatBoulder, 43.0f, -9.0f, 300.0f, 1.1f},
+            PropPlace{PropKind::Boulder, -52.0f, 24.0f, 60.0f, 1.1f},
+        };
+
+        constexpr std::array Fences{
+            FenceRow{PropKind::RailFence, 9.0f, -1.8f, 0.0f, 5},    // North of the road
+            FenceRow{PropKind::RailFence, -23.0f, 2.8f, 10.0f, 5},  // South of it
+            FenceRow{PropKind::PicketFence, 6.0f, 7.4f, 0.0f, 3},   // At the sand
+            FenceRow{PropKind::PicketFence, 28.0f, 11.8f, 0.0f, 4}, // Before the brick blocks
+            FenceRow{PropKind::PicketFence, 40.0f, 11.8f, 0.0f, 4},
+        };
+
         // A road from the left to the right edge with a path that turns off to the top, and two places with sand. None of them
         // leads through a block.
         World::GroundMap CreateGroundMap()
@@ -134,6 +152,15 @@ namespace SmallCaliber::Gameplay
     std::span<const PlantPlace> GetTestGroundPlants() noexcept
     {
         return Plants;
+    }
+
+    std::vector<PropPlace> GetTestGroundProps()
+    {
+        std::vector<PropPlace> props(Rocks.begin(), Rocks.end());
+        for (const FenceRow& fence : Fences)
+            AddFence(fence, props);
+
+        return props;
     }
 
     std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,

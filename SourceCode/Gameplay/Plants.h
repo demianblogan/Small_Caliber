@@ -1,16 +1,13 @@
 #pragma once
 
 #include "Physics/PhysicsWorld.h"
-#include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec3.hpp>
 
 #include <array>
-#include <expected>
 #include <span>
-#include <string>
 #include <string_view>
 
 namespace SmallCaliber::Gameplay
@@ -70,9 +67,6 @@ namespace SmallCaliber::Gameplay
 
     // Found by the number of the kind.
     using PlantModels = std::array<Renderer::ModelHandle, PlantNames.size()>;
-
-    // Reads the models of all plants and brings them to the renderer.
-    [[nodiscard]] std::expected<PlantModels, std::string> LoadPlants(Renderer::RenderSystem& renderSystem);
 
     // Big trees become obstacles. The plants get the component Plant, see PlantMotion.h.
     void AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,

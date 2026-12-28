@@ -5,9 +5,11 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
+#include "Gameplay/ModelLoading.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
+#include "Gameplay/Props.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
@@ -100,11 +102,17 @@ namespace SmallCaliber::Gameplay
         // The heavy scene has no room for them.
         if (testScene == TestScene::Ordinary)
         {
-            const std::expected<PlantModels, std::string> plants = LoadPlants(renderSystem);
+            const std::expected<PlantModels, std::string> plants = LoadModels(renderSystem, PlantNames);
             if (!plants.has_value())
                 return std::unexpected(plants.error());
 
             AddPlants(registry, physics, *plants, GetTestGroundPlants());
+
+            const std::expected<PropModels, std::string> props = LoadModels(renderSystem, PropNames);
+            if (!props.has_value())
+                return std::unexpected(props.error());
+
+            AddProps(registry, physics, *props, GetTestGroundProps());
         }
 
         std::expected<Renderer::ModelData, std::string> tankData =
