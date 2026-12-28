@@ -73,6 +73,14 @@ namespace SmallCaliber::Physics
         b2CreatePolygonShape(body, &definition, &shape);
     }
 
+    void PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius)
+    {
+        const b2BodyId body = AddBody(m_world, Box{.position = position}, b2_staticBody);
+        const b2ShapeDef definition = b2DefaultShapeDef();
+        const b2Circle shape{.center = b2Vec2{0.0f, 0.0f}, .radius = radius};
+        b2CreateCircleShape(body, &definition, &shape);
+    }
+
     void PhysicsWorld::AddBorder(const glm::vec2& size)
     {
         constexpr float Thickness = 10.0f;

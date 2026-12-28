@@ -4,6 +4,7 @@
 // comes out in every frame and in every pass.
 
 #include "GroundShape.hlsli"
+#include "Wind.hlsli"
 
 SamplerState SpotSampler : register(s0);  // Repeats the texture
 SamplerState PlaceSampler : register(s2); // Goes on with the edge of the map behind it
@@ -142,19 +143,12 @@ Plant GetPlant(uint vertex, uint tileIndex)
 float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float time)
 {
     static const float Strength = 0.40;
-    static const float2 Direction = float2(0.92, 0.39);
-
-    // How many meters the texture covers. The same numbers are in Wind.cpp.
-    static const float LargeGustLength = 110.0;
-    static const float SmallGustLength = 43.0;
 
     const Texture2D<float4> spotTexture = ResourceDescriptorHeap[Ground.spotTexture];
-    const float large = spotTexture.SampleLevel(SpotSampler, plant.root / LargeGustLength - largeGusts, 0.0).b;
-    const float small = spotTexture.SampleLevel(SpotSampler, plant.root / SmallGustLength - smallGusts, 0.0).b;
-    const float gust = smoothstep(0.25, 0.8, large * 0.65 + small * 0.35);
+    const float gust = CalculateGust(spotTexture, SpotSampler, plant.root, largeGusts, smallGusts);
     const float trembling = sin(time * (1.6 + 1.2 * plant.random.x) + plant.moreRandom.y * 6.2831853);
 
-    return (Direction * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength *
+    return (WindDirection * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength *
            (1.0 - 0.95 * plant.pressed);
 }
 

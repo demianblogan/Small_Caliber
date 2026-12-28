@@ -55,6 +55,32 @@ namespace SmallCaliber::Gameplay
             Block{46.0f, -1.0f, {2.0f, 1.2f, 2.0f}, 10.0f, Wood},
         };
 
+        constexpr std::array Plants{
+            PlantPlace{PlantKind::Oak, 9.5f, -11.0f, 20.0f, 1.0f},
+            PlantPlace{PlantKind::Oak, -33.0f, 24.0f, 140.0f, 1.1f},
+            PlantPlace{PlantKind::Oak, 29.0f, -21.0f, 250.0f, 1.05f},
+            PlantPlace{PlantKind::Pine, -13.0f, 9.0f, 0.0f, 1.0f},
+            PlantPlace{PlantKind::Pine, -17.0f, -17.0f, 75.0f, 0.95f},
+            PlantPlace{PlantKind::Pine, 28.0f, 25.0f, 200.0f, 1.1f},
+            PlantPlace{PlantKind::Birch, -5.5f, 11.5f, 10.0f, 1.0f},
+            PlantPlace{PlantKind::Birch, -7.5f, 15.0f, 130.0f, 0.9f},
+            PlantPlace{PlantKind::Birch, -20.5f, 12.0f, 80.0f, 1.1f},
+            PlantPlace{PlantKind::Birch, 27.5f, -4.5f, 220.0f, 1.0f},
+            PlantPlace{PlantKind::Spruce, 15.0f, -16.0f, 0.0f, 1.1f},
+            PlantPlace{PlantKind::Spruce, 17.5f, -13.5f, 40.0f, 0.85f},
+            PlantPlace{PlantKind::Spruce, 18.5f, -17.5f, 100.0f, 1.0f},
+            PlantPlace{PlantKind::Spruce, -25.0f, 20.0f, 60.0f, 1.0f},
+            PlantPlace{PlantKind::Hazel, 4.0f, -7.0f, 0.0f, 1.0f},
+            PlantPlace{PlantKind::Hazel, -11.0f, 15.5f, 90.0f, 1.15f},
+            PlantPlace{PlantKind::Hazel, -34.0f, -3.0f, 200.0f, 1.0f},
+            PlantPlace{PlantKind::DogRose, 6.0f, -5.0f, 30.0f, 1.0f},
+            PlantPlace{PlantKind::DogRose, -8.0f, 5.5f, 160.0f, 1.1f},
+            PlantPlace{PlantKind::DogRose, 26.0f, 9.5f, 280.0f, 1.0f},
+            PlantPlace{PlantKind::Juniper, 1.5f, -9.5f, 0.0f, 1.0f},
+            PlantPlace{PlantKind::Juniper, 13.0f, -7.0f, 120.0f, 1.1f},
+            PlantPlace{PlantKind::Juniper, -17.5f, 15.0f, 45.0f, 1.0f},
+        };
+
         // A road from the left to the right edge with a path that turns off to the top, and two places with sand. None of them
         // leads through a block.
         World::GroundMap CreateGroundMap()
@@ -103,6 +129,11 @@ namespace SmallCaliber::Gameplay
     std::span<const Block> GetTestGroundBlocks() noexcept
     {
         return Blocks;
+    }
+
+    std::span<const PlantPlace> GetTestGroundPlants() noexcept
+    {
+        return Plants;
     }
 
     std::expected<World::GroundMap, std::string> CreateTestGround(entt::registry& registry, Physics::PhysicsWorld& physics,

@@ -217,4 +217,41 @@ namespace SmallCaliber::Renderer
         EXPECT_TRUE(drawList.instances.empty());
         EXPECT_TRUE(drawList.batches.empty());
     }
+
+    TEST(DrawListTests, TransparentNodesAreKeptApartButThrowTheirShadow)
+    {
+        const Scene scene{
+            .objects = {SceneObject{.model = {0}, .opacity = 0.5f, .firstTransparentNode = 1}, SceneObject{.model = {0}}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, SeeAll, drawList);
+
+        // The hulls stay as they are.
+        ASSERT_EQ(drawList.batches.size(), 2);
+        EXPECT_EQ(drawList.batches[0].seenByCamera.count, 2);
+        EXPECT_EQ(drawList.batches[0].transparent.count, 0);
+
+        const DrawBatch& wheels = drawList.batches[1];
+        EXPECT_EQ(wheels.seenByCamera.count, 2);
+        EXPECT_EQ(wheels.seenBySun.count, 4);
+        ASSERT_EQ(wheels.transparent.count, 2);
+        for (std::uint32_t index = 0; index < 2; ++index)
+        {
+            EXPECT_FLOAT_EQ(drawList.instances.at(wheels.transparent.first + index).opacity, 0.5f);
+            EXPECT_FLOAT_EQ(drawList.instances.at(wheels.seenByCamera.first + index).opacity, 1.0f);
+        }
+    }
+
+    TEST(DrawListTests, PlantIsSeenWhenOnlyTheWindBringsItIntoThePicture)
+    {
+        const glm::mat4 place = glm::translate(glm::mat4(1.0f), glm::vec3(11.0f, 5.0f, 0.0f));
+        DrawList drawList;
+        const DrawListViews views{.camera = ShowUpTo(10.0f)};
+
+        BuildDrawList(Scene{.objects = {SceneObject{.model = {1}, .transform = place}}}, Models, views, drawList);
+        EXPECT_TRUE(drawList.batches.empty());
+
+        BuildDrawList(Scene{.objects = {SceneObject{.model = {1}, .transform = place, .windBend = 0.1f}}}, Models, views,
+                      drawList);
+        EXPECT_EQ(drawList.batches.size(), 1);
+    }
 }

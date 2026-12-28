@@ -5,6 +5,8 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
+#include "Gameplay/PlantMotion.h"
+#include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
@@ -95,6 +97,16 @@ namespace SmallCaliber::Gameplay
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
+        // The heavy scene has no room for them.
+        if (testScene == TestScene::Ordinary)
+        {
+            const std::expected<PlantModels, std::string> plants = LoadPlants(renderSystem);
+            if (!plants.has_value())
+                return std::unexpected(plants.error());
+
+            AddPlants(registry, physics, *plants, GetTestGroundPlants());
+        }
+
         std::expected<Renderer::ModelData, std::string> tankData =
             Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
         if (!tankData.has_value())
@@ -145,6 +157,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<HullSway>(tank);
         }
 
+        ResetPlants(m_registry);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -196,9 +209,13 @@ namespace SmallCaliber::Gameplay
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
+        for (const TreeBlow& blow : MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris))
+            if (m_registry.all_of<Player>(blow.tank))
+                m_camera.Push(blow.lostVelocity);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
+        FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
@@ -212,6 +229,7 @@ namespace SmallCaliber::Gameplay
         scene.time = glm::mix(m_previousTime, m_time, double{interpolationFactor});
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseTanks(m_registry, interpolationFactor);
+        PosePlants(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
 
         std::vector<glm::vec3> playerPositions;

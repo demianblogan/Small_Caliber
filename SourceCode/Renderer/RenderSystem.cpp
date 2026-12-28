@@ -34,6 +34,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -108,6 +109,8 @@ namespace SmallCaliber::Renderer
             Grass,
             Debris,
             Puff,
+            TransparentDepth,
+            TransparentMesh,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
@@ -177,6 +180,20 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{
                     .shaderName = "Puff",
                     .isTransparent = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                // Half transparent meshes: first their depth, so that of each only the side next to the camera is seen.
+                GraphicsPipelineDescription{
+                    .shaderName = "Shadow",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
+                    .shaderName = "Mesh",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .isTransparent = true,
+                    .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
@@ -548,6 +565,7 @@ namespace SmallCaliber::Renderer
             BindPipeline(pipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
             DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
         }
 
@@ -619,6 +637,7 @@ namespace SmallCaliber::Renderer
 
             bindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
             DrawBatches(&DrawBatch::seenByCamera);
 
             if (ground.has_value())
@@ -633,6 +652,18 @@ namespace SmallCaliber::Renderer
             DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
+
+            // Last, over everything that is seen through them.
+            if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
+                return;
+
+            for (const PipelineKind pipeline : {PipelineKind::TransparentDepth, PipelineKind::TransparentMesh})
+            {
+                bindPipeline(pipeline);
+                GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
+                GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+                DrawBatches(&DrawBatch::transparent);
+            }
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -971,17 +1002,21 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 
+            // The shaders of the meshes read them, too, because of the wind.
+            GroundConstants groundConstants;
             if (ground.has_value())
             {
                 const WindState wind = CalculateWind(scene.time);
-                const GroundConstants groundConstants =
-                    ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
-                                         scene.isGrassVolumetric);
+                groundConstants = ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind),
+                                                       trackMap->GetDescriptorIndex(), scene.isGrassVolumetric);
                 lastWind = wind;
-                if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
-                    !written.has_value())
-                    return written;
+            }
+            if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
+                !written.has_value())
+                return written;
 
+            if (ground.has_value())
+            {
                 if (const auto written = frame.trackPrints.Write(device, std::as_bytes(std::span(scene.newTrackPrints)));
                     !written.has_value())
                     return written;

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <utility>
 
 namespace SmallCaliber::Gameplay
 {
@@ -19,12 +21,37 @@ namespace SmallCaliber::Gameplay
 
         constexpr Flight ClodFlight{.gravity = 9.8f, .airResistance = 0.0f, .windShare = 0.0f};
         constexpr Flight ShredFlight{.gravity = 5.0f, .airResistance = 1.6f, .windShare = 0.4f};
+        constexpr Flight LeafFlight{.gravity = 3.4f, .airResistance = 2.0f, .windShare = 0.6f};
+
+        const Flight& GetFlight(Renderer::DebrisPiece::Kind kind)
+        {
+            switch (kind)
+            {
+                case Renderer::DebrisPiece::Kind::Clod:
+                    return ClodFlight;
+                case Renderer::DebrisPiece::Kind::GrassShred:
+                    return ShredFlight;
+                case Renderer::DebrisPiece::Kind::Leaf:
+                    return LeafFlight;
+            }
+
+            std::unreachable();
+        }
+
+        // Every leaf has its own direction and its own beginning.
+        glm::vec3 CalculateRocking(float seed, float age)
+        {
+            constexpr float Strength = 7.0f;  // In meters per second, gained in each second
+            constexpr float Frequency = 6.5f; // In radians per second
+
+            const float direction = seed * 2.0f * std::numbers::pi_v<float>;
+
+            return glm::vec3(std::cos(direction), 0.0f, std::sin(direction)) *
+                   (std::sin(age * Frequency + seed * 40.0f) * Strength);
+        }
 
         // In meters per second, gained in each second. The same as for the puffs of dust.
         constexpr glm::vec3 WindAcceleration(0.83f, 0.0f, 0.35f);
-
-        // The height of the middle of a piece that lies on the ground, in meters.
-        constexpr float RestHeight = 0.04f;
 
         void HitGround(FlyingPiece& piece)
         {
@@ -32,7 +59,7 @@ namespace SmallCaliber::Gameplay
             constexpr float MinHopSpeed = 0.5f;  // In meters per second
             constexpr float SlidingShare = 0.5f; // Of the speed along the ground
 
-            piece.position.y = RestHeight;
+            piece.position.y = piece.restHeight;
             const float hopSpeed = -piece.velocity.y * HopShare;
             if (hopSpeed > MinHopSpeed)
             {
@@ -67,17 +94,19 @@ namespace SmallCaliber::Gameplay
             entry.previousPosition = piece.position;
             entry.previousTurn = piece.turn;
 
-            const bool isLying = piece.position.y <= RestHeight && piece.velocity == glm::vec3(0.0f);
+            const bool isLying = piece.position.y <= piece.restHeight && piece.velocity == glm::vec3(0.0f);
             if (isLying)
                 continue;
 
-            const Flight& flight = piece.kind == Renderer::DebrisPiece::Kind::Clod ? ClodFlight : ShredFlight;
+            const Flight& flight = GetFlight(piece.kind);
             piece.velocity *= std::exp(-flight.airResistance * seconds);
             piece.velocity += WindAcceleration * (flight.windShare * seconds);
+            if (piece.kind == Renderer::DebrisPiece::Kind::Leaf)
+                piece.velocity += CalculateRocking(piece.seed, entry.age) * seconds;
             piece.velocity.y -= flight.gravity * seconds;
             piece.position += piece.velocity * seconds;
             piece.turn += piece.turnSpeed * seconds;
-            if (piece.position.y < RestHeight)
+            if (piece.position.y < piece.restHeight)
                 HitGround(piece);
         }
     }

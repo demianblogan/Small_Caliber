@@ -82,6 +82,10 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HeavyScene.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
+    Gameplay/PlantMotion.cpp
+    Gameplay/PlantMotion.h
+    Gameplay/Plants.cpp
+    Gameplay/Plants.h
     Gameplay/Player.cpp
     Gameplay/Player.h
     Gameplay/PuffCloud.cpp
@@ -328,7 +332,9 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/Lighting.hlsli
+        Renderer/Shaders/MeshShape.hlsli
         Renderer/Shaders/Particle.hlsli
+        Renderer/Shaders/Wind.hlsli
 )
 
 # --- Assets ------------------------------------------------------------------

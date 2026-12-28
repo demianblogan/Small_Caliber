@@ -47,6 +47,9 @@ namespace SmallCaliber::Physics
         // Something that never moves.
         void AddObstacle(const Box& box);
 
+        // The same, but round, like the trunk of a tree. The radius is in meters.
+        void AddRoundObstacle(const glm::vec3& position, float radius);
+
         // Obstacles around a rectangle in the middle of the world, so that nothing can leave it.
         void AddBorder(const glm::vec2& size);
 

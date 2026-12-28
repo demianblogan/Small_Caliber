@@ -18,10 +18,16 @@ namespace SmallCaliber::Renderer
 
         // The color of the player, in linear numbers.
         glm::vec3 paintColor{1.0f};
-        float unused = 0.0f; // The size stays a multiple of 16 bytes, which video cards read faster
+
+        // See SceneObject.
+        float windBend = 0.0f;
 
         // Takes a point of the mesh to its place in the previous picture.
         glm::mat4 previousPicture{1.0f};
+
+        // 1 hides everything behind the mesh.
+        float opacity = 1.0f;
+        float unused[3] = {}; // The size stays a multiple of 16 bytes, which video cards read faster
     };
 
     // The same for all copies that are drawn together.

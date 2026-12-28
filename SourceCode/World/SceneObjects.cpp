@@ -35,7 +35,7 @@ namespace SmallCaliber::World
 
         scene.objects.clear();
         scene.nodeTransforms.clear();
-        for (const entt::entity entity : registry.view<const Placement, const Appearance>())
+        for (const entt::entity entity : registry.view<const Placement, const Appearance>(entt::exclude<Hidden>))
         {
             const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
             const Appearance& appearance = registry.get<Appearance>(entity);
@@ -50,12 +50,18 @@ namespace SmallCaliber::World
                 scene.nodeTransforms.append_range(pose->nodeTransforms);
             }
 
+            const Transparency* found = registry.try_get<Transparency>(entity);
+            const Transparency transparency = found != nullptr ? *found : Transparency{};
+
             scene.objects.push_back(Renderer::SceneObject{
                 .model = appearance.model,
                 .id = entt::to_integral(entity),
                 .transform = glm::scale(turned, placement.scale),
                 .paintColor = appearance.paintColor,
                 .isThrowingShadow = appearance.isThrowingShadow,
+                .opacity = transparency.opacity,
+                .firstTransparentNode = transparency.firstNode,
+                .windBend = appearance.windBend,
                 .firstNodeTransform = firstNodeTransform,
             });
         }

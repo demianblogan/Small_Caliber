@@ -52,6 +52,17 @@ namespace SmallCaliber::Physics
         EXPECT_NEAR(glm::length(state.velocity), 0.0f, Tolerance);
     }
 
+    TEST(PhysicsWorldTests, RoundObstacleStopsABox)
+    {
+        PhysicsWorld physics;
+        physics.AddRoundObstacle(glm::vec3(5.0f, 0.0f, 0.0f), 0.5f);
+        const BodyHandle body = physics.AddMovingBox(Box{.size = glm::vec2(2.0f)});
+
+        Move(physics, body, glm::vec3(8.0f, 0.0f, 0.0f), 0.0f);
+
+        EXPECT_NEAR(physics.GetState(body).position.x, 3.5f, 0.05f);
+    }
+
     TEST(PhysicsWorldTests, SizeOfAnObstacleIsAlongXAndZ)
     {
         PhysicsWorld physics;

@@ -45,6 +45,18 @@ namespace SmallCaliber::Gameplay
         EXPECT_FLOAT_EQ(GetPiece(debris).turn, lying.turn);
     }
 
+    TEST(FlyingDebrisTests, LeafSinksSlowlyAndStaysOnTopOfTheGrass)
+    {
+        FlyingDebris debris;
+        debris.Add(FlyingPiece{.kind = Kind::Leaf, .position = {0.0f, 3.0f, 0.0f}, .lifeTime = 20.0f, .restHeight = 0.5f});
+
+        Wait(debris, 1.0f);
+        EXPECT_GT(GetPiece(debris).position.y, 1.5f);
+
+        Wait(debris, 5.0f);
+        EXPECT_FLOAT_EQ(GetPiece(debris).position.y, 0.5f);
+    }
+
     TEST(FlyingDebrisTests, PiecesNeverSinkIntoTheGround)
     {
         FlyingDebris debris;

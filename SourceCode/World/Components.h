@@ -5,6 +5,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
+#include <cstddef>
 #include <vector>
 
 namespace SmallCaliber::World
@@ -39,11 +40,23 @@ namespace SmallCaliber::World
         std::vector<glm::mat4> nodeTransforms;
     };
 
+    // For a thing that sometimes would hide something important. The nodes before the first one stay as they are.
+    struct Transparency
+    {
+        float opacity = 1.0f; // 1 hides everything behind the thing
+        std::size_t firstNode = 0;
+    };
+
+    // Marks a thing that is not drawn, although it still belongs to the level.
+    struct Hidden
+    {};
+
     // How a thing looks.
     struct Appearance
     {
         Renderer::ModelHandle model;
         glm::vec3 paintColor{1.0f}; // In linear numbers
         bool isThrowingShadow = true;
+        float windBend = 0.0f; // See Renderer::SceneObject
     };
 }

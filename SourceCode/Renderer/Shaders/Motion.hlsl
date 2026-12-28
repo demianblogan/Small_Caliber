@@ -1,30 +1,10 @@
 // Draws the depth of the scene and how far every pixel has moved since the last frame.
 
-// The same structs are in ShaderConstants.h.
-struct InstanceData
-{
-    // Takes a point of the mesh to its place in the world.
-    float4x4 world;
+#include "MeshShape.hlsli"
 
-    // The color of the player.
-    float3 paintColor;
-    float unused;
+SamplerState SpotSampler : register(s0); // Repeats the texture
 
-    // Takes a point of the mesh to its place in the previous picture.
-    float4x4 previousPicture;
-};
-
-struct BatchConstants
-{
-    // Places in the descriptor heap.
-    uint colorTexture;
-    uint surfaceTexture;
-    uint normalTexture;
-
-    // Where the copies start in the buffer of instances.
-    uint firstInstance;
-};
-
+// The same struct is in ShaderConstants.h.
 struct CameraConstants
 {
     // Takes a point of the world to its place in the picture.
@@ -38,9 +18,7 @@ struct CameraConstants
     float2 jitter;
 };
 
-ConstantBuffer<BatchConstants> Batch : register(b0);
 ConstantBuffer<CameraConstants> Camera : register(b1);
-StructuredBuffer<InstanceData> Instances : register(t0);
 
 struct VertexInput
 {
@@ -66,13 +44,16 @@ struct PixelOutput
 PixelInput VertexMain(VertexInput input)
 {
     const InstanceData instance = Instances[Batch.firstInstance + input.copy];
-    precise const float4 worldPosition = mul(instance.world, float4(input.position, 1.0));
+    precise const float4 worldPosition = CalculateMeshPlace(instance, input.position, SpotSampler);
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);
     // The jitter is no movement.
     output.place = output.position - float4(Camera.jitter * output.position.w, 0.0, 0.0);
-    output.previousPlace = mul(instance.previousPicture, float4(input.position, 1.0));
+    const float3 previousShift = CalculateWindShift(instance, worldPosition.xyz, SpotSampler, Ground.previousLargeGusts,
+                                                    Ground.previousSmallGusts, Ground.previousTime);
+    output.previousPlace = mul(instance.previousPicture, float4(input.position, 1.0)) +
+                           mul(Ground.previousViewProjection, float4(previousShift, 0.0));
 
     return output;
 }

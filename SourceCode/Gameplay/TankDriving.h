@@ -40,6 +40,9 @@ namespace SmallCaliber::Gameplay
         // In meters per second, negative when the tank drives backwards.
         float speed = 0.0f;
 
+        // How much of the speed an obstacle has taken away in the last tick, never negative.
+        float lostSpeed = 0.0f;
+
         // The tank follows the order with its rear in front, see DriveTanks().
         bool isReversing = false;
     };

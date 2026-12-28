@@ -123,7 +123,9 @@ namespace SmallCaliber::Gameplay
             const float turn = Core::CalculateTurn(placement.heading, state.heading);
             const float realSpeed = glm::dot(state.velocity, CalculateForward(state.heading));
 
-            drive.speed = LimitSpeed(drive.speed, realSpeed, drive.handling);
+            const float limitedSpeed = LimitSpeed(drive.speed, realSpeed, drive.handling);
+            drive.lostSpeed = std::abs(drive.speed) - std::abs(limitedSpeed);
+            drive.speed = limitedSpeed;
             placement.position = glm::vec3(state.position.x, placement.position.y, state.position.z);
             placement.heading = state.heading;
 

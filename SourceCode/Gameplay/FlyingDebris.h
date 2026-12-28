@@ -21,6 +21,9 @@ namespace SmallCaliber::Gameplay
         float turnSpeed = 0.0f;   // In radians per second
         glm::vec3 color{1.0f};    // In linear numbers
         float seed = 0.0f;        // See Renderer::DebrisPiece
+
+        // The height of the middle of the piece when it lies, in meters. On a meadow leaves lie on top of the blades.
+        float restHeight = 0.04f;
     };
 
     // All pieces of a level that fly or have just fallen down. They are only seen and change nothing in the game.
@@ -29,7 +32,8 @@ namespace SmallCaliber::Gameplay
     public:
         void Add(const FlyingPiece& piece);
 
-        // One tick. A clod falls fast and hops once more when it hits the ground; a shred of grass sails down with the wind.
+        // One tick. A clod falls fast and hops once more when it hits the ground; a shred of grass sails down with the wind,
+        // and a leaf rocks from side to side on its way.
         // Then they lie still until their time is over.
         void Update(float seconds);
 

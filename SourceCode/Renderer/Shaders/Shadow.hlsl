@@ -1,30 +1,11 @@
-// Draws the scene as the sun sees it. Only the depth is kept, so there is no pixel shader.
+// Draws the scene as the sun sees it, or half transparent meshes as the camera sees them. Only the depth is kept, so there is
+// no pixel shader.
 
-// The same structs are in ShaderConstants.h.
-struct InstanceData
-{
-    // Takes a point of the mesh to its place in the world.
-    float4x4 world;
+#include "MeshShape.hlsli"
 
-    // The color of the player.
-    float3 paintColor;
-    float unused;
+SamplerState SpotSampler : register(s0); // Repeats the texture
 
-    // Takes a point of the mesh to its place in the previous picture.
-    float4x4 previousPicture;
-};
-
-struct BatchConstants
-{
-    // Places in the descriptor heap.
-    uint colorTexture;
-    uint surfaceTexture;
-    uint normalTexture;
-
-    // Where the copies start in the buffer of instances.
-    uint firstInstance;
-};
-
+// The same struct is in ShaderConstants.h.
 struct CameraConstants
 {
     // Takes a point of the world to its place in the picture.
@@ -38,9 +19,7 @@ struct CameraConstants
     float2 jitter;
 };
 
-ConstantBuffer<BatchConstants> Batch : register(b0);
-ConstantBuffer<CameraConstants> Sun : register(b1);
-StructuredBuffer<InstanceData> Instances : register(t0);
+ConstantBuffer<CameraConstants> View : register(b1);
 
 struct VertexInput
 {
@@ -50,16 +29,17 @@ struct VertexInput
 
 struct VertexOutput
 {
-    float4 position : SV_Position;
+    // Exactly the same as in Mesh.hlsl.
+    precise float4 position : SV_Position;
 };
 
 VertexOutput VertexMain(VertexInput input)
 {
-    const float4x4 world = Instances[Batch.firstInstance + input.copy].world;
-    const float4 worldPosition = mul(world, float4(input.position, 1.0));
+    const InstanceData instance = Instances[Batch.firstInstance + input.copy];
+    precise const float4 worldPosition = CalculateMeshPlace(instance, input.position, SpotSampler);
 
     VertexOutput output;
-    output.position = mul(Sun.viewProjection, worldPosition);
+    output.position = mul(View.viewProjection, worldPosition);
 
     return output;
 }

@@ -96,4 +96,21 @@ namespace SmallCaliber::World
             }
         EXPECT_EQ(std::ranges::count(scene.objects, std::nullopt, &Renderer::SceneObject::firstNodeTransform), 1);
     }
+
+    TEST(SceneObjectsTests, TransparencyIsPassedOn)
+    {
+        entt::registry registry;
+        const entt::entity thing = registry.create();
+        registry.emplace<Placement>(thing);
+        registry.emplace<Appearance>(thing, Appearance{.windBend = 0.2f});
+        registry.emplace<Transparency>(thing, Transparency{.opacity = 0.3f, .firstNode = 1});
+
+        Renderer::Scene scene;
+        CollectSceneObjects(registry, 1.0f, scene);
+
+        ASSERT_EQ(scene.objects.size(), 1);
+        EXPECT_FLOAT_EQ(scene.objects[0].opacity, 0.3f);
+        EXPECT_EQ(scene.objects[0].firstTransparentNode, 1);
+        EXPECT_FLOAT_EQ(scene.objects[0].windBend, 0.2f);
+    }
 }
