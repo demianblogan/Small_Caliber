@@ -130,21 +130,20 @@ namespace SmallCaliber::Gameplay
         if (areTanksCircling)
             AddCirclingTanks(registry, physics, *tankModel, *rig);
 
-        const World::LevelSize levelSize = CalculateLevelSize(level);
-        World::LevelCamera camera(World::ViewSettings{}, levelSize);
+        World::LevelCamera camera(World::ViewSettings{}, CalculateLevelSize(level));
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, levelSize, camera);
+        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, level.border, camera);
     }
 
     GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                             const Renderer::SceneLight& light, const World::LevelSize& levelSize,
+                             const Renderer::SceneLight& light, std::vector<BorderCorner> border,
                              const World::LevelCamera& camera)
         : m_registry(std::move(registry))
         , m_physics(std::move(physics))
         , m_ground(std::move(ground))
         , m_light(light)
-        , m_levelSize(levelSize)
+        , m_border(std::move(border))
         , m_camera(camera)
     {}
 
@@ -264,7 +263,7 @@ namespace SmallCaliber::Gameplay
         m_surfaceMarks.Collect(interpolationFactor, scene.surfaceMarks);
 
         scene.tape.clear();
-        AddBorderTape(m_levelSize, playerPositions, m_tapeVisibility, scene.time, scene.tape);
+        AddBorderTape(m_border, playerPositions, m_tapeVisibility, scene.time, scene.tape);
 
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())

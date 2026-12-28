@@ -254,8 +254,10 @@ namespace SmallCaliber::Gameplay
 
         for (const std::vector<glm::vec2>& outline : map.CreateDeepWaterOutlines())
             physics.AddOutline(outline);
-        const World::LevelSize size = CalculateLevelSize(level);
-        physics.AddBorder(glm::vec2(size.width, size.depth));
+        std::vector<glm::vec2> border;
+        for (const BorderCorner& corner : level.border)
+            border.push_back(corner.place);
+        physics.AddBorder(border);
 
         if (!level.plants.empty())
         {

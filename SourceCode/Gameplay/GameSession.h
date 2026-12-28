@@ -56,13 +56,13 @@ namespace SmallCaliber::Gameplay
 
     private:
         GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                    const Renderer::SceneLight& light, const World::LevelSize& levelSize, const World::LevelCamera& camera);
+                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, const World::LevelCamera& camera);
 
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
         Renderer::SceneLight m_light;
-        World::LevelSize m_levelSize;
+        std::vector<BorderCorner> m_border;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;

@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -85,7 +86,9 @@ namespace SmallCaliber::Physics
         for (const glm::vec3& direction : {glm::vec3(1.0f, 0.0f, 1.0f), glm::vec3(-1.0f, 0.0f, -1.0f)})
         {
             PhysicsWorld physics;
-            physics.AddBorder(glm::vec2(12.0f, 6.0f));
+            constexpr std::array Corners{glm::vec2(-6.0f, -3.0f), glm::vec2(6.0f, -3.0f), glm::vec2(6.0f, 3.0f),
+                                         glm::vec2(-6.0f, 3.0f)};
+            physics.AddBorder(Corners);
             const BodyHandle body = physics.AddMovingBox(Box{});
             Move(physics, body, direction * 8.0f, 0.0f);
 
@@ -93,6 +96,39 @@ namespace SmallCaliber::Physics
             EXPECT_NEAR(position.x, direction.x * 5.5f, 0.05f);
             EXPECT_NEAR(position.z, direction.z * 2.5f, 0.05f);
         }
+    }
+
+    TEST(PhysicsWorldTests, BorderMayHaveAnyShapeAndDirection)
+    {
+        // The corner at the upper right is missing.
+        std::vector Corners{glm::vec2(-10.0f, -10.0f), glm::vec2(0.0f, -10.0f), glm::vec2(0.0f, 0.0f),
+                            glm::vec2(10.0f, 0.0f),    glm::vec2(10.0f, 10.0f), glm::vec2(-10.0f, 10.0f)};
+        for (int direction = 0; direction < 2; ++direction)
+        {
+            PhysicsWorld physics;
+            physics.AddBorder(Corners);
+            const BodyHandle upper = physics.AddMovingBox(Box{.position = glm::vec3(-5.0f, 0.0f, -5.0f)});
+            const BodyHandle right = physics.AddMovingBox(Box{.position = glm::vec3(5.0f, 0.0f, 5.0f)});
+
+            // Against the sides of the inner corner.
+            Move(physics, upper, glm::vec3(8.0f, 0.0f, 0.0f), 0.0f);
+            EXPECT_NEAR(physics.GetState(upper).position.x, -0.5f, 0.05f);
+
+            Move(physics, right, glm::vec3(0.0f, 0.0f, -8.0f), 0.0f);
+            EXPECT_NEAR(physics.GetState(right).position.z, 0.5f, 0.05f);
+            std::ranges::reverse(Corners);
+        }
+    }
+
+    TEST(PhysicsWorldTests, BorderCanBeATriangle)
+    {
+        constexpr std::array Corners{glm::vec2(-10.0f, 10.0f), glm::vec2(0.0f, -10.0f), glm::vec2(10.0f, 10.0f)};
+        PhysicsWorld physics;
+        physics.AddBorder(Corners);
+        const BodyHandle body = physics.AddMovingBox(Box{});
+        Move(physics, body, glm::vec3(0.0f, 0.0f, 12.0f), 0.0f);
+
+        EXPECT_NEAR(physics.GetState(body).position.z, 9.5f, 0.05f);
     }
 
     TEST(PhysicsWorldTests, FindsObstaclesButNotMovingBoxes)

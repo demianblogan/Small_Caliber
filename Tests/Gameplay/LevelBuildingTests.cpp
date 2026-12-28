@@ -123,6 +123,26 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(map.Read(glm::vec2(5.0f, 5.0f)).sand, 0.1f);
     }
 
+    // Uses the levels of the game, one after another.
+    class LevelsOfTheGameTests : public testing::TestWithParam<std::string>
+    {};
+
+    // So a change in the editor shows only what was really changed.
+    TEST_P(LevelsOfTheGameTests, FileIsWrittenAsTheGameWritesIt)
+    {
+        const std::filesystem::path path = std::filesystem::path(ASSETS_DIRECTORY) / "Levels" / GetParam() / "Level.json";
+        const auto level = LoadLevel(path);
+        ASSERT_TRUE(level.has_value()) << level.error();
+        auto text = Core::ReadTextFile(path);
+        ASSERT_TRUE(text.has_value()) << text.error();
+        std::erase(*text, '\r'); // Git may have changed the ends of the lines
+
+        EXPECT_EQ(ConvertToJSON(*level), *text);
+    }
+
+    INSTANTIATE_TEST_SUITE_P(AllLevels, LevelsOfTheGameTests, testing::Values("TestGround", "Zigzag"),
+                             [](const testing::TestParamInfo<std::string>& name) { return name.param; });
+
     class TestGroundTests : public testing::Test
     {
     protected:
@@ -137,16 +157,6 @@ namespace SmallCaliber::Gameplay
         const std::filesystem::path Path = std::filesystem::path(ASSETS_DIRECTORY) / "Levels" / "TestGround" / "Level.json";
         Level m_level;
     };
-
-    // So a change in the editor shows only what was really changed.
-    TEST_F(TestGroundTests, FileIsWrittenAsTheGameWritesIt)
-    {
-        auto text = Core::ReadTextFile(Path);
-        ASSERT_TRUE(text.has_value()) << text.error();
-        std::erase(*text, '\r'); // Git may have changed the ends of the lines
-
-        EXPECT_EQ(ConvertToJSON(m_level), *text);
-    }
 
     TEST_F(TestGroundTests, PlantsStandInsideAndNotInBlocks)
     {

@@ -450,9 +450,10 @@ the picture, also when the scene is smaller later.
 scene: tanks and walls in front of it hide it. Neither light nor shadows nor fog change
 its colors, so the player always sees where the level ends. The game describes it in pieces of one
 meter with an opacity at both ends, so it can fade out around any number of players.
-The pieces form a closed ring: at a corner two of them are cut along the same line, and
-the pattern bends around it. The shader draws the stripes and the letters without a
-texture.
+The tape follows the border of the level around any corner, also around one that points into the
+level: two pieces are cut there along the same line, and the pattern bends around it. A side of
+the border may have no tape; next to it the tape fades out. The shader draws the stripes and the
+letters without a texture.
 
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
@@ -689,6 +690,9 @@ what is near the picture has to be drawn.
 - `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
   water that end behind the border go on over the edge of the map by themselves. Until there is a campaign
   the game starts with `Assets/Levels/TestGround/Level.json`.
+- `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
+  trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
+  stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
 - The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the

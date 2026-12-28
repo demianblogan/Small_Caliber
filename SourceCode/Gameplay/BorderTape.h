@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Gameplay/Level.h"
 #include "Renderer/Tape.h"
-#include "World/LevelCamera.h"
 
 #include <glm/vec3.hpp>
 
@@ -18,8 +18,8 @@ namespace SmallCaliber::Gameplay
     };
 
     // Describes the tape around the level that says where tanks cannot go. Near a player it is clear, and it fades out with
-    // the distance. The tape is a closed ring, and its pattern moves around the level; the time is the one since the start of
-    // the level, in seconds.
-    void AddBorderTape(const World::LevelSize& levelSize, std::span<const glm::vec3> playerPositions,
+    // the distance. The tape follows the border around all its corners and leaves out the sides that have none; its pattern
+    // moves around the level. The time is the one since the start of the level, in seconds.
+    void AddBorderTape(std::span<const BorderCorner> border, std::span<const glm::vec3> playerPositions,
                        TapeVisibility visibility, double time, std::vector<Renderer::TapePiece>& tape);
 }

@@ -14,6 +14,20 @@ namespace SmallCaliber
         EXPECT_TRUE(options->settingsPath.empty());
         EXPECT_FALSE(options->isMeasuring);
         EXPECT_FALSE(options->isSceneHeavy);
+        EXPECT_EQ(options->levelName, "TestGround");
+    }
+
+    TEST(LaunchOptionsTests, LevelCanBeChosen)
+    {
+        constexpr std::array Arguments{L"--level", L"Zigzag", L"--measure"};
+        constexpr std::array WithoutName{L"--level"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_EQ(options->levelName, "Zigzag");
+        EXPECT_TRUE(options->isMeasuring);
+        EXPECT_FALSE(ParseLaunchOptions(WithoutName).has_value());
     }
 
     TEST(LaunchOptionsTests, MeasuringUsesNoOtherSettings)

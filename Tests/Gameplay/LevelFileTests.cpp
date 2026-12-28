@@ -162,6 +162,12 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(GetError(Change("[60, 40]", "[60, 10]")).find("the same"), std::string::npos);
     }
 
+    TEST(LevelFileTests, BorderHasNoTinySidesAndSharpCorners)
+    {
+        EXPECT_NE(GetError(Change("[60, 40]", "[60, 12]")).find("shorter than 3 m"), std::string::npos);
+        EXPECT_NE(GetError(Change("[60, 40]", "[200, 40]")).find("sharper than 45 degrees"), std::string::npos);
+    }
+
     TEST(LevelFileTests, SavedLevelIsLoaded)
     {
         const std::filesystem::path folder = std::filesystem::temp_directory_path() / "SmallCaliberLevelFileTests";

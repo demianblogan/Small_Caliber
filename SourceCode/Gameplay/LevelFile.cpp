@@ -6,6 +6,8 @@
 // Every value remembers where it stands in the text, so a message can name the line. The library gives its types other names
 // then, so the other files that use it are not touched.
 #define JSON_DIAGNOSTIC_POSITIONS 1
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -561,6 +563,31 @@ namespace SmallCaliber::Gameplay
             return false;
         }
 
+        // Something in the border where neither a tank nor the tape would fit, or nothing.
+        std::optional<std::string> FindBadCorner(std::span<const BorderCorner> border)
+        {
+            constexpr float MinSideLength = 3.0f;
+            constexpr float MinAngleInDegrees = 45.0f;
+
+            for (std::size_t index = 0; index < border.size(); ++index)
+            {
+                const glm::vec2 place = border[index].place;
+                const glm::vec2 previous = border[(index + border.size() - 1) % border.size()].place - place;
+                const glm::vec2 next = border[(index + 1) % border.size()].place - place;
+                if (glm::length(next) < MinSideLength)
+                    return std::format("the side of the border behind [{}, {}] is shorter than {} m", place.x, place.y,
+                                       MinSideLength);
+
+                // With a little tolerance for an angle of exactly 45 degrees.
+                const float cosine = glm::dot(glm::normalize(previous), glm::normalize(next));
+                if (cosine > std::cos(glm::radians(MinAngleInDegrees)) + 0.001f)
+                    return std::format("the corner of the border at [{}, {}] is sharper than {} degrees", place.x, place.y,
+                                       MinAngleInDegrees);
+            }
+
+            return std::nullopt;
+        }
+
         std::vector<BorderCorner> ReadBorder(LevelReader& reader, const JSON& root)
         {
             std::vector<BorderCorner> border;
@@ -586,6 +613,8 @@ namespace SmallCaliber::Gameplay
                 reader.Report(*list, "the last corner of the border is connected with the first one, do not repeat it");
             else if (IsCrossingItself(border))
                 reader.Report(*list, "the border crosses itself");
+            else if (const std::optional<std::string> mistake = FindBadCorner(border); mistake.has_value())
+                reader.Report(*list, *mistake);
 
             return border;
         }

@@ -79,7 +79,7 @@ namespace SmallCaliber
             return std::unexpected(renderSystem.error());
 
         std::expected<Gameplay::Level, std::string> level =
-            Gameplay::LoadLevel(Platform::GetExecutableDirectory() / "Assets" / "Levels" / "TestGround" / "Level.json");
+            Gameplay::LoadLevel(Platform::GetExecutableDirectory() / "Assets" / "Levels" / options.levelName / "Level.json");
         if (!level.has_value())
             return std::unexpected(level.error());
 

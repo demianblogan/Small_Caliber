@@ -26,6 +26,16 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--level")
+            {
+                ++index;
+                if (index == arguments.size())
+                    return std::unexpected("The launch option --level needs the name of a level");
+
+                options.levelName = Core::ConvertToUTF8(arguments[index]);
+                continue;
+            }
+
             if (argument != L"--settings")
                 return std::unexpected(std::format("Unknown launch option: {}", Core::ConvertToUTF8(argument)));
 
