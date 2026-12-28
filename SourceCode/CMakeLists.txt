@@ -74,6 +74,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Emitter.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
+    Gameplay/Fences.cpp
+    Gameplay/Fences.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
@@ -99,6 +101,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
     Gameplay/TankDriving.h
+    Gameplay/TankHulls.cpp
+    Gameplay/TankHulls.h
     Gameplay/TankRig.cpp
     Gameplay/TankRig.h
     Gameplay/TankTurret.cpp
@@ -109,6 +113,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
     Gameplay/TrackPrints.h
+    Gameplay/TumblingPiece.cpp
+    Gameplay/TumblingPiece.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp

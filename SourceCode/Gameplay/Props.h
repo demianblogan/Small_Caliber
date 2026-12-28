@@ -1,12 +1,16 @@
 #pragma once
 
+#include "Gameplay/Fences.h"
 #include "Physics/PhysicsWorld.h"
+#include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 
 #include <entt/entity/registry.hpp>
 
 #include <array>
+#include <expected>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -31,7 +35,13 @@ namespace SmallCaliber::Gameplay
                                                                "RailFencePost", "PicketFence", "PicketFencePost"};
 
     // Found by the number of the kind.
-    using PropModels = std::array<Renderer::ModelHandle, PropNames.size()>;
+    struct PropModels
+    {
+        std::array<Renderer::ModelHandle, PropNames.size()> handles;
+        std::array<std::vector<FencePieceShape>, PropNames.size()> fencePieces; // Empty for rocks
+    };
+
+    [[nodiscard]] std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem);
 
     // In meters. 0 for a thing that does not stop a tank.
     [[nodiscard]] float GetRockRadius(PropKind kind) noexcept;
@@ -64,7 +74,7 @@ namespace SmallCaliber::Gameplay
     // Appends all sections and the last post.
     void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
 
-    // Rocks become obstacles.
+    // Rocks become obstacles, and fences get the parts into which they break.
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
                   std::span<const PropPlace> places);
 }

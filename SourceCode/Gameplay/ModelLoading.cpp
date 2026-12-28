@@ -1,7 +1,6 @@
 #include "Gameplay/ModelLoading.h"
 
 #include "Platform/ExecutableDirectory.h"
-#include "Renderer/ModelData.h"
 
 #include <cassert>
 #include <format>
@@ -10,7 +9,7 @@
 namespace SmallCaliber::Gameplay
 {
     std::expected<void, std::string> LoadModels(Renderer::RenderSystem& renderSystem, std::span<const std::string_view> names,
-                                                std::span<Renderer::ModelHandle> models)
+                                                std::span<Renderer::ModelHandle> models, const ModelVisitor& visit)
     {
         assert(names.size() == models.size());
 
@@ -20,6 +19,9 @@ namespace SmallCaliber::Gameplay
                 Platform::GetExecutableDirectory() / "Assets" / "Models" / std::format("{}.glb", names[index]));
             if (!data.has_value())
                 return std::unexpected(data.error());
+
+            if (visit)
+                visit(index, *data);
 
             const std::expected<Renderer::ModelHandle, std::string> model =
                 renderSystem.AddModel(std::move(*data), names[index]);

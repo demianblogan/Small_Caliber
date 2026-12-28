@@ -10,6 +10,9 @@ namespace SmallCaliber::Physics
 {
     namespace
     {
+        // Box2D gives everything else the first bit.
+        constexpr std::uint64_t MovingCategory = 2;
+
         // Box2D has Y instead of -Z. Seen from above, its angles then grow counter-clockwise, too.
         b2Vec2 ToBox2D(const glm::vec3& vector)
         {
@@ -105,6 +108,7 @@ namespace SmallCaliber::Physics
         const b2BodyId body = AddBody(m_world, box, b2_dynamicBody);
         b2ShapeDef definition = b2DefaultShapeDef();
         definition.material.friction = 0.0f;
+        definition.filter.categoryBits = MovingCategory;
         const b2Polygon shape =
             b2MakeRoundedBox(box.size.x * 0.5f - CornerRadius, box.size.y * 0.5f - CornerRadius, CornerRadius);
         b2CreatePolygonShape(body, &definition, &shape);
@@ -143,5 +147,16 @@ namespace SmallCaliber::Physics
         return BodyState{.position = FromBox2D(b2Body_GetPosition(id)),
                          .heading = std::atan2(rotation.s, rotation.c),
                          .velocity = FromBox2D(b2Body_GetLinearVelocity(id))};
+    }
+
+    std::optional<glm::vec3> PhysicsWorld::FindObstacle(const glm::vec3& from, const glm::vec3& to) const
+    {
+        b2QueryFilter filter = b2DefaultQueryFilter();
+        filter.maskBits = ~MovingCategory;
+        const b2RayResult result = b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter);
+        if (!result.hit)
+            return std::nullopt;
+
+        return FromBox2D(result.normal);
     }
 }

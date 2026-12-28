@@ -641,6 +641,11 @@ what is near the picture has to be drawn.
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
+- **Fences** (`Fence`) are no obstacles. `BreakFences` compares the hulls with every section: the boards of a touched
+  one fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their corners, bounce off obstacles
+  (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A post falls only when the hull runs into it, so the
+  next section still has something to hold on to. The model has a node for every part, and only a broken section has a
+  `Pose`.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

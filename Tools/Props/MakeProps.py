@@ -4,7 +4,7 @@
 #   python MakeProps.py <folder>
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
-# closes the row. The parts that will fly apart are nodes of their own.
+# closes the row. Every part that flies away when a tank breaks the fence is a node of its own; the game finds the posts by the name "Post".
 #
 # Needs numpy; Blender brings a Python with it, see MakeProps.ps1. Z is up here, lengths are in meters.
 
@@ -110,6 +110,27 @@ class PropMesh(Mesh):
             triangles.append([FindCorner(axis, numpy.array(signs) * 2 - 1) for axis in range(3)])
         self.AddSolid(middle, triangles, column, brightness)
 
+    def AddBrokenBar(self, outerEnd, breaks, middle, size, column, freshColumn, brightness, tilt):
+        """One half of a bar along X, with its long edges cut off. It ends in splinters: the breaks say where each long edge
+        does."""
+        cut, y, z = 0.02, size[0] / 2, size[1] / 2
+        outline = [(-y + cut, -z), (y - cut, -z), (y, -z + cut), (y, z - cut), (y - cut, z), (-y + cut, z), (-y, z - cut),
+                   (-y, -z + cut)]
+
+        def FindRing(ends):
+            return [numpy.array((x, middle[0] + a, middle[1] + b + x * tilt)) for x, (a, b) in zip(ends, outline)]
+
+        outer, inner = FindRing([outerEnd] * len(outline)), FindRing(breaks)
+        sides, fresh = [], []
+        for k in range(len(outline)):
+            following = (k + 1) % len(outline)
+            sides += [(outer[k], outer[following], inner[following]), (outer[k], inner[following], inner[k]),
+                      (outer[k], outer[following], sum(outer) / len(outer))]
+            fresh.append((inner[k], inner[following], sum(inner) / len(inner)))
+        center = (sum(outer) + sum(inner)) / (2 * len(outline))
+        self.AddSolid(center, sides, column, brightness)
+        self.AddSolid(center, fresh, freshColumn, brightness)
+
     def AddPicket(self, x, y, width, depth, low, high, column, brightness):
         """An upright board with a pointed top."""
         outline = [(x - width / 2, low), (x + width / 2, low), (x + width / 2, high - width * 0.6), (x, high),
@@ -121,6 +142,17 @@ class PropMesh(Mesh):
             following = (k + 1) % 5
             triangles += [(front[k], front[following], back[following]), (front[k], back[following], back[k])]
         self.AddSolid(numpy.array((x, y, (low + high) / 2)), triangles, column, brightness)
+
+
+def MakeHalves(random, half, middle, size, column, freshColumn, brightness, tilt=0.0):
+    """A bar that is already broken near its middle, which nobody sees until its halves fly apart."""
+    breaks = random.uniform(-0.2, 0.2) + random.uniform(-0.09, 0.09, 8)
+    halves = []
+    for end in (-half, half):
+        mesh = PropMesh()
+        mesh.AddBrokenBar(end, breaks, middle, size, column, freshColumn, brightness, tilt)
+        halves.append(mesh)
+    return halves
 
 
 # --- The things --------------------------------------------------------------
@@ -142,7 +174,7 @@ def MakeFlatBoulder():
     return ROCK_COLORS, {"Rock": rock}
 
 
-RAIL_COLORS = Palette((.290, .150, .062), (.235, .118, .048), (.330, .180, .080))
+RAIL_COLORS = Palette((.290, .150, .062), (.235, .118, .048), (.330, .180, .080), (.560, .360, .170))
 
 
 def AddRailPost(mesh, random):
@@ -151,14 +183,17 @@ def AddRailPost(mesh, random):
 
 def MakeRailFence():
     """The fence of a pasture: two rails on thick posts. The lower one is just above the grass."""
+    FRESH = 3
     random = numpy.random.default_rng(5)
-    post, boards = PropMesh(), PropMesh()
+    post = PropMesh()
     AddRailPost(post, random)
     post.positions = [positions - (SECTION_LENGTH / 2, 0, 0) for positions in post.positions]
-    for height, column in ((0.74, 2), (1.16, 0)):
-        boards.AddBoard((0, -0.12, height), (SECTION_LENGTH + 0.08, 0.075, 0.18), column, random.uniform(0.9, 1.1),
-                        random.uniform(-0.012, 0.012))
-    return RAIL_COLORS, {"Post": post, "Boards": boards}
+    nodes = {"Post": post}
+    for name, height, column in (("LowRail", 0.74, 2), ("HighRail", 1.16, 0)):
+        left, right = MakeHalves(random, SECTION_LENGTH / 2 + 0.04, (-0.12, height), (0.075, 0.18), column, FRESH,
+                                 random.uniform(0.9, 1.1), random.uniform(-0.012, 0.012))
+        nodes |= {name + "Left": left, name + "Right": right}
+    return RAIL_COLORS, nodes
 
 
 def MakeRailFencePost():
@@ -167,7 +202,7 @@ def MakeRailFencePost():
     return RAIL_COLORS, {"Post": post}
 
 
-PICKET_COLORS = Palette((.740, .720, .660), (.640, .620, .560))
+PICKET_COLORS = Palette((.740, .720, .660), (.640, .620, .560), (.560, .380, .200))
 
 
 def AddPicketPost(mesh):
@@ -176,17 +211,22 @@ def AddPicketPost(mesh):
 
 def MakePicketFence():
     """White pointed boards, as around a garden."""
+    FRESH = 2
     random = numpy.random.default_rng(7)
-    post, boards = PropMesh(), PropMesh()
+    post = PropMesh()
     AddPicketPost(post)
     post.positions = [positions - (SECTION_LENGTH / 2, 0, 0) for positions in post.positions]
-    for height in (0.50, 0.98):
-        boards.AddBoard((0, 0.03, height), (SECTION_LENGTH, 0.05, 0.11), 1, 0.95, 0, 0.01)
+    nodes = {"Post": post}
+    for name, height in (("LowRail", 0.50), ("HighRail", 0.98)):
+        left, right = MakeHalves(random, SECTION_LENGTH / 2, (0.03, height), (0.05, 0.11), 1, FRESH, 0.95)
+        nodes |= {name + "Left": left, name + "Right": right}
     count = 8
     for index in range(count):
         x = ((index + 0.5) / count - 0.5) * SECTION_LENGTH
-        boards.AddPicket(x, -0.02, 0.155, 0.05, 0.06, 1.26 + random.uniform(-0.02, 0.02), 0, random.uniform(0.9, 1.06))
-    return PICKET_COLORS, {"Post": post, "Boards": boards}
+        picket = PropMesh()
+        picket.AddPicket(x, -0.02, 0.155, 0.05, 0.06, 1.26 + random.uniform(-0.02, 0.02), 0, random.uniform(0.9, 1.06))
+        nodes[f"Picket{index + 1}"] = picket
+    return PICKET_COLORS, nodes
 
 
 def MakePicketFencePost():

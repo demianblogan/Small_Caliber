@@ -4,6 +4,7 @@
 #include <glm/vec3.hpp>
 
 #include <cstdint>
+#include <optional>
 
 namespace SmallCaliber::Physics
 {
@@ -67,6 +68,10 @@ namespace SmallCaliber::Physics
         void Step(float seconds);
 
         [[nodiscard]] BodyState GetState(BodyHandle body) const;
+
+        // Looks for an obstacle on the straight way between two points. Returns the direction in which its side looks, or
+        // nothing if the way is free. Moving boxes do not count.
+        [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
 
     private:
         std::uint32_t m_world = 0; // The number that Box2D gave to its world, 0 if there is none
