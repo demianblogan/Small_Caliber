@@ -33,6 +33,7 @@ struct Plant
     bool isThere;      // Not on earth and sand
     uint vertex;       // The number of the vertex in the plant
     float2 root;       // On the ground, in meters
+    float depth;       // How far the ground is dug out at the root, in meters
     float height;      // In meters
     float size;        // 1 in the middle of the meadow, less at its edge
     float2 lean;       // How far the tip leans to +X and +Z, for a height of 1
@@ -113,8 +114,9 @@ Plant GetPlant(uint vertex, uint tileIndex)
 
     // Towards the edge of the meadow the blades become smaller.
     const Texture2D<float4> mapTexture = ResourceDescriptorHeap[Ground.mapTexture];
-    const float2 map = mapTexture.SampleLevel(PlaceSampler, plant.root / Ground.mapSize + 0.5, 0.0).rg;
+    const float3 map = mapTexture.SampleLevel(PlaceSampler, plant.root / Ground.mapSize + 0.5, 0.0).rgb;
     const float meadow = 1.0 - max(map.r, map.g);
+    plant.depth = map.b * MaxGroundDepth;
     plant.isThere = meadow >= 0.25 + 0.35 * plant.random.z;
     plant.size = lerp(0.6, 1.0, smoothstep(0.35, 0.9, meadow));
 
@@ -183,7 +185,7 @@ PlantVertex GetPlantVertex(Plant plant, float2 lean)
 {
     // The longer the way to the side, the lower is the tip: a blade does not become longer.
     const float shrink = 1.0 / sqrt(1.0 + dot(lean, lean));
-    const float3 root = float3(plant.root.x, 0.0, plant.root.y);
+    const float3 root = float3(plant.root.x, -plant.depth, plant.root.y);
     const float3 tip = root + float3(lean.x, 1.0, lean.y) * (plant.height * shrink);
 
     PlantVertex result;

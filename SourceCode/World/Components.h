@@ -33,6 +33,21 @@ namespace SmallCaliber::World
         float heading = 0.0f;
     };
 
+    // How a thing stands on ground that is not flat. It is only seen: things collide as if everything was flat.
+    struct Lean
+    {
+        float height = 0.0f; // In meters, added to the one of the Placement
+        float pitch = 0.0f;  // In radians, above 0 the front is up
+        float roll = 0.0f;   // In radians, above 0 the right side is up
+    };
+
+    // Drawn between its last two values, like a PreviousPlacement.
+    struct Stance
+    {
+        Lean lean;
+        Lean previousLean; // One tick earlier
+    };
+
     // Where the parts of a thing are, if they move by themselves: one matrix for every node of its model, relative to the
     // parent.
     struct Pose

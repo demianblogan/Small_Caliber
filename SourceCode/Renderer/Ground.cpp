@@ -1,7 +1,12 @@
 #include "Renderer/Ground.h"
 
+#include "Renderer/GraphicsPipeline.h"
+#include "Renderer/GroundPieces.h"
+
 #include <format>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
@@ -30,8 +35,18 @@ namespace SmallCaliber::Renderer
         if (!map.has_value())
             return std::unexpected(map.error());
 
-        return Ground(std::move(*meadow), std::move(*dirt), std::move(*sand), std::move(*spots), std::move(*map),
-                      data.mapSize);
+        const GroundPieces found = FindGroundPieces(data.map, data.mapSize);
+        std::vector<GroundPiece> all = found.flat;
+        all.append_range(found.bed);
+        std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> buffer =
+            uploader.CreateBuffer(std::as_bytes(std::span(all)), "Pieces of the ground");
+        if (!buffer.has_value())
+            return std::unexpected(buffer.error());
+
+        return Ground(std::move(*meadow), std::move(*dirt), std::move(*sand), std::move(*spots), std::move(*map), data.mapSize,
+                      Pieces{.buffer = std::move(*buffer),
+                             .flatCount = static_cast<UINT>(found.flat.size()),
+                             .bedCount = static_cast<UINT>(found.bed.size())});
     }
 
     std::expected<Ground::Material, std::string> Ground::CreateMaterial(ID3D12Device* device, ResourceUploader& uploader,
@@ -51,18 +66,20 @@ namespace SmallCaliber::Renderer
         return Material{.color = std::move(*color), .normals = std::move(*normals)};
     }
 
-    Ground::Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize) noexcept
+    Ground::Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize,
+                   Pieces pieces) noexcept
         : m_meadow(std::move(meadow))
         , m_dirt(std::move(dirt))
         , m_sand(std::move(sand))
         , m_spots(std::move(spots))
         , m_map(std::move(map))
         , m_mapSize(mapSize)
+        , m_pieces(std::move(pieces))
     {}
 
     GroundConstants Ground::GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
-                                         const WindState& previousWind, UINT trackTexture,
-                                         bool isGrassVolumetric) const noexcept
+                                         const WindState& previousWind, UINT trackTexture, bool isGrassVolumetric,
+                                         UINT waterNoiseTexture) const noexcept
     {
         return GroundConstants{
             .previousViewProjection = previousViewProjection,
@@ -83,12 +100,23 @@ namespace SmallCaliber::Renderer
             .previousSmallGusts = previousWind.smallGusts,
             .trackTexture = trackTexture,
             .volumetricGrass = isGrassVolumetric ? 1.0f : 0.0f,
+            .waterNoiseTexture = waterNoiseTexture,
         };
     }
 
-    void Ground::Draw(ID3D12GraphicsCommandList* commandList)
+    void Ground::Draw(ID3D12GraphicsCommandList* commandList) const
     {
-        constexpr UINT VertexCount = 6; // GroundVertexCount in the shader
-        commandList->DrawInstanced(VertexCount, 1, 0, 0);
+        constexpr UINT VerticesPerCell = 6;
+
+        const D3D12_GPU_VIRTUAL_ADDRESS address = m_pieces.buffer->GetResource()->GetGPUVirtualAddress();
+        GraphicsPipeline::SetInstances(commandList, address);
+        commandList->DrawInstanced(VerticesPerCell, m_pieces.flatCount, 0, 0);
+
+        if (m_pieces.bedCount == 0)
+            return;
+
+        // The shader counts the instances from 0 in every draw.
+        GraphicsPipeline::SetInstances(commandList, address + m_pieces.flatCount * sizeof(GroundPiece));
+        commandList->DrawInstanced(VerticesPerCell * BedCellsPerSide * BedCellsPerSide, m_pieces.bedCount, 0, 0);
     }
 }

@@ -44,7 +44,7 @@ namespace SmallCaliber::Gameplay
             // Posts at -5, -3, -1 and 1; the hull is 2.4 m wide and reaches from -2.2 to 0.2.
             std::vector<PropPlace> places;
             AddFence(FenceRow{.section = PropKind::RailFence, .x = -5.0f, .z = -FenceDistance, .sectionCount = 3}, places);
-            AddProps(m_registry, m_physics, models, places);
+            AddProps(m_registry, m_physics, models, places, World::GroundMap(glm::vec2(8.0f)));
 
             constexpr glm::vec2 HullSize(2.4f, 3.8f);
             constexpr glm::vec3 Start(-1.0f, 0.0f, 0.0f);
@@ -215,7 +215,7 @@ namespace SmallCaliber::Gameplay
             PropModels models;
             models.breakableParts[std::to_underlying(kind)] = FindBreakableParts(*model);
             const std::array places{PropPlace{.kind = kind, .x = x, .z = -Distance, .scale = scale}};
-            AddProps(m_registry, m_physics, models, places);
+            AddProps(m_registry, m_physics, models, places, World::GroundMap(glm::vec2(8.0f)));
             m_ground.PaintRoad(Earth, 40.0f, false);
 
             const entt::entity tank = m_registry.create();

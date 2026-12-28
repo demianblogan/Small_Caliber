@@ -4,6 +4,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
+#include "World/GroundMap.h"
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
@@ -49,13 +50,16 @@ namespace SmallCaliber::Gameplay
         // Meadows and roads
         HayBale,
         Signpost,
+
+        // Leads across a river. A tank drives over it, and only the railings stop it.
+        WoodenBridge,
     };
 
     // In the order of PropKind: the names of the files in Assets/Models.
-    inline constexpr std::array<std::string_view, 20> PropNames{
+    inline constexpr std::array<std::string_view, 21> PropNames{
         "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost", "LogPile",
         "ThickLogs", "Stump",       "StumpWithAxe", "SandbagWall",   "SandbagArc",  "RidgeTent",       "ArmyTent",
-        "Crate",     "Barrel",      "BlueBarrel",   "Campfire",      "HayBale",     "Signpost"};
+        "Crate",     "Barrel",      "BlueBarrel",   "Campfire",      "HayBale",     "Signpost",        "WoodenBridge"};
 
     // Found by the number of the kind.
     struct PropModels
@@ -106,7 +110,14 @@ namespace SmallCaliber::Gameplay
     // Appends all sections and the last post.
     void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
 
-    // Things with a footprint become obstacles, light ones break.
+    // A rock with a smaller scale is so low that a tank drives over it.
+    constexpr float MinObstacleScale = 0.5f;
+
+    // Puts the way over the bridge into the map. The water flows around its piles.
+    void AddBridge(const PropPlace& place, World::GroundMap& ground);
+
+    // Things with a footprint become obstacles, light ones break. All of them stand on the ground, also in the bed of a brook,
+    // only a bridge begins at the height of the meadow.
     void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
-                  std::span<const PropPlace> places);
+                  std::span<const PropPlace> places, const World::GroundMap& ground);
 }

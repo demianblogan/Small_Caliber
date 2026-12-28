@@ -1,9 +1,7 @@
 // Draws the ground of the level with its light.
 
-#include "GroundShape.hlsli"
+#include "GroundSurface.hlsli"
 #include "Lighting.hlsli"
-
-SamplerState MapSampler : register(s2); // Goes on with the edge behind it
 
 struct PixelInput
 {
@@ -25,11 +23,12 @@ struct Material
     float2 slope; // How far the normal leans to +X and +Z
 };
 
-PixelInput VertexMain(uint vertex : SV_VertexID)
+PixelInput VertexMain(uint vertex : SV_VertexID, uint piece : SV_InstanceID)
 {
     PixelInput output;
-    output.worldPosition = GetGroundCorner(vertex);
-    output.position = mul(Camera.viewProjection, float4(output.worldPosition, 1.0));
+    precise const float3 worldPosition = GetGroundVertex(vertex, piece);
+    output.position = mul(Camera.viewProjection, float4(worldPosition, 1.0));
+    output.worldPosition = worldPosition;
 
     return output;
 }
@@ -152,7 +151,7 @@ PixelOutput PixelMain(PixelInput input)
     const float3 spots = spotTexture.Sample(SurfaceSampler, place / SpotsLength).rgb;
 
     const Texture2D<float4> mapTexture = ResourceDescriptorHeap[Ground.mapTexture];
-    const float2 map = mapTexture.SampleLevel(MapSampler, place / Ground.mapSize + 0.5, 0.0).rg;
+    const float3 map = mapTexture.SampleLevel(MapSampler, place / Ground.mapSize + 0.5, 0.0).rgb;
     const float3 amounts = float3(1.0 - max(map.r, map.g), map.r * (1.0 - map.g), map.g);
 
     const float2 texCoord = place / PatternLength;
@@ -202,18 +201,31 @@ PixelOutput PixelMain(PixelInput input)
     float2 slope = meadow.slope * shares.x + dirt.slope * shares.y + sand.slope * shares.z;
 
     // In the meadow the lying grass shows the track. If the meadow is flat, it gets a print, too.
-    const float softness = shares.z + 0.7 * shares.y + 0.7 * shares.x * (1.0 - Ground.volumetricGrass);
+    // Under water nothing is left of it.
+    const float depth = map.b * MaxGroundDepth;
+    const float wetness = smoothstep(0.02, 0.10, depth);
+    const float softness = (1.0 - wetness) * (shares.z + 0.7 * shares.y + 0.7 * shares.x * (1.0 - Ground.volumetricGrass));
     Print print = (Print)0;
     [branch] if (pressed > 0.01 && softness > 0.0) print = ReadPrint(place, softness);
     slope = slope * (1.0 - 0.6 * print.depth) + print.slope;
+
+    // The banks and the bed of a brook.
+    float3 shapeNormal = float3(0.0, 1.0, 0.0);
+    [branch] if (depth > 0.0)
+    {
+        const float2 bankSlope = ReadGroundSlope(MapSampler, place);
+        slope += bankSlope;
+        shapeNormal = normalize(float3(bankSlope.x, 1.0, bankSlope.y));
+    }
     slope *= min(1.0, 0.9 / max(length(slope), 0.001));
 
     Surface surface;
     surface.position = input.worldPosition;
     surface.color = (meadow.color * shares.x + dirt.color * shares.y + sand.color * shares.z) * (1.0 - 0.35 * print.depth);
     surface.normal = float3(slope.x, sqrt(saturate(1.0 - dot(slope, slope))), slope.y);
-    surface.shapeNormal = float3(0.0, 1.0, 0.0);
-    surface.roughness = 0.95;
+    surface.shapeNormal = shapeNormal;
+    surface.color *= 1.0 - 0.45 * wetness; // Wet earth is dark and shines a little
+    surface.roughness = lerp(0.95, 0.65, wetness);
     surface.metalness = 0.0;
 
     // Between the blades it is darker, between stones only a little.

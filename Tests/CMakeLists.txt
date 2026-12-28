@@ -32,13 +32,16 @@ add_executable(SmallCaliberTests
     Gameplay/PlayerTests.cpp
     Gameplay/PuffCloudTests.cpp
     Gameplay/RollingBarrelTests.cpp
+    Gameplay/SurfaceMarksTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
     Gameplay/TankRigTests.cpp
+    Gameplay/TankStanceTests.cpp
     Gameplay/TankTurretTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp
     Gameplay/TumblingPieceTests.cpp
+    Gameplay/WaterEffectsTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp
     Input/KeyboardTests.cpp
@@ -57,6 +60,7 @@ add_executable(SmallCaliberTests
     Renderer/FSRPresetTests.cpp
     Renderer/GrassDataTests.cpp
     Renderer/GroundDataTests.cpp
+    Renderer/GroundPiecesTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp
@@ -67,6 +71,7 @@ add_executable(SmallCaliberTests
     Renderer/TextureDataTests.cpp
     Renderer/TextureTransitionsTests.cpp
     Renderer/VisibilityTests.cpp
+    Renderer/WaterDataTests.cpp
     Renderer/WindTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp

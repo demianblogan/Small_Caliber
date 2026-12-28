@@ -161,4 +161,13 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_EQ(m_debris.GetCount(), 0);
     }
+
+    TEST_F(TrackEffectsTests, NothingFliesFromABridge)
+    {
+        m_ground.AddBridge(World::Bridge{.place = glm::vec2(SandPlace.x, SandPlace.z)});
+        RunTracks(SandPlace, 8.0f, 8.0f);
+
+        EXPECT_EQ(m_puffs.GetCount(), 0);
+        EXPECT_EQ(m_debris.GetCount(), 0);
+    }
 }

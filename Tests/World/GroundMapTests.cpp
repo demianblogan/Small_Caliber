@@ -1,12 +1,17 @@
 #include "World/GroundMap.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
+#include <span>
+#include <vector>
 
 namespace SmallCaliber::World
 {
@@ -100,5 +105,119 @@ namespace SmallCaliber::World
         // Behind the edge the ground goes on.
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(-8.0f, 500.0f)).dirt, 0.0f);
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(-500.0f, -500.0f)).sand, 0.0f);
+    }
+
+    TEST(GroundMapTests, BrookIsDugIntoTheGround)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.PaintSand(glm::vec2(0.0f), glm::vec2(5.0f, 5.0f), 0.0f);
+        map.DigBrook(Points, 3.5f, {});
+
+        EXPECT_NEAR(map.ReadHeight(glm::vec2(0.0f)), -0.35f, 0.01f);
+        EXPECT_NEAR(map.ReadWaterDepth(glm::vec2(0.0f)), 0.25f, 0.01f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f)).dirt, 1.0f); // The sand is washed away
+
+        // The banks are dry.
+        EXPECT_FLOAT_EQ(map.ReadHeight(glm::vec2(0.0f, 3.5f)), 0.0f);
+        EXPECT_FLOAT_EQ(map.ReadWaterDepth(glm::vec2(0.0f, 3.5f)), 0.0f);
+        EXPECT_FLOAT_EQ(map.ReadHeight(glm::vec2(500.0f)), 0.0f);
+    }
+
+    TEST(GroundMapTests, BrookHasPointsAtEqualDistances)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(0.0f, 4.0f), glm::vec2(15.0f, 0.0f)};
+        constexpr glm::vec2 Ford(0.0f, 4.0f);
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.DigBrook(Points, 3.5f, std::span(&Ford, 1));
+
+        ASSERT_EQ(map.GetStreams().size(), 1);
+        const std::vector<Renderer::WaterPoint>& points = map.GetStreams().front().points;
+        ASSERT_GT(points.size(), 60);
+        for (std::size_t index = 1; index < points.size(); ++index)
+        {
+            const glm::vec2 way = points[index].place - points[index - 1].place;
+            EXPECT_NEAR(glm::length(way), 0.5f, 0.01f);
+            EXPECT_NEAR(points[index].distance - points[index - 1].distance, 0.5f, 1e-4f);
+
+            // The current goes to +X, so its right side is +Z, which is down on the screen.
+            EXPECT_GT(points[index].across.y, 0.5f);
+        }
+        EXPECT_LT(points.front().ford, 0.01f);
+        EXPECT_GT(points[points.size() / 2].ford, 0.9f);
+    }
+
+    TEST(GroundMapTests, OnlyStonesInTheWaterChangeTheCurrent)
+    {
+        constexpr std::array Points{glm::vec2(-15.0f, 0.0f), glm::vec2(15.0f, 0.0f)};
+        GroundMap map(glm::vec2(40.0f, 20.0f));
+        map.AddWaterStone(glm::vec2(0.0f), 0.5f); // There is no brook yet
+        map.DigBrook(Points, 3.5f, {});
+        map.AddWaterStone(glm::vec2(2.0f, 0.5f), 0.5f);
+        map.AddWaterStone(glm::vec2(2.0f, 6.0f), 0.5f);
+
+        ASSERT_EQ(map.GetStreams().front().stones.size(), 1);
+        EXPECT_EQ(map.GetStreams().front().stones.front().place, glm::vec2(2.0f, 0.5f));
+    }
+
+    TEST(GroundMapTests, CurrentFollowsTheBrook)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap map(glm::vec2(20.0f, 40.0f));
+        map.DigBrook(Points, 3.5f, {});
+
+        EXPECT_NEAR(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).x, 0.0f, 1e-4f);
+        EXPECT_LT(map.ReadCurrent(glm::vec2(0.5f, 0.0f)).y, -0.5f);
+        EXPECT_EQ(map.ReadCurrent(glm::vec2(5.0f, 0.0f)), glm::vec2(0.0f));
+    }
+
+    TEST(GroundMapTests, OnlyTheRiverStopsTanks)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap brook(glm::vec2(30.0f, 40.0f));
+        brook.DigBrook(Points, 3.5f, {});
+        EXPECT_TRUE(brook.CreateDeepWaterOutlines().empty());
+
+        GroundMap river(glm::vec2(30.0f, 40.0f));
+        river.DigRiver(Points, 7.0f);
+        EXPECT_GT(river.ReadWaterDepth(glm::vec2(0.0f)), 1.0f);
+        EXPECT_FLOAT_EQ(river.ReadWaterDepth(glm::vec2(5.0f, 0.0f)), 0.0f);
+
+        const std::vector<std::vector<glm::vec2>> outlines = river.CreateDeepWaterOutlines();
+        ASSERT_EQ(outlines.size(), 1);
+        for (const glm::vec2& point : outlines.front())
+            EXPECT_NEAR(std::abs(point.x), 3.2f, 0.01f);
+    }
+
+    TEST(GroundMapTests, BridgeLeadsOverTheRiver)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        GroundMap map(glm::vec2(30.0f, 40.0f));
+        map.DigRiver(Points, 7.0f);
+        const Bridge bridge{.place = glm::vec2(0.0f, 2.0f)};
+        map.AddBridge(bridge);
+
+        // Dry on its planks, but the river goes on below.
+        EXPECT_FLOAT_EQ(map.ReadWaterDepth(bridge.place), 0.0f);
+        EXPECT_LT(map.ReadHeight(bridge.place), -1.0f);
+        EXPECT_FLOAT_EQ(map.ReadDrivingHeight(bridge.place), bridge.highHeight);
+        EXPECT_NEAR(map.ReadDrivingHeight(glm::vec2(5.99f, 2.0f)), bridge.lowHeight, 0.001f);
+        EXPECT_GT(map.ReadWaterDepth(glm::vec2(0.0f, 5.0f)), 1.0f);
+
+        // One part of the river before the bridge and one behind it.
+        const std::vector<std::vector<glm::vec2>> outlines = map.CreateDeepWaterOutlines();
+        ASSERT_EQ(outlines.size(), 2);
+        for (const std::vector<glm::vec2>& outline : outlines)
+            for (const glm::vec2& point : outline)
+                EXPECT_FALSE(map.IsOnBridge(point));
+    }
+
+    TEST(GroundMapTests, BridgeCanBeTurned)
+    {
+        GroundMap map(glm::vec2(30.0f));
+        map.AddBridge(Bridge{.heading = std::numbers::pi_v<float> * 0.25f}); // To the upper right
+
+        EXPECT_TRUE(map.IsOnBridge(glm::vec2(3.5f, -3.5f)));
+        EXPECT_FALSE(map.IsOnBridge(glm::vec2(3.5f, 3.5f)));
     }
 }

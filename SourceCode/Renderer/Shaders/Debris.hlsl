@@ -1,4 +1,4 @@
-// Draws clods of earth and torn blades of grass that fly through the air or lie on the ground.
+// Draws clods of earth, torn blades of grass, leaves and drops of water that fly through the air or lie on the ground.
 
 #include "Lighting.hlsli"
 #include "Particle.hlsli"
@@ -6,6 +6,7 @@
 // The same numbers are in DebrisPiece.h.
 static const uint ClodKind = 0;
 static const uint LeafKind = 2;
+static const uint DropKind = 3;
 
 // The same struct is in DebrisPiece.h.
 struct DebrisPiece
@@ -72,6 +73,9 @@ float CalculateDistanceToEdge(PixelInput input)
     // As a part of the length.
     static const float ShredWidth = 0.28;
     static const float LeafWidth = 0.55;
+
+    if (input.kind == DropKind)
+        return length(input.place) - 0.9;
 
     if (input.kind != ClodKind)
         return abs(input.place.x) - (input.kind == LeafKind ? LeafWidth : ShredWidth) * (1.0 - input.place.y * input.place.y);

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace SmallCaliber::Physics
 {
@@ -50,6 +51,9 @@ namespace SmallCaliber::Physics
 
         // The same, but round, like the trunk of a tree. The radius is in meters.
         void AddRoundObstacle(const glm::vec3& position, float radius);
+
+        // The same, with any shape: the points X and Z of a closed line around it, at least four.
+        void AddOutline(std::span<const glm::vec2> points);
 
         // Obstacles around a rectangle in the middle of the world, so that nothing can leave it.
         void AddBorder(const glm::vec2& size);

@@ -1,7 +1,7 @@
 // Draws the depth of the ground and how far every pixel of it has moved since the last frame, as Motion.hlsl does it for
 // meshes.
 
-#include "GroundShape.hlsli"
+#include "GroundSurface.hlsli"
 
 // The same struct is in ShaderConstants.h.
 struct CameraConstants
@@ -34,9 +34,9 @@ struct PixelOutput
     float2 motion : SV_Target0;
 };
 
-PixelInput VertexMain(uint vertex : SV_VertexID)
+PixelInput VertexMain(uint vertex : SV_VertexID, uint piece : SV_InstanceID)
 {
-    const float4 worldPosition = float4(GetGroundCorner(vertex), 1.0);
+    precise const float4 worldPosition = float4(GetGroundVertex(vertex, piece), 1.0);
 
     PixelInput output;
     output.position = mul(Camera.viewProjection, worldPosition);

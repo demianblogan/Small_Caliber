@@ -143,7 +143,10 @@ namespace SmallCaliber::Renderer
 
         // 1 if the blades of the grass are drawn, 0 for a flat meadow.
         float volumetricGrass = 1.0f;
-        float unused[2] = {}; // Up to a multiple of 16 bytes
+
+        // A place in the descriptor heap, see Water. Not used if there is no water.
+        std::uint32_t waterNoiseTexture = 0;
+        float unused = 0.0f; // Up to a multiple of 16 bytes
     };
 
     // For drawing into the map of the tracks.

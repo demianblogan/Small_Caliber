@@ -110,11 +110,14 @@ The camera looks from above, never turns and is far from every object. So:
   Their colors are in a small texture, the palette. `Trunk` and `Crown` are separate nodes; bushes have only
   a crown.
 - Rocks, fences and the things of level 1 (logs, stumps, sandbags, tents, crates, barrels, hay, a signpost, a
-  campfire) are made by `Tools/Props/MakeProps.py` in the same way, with a palette. On the summer meadow there
-  are grey boulders with a cap of moss, fences of wooden rails for pastures and white pickets for gardens. A fence is
+  campfire) and the wooden bridge are made by `Tools/Props/MakeProps.py` in the same way, with a
+  palette. On the summer meadow there are grey boulders with a cap of moss, fences of wooden rails for pastures and white pickets for gardens. A fence is
   put together from sections of 2 m, and its lowest rail is above the grass, or nobody would see it.
   Every board and the post are nodes of their own, because they fly apart; rails are already broken in the middle, with
   fresh light wood inside.
+- Water is turquoise and calm as in a cartoon, with white strips and foam. Shallow water is light, deep water is dark
+  blue, so a player sees at once where a tank can drive. White rings around stones look wrong: foam runs up their
+  front and drifts away in torn pieces.
 - Moving parts are separate named nodes: `Hull`, `Turret`, `Barrel`,
   `WheelLeft1`, `LinkLeft1` and so on. The numbers of the links follow the way
   they move when the tank drives forward.

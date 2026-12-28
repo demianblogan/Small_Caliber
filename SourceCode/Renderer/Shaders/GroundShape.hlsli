@@ -1,4 +1,4 @@
-// Where the ground is, for all shaders that draw it.
+// What all shaders know about the ground.
 
 // The same struct is in ShaderConstants.h.
 struct GroundConstants
@@ -32,7 +32,10 @@ struct GroundConstants
 
     // 1 if the blades of the grass are drawn, 0 for a flat meadow.
     float volumetricGrass;
-    float2 unused;
+
+    // A place in the descriptor heap, see Water.h.
+    uint waterNoiseTexture;
+    float unused;
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);
@@ -46,17 +49,26 @@ float3 ReadTracks(SamplerState mapSampler, float2 place)
     return (trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).rgb * 1023.0 - 512.0) / 511.0;
 }
 
-static const uint GroundVertexCount = 6;
+// The same numbers are in GroundData.h and WaterData.h. In meters.
+static const float MaxGroundDepth = 1.275;
+static const float WaterHeight = -0.10;
 
-// The ground is one flat square around the middle of the level, far larger than any picture at its edge. Without a vertex
-// buffer: the number of a vertex tells which corner of the two triangles it is.
-float3 GetGroundCorner(uint vertex)
+// How deep the ground is dug out at a place, in meters. 0 almost everywhere.
+float ReadGroundDepth(SamplerState mapSampler, float2 place)
 {
-    static const float Reach = 250.0;
-    static const float2 Corners[GroundVertexCount] = {
-        float2(-1.0, 1.0), float2(1.0, 1.0), float2(1.0, -1.0), float2(-1.0, 1.0), float2(1.0, -1.0), float2(-1.0, -1.0),
-    };
-    const float2 corner = Corners[vertex] * Reach;
+    const Texture2D<float4> mapTexture = ResourceDescriptorHeap[Ground.mapTexture];
 
-    return float3(corner.x, 0.0, corner.y);
+    return mapTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).b * MaxGroundDepth;
+}
+
+// How fast the ground goes down there with every meter to +X and to +Z. So far a normal leans to these sides, too.
+float2 ReadGroundSlope(SamplerState mapSampler, float2 place)
+{
+    static const float Step = 0.16; // In meters: a little more than a pixel of the map, or its steps would be seen
+
+    return float2(ReadGroundDepth(mapSampler, place + float2(Step, 0.0)) -
+                      ReadGroundDepth(mapSampler, place - float2(Step, 0.0)),
+                  ReadGroundDepth(mapSampler, place + float2(0.0, Step)) -
+                      ReadGroundDepth(mapSampler, place - float2(0.0, Step))) /
+           (2.0 * Step);
 }

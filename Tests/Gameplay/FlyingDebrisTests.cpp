@@ -1,8 +1,10 @@
 #include "Gameplay/FlyingDebris.h"
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -120,5 +122,34 @@ namespace SmallCaliber::Gameplay
         debris.Clear();
 
         EXPECT_EQ(debris.GetCount(), 0);
+    }
+
+    TEST(FlyingDebrisTests, DropIsGoneWhenItHitsTheGround)
+    {
+        FlyingDebris debris;
+        debris.Add(FlyingPiece{.kind = Kind::Drop, .position = {0.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
+
+        Wait(debris, 0.1f);
+        EXPECT_EQ(debris.GetCount(), 1);
+        Wait(debris, 0.5f);
+        EXPECT_EQ(debris.GetCount(), 0);
+    }
+
+    TEST(FlyingDebrisTests, ClodSinksInWaterButNotOnTheGround)
+    {
+        constexpr std::array Points{glm::vec2(0.0f, 15.0f), glm::vec2(0.0f, -15.0f)};
+        World::GroundMap ground(glm::vec2(20.0f, 40.0f));
+        ground.DigBrook(Points, 3.5f, {});
+
+        FlyingDebris debris;
+        debris.Add(FlyingPiece{.position = {0.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
+        debris.Add(FlyingPiece{.position = {6.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
+        debris.Sink(ground);
+        EXPECT_EQ(debris.GetCount(), 2);
+
+        Wait(debris, 2.0f);
+        debris.Sink(ground);
+        ASSERT_EQ(debris.GetCount(), 1);
+        EXPECT_FLOAT_EQ(GetPiece(debris).position.x, 6.0f);
     }
 }

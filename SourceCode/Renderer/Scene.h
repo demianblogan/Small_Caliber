@@ -10,6 +10,7 @@
 #include "Renderer/PostEffectSettings.h"
 #include "Renderer/Puff.h"
 #include "Renderer/SceneLight.h"
+#include "Renderer/SurfaceMark.h"
 #include "Renderer/Tape.h"
 #include "Renderer/TrackPrint.h"
 
@@ -72,6 +73,9 @@ namespace SmallCaliber::Renderer
 
         // Drawn after the objects, which can hide them.
         std::vector<DebrisPiece> debris;
+
+        // Lie on the water and on the ground, under all debris.
+        std::vector<SurfaceMark> surfaceMarks;
 
         // Drawn in this order after the objects, which can hide them, and over the debris. The farthest ones must come first.
         std::vector<Puff> puffs;
