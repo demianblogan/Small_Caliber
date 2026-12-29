@@ -116,7 +116,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 4 | `feat/trees-and-bushes`   | ✅     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; all of them sway in the wind; crowns become half transparent above a tank; blows against trees are felt by the camera |
 | 5 | `feat/props`              | ✅     | Rocks that stop a tank; fences that it breaks into boards; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: piles of logs, stumps, sandbags and a large tent stop a tank; crates fall apart, barrels roll away or are crushed, hay and small tents are pressed flat, a signpost and a cold campfire are knocked over |
 | 6 | `feat/water`              | ✅     | A brook that a tank can cross and a deep, dark river that stops it; a wooden bridge; a tank stands lower in water and leans on banks and ramps; splashes, foam that the current carries away, dripping water and wet tracks. A lake waits for a level that needs it |
-| 7 | `feat/level-files`        | ⏳     | Levels are read from files                                          |
+| 7 | `feat/level-files`        | ✅     | Levels are read from text files; a border of any shape with tape along it; groves that grow out of one line; choosing and reloading levels in the developer console; a program that checks levels and a picture of a whole level from above |
 | 8 | `feat/level-editor`       | ⏳     | The editor inside the game: placing things, undo, saving            |
 | 9 | `feat/editor-brushes`     | ⏳     | Brushes for the ground; curved roads and rivers                     |
 | 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading |
