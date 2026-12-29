@@ -47,11 +47,17 @@ namespace SmallCaliber::Gameplay
         // The rectangle around the border.
         [[nodiscard]] World::LevelSize GetLevelSize() const noexcept;
 
+        // Sees what the player sees after the last tick.
+        [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
+
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
         // One step of the simulation.
         void FixedUpdate(float aspectRatio, float seconds);
+
+        // The same for a level that nobody plays: everything stands still, only the wind and the water go on.
+        void Rest(float seconds);
 
         // Describes the level for the renderer as it is between the last two ticks, see Core::FixedTimestep. The aim does not
         // wait for a tick: it is where the controls of this frame say.

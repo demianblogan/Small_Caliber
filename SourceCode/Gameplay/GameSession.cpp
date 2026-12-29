@@ -206,6 +206,11 @@ namespace SmallCaliber::Gameplay
         return m_levelSize;
     }
 
+    Renderer::Camera GameSession::GetCamera(float aspectRatio) const
+    {
+        return m_camera.GetCamera(aspectRatio, 1.0f);
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);
@@ -244,6 +249,13 @@ namespace SmallCaliber::Gameplay
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
         TurnTurrets(m_registry, seconds);
+    }
+
+    void GameSession::Rest(float seconds)
+    {
+        m_previousTime = m_time;
+        m_time += double{seconds};
+        PutTanksOnGround(m_registry, m_ground); // One may stand in a brook
     }
 
     void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)

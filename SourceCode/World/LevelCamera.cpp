@@ -33,17 +33,32 @@ namespace SmallCaliber::World
             return std::min(2.0f * std::atan(halfTangent), MaxVerticalFieldOfView);
         }
 
-        // From the camera to the point it looks at.
-        float CalculateDistance(const ViewSettings& settings)
-        {
-            return settings.visibleWidth * 0.5f / (std::tan(VerticalFieldOfView * 0.5f) * WideAspectRatio);
-        }
-
         // Keeps a coordinate between two limits. If they have changed places, there is no room to move: then the middle.
         float LimitCoordinate(float value, float low, float high)
         {
             return low < high ? std::clamp(value, low, high) : (low + high) * 0.5f;
         }
+    }
+
+    float CalculateViewDistance(const ViewSettings& settings)
+    {
+        return settings.visibleWidth * 0.5f / (std::tan(VerticalFieldOfView * 0.5f) * WideAspectRatio);
+    }
+
+    Renderer::Camera CreateLevelView(const ViewSettings& settings, const glm::vec3& target, float distance, float aspectRatio)
+    {
+        constexpr float ShortestFarDistance = 400.0f; // In meters
+        constexpr float FarShare = 2.0f; // Of the distance: the upper edge of the picture is farther than its middle
+
+        const glm::vec3 directionToCamera(0.0f, std::sin(settings.tilt), std::cos(settings.tilt));
+
+        return Renderer::Camera{
+            .position = target + directionToCamera * distance,
+            .target = target,
+            .verticalFieldOfView = CalculateFieldOfView(aspectRatio),
+            .nearDistance = 1.0f,
+            .farDistance = std::max(ShortestFarDistance, distance * FarShare),
+        };
     }
 
     Renderer::Camera CreateOverviewCamera(LevelSize levelSize, float aspectRatio)
@@ -108,20 +123,13 @@ namespace SmallCaliber::World
     Renderer::Camera LevelCamera::GetCamera(float aspectRatio, float interpolationFactor) const
     {
         const glm::vec3 target = glm::mix(m_previousTarget + m_previousThrow, m_target + m_throw, interpolationFactor);
-        const glm::vec3 directionToCamera(0.0f, std::sin(m_settings.tilt), std::cos(m_settings.tilt));
 
-        return Renderer::Camera{
-            .position = target + directionToCamera * CalculateDistance(m_settings),
-            .target = target,
-            .verticalFieldOfView = CalculateFieldOfView(aspectRatio),
-            .nearDistance = 1.0f,
-            .farDistance = 400.0f,
-        };
+        return CreateLevelView(m_settings, target, CalculateViewDistance(m_settings), aspectRatio);
     }
 
     glm::vec3 LevelCamera::LimitToLevel(const glm::vec3& point, float aspectRatio) const
     {
-        const float distance = CalculateDistance(m_settings);
+        const float distance = CalculateViewDistance(m_settings);
         const float height = distance * std::sin(m_settings.tilt);
         const float distanceOnGround = distance * std::cos(m_settings.tilt);
         const float halfFieldOfView = CalculateFieldOfView(aspectRatio) * 0.5f;

@@ -66,6 +66,11 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Editor/EditorCamera.cpp
+    Editor/EditorCamera.h
+    Editor/LevelEditor.cpp
+    Editor/LevelEditor.h
+
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
     Gameplay/AimSettings.h

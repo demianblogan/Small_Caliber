@@ -19,6 +19,7 @@ add_executable(SmallCaliberTests
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Editor/EditorCameraTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp

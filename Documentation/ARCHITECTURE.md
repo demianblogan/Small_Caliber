@@ -811,3 +811,22 @@ Gamepads            ↗              ↘ ReadGamepadControls ↗
   developer console and `Alt+Tab` set it free.
 - When the window loses focus or is minimized, everything held is released: a
   tank does not drive on by itself after `Alt+Tab`.
+
+## 13. Editor
+
+`Editor::LevelEditor` is a mode of the game and not a program of its own: the level is seen with
+the same renderer, and one key is enough to drive through it. It is only for us, so it exists only
+if the game runs from the folder of the project. It opens from the bar of the developer console,
+or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
+
+- **While the designer works, the level stands still** (`GameSession::Rest`): only the wind and the
+  water go on. **F5** puts the level back to its start and lets the designer drive; F5 again puts it
+  back once more, so everything that was broken is whole again.
+- **The camera** (`EditorCamera`) looks in the same direction as the one of the game. WASD and the
+  arrows move it, the middle or the right button of the mouse pulls the ground, the wheel zooms to
+  the point under the mouse. Key 1 goes back to the distance of the game, key 2 shows the whole
+  level. Farther away, a white frame shows what the player would see there.
+- **Two views**, key 3: *Fast* has flat grass, no ambient occlusion and no anti-aliasing; *Final* is
+  the picture of the player with their settings. The settings themselves do not change.
+- The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
+  and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.

@@ -13,8 +13,16 @@ namespace SmallCaliber::Input
         D = 7,
         S = 22,
         W = 26,
+        Number1 = 30, // Above the letters
+        Number2 = 31,
+        Number3 = 32,
         Grave = 53, // Left of 1, with ~ or Ё on it
         F1 = 58,
+        F5 = 62,
+        Right = 79, // The arrows
+        Left = 80,
+        Down = 81,
+        Up = 82,
     };
 
     // All key codes are below this number.
