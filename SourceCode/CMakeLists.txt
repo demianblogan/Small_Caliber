@@ -91,6 +91,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelBuilding.h
     Gameplay/LevelCatalog.cpp
     Gameplay/LevelCatalog.h
+    Gameplay/LevelCheck.cpp
+    Gameplay/LevelCheck.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
     Gameplay/ModelLoading.cpp

@@ -46,6 +46,25 @@ namespace SmallCaliber::World
         }
     }
 
+    Renderer::Camera CreateOverviewCamera(LevelSize levelSize, float aspectRatio)
+    {
+        constexpr float Margin = 6.0f;        // In meters, around the level
+        constexpr float HighestThing = 10.0f; // The top of a tree at the edge has to be seen, too
+        constexpr float SmallTilt = 0.001f;   // The camera must not be right above its target
+
+        const float reach = std::tan(VerticalFieldOfView * 0.5f);
+        const float distance = HighestThing + std::max((levelSize.depth * 0.5f + Margin) / reach,
+                                                       (levelSize.width * 0.5f + Margin) / (reach * aspectRatio));
+
+        return Renderer::Camera{
+            .position = glm::vec3(0.0f, distance, distance * SmallTilt),
+            .target = glm::vec3(0.0f),
+            .verticalFieldOfView = VerticalFieldOfView,
+            .nearDistance = 1.0f,
+            .farDistance = distance + 50.0f,
+        };
+    }
+
     LevelCamera::LevelCamera(const ViewSettings& settings, LevelSize levelSize) noexcept
         : m_settings(settings)
         , m_levelSize(levelSize)

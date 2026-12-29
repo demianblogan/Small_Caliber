@@ -130,20 +130,23 @@ namespace SmallCaliber::Gameplay
         if (areTanksCircling)
             AddCirclingTanks(registry, physics, *tankModel, *rig);
 
-        World::LevelCamera camera(World::ViewSettings{}, CalculateLevelSize(level));
+        const World::LevelSize levelSize = CalculateLevelSize(level);
+        World::LevelCamera camera(World::ViewSettings{}, levelSize);
         camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
 
-        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, level.border, camera);
+        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, level.border, levelSize,
+                           camera);
     }
 
     GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                             const Renderer::SceneLight& light, std::vector<BorderCorner> border,
+                             const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
                              const World::LevelCamera& camera)
         : m_registry(std::move(registry))
         , m_physics(std::move(physics))
         , m_ground(std::move(ground))
         , m_light(light)
         , m_border(std::move(border))
+        , m_levelSize(levelSize)
         , m_camera(camera)
     {}
 
@@ -196,6 +199,11 @@ namespace SmallCaliber::Gameplay
     const Renderer::SceneLight& GameSession::GetLevelLight() const noexcept
     {
         return m_light;
+    }
+
+    World::LevelSize GameSession::GetLevelSize() const noexcept
+    {
+        return m_levelSize;
     }
 
     void GameSession::SetControls(const Input::TankControls& controls)

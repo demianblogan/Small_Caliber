@@ -30,6 +30,9 @@ namespace SmallCaliber::World
         float visibleBorder = 4.0f;
     };
 
+    // Looks straight down at the whole level, for a picture of it. Up in the picture is -Z.
+    [[nodiscard]] Renderer::Camera CreateOverviewCamera(LevelSize levelSize, float aspectRatio);
+
     // Looks at the level from above, always in the same direction, follows a point on the ground softly and stops at the
     // edge of the level. If the whole level fits into the picture, the camera stands still in the middle.
     //

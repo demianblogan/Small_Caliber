@@ -708,6 +708,13 @@ what is near the picture has to be drawn.
 - `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
   trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
   stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
+- **Two commands help to make a level** without driving through it:
+  - `Build/windows-msvc/Tools/Release/LevelChecker.exe [name]` says what is wrong with a level, or with all of them: a tank
+    that starts inside of something, an enemy that the player cannot reach, a tree in the water, a side without the tape
+    that nothing closes. `CheckLevel` divides the level into squares of 50 cm and drives through all of them that a tank fits in.
+    The tests check every level, too.
+  - `SmallCaliber.exe --level <name> --picture` takes a picture of the whole level from straight above, with its whole tape,
+    and closes. The picture is in the folder `LevelPictures` next to the game.
 - The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the

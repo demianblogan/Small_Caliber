@@ -113,6 +113,9 @@ namespace SmallCaliber::Gameplay
     // A rock with a smaller scale is so low that a tank drives over it.
     constexpr float MinObstacleScale = 0.5f;
 
+    // The footprint where it is in the level. Empty for a thing that does not stop a tank.
+    [[nodiscard]] std::vector<FootprintPart> PlaceFootprint(const PropPlace& place);
+
     // Puts the way over the bridge into the map. The water flows around its piles.
     void AddBridge(const PropPlace& place, World::GroundMap& ground);
 

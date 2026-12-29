@@ -20,6 +20,12 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--picture")
+            {
+                options.isTakingPicture = true;
+                continue;
+            }
+
             if (argument == L"--heavy-scene")
             {
                 options.isSceneHeavy = true;
@@ -45,6 +51,9 @@ namespace SmallCaliber
 
             options.settingsPath = arguments[index];
         }
+
+        if (options.isMeasuring && options.isTakingPicture)
+            return std::unexpected("The launch options --measure and --picture cannot be used together");
 
         if (options.isMeasuring && !options.settingsPath.empty())
             return std::unexpected("The launch options --measure and --settings cannot be used together");

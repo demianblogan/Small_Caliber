@@ -44,6 +44,9 @@ namespace SmallCaliber::Gameplay
         // The light that the designer of the level has chosen.
         [[nodiscard]] const Renderer::SceneLight& GetLevelLight() const noexcept;
 
+        // The rectangle around the border.
+        [[nodiscard]] World::LevelSize GetLevelSize() const noexcept;
+
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
@@ -56,13 +59,15 @@ namespace SmallCaliber::Gameplay
 
     private:
         GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, const World::LevelCamera& camera);
+                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
+                    const World::LevelCamera& camera);
 
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
+        World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;

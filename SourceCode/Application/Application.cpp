@@ -12,12 +12,14 @@
 #include "Platform/ProcessorName.h"
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
+#include "World/LevelCamera.h"
 
 #include <glm/vec2.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <system_error>
 #include <utility>
 
 namespace SmallCaliber
@@ -29,7 +31,7 @@ namespace SmallCaliber
         std::filesystem::path FindSettingsFile(const LaunchOptions& options)
         {
             // The settings of the player are neither used nor changed then.
-            if (options.isMeasuring)
+            if (options.isMeasuring || options.isTakingPicture)
                 return {};
 
             if (!options.settingsPath.empty())
@@ -71,6 +73,9 @@ namespace SmallCaliber
 
             return catalog.campaign.front();
         }
+
+        // So long the picture of a level becomes smooth and the plants begin to sway.
+        constexpr std::uint64_t FramesBeforePicture = 30;
 
         // Width / height. A minimized window has no size, but its picture still needs a shape.
         float CalculateAspectRatio(Platform::WindowSize size)
@@ -132,13 +137,13 @@ namespace SmallCaliber
             logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
             std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
             Levels{.directory = levelDirectory, .catalog = std::move(*levelCatalog), .current = std::move(levelName)},
-            std::move(*gameSession), std::move(measuringRun));
+            std::move(*gameSession), std::move(measuringRun), options.isTakingPicture);
     }
 
     Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
-                             Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun)
+                             Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture)
         : m_logHistory(&logHistory)
         , m_settingsFile(std::move(settingsFile))
         , m_settings(settings)
@@ -152,6 +157,7 @@ namespace SmallCaliber
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
         , m_measuringRun(std::move(measuringRun))
+        , m_isTakingPicture(isTakingPicture)
     {}
 
     std::expected<void, std::string> Application::Run()
@@ -159,7 +165,8 @@ namespace SmallCaliber
         Log::Write(LogCategory::Core, LogLevel::Info, "The main loop has started");
 
         FrameTimer frameTimer(Clock::now());
-        while (!m_window.IsCloseRequested() && !(m_measuringRun.has_value() && m_measuringRun->IsFinished()))
+        while (!m_window.IsCloseRequested() && !(m_measuringRun.has_value() && m_measuringRun->IsFinished()) &&
+               !(m_isTakingPicture && m_frameCount > FramesBeforePicture))
         {
             m_renderSystem.WaitForNextFrame();
             Platform::SleepPrecisely(m_frameLimiter.PlanFrame(Clock::now(), UI::GetUsedFPSLimit(m_settings.display)));
@@ -178,15 +185,16 @@ namespace SmallCaliber
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             if (m_measuringRun.has_value())
                 PrepareMeasuredFrame(aspectRatio);
-            else
+            else if (!m_isTakingPicture)
                 m_gameSession.SetControls(ReadControls());
             const int tickCount = m_fixedTimestep.Advance(frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
 
             m_gameSession.SetAimSettings(m_settings.gameplay.aim);
-            m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible ? Gameplay::TapeVisibility::Always
-                                                                                    : Gameplay::TapeVisibility::NearPlayers);
+            m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible || m_isTakingPicture
+                                                ? Gameplay::TapeVisibility::Always
+                                                : Gameplay::TapeVisibility::NearPlayers);
             m_gameSession.UpdateScene(m_scene, aspectRatio, m_fixedTimestep.GetInterpolationFactor());
 
             m_scene.light = m_light;
@@ -202,6 +210,8 @@ namespace SmallCaliber
                 if (std::optional<std::filesystem::path> path = m_measuringRun->TakePicturePath(); path.has_value())
                     m_renderSystem.SavePictureOfNextFrame(std::move(*path));
             }
+            else if (m_isTakingPicture)
+                PreparePictureOfLevel(aspectRatio);
             else
                 UpdateInterface(pictureSize);
             UpdatePointer();
@@ -285,6 +295,21 @@ namespace SmallCaliber
             m_levels.catalog = std::move(*catalog);
         else
             Log::Write(LogCategory::Gameplay, LogLevel::Error, "{}", catalog.error());
+    }
+
+    void Application::PreparePictureOfLevel(float aspectRatio)
+    {
+        m_scene.camera = World::CreateOverviewCamera(m_gameSession.GetLevelSize(), aspectRatio);
+        m_scene.marks.clear();
+        if (m_frameCount != FramesBeforePicture)
+            return;
+
+        const std::u8string name(m_levels.current.begin(), m_levels.current.end()); // UTF-8 and not the code page of Windows
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / "LevelPictures" / (name + u8".png");
+        std::error_code error; // If it fails, saving the picture fails, too, and says why
+        std::filesystem::create_directories(path.parent_path(), error);
+        m_renderSystem.SavePictureOfNextFrame(path);
+        Log::Write(LogCategory::Core, LogLevel::Info, "The picture of the level: {}", ConvertToUTF8(path));
     }
 
     void Application::PrepareMeasuredFrame(float aspectRatio)

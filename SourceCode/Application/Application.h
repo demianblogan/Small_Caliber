@@ -58,10 +58,13 @@ namespace SmallCaliber
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
-                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun);
+                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture);
 
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
+
+        // For --picture: shows the whole level instead of the tank, and after a while saves what it shows.
+        void PreparePictureOfLevel(float aspectRatio);
 
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
@@ -118,6 +121,7 @@ namespace SmallCaliber
         Input::PressDetector m_logWindowPress;
 
         std::optional<MeasuringRun> m_measuringRun; // Only with --measure
+        bool m_isTakingPicture = false;             // Only with --picture
 
         Core::FrameLimiter m_frameLimiter;
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};
