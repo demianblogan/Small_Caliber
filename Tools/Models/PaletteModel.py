@@ -1,7 +1,8 @@
 # What the generators of models have in common: meshes, a small texture with their colors, and .glb files. Used by
 # Tools/Plants/MakePlants.py and Tools/Props/MakeProps.py.
 #
-# The colors of a model are in the palette: a column for each color, darker at the top and brighter at the bottom.
+# The colors of a model are in the palette: a column for each color, darker at the top and brighter at the bottom. A model that
+# needs finer details has textures of its own instead.
 #
 # Z is up here; the file has Y up, as the game. Lengths are in meters.
 
@@ -59,7 +60,14 @@ class Palette:
         assert len(colors) <= PALETTE_COLUMNS
         self.colors = numpy.array(colors, float)
 
-    def MakePicture(self):
+    def MakePictures(self):
+        def MakePlain(*color):
+            return numpy.full((4, 4, 4), color, numpy.uint8)
+
+        # Open to the sky, rough and without dents.
+        return self._MakeColors(), MakePlain(255, 215, 0, 255), MakePlain(128, 128, 255, 255)
+
+    def _MakeColors(self):
         brightness = (numpy.arange(PALETTE_SIZE) + 0.5) / PALETTE_SIZE * MAX_BRIGHTNESS
         columns = numpy.minimum(numpy.arange(PALETTE_SIZE) * PALETTE_COLUMNS // PALETTE_SIZE, len(self.colors) - 1)
         color = numpy.clip(self.colors[columns][None] * brightness[:, None, None], 0, 1)
@@ -71,6 +79,7 @@ class Palette:
 class Mesh:
     def __init__(self):
         self.positions, self.normals, self.places, self.triangles = [], [], [], []
+        self.tangents = []  # Only with textures
         self.count = 0
         self.turn = numpy.identity(3)  # The axes along the sides of the thing, for the game to know its true size
 
@@ -87,6 +96,26 @@ class Mesh:
         corners, triangles = MakeIcosphere(subdivisions)
         self.Add(corners * radii + center, corners / radii, numpy.full(len(corners), column),
                  numpy.full(len(corners), brightness), triangles)
+
+
+    def AddTextured(self, positions, normals, tangents, places, triangles):
+        """For a model with textures of its own. The places are those in the textures."""
+        self.positions.append(positions)
+        self.normals.append(normals)
+        self.tangents.append(tangents)
+        self.places.append(places)
+        self.triangles.append(triangles + self.count)
+        self.count += len(positions)
+
+
+class Textures:
+    """The three pictures of a model that is not colored by a palette."""
+
+    def __init__(self, color, surface, normal):
+        self.pictures = (color, surface, normal)
+
+    def MakePictures(self):
+        return self.pictures
 
 
 def MakePNG(pixels):
@@ -127,9 +156,12 @@ class ModelFile:
 
         positions = Unturn(numpy.concatenate(mesh.positions))[:, [0, 2, 1]] * (1, 1, -1)
         normals = Unturn(numpy.concatenate(mesh.normals))[:, [0, 2, 1]] * (1, 1, -1)
-        # The palette has no dents, so any direction along the surface will do.
-        isUpright = numpy.abs(normals[:, 1:2]) > 0.9
-        tangents = Normalize(numpy.cross(normals, numpy.where(isUpright, (1.0, 0, 0), (0, 1.0, 0))))
+        if mesh.tangents:
+            tangents = Unturn(numpy.concatenate(mesh.tangents))[:, [0, 2, 1]] * (1, 1, -1)
+        else:
+            # The palette has no dents, so any direction along the surface will do.
+            isUpright = numpy.abs(normals[:, 1:2]) > 0.9
+            tangents = Normalize(numpy.cross(normals, numpy.where(isUpright, (1.0, 0, 0), (0, 1.0, 0))))
         tangents = numpy.concatenate([tangents, numpy.ones((len(tangents), 1))], 1)
         positions = positions.astype(numpy.float32)
         attributes = {
@@ -166,21 +198,19 @@ class ModelFile:
                          struct.pack("<I4s", len(self.numbers), b"BIN\0") + self.numbers)
 
 
-def SaveModel(path, generator, palette, meshes):
-    """The meshes are found by the names of their nodes. Those that are None are left out."""
+def SaveModel(path, generator, colors, meshes):
+    """The colors are a Palette or Textures. The meshes are found by the names of their nodes. Those that are None are left out."""
     file = ModelFile(generator)
     for name, mesh in meshes.items():
         if mesh is not None:
             file.AddNode(name, mesh)
 
-    def MakePlain(*color):
-        return numpy.full((4, 4, 4), color, numpy.uint8)
-
+    color, surface, normal = colors.MakePictures()
     file.description["materials"] = [{
         "pbrMetallicRoughness": {
-            "baseColorTexture": file.AddTexture(palette.MakePicture()),
-            "metallicRoughnessTexture": file.AddTexture(MakePlain(255, 215, 0, 255)),  # Open to the sky, rough
+            "baseColorTexture": file.AddTexture(color),
+            "metallicRoughnessTexture": file.AddTexture(surface)
         },
-        "normalTexture": file.AddTexture(MakePlain(128, 128, 255, 255)),
+        "normalTexture": file.AddTexture(normal),
     }]
     file.Save(path)

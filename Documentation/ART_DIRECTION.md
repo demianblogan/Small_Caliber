@@ -116,6 +116,8 @@ The camera looks from above, never turns and is far from every object. So:
   campfire) and the wooden bridge are made by `Tools/Props/MakeProps.py` in the same way, with a
   palette. On the summer meadow there are grey boulders with a cap of moss, fences of wooden rails for pastures and white pickets for gardens. A fence is
   put together from sections of 2 m, and its lowest rail is above the grass, or nobody would see it.
+  Rocks have textures of their own instead of the palette (`RockSurface.py`): chipped stone with few cracks, and thick moss
+  with a clear edge. With one color for every corner of a triangle they looked blurred.
   Every board and the post are nodes of their own, because they fly apart; rails are already broken in the middle, with
   fresh light wood inside.
 - Water is turquoise and calm as in a cartoon, with white strips and foam. Shallow water is light, deep water is dark

@@ -1,4 +1,5 @@
-# Makes the models of rocks and fences again: Assets/Models/Boulder.glb and so on. It takes a few seconds.
+# Makes the models of rocks and fences again: Assets/Models/Boulder.glb and so on. It takes about two minutes,
+# most of them for the textures of the rocks.
 #
 #   powershell -ExecutionPolicy Bypass -File Tools/Props/MakeProps.ps1 [-Python <path of python.exe>]
 #
