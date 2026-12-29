@@ -827,7 +827,17 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   the point under the mouse. Key 1 goes back to the distance of the game, key 2 shows the whole
   level. Farther away, a white frame shows what the player would see there.
 - **Two views**, key 3: *Fast* has flat grass, no shadows of the sun, no ambient occlusion
-  and no anti-aliasing; *Final* is
-  the picture of the player with their settings. The settings themselves do not change.
+  and no anti-aliasing; *Final* is the picture of the player with their settings. The settings
+  themselves do not change.
+- **An item** (`Gameplay::LevelItem`) is one thing that the designer has placed: a tree, but also a
+  whole fence or a whole grove. Every entity of the level knows its item (`ItemPart`), so the mouse
+  finds a grove by any of its trees.
+- **The level itself is changed, not the entities.** `LevelChanges` makes a new `Level` out of the
+  old one, `LevelHistory` keeps all of them for undo and redo, and `GameSession::Rebuild` builds
+  the level again: models and textures stay on the video card, the map of the ground is sent only
+  if it is different. That takes about 60 ms.
+- **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
+  level is built again when the button is released. Then the water flows around a moved rock, and
+  groves make room.
 - The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
   and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.

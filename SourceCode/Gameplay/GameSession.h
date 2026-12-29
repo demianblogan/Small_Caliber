@@ -5,9 +5,12 @@
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/Level.h"
+#include "Gameplay/LevelBuilding.h"
+#include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
+#include "Gameplay/TankRig.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/RenderSystem.h"
@@ -17,9 +20,13 @@
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/vec3.hpp>
 
+#include <array>
 #include <expected>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -36,6 +43,11 @@ namespace SmallCaliber::Gameplay
         // Begins the level again, without loading anything.
         void Restart(float aspectRatio);
 
+        // Shows the level after it was changed. Everything stands as at the start then. Loads only what was not needed before,
+        // so it takes a fraction of the time of Create(). After an error the game cannot go on.
+        [[nodiscard]] std::expected<void, std::string> Rebuild(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                               float aspectRatio);
+
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
@@ -49,6 +61,11 @@ namespace SmallCaliber::Gameplay
 
         // Sees what the player sees after the last tick.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
+
+        // For the editor of the levels, see the functions with the same names in LevelItems.h.
+        [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
+        [[nodiscard]] std::vector<std::array<glm::vec3, 4>> FindItemOutlines(const LevelItem& item) const;
+        void ShowItemAt(const LevelItem& item, const ItemPlace& builtPlace, const ItemPlace& shownPlace);
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
@@ -64,10 +81,30 @@ namespace SmallCaliber::Gameplay
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
-        GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
-                    const World::LevelCamera& camera);
+        // Stay on the video card as long as the session.
+        struct Models
+        {
+            LevelModels level;
+            Renderer::ModelHandle tank;
+            TankRig tankRig;
+        };
 
+        // Everything that is made from the level alone.
+        struct Content
+        {
+            entt::registry registry;
+            Physics::PhysicsWorld physics;
+            World::GroundMap ground;
+        };
+
+        // The shown ground is the one of BuildLevel().
+        [[nodiscard]] static std::expected<Content, std::string> CreateContent(Renderer::RenderSystem& renderSystem,
+                                                                               const Level& level, Models& models,
+                                                                               const World::GroundMap* shownGround);
+
+        GameSession(Models models, Content content, const Level& level, float aspectRatio);
+
+        Models m_models;
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;

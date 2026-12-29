@@ -89,6 +89,9 @@ namespace SmallCaliber::World
 
         [[nodiscard]] const std::vector<Renderer::WaterStream>& GetStreams() const noexcept;
 
+        // True if the renderer would show both in the same way.
+        [[nodiscard]] bool LooksLike(const GroundMap& other) const;
+
         // Closed lines around all water that stops a tank. They run a little inside of the banks and leave out the bridges,
         // so a river with a bridge has two of them.
         [[nodiscard]] std::vector<std::vector<glm::vec2>> CreateDeepWaterOutlines() const;

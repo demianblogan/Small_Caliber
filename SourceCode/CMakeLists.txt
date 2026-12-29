@@ -68,8 +68,16 @@ add_library(SmallCaliberCore STATIC
 
     Editor/EditorCamera.cpp
     Editor/EditorCamera.h
+    Editor/LevelChanges.cpp
+    Editor/LevelChanges.h
     Editor/LevelEditor.cpp
     Editor/LevelEditor.h
+    Editor/LevelHistory.cpp
+    Editor/LevelHistory.h
+    Editor/LevelPainter.cpp
+    Editor/LevelPainter.h
+    Editor/SelectTool.cpp
+    Editor/SelectTool.h
 
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
@@ -100,6 +108,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelCheck.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
+    Gameplay/LevelItems.cpp
+    Gameplay/LevelItems.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/PlantMotion.cpp

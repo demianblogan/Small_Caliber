@@ -137,11 +137,13 @@ namespace SmallCaliber
                                                   .processor = Platform::GetProcessorName()},
                                  CreateMeasuringSteps());
 
-        Application application(
-            logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-            std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
-            Levels{.directory = levelDirectory, .catalog = std::move(*levelCatalog), .current = std::move(levelName)},
-            std::move(*gameSession), std::move(measuringRun), options.isTakingPicture, isInProject);
+        Application application(logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
+                                std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
+                                Levels{.directory = levelDirectory,
+                                       .catalog = std::move(*levelCatalog),
+                                       .current = std::move(levelName),
+                                       .level = std::move(*level)},
+                                std::move(*gameSession), std::move(measuringRun), options.isTakingPicture, isInProject);
         if (options.isEditorOpen)
             application.OpenEditor(CalculateAspectRatio(application.m_window.GetSizeInPixels()));
 
@@ -191,7 +193,9 @@ namespace SmallCaliber
             const float aspectRatio = CalculateAspectRatio(pictureSize);
             if (const auto started = StartChosenLevel(aspectRatio); !started.has_value())
                 return started;
-            UpdateEditor(aspectRatio, std::chrono::duration<float>(frameTime).count());
+            if (const auto updated = UpdateEditor(aspectRatio, std::chrono::duration<float>(frameTime).count());
+                !updated.has_value())
+                return updated;
 
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             if (m_measuringRun.has_value())
@@ -274,7 +278,7 @@ namespace SmallCaliber
             return {};
 
         const TimePoint start = Clock::now();
-        const std::expected<Gameplay::Level, std::string> level =
+        std::expected<Gameplay::Level, std::string> level =
             Gameplay::LoadLevel(Gameplay::GetLevelPath(m_levels.directory, *name));
         if (!level.has_value())
         {
@@ -297,8 +301,9 @@ namespace SmallCaliber
         m_light = m_gameSession.GetLevelLight();
         const bool isSameLevel = m_levels.current == *name;
         m_levels.current = std::move(*name);
+        m_levels.level = std::move(*level);
         if (m_editor.IsOpen() && isSameLevel)
-            m_editor.SetLevelSize(m_gameSession.GetLevelSize());
+            m_editor.SetLevel(m_levels.level);
         else if (m_editor.IsOpen())
             OpenEditor(aspectRatio);
         Log::Write(LogCategory::Gameplay, LogLevel::Info, "The level {} was loaded in {} ms", m_levels.current,
@@ -309,10 +314,10 @@ namespace SmallCaliber
 
     void Application::OpenEditor(float aspectRatio)
     {
-        m_editor.Open(m_gameSession.GetLevelSize(), m_gameSession.GetCamera(aspectRatio).target);
+        m_editor.Open(m_levels.level, m_gameSession.GetCamera(aspectRatio).target);
     }
 
-    void Application::UpdateEditor(float aspectRatio, float seconds)
+    std::expected<void, std::string> Application::UpdateEditor(float aspectRatio, float seconds)
     {
         if (m_console.TakeEditorSwitch())
         {
@@ -323,9 +328,21 @@ namespace SmallCaliber
             m_console.Toggle(); // Its bar has done its work and would only take room
         }
 
-        m_editor.Update(m_inputDevices, aspectRatio, seconds);
+        m_editor.Update(m_inputDevices, aspectRatio, seconds, m_gameSession);
+        if (std::optional<Gameplay::Level> level = m_editor.TakeChangedLevel(); level.has_value())
+        {
+            const TimePoint start = Clock::now();
+            m_levels.level = std::move(*level);
+            if (const auto rebuilt = m_gameSession.Rebuild(m_renderSystem, m_levels.level, aspectRatio); !rebuilt.has_value())
+                return rebuilt;
+
+            Log::Write(LogCategory::Gameplay, LogLevel::Debug, "The level was built again in {} ms",
+                       std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
+        }
         if (m_editor.TakeRestart())
             m_gameSession.Restart(aspectRatio);
+
+        return {};
     }
 
     void Application::UpdateLevelCatalog()
@@ -435,7 +452,7 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
-        m_editor.Draw(m_levels.current, aspectRatio); // Its bar is below the one of the console
+        m_editor.Draw(m_levels.current, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

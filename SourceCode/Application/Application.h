@@ -7,6 +7,7 @@
 #include "Core/Time/FrameLimiter.h"
 #include "Editor/LevelEditor.h"
 #include "Gameplay/GameSession.h"
+#include "Gameplay/Level.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/Binding.h"
@@ -54,6 +55,7 @@ namespace SmallCaliber
             std::filesystem::path directory;
             Gameplay::LevelCatalog catalog;
             std::string current;
+            Gameplay::Level level; // The current one, as the editor has changed it
         };
 
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
@@ -79,8 +81,8 @@ namespace SmallCaliber
         // Shows the current level in the editor, at the place where the player is.
         void OpenEditor(float aspectRatio);
 
-        // Opens and closes the editor and lets it read the keys and the mouse.
-        void UpdateEditor(float aspectRatio, float seconds);
+        // Opens and closes the editor, lets it read the keys and the mouse, and shows what it has changed.
+        [[nodiscard]] std::expected<void, std::string> UpdateEditor(float aspectRatio, float seconds);
 
         // Finds levels that have been added while the game runs.
         void UpdateLevelCatalog();

@@ -1,11 +1,15 @@
 #pragma once
 
 #include "Editor/EditorCamera.h"
+#include "Editor/LevelHistory.h"
+#include "Editor/LevelPainter.h"
+#include "Editor/SelectTool.h"
+#include "Gameplay/GameSession.h"
+#include "Gameplay/Level.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
 #include "Renderer/Camera.h"
 #include "Renderer/Scene.h"
-#include "World/LevelCamera.h"
 
 #include <glm/vec3.hpp>
 
@@ -19,18 +23,22 @@ namespace SmallCaliber::Editor
     class LevelEditor
     {
     public:
-        // The camera begins at the point.
-        void Open(World::LevelSize size, const glm::vec3& point);
+        // The camera begins at the point. What was done to the level before cannot be undone here.
+        void Open(Gameplay::Level level, const glm::vec3& point);
         void Close() noexcept;
 
         // The file of the level was read again: the camera stays where it is.
-        void SetLevelSize(World::LevelSize size) noexcept;
+        void SetLevel(Gameplay::Level level);
 
         [[nodiscard]] bool IsOpen() const noexcept;
         [[nodiscard]] bool IsEditing() const noexcept; // Open and not driving
 
         // Reads the keys and the mouse. Called once per frame, after Platform::DebugInterface::StartFrame().
-        void Update(const Input::InputDevices& devices, float aspectRatio, float seconds);
+        // The session must show the level of the editor.
+        void Update(const Input::InputDevices& devices, float aspectRatio, float seconds, Gameplay::GameSession& session);
+
+        // The level once after every change. The session has to be built again with it before the next Update().
+        [[nodiscard]] std::optional<Gameplay::Level> TakeChangedLevel();
 
         // True once after everything that puts the level back to its start.
         [[nodiscard]] bool TakeRestart() noexcept;
@@ -39,7 +47,7 @@ namespace SmallCaliber::Editor
         void ChangeScene(Renderer::Scene& scene, float aspectRatio) const;
 
         // The bar and everything that lies over the level.
-        void Draw(std::string_view levelName, float aspectRatio);
+        void Draw(std::string_view levelName, float aspectRatio, Gameplay::GameSession& session);
 
     private:
         enum class Mode
@@ -52,11 +60,13 @@ namespace SmallCaliber::Editor
         void SwitchTo(Mode mode) noexcept;
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(std::string_view levelName, float aspectRatio);
-        void DrawPlayerView(float aspectRatio) const;
+        void DrawPlayerView(const LevelPainter& painter, float aspectRatio) const;
 
         Mode m_mode = Mode::Closed;
         bool m_isRestartNeeded = false;
         bool m_isViewFast = true;
+        LevelHistory m_history;
+        SelectTool m_selectTool;
         EditorCamera m_camera;
         std::optional<glm::vec3> m_heldPoint; // The point of the ground that the mouse pulls
 

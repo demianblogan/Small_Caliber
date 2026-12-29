@@ -60,6 +60,9 @@ namespace SmallCaliber::Renderer
         // The ground is drawn in every frame from now on and replaces the last one. Waits until it is on the video card.
         [[nodiscard]] std::expected<void, std::string> SetGround(const GroundData& data);
 
+        // The same, but keeps the textures, which is much faster. There must be a ground already.
+        [[nodiscard]] std::expected<void, std::string> SetGroundLayout(const GroundLayout& layout);
+
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
         [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,

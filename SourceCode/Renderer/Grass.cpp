@@ -10,7 +10,7 @@ namespace SmallCaliber::Renderer
 {
     using Microsoft::WRL::ComPtr;
 
-    std::expected<Grass, std::string> Grass::Create(ResourceUploader& uploader, const GroundData& ground)
+    std::expected<Grass, std::string> Grass::Create(ResourceUploader& uploader, const GroundLayout& ground)
     {
         const std::vector<std::uint16_t> indices = CreateGrassIndices();
         std::expected<ComPtr<D3D12MA::Allocation>, std::string> indexBuffer =

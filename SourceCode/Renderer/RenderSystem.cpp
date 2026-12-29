@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -416,6 +417,46 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
+        // What grows and flows on the ground.
+        struct GroundCover
+        {
+            Grass grass;
+            std::optional<Water> water;
+            TrackMap trackMap;
+        };
+
+        std::expected<GroundCover, std::string> CreateGroundCover(ResourceUploader& uploader, const GroundLayout& layout)
+        {
+            std::expected<Grass, std::string> createdGrass = Grass::Create(uploader, layout);
+            if (!createdGrass.has_value())
+                return std::unexpected(createdGrass.error());
+
+            std::optional<Water> createdWater;
+            if (!layout.streams.empty())
+            {
+                std::expected<Water, std::string> result =
+                    Water::Create(device.GetDevice(), uploader, descriptorHeap, layout.streams);
+                if (!result.has_value())
+                    return std::unexpected(result.error());
+
+                createdWater = std::move(*result);
+            }
+
+            std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, layout.mapSize);
+            if (!createdTrackMap.has_value())
+                return std::unexpected(createdTrackMap.error());
+
+            return GroundCover{
+                .grass = std::move(*createdGrass), .water = std::move(createdWater), .trackMap = std::move(*createdTrackMap)};
+        }
+
+        void SetGroundCover(GroundCover cover)
+        {
+            trackMap = std::move(cover.trackMap);
+            grass = std::move(cover.grass);
+            water = std::move(cover.water);
+        }
+
         std::expected<void, std::string> SetGround(const GroundData& data)
         {
             // The frames in work still use the old one.
@@ -430,32 +471,45 @@ namespace SmallCaliber::Renderer
             if (!created.has_value())
                 return std::unexpected(created.error());
 
-            std::expected<Grass, std::string> createdGrass = Grass::Create(*uploader, data);
-            if (!createdGrass.has_value())
-                return std::unexpected(createdGrass.error());
-
-            std::optional<Water> createdWater;
-            if (!data.streams.empty())
-            {
-                std::expected<Water, std::string> result =
-                    Water::Create(device.GetDevice(), *uploader, descriptorHeap, data.streams);
-                if (!result.has_value())
-                    return std::unexpected(result.error());
-
-                createdWater = std::move(*result);
-            }
-
-            std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, data.mapSize);
-            if (!createdTrackMap.has_value())
-                return std::unexpected(createdTrackMap.error());
+            std::expected<GroundCover, std::string> cover = CreateGroundCover(*uploader, data.layout);
+            if (!cover.has_value())
+                return std::unexpected(cover.error());
 
             if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
                 return uploaded;
 
-            trackMap = std::move(*createdTrackMap);
             ground = std::move(*created);
-            grass = std::move(*createdGrass);
-            water = std::move(createdWater);
+            SetGroundCover(std::move(*cover));
+
+            return {};
+        }
+
+        std::expected<void, std::string> SetGroundLayout(const GroundLayout& layout)
+        {
+            assert(ground.has_value());
+
+            // The frames in work still use the old one.
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            std::expected<Ground::Shape, std::string> shape =
+                Ground::CreateShape(device.GetDevice(), *uploader, descriptorHeap, layout);
+            if (!shape.has_value())
+                return std::unexpected(shape.error());
+
+            std::expected<GroundCover, std::string> cover = CreateGroundCover(*uploader, layout);
+            if (!cover.has_value())
+                return std::unexpected(cover.error());
+
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return uploaded;
+
+            ground->SetShape(std::move(*shape));
+            SetGroundCover(std::move(*cover));
 
             return {};
         }
@@ -1253,6 +1307,15 @@ namespace SmallCaliber::Renderer
     std::expected<void, std::string> RenderSystem::SetGround(const GroundData& data)
     {
         const std::expected<void, std::string> set = m_state->SetGround(data);
+        if (!set.has_value())
+            return std::unexpected(m_state->ExplainFailure(set.error()));
+
+        return {};
+    }
+
+    std::expected<void, std::string> RenderSystem::SetGroundLayout(const GroundLayout& layout)
+    {
+        const std::expected<void, std::string> set = m_state->SetGroundLayout(layout);
         if (!set.has_value())
             return std::unexpected(m_state->ExplainFailure(set.error()));
 

@@ -5,6 +5,7 @@
 #include "Gameplay/Props.h"
 #include "World/GroundMap.h"
 
+#include <cstddef>
 #include <span>
 #include <vector>
 
@@ -15,6 +16,10 @@ namespace SmallCaliber::Gameplay
     {
         std::vector<PlantPlace> plants;
         std::vector<PropPlace> props; // Rocks
+
+        // For each of them the number of its grove.
+        std::vector<std::size_t> grovesOfPlants;
+        std::vector<std::size_t> grovesOfProps;
     };
 
     // Fills all groves of a level. They leave free the roads, the water, sand and bare earth, the tape at the border, the

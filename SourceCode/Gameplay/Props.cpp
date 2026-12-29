@@ -146,13 +146,14 @@ namespace SmallCaliber::Gameplay
     std::expected<PropModels, std::string> LoadProps(Renderer::RenderSystem& renderSystem)
     {
         PropModels props;
-        const auto findParts = [&](std::size_t index, const Renderer::ModelData& model)
+        const auto examine = [&](std::size_t index, const Renderer::ModelData& model)
         {
+            props.bounds[index] = Renderer::CalculateBounds(model);
             if (GetBreakage(static_cast<PropKind>(index)).has_value())
                 props.breakableParts[index] = FindBreakableParts(model);
         };
 
-        const auto handles = LoadModels(renderSystem, PropNames, findParts);
+        const auto handles = LoadModels(renderSystem, PropNames, examine);
         if (!handles.has_value())
             return std::unexpected(handles.error());
 
@@ -200,14 +201,15 @@ namespace SmallCaliber::Gameplay
                 ground.AddWaterStone(bridge.place + right * along + backwards * across, PileRadius);
     }
 
-    void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
-                  std::span<const PropPlace> places, const World::GroundMap& ground)
+    std::vector<entt::entity> AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
+                                       std::span<const PropPlace> places, const World::GroundMap& ground)
     {
+        std::vector<entt::entity> props;
         for (const PropPlace& place : places)
         {
             const bool isBridge = place.kind == PropKind::WoodenBridge;
             const glm::vec3 position(place.x, isBridge ? 0.0f : ground.ReadHeight(glm::vec2(place.x, place.z)), place.z);
-            const entt::entity prop = registry.create();
+            const entt::entity prop = props.emplace_back(registry.create());
             registry.emplace<World::Placement>(prop, World::Placement{
                                                          .position = position,
                                                          .heading = glm::radians(place.headingInDegrees),
@@ -221,5 +223,7 @@ namespace SmallCaliber::Gameplay
                 registry.emplace<Breakable>(prop,
                                             CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
         }
+
+        return props;
     }
 }

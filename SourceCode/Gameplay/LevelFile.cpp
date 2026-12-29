@@ -35,17 +35,13 @@ namespace SmallCaliber::Gameplay
 
         constexpr Range PlaceRange{-MaxLevelReach, MaxLevelReach};
         constexpr Range AngleRange{-360.0f, 360.0f};
-        constexpr Range ScaleRange{0.05f, 10.0f};
+        constexpr Range ScaleRange{MinThingScale, MaxThingScale};
         constexpr Range WidthRange{0.5f, 50.0f};
-        constexpr Range RadiusRange{0.5f, 250.0f};
-        constexpr Range BlockSizeRange{0.1f, 100.0f};
+        constexpr Range RadiusRange{MinEllipseRadius, MaxEllipseRadius};
+        constexpr Range BlockSizeRange{MinBlockSize, MaxBlockSize};
         constexpr Range ColorRange{0.0f, 1.0f};
         constexpr Range BrightnessRange{0.0f, 100.0f};
         constexpr Range SunHeightRange{Renderer::SunLight::MinHeightInDegrees, Renderer::SunLight::MaxHeightInDegrees};
-        constexpr int MaxSectionCount = 250;
-        constexpr int MinDensity = 10;
-        constexpr int MaxDensity = 200;
-        constexpr int MaxSeed = 9999;
 
         // --- Writing ---
 
@@ -712,9 +708,9 @@ namespace SmallCaliber::Gameplay
                 .place = reader.ReadPoint(object, "place", PlaceRange),
                 .radii = reader.ReadPoint(object, "radii", RadiusRange),
                 .headingInDegrees = reader.ReadNumberOr(object, "heading_degrees", AngleRange, Usual.headingInDegrees),
-                .densityInPercent =
-                    reader.ReadWholeNumberOr(object, "density_percent", MinDensity, MaxDensity, Usual.densityInPercent),
-                .seed = reader.ReadWholeNumberOr(object, "seed", 1, MaxSeed, Usual.seed),
+                .densityInPercent = reader.ReadWholeNumberOr(object, "density_percent", MinGroveDensity, MaxGroveDensity,
+                                                             Usual.densityInPercent),
+                .seed = reader.ReadWholeNumberOr(object, "seed", 1, MaxGroveSeed, Usual.seed),
             };
         }
 
@@ -761,7 +757,7 @@ namespace SmallCaliber::Gameplay
                 .x = place.x,
                 .z = place.y,
                 .headingInDegrees = reader.ReadNumberOr(object, "heading_degrees", AngleRange, 0.0f),
-                .sectionCount = reader.ReadWholeNumber(object, "section_count", 1, MaxSectionCount),
+                .sectionCount = reader.ReadWholeNumber(object, "section_count", 1, MaxFenceSectionCount),
             };
         }
 

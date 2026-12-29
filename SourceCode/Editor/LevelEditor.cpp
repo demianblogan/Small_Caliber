@@ -1,9 +1,9 @@
 #include "Editor/LevelEditor.h"
 
+#include "Gameplay/LevelBuilding.h"
 #include "Input/Key.h"
 
 #include <glm/vec2.hpp>
-#include <glm/vec4.hpp>
 #include <imgui.h>
 #include <imgui_internal.h> // For the bar below the one of the developer console
 
@@ -16,17 +16,6 @@ namespace SmallCaliber::Editor
 {
     namespace
     {
-        // Where the mouse is in the picture, see EditorCamera.
-        glm::vec2 FindMouse()
-        {
-            const ImVec2 position = ImGui::GetIO().MousePos;
-            const ImVec2 size = ImGui::GetIO().DisplaySize;
-            if (!ImGui::IsMousePosValid() || size.x <= 0.0f || size.y <= 0.0f)
-                return glm::vec2(0.0f);
-
-            return glm::vec2(position.x / size.x * 2.0f - 1.0f, 1.0f - position.y / size.y * 2.0f);
-        }
-
         // Green as long as it is chosen.
         bool DrawChoice(const char* label, bool isChosen)
         {
@@ -38,21 +27,11 @@ namespace SmallCaliber::Editor
 
             return isPressed;
         }
-
-        // White with a dark edge, readable on everything. Lies over the level and under all windows.
-        void DrawTextOnLevel(ImVec2 position, const char* text)
-        {
-            ImDrawList* drawList = ImGui::GetBackgroundDrawList();
-            for (const float x : {-1.0f, 1.0f})
-                for (const float y : {-1.0f, 1.0f})
-                    drawList->AddText(ImVec2(position.x + x, position.y + y), IM_COL32_BLACK, text);
-            drawList->AddText(position, IM_COL32_WHITE, text);
-        }
     }
 
-    void LevelEditor::Open(World::LevelSize size, const glm::vec3& point)
+    void LevelEditor::Open(Gameplay::Level level, const glm::vec3& point)
     {
-        m_camera.SetLevelSize(size);
+        SetLevel(std::move(level));
         m_camera.Reset(point);
         m_heldPoint.reset();
         if (!IsOpen())
@@ -64,9 +43,11 @@ namespace SmallCaliber::Editor
         SwitchTo(Mode::Closed);
     }
 
-    void LevelEditor::SetLevelSize(World::LevelSize size) noexcept
+    void LevelEditor::SetLevel(Gameplay::Level level)
     {
-        m_camera.SetLevelSize(size);
+        m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
+        m_history.Start(std::move(level));
+        m_selectTool.Reset();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -79,7 +60,8 @@ namespace SmallCaliber::Editor
         return m_mode == Mode::Editing;
     }
 
-    void LevelEditor::Update(const Input::InputDevices& devices, float aspectRatio, float seconds)
+    void LevelEditor::Update(const Input::InputDevices& devices, float aspectRatio, float seconds,
+                             Gameplay::GameSession& session)
     {
         // Always, so that a key that is held while the editor opens does not count.
         const bool isDrivePressed = m_drivePress.Update(devices.keyboard.IsKeyHeld(Input::Key::F5));
@@ -87,7 +69,7 @@ namespace SmallCaliber::Editor
         const bool isWholeLevelPressed = m_wholeLevelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number2));
         const bool isFastViewPressed = m_fastViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number3));
 
-        if (isDrivePressed && IsOpen())
+        if (isDrivePressed && IsOpen() && !m_selectTool.IsChanging())
             SwitchTo(IsEditing() ? Mode::Driving : Mode::Editing);
         if (!IsEditing())
             return;
@@ -99,6 +81,12 @@ namespace SmallCaliber::Editor
         if (isFastViewPressed)
             m_isViewFast = !m_isViewFast;
         MoveCamera(devices, aspectRatio, seconds);
+        m_selectTool.Update(devices, m_camera.GetCamera(aspectRatio), aspectRatio, m_history, session);
+    }
+
+    std::optional<Gameplay::Level> LevelEditor::TakeChangedLevel()
+    {
+        return m_history.TakeChange() ? std::optional(m_history.GetLevel()) : std::nullopt;
     }
 
     bool LevelEditor::TakeRestart() noexcept
@@ -119,19 +107,21 @@ namespace SmallCaliber::Editor
         scene.antiAliasing = Renderer::AntiAliasing::Off;
     }
 
-    void LevelEditor::Draw(std::string_view levelName, float aspectRatio)
+    void LevelEditor::Draw(std::string_view levelName, float aspectRatio, Gameplay::GameSession& session)
     {
         if (IsEditing())
         {
+            const Renderer::Camera camera = m_camera.GetCamera(aspectRatio);
             if (m_camera.IsFartherThanPlayer())
-                DrawPlayerView(aspectRatio);
+                DrawPlayerView(LevelPainter(camera, aspectRatio), aspectRatio);
             DrawBar(levelName, aspectRatio);
+            m_selectTool.Draw(camera, aspectRatio, m_history, session);
         }
         else if (IsOpen())
         {
             const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
             const float distance = ImGui::GetFontSize() * 0.5f;
-            DrawTextOnLevel(ImVec2(corner.x + distance, corner.y + distance), "F5: back to the editor");
+            LevelPainter::DrawText(ImVec2(corner.x + distance, corner.y + distance), "F5: back to the editor");
         }
     }
 
@@ -148,9 +138,11 @@ namespace SmallCaliber::Editor
 
         const auto isHeld = [&devices](Key key, Key otherKey)
         { return devices.keyboard.IsKeyHeld(key) || devices.keyboard.IsKeyHeld(otherKey) ? 1.0f : 0.0f; };
-        m_camera.Move(glm::vec2(isHeld(Key::D, Key::Right) - isHeld(Key::A, Key::Left),
-                                isHeld(Key::S, Key::Down) - isHeld(Key::W, Key::Up)),
-                      seconds);
+        const bool isCommand = isHeld(Key::LeftControl, Key::RightControl) > 0.0f; // Ctrl+D does not mean to go right
+        if (!isCommand)
+            m_camera.Move(glm::vec2(isHeld(Key::D, Key::Right) - isHeld(Key::A, Key::Left),
+                                    isHeld(Key::S, Key::Down) - isHeld(Key::W, Key::Up)),
+                          seconds);
 
         const bool isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         const glm::vec2 mouse = FindMouse();
@@ -183,6 +175,16 @@ namespace SmallCaliber::Editor
             if (ImGui::Button("Close"))
                 Close();
             ImGui::SameLine();
+            ImGui::BeginDisabled(!m_history.CanUndo() || m_selectTool.IsChanging());
+            if (ImGui::Button("Undo"))
+                m_selectTool.Undo(m_history);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!m_history.CanRedo() || m_selectTool.IsChanging());
+            if (ImGui::Button("Redo"))
+                m_selectTool.Redo(m_history);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(levelName.data(), levelName.data() + levelName.size());
 
@@ -214,27 +216,19 @@ namespace SmallCaliber::Editor
         ImGui::End();
     }
 
-    void LevelEditor::DrawPlayerView(float aspectRatio) const
+    void LevelEditor::DrawPlayerView(const LevelPainter& painter, float aspectRatio) const
     {
         constexpr std::array Corners{glm::vec2(-1.0f, 1.0f), glm::vec2(1.0f, 1.0f), glm::vec2(1.0f, -1.0f),
                                      glm::vec2(-1.0f, -1.0f)};
-        constexpr float Thickness = 0.12f; // Of a line, in heights of the text
+        constexpr float Width = 0.12f;
 
         const Renderer::Camera playerCamera = m_camera.GetPlayerCamera(aspectRatio);
-        const glm::mat4 toPicture = Renderer::CalculateViewProjection(m_camera.GetCamera(aspectRatio), aspectRatio);
-        const ImVec2 size = ImGui::GetIO().DisplaySize;
-
-        std::array<ImVec2, Corners.size()> points;
+        std::array<glm::vec3, Corners.size()> points;
         for (std::size_t index = 0; index < Corners.size(); ++index)
-        {
-            const glm::vec3 onGround = Renderer::FindPointAtHeight(playerCamera, aspectRatio, Corners[index], 0.0f);
-            const glm::vec4 place = toPicture * glm::vec4(onGround, 1.0f);
-            points[index] = ImVec2((place.x / place.w + 1.0f) * 0.5f * size.x, (1.0f - place.y / place.w) * 0.5f * size.y);
-        }
+            points[index] = Renderer::FindPointAtHeight(playerCamera, aspectRatio, Corners[index], 0.0f);
 
-        const float fontSize = ImGui::GetFontSize();
-        ImGui::GetBackgroundDrawList()->AddPolyline(points.data(), static_cast<int>(points.size()), IM_COL32_WHITE,
-                                                    ImDrawFlags_Closed, fontSize * Thickness);
-        DrawTextOnLevel(ImVec2(points[0].x, points[0].y - fontSize * 1.3f), "What the player sees");
+        painter.DrawOutline(points, IM_COL32_WHITE, Width);
+        if (const std::optional<ImVec2> corner = painter.FindPlace(points[0]); corner.has_value())
+            LevelPainter::DrawText(ImVec2(corner->x, corner->y - ImGui::GetFontSize() * 1.3f), "What the player sees");
     }
 }

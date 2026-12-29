@@ -22,22 +22,28 @@ namespace SmallCaliber::Renderer
         TextureData normals;
     };
 
-    // The textures of the ground in ordinary memory. Tools/Textures/MakeGroundTextures.py describes what they hold.
-    struct GroundData
+    // What lies where on a level.
+    struct GroundLayout
     {
-        GroundMaterialData meadow;
-        GroundMaterialData dirt;
-        GroundMaterialData sand;
-        TextureData spots;
-
-        // What lies where: red is dirt, green is sand, and where there is neither, the meadow grows. Blue is how deep the
-        // ground is dug out. It is a rectangle around the origin with this size in meters. See World::GroundMap.
+        // Red is dirt, green is sand, and where there is neither, the meadow grows. Blue is how deep the ground is dug out. It
+        // is a rectangle around the origin with this size in meters. See World::GroundMap.
         TextureData map;
         glm::vec2 mapSize{1.0f};
 
         std::vector<WaterStream> streams; // May be empty
     };
 
-    // Reads the compressed textures from the folder Textures next to the game. The map is left empty: it belongs to a level.
+    // The ground in ordinary memory. Tools/Textures/MakeGroundTextures.py describes what the textures hold.
+    struct GroundData
+    {
+        GroundMaterialData meadow;
+        GroundMaterialData dirt;
+        GroundMaterialData sand;
+        TextureData spots;
+        GroundLayout layout;
+    };
+
+    // Reads the compressed textures from the folder Textures next to the game. The layout is left empty: it belongs to a
+    // level.
     [[nodiscard]] std::expected<GroundData, std::string> LoadGround(const std::filesystem::path& textureDirectory);
 }

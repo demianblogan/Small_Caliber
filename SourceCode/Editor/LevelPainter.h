@@ -1,0 +1,37 @@
+#pragma once
+
+#include "Renderer/Camera.h"
+
+#include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+#include <imgui.h>
+
+#include <optional>
+#include <span>
+
+namespace SmallCaliber::Editor
+{
+    // Where the mouse is in the picture: (0, 0) in its middle and (1, 1) in its upper right corner.
+    [[nodiscard]] glm::vec2 FindMouse();
+
+    // Draws lines and text over the level and under all windows. For one frame.
+    class LevelPainter
+    {
+    public:
+        // The aspect ratio of the picture is width / height.
+        LevelPainter(const Renderer::Camera& camera, float aspectRatio);
+
+        // Where a point of the world is on the screen. Nothing if it is behind the camera.
+        [[nodiscard]] std::optional<ImVec2> FindPlace(const glm::vec3& point) const;
+
+        // Closed. The width is in heights of the text. Is left out if a part of it is behind the camera.
+        void DrawOutline(std::span<const glm::vec3> points, ImU32 color, float width) const;
+
+        // White with a dark edge, readable on everything. The place is the one of its upper left corner.
+        static void DrawText(ImVec2 place, const char* text);
+
+    private:
+        glm::mat4 m_toPicture;
+    };
+}
