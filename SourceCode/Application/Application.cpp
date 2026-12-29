@@ -1,10 +1,12 @@
 #include "Application/Application.h"
 
+#include "Core/Files/Path.h"
 #include "Core/Files/ProjectDirectory.h"
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
 #include "Gameplay/HeavyScene.h"
+#include "Gameplay/LevelCatalog.h"
 #include "Gameplay/LevelFile.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Platform/ProcessorName.h"
@@ -49,6 +51,27 @@ namespace SmallCaliber
                                                                                : projectDirectory / relativePath);
         }
 
+        // In the project if the game runs from there: a changed level can be played without a build.
+        std::filesystem::path FindLevelDirectory()
+        {
+            const std::filesystem::path gameDirectory = Platform::GetExecutableDirectory();
+            const std::filesystem::path projectDirectory = FindProjectDirectory(gameDirectory);
+
+            return (projectDirectory.empty() ? gameDirectory : projectDirectory) / "Assets" / "Levels";
+        }
+
+        std::string ChooseFirstLevel(const LaunchOptions& options, const Gameplay::LevelCatalog& catalog)
+        {
+            if (!options.levelName.empty())
+                return options.levelName;
+
+            // Always the same one, so that the measurements of all versions can be compared.
+            if (options.isMeasuring || options.isSceneHeavy)
+                return "TestGround";
+
+            return catalog.campaign.front();
+        }
+
         // Width / height. A minimized window has no size, but its picture still needs a shape.
         float CalculateAspectRatio(Platform::WindowSize size)
         {
@@ -78,8 +101,14 @@ namespace SmallCaliber
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
+        const std::filesystem::path levelDirectory = FindLevelDirectory();
+        std::expected<Gameplay::LevelCatalog, std::string> levelCatalog = Gameplay::LoadLevelCatalog(levelDirectory);
+        if (!levelCatalog.has_value())
+            return std::unexpected(levelCatalog.error());
+
+        std::string levelName = ChooseFirstLevel(options, *levelCatalog);
         std::expected<Gameplay::Level, std::string> level =
-            Gameplay::LoadLevel(Platform::GetExecutableDirectory() / "Assets" / "Levels" / options.levelName / "Level.json");
+            Gameplay::LoadLevel(Gameplay::GetLevelPath(levelDirectory, levelName));
         if (!level.has_value())
             return std::unexpected(level.error());
 
@@ -99,14 +128,16 @@ namespace SmallCaliber
                                                   .processor = Platform::GetProcessorName()},
                                  CreateMeasuringSteps());
 
-        return Application(logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-                           std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(), std::move(*gameSession),
-                           std::move(measuringRun));
+        return Application(
+            logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
+            std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
+            Levels{.directory = levelDirectory, .catalog = std::move(*levelCatalog), .current = std::move(levelName)},
+            std::move(*gameSession), std::move(measuringRun));
     }
 
     Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                             Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
+                             Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
                              Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun)
         : m_logHistory(&logHistory)
         , m_settingsFile(std::move(settingsFile))
@@ -117,6 +148,7 @@ namespace SmallCaliber
         , m_renderSystem(std::move(renderSystem))
         , m_balanceFile(std::move(balanceFile))
         , m_balance(m_balanceFile.Load())
+        , m_levels(std::move(levels))
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
         , m_measuringRun(std::move(measuringRun))
@@ -139,8 +171,11 @@ namespace SmallCaliber
             const Platform::WindowSize pictureSize = ApplyDisplaySettings();
             m_debugInterface.StartFrame(m_window, pictureSize, static_cast<float>(m_settings.display.consoleScale) / 100.0f);
 
-            m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             const float aspectRatio = CalculateAspectRatio(pictureSize);
+            if (const auto started = StartChosenLevel(aspectRatio); !started.has_value())
+                return started;
+
+            m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             if (m_measuringRun.has_value())
                 PrepareMeasuredFrame(aspectRatio);
             else
@@ -206,6 +241,50 @@ namespace SmallCaliber
         const Platform::WindowSize size = m_window.GetSizeInPixels();
 
         return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
+    }
+
+    std::expected<void, std::string> Application::StartChosenLevel(float aspectRatio)
+    {
+        std::optional<std::string> name = m_console.TakeChosenLevel();
+        if (!name.has_value())
+            return {};
+
+        const TimePoint start = Clock::now();
+        const std::expected<Gameplay::Level, std::string> level =
+            Gameplay::LoadLevel(Gameplay::GetLevelPath(m_levels.directory, *name));
+        if (!level.has_value())
+        {
+            // The whole path would push the mistake itself out of the window.
+            Log::Write(LogCategory::Gameplay, LogLevel::Error, "{}",
+                       ReplaceFolder(level.error(), ConvertToUTF8(m_levels.directory), "Levels"));
+            m_settings.logWindow.isVisible = true;
+            return {};
+        }
+
+        if (const auto removed = m_renderSystem.RemoveModels(); !removed.has_value())
+            return removed;
+
+        std::expected<Gameplay::GameSession, std::string> gameSession =
+            Gameplay::GameSession::Create(m_renderSystem, *level, aspectRatio, false);
+        if (!gameSession.has_value())
+            return std::unexpected(gameSession.error());
+
+        m_gameSession = std::move(*gameSession);
+        m_light = m_gameSession.GetLevelLight();
+        m_levels.current = std::move(*name);
+        Log::Write(LogCategory::Gameplay, LogLevel::Info, "The level {} was loaded in {} ms", m_levels.current,
+                   std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
+
+        return {};
+    }
+
+    void Application::UpdateLevelCatalog()
+    {
+        std::expected<Gameplay::LevelCatalog, std::string> catalog = Gameplay::LoadLevelCatalog(m_levels.directory);
+        if (catalog.has_value())
+            m_levels.catalog = std::move(*catalog);
+        else
+            Log::Write(LogCategory::Gameplay, LogLevel::Error, "{}", catalog.error());
     }
 
     void Application::PrepareMeasuredFrame(float aspectRatio)
@@ -276,12 +355,17 @@ namespace SmallCaliber
         PROFILE_ZONE("Update interface");
 
         if (m_consolePress.Update(m_inputDevices.IsHeld(m_consoleBinding)))
+        {
             m_console.Toggle();
+            if (m_console.IsVisible())
+                UpdateLevelCatalog();
+        }
         if (m_logWindowPress.Update(m_inputDevices.IsHeld(m_logWindowBinding)))
             m_settings.logWindow.isVisible = !m_settings.logWindow.isVisible;
 
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
-                       m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, *m_logHistory);
+                       m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
+                       m_levels.current, *m_logHistory);
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }

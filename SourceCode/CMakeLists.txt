@@ -89,6 +89,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Level.h
     Gameplay/LevelBuilding.cpp
     Gameplay/LevelBuilding.h
+    Gameplay/LevelCatalog.cpp
+    Gameplay/LevelCatalog.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
     Gameplay/ModelLoading.cpp
@@ -281,6 +283,8 @@ add_library(SmallCaliberCore STATIC
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
     UI/GraphicsSettings.h
+    UI/LevelsMenu.cpp
+    UI/LevelsMenu.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp

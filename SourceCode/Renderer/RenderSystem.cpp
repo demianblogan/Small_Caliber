@@ -403,6 +403,19 @@ namespace SmallCaliber::Renderer
             return ModelHandle{.index = static_cast<std::uint32_t>(models.size() - 1)};
         }
 
+        std::expected<void, std::string> RemoveModels()
+        {
+            // The frames in work still use them.
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            models.clear();
+            modelParts.clear();
+            drawList = DrawList{}; // Nothing of the next level has been anywhere before
+
+            return {};
+        }
+
         std::expected<void, std::string> SetGround(const GroundData& data)
         {
             // The frames in work still use the old one.
@@ -1226,6 +1239,15 @@ namespace SmallCaliber::Renderer
             return std::unexpected(m_state->ExplainFailure(model.error()));
 
         return model;
+    }
+
+    std::expected<void, std::string> RenderSystem::RemoveModels()
+    {
+        const std::expected<void, std::string> removed = m_state->RemoveModels();
+        if (!removed.has_value())
+            return std::unexpected(m_state->ExplainFailure(removed.error()));
+
+        return {};
     }
 
     std::expected<void, std::string> RenderSystem::SetGround(const GroundData& data)

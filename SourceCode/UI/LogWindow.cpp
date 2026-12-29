@@ -165,6 +165,9 @@ namespace SmallCaliber::UI
 
     void LogWindow::DrawEntries(const LogWindowSettings& settings, const LogHistory& history)
     {
+        // A long line brings a horizontal scroll bar, which covers the last lines only in the next frame.
+        constexpr int ScrollFrames = 3;
+
         // Has a scroll bar of its own, so that the tools stay in place.
         if (ImGui::BeginChild("Entries", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
         {
@@ -186,9 +189,15 @@ namespace SmallCaliber::UI
                 });
 
             const std::uint64_t addedCount = history.GetAddedCount();
-            if (settings.isAutoScrollOn && addedCount != m_seenCount)
-                ImGui::SetScrollHereY(1.0f);
+            if (addedCount != m_seenCount)
+                m_framesToScroll = ScrollFrames;
             m_seenCount = addedCount;
+            if (m_framesToScroll > 0)
+            {
+                --m_framesToScroll;
+                if (settings.isAutoScrollOn)
+                    ImGui::SetScrollHereY(1.0f);
+            }
         }
         ImGui::EndChild();
     }

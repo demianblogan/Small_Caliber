@@ -28,6 +28,7 @@ add_executable(SmallCaliberTests
     Gameplay/HeavySceneTests.cpp
     Gameplay/HullSwayTests.cpp
     Gameplay/LevelBuildingTests.cpp
+    Gameplay/LevelCatalogTests.cpp
     Gameplay/LevelFileTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp

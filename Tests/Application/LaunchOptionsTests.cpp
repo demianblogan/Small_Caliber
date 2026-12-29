@@ -14,7 +14,7 @@ namespace SmallCaliber
         EXPECT_TRUE(options->settingsPath.empty());
         EXPECT_FALSE(options->isMeasuring);
         EXPECT_FALSE(options->isSceneHeavy);
-        EXPECT_EQ(options->levelName, "TestGround");
+        EXPECT_TRUE(options->levelName.empty());
     }
 
     TEST(LaunchOptionsTests, LevelCanBeChosen)
