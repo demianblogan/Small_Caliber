@@ -50,6 +50,10 @@ namespace SmallCaliber::Gameplay
         },
         {"kind": "River", "width": 7, "has_edge_stones": false, "points": [[-30, -60], [30, -60]]}
     ],
+    "groves": [
+        {"kind": "OldForest", "place": [40, 30], "radii": [12, 6], "heading_degrees": 20, "density_percent": 150, "seed": 3},
+        {"kind": "Rocks", "place": [-10, 30], "radii": [4, 4]}
+    ],
     "objects": [
         {"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1},
         {"kind": "Boulder", "place": [-4, 2]}
@@ -98,6 +102,11 @@ namespace SmallCaliber::Gameplay
         ASSERT_EQ(level->streams.size(), 2u);
         EXPECT_EQ(level->streams[0].fords.size(), 1u);
         EXPECT_EQ(level->streams[1].kind, StreamKind::River);
+        ASSERT_EQ(level->groves.size(), 2u);
+        EXPECT_EQ(level->groves[0].kind, GroveKind::OldForest);
+        EXPECT_EQ(level->groves[0].densityInPercent, 150);
+        EXPECT_EQ(level->groves[0].seed, 3);
+        EXPECT_EQ(level->groves[1].densityInPercent, 100);
         ASSERT_EQ(level->fences.size(), 1u);
         EXPECT_EQ(level->fences[0].sectionCount, 5);
         ASSERT_EQ(level->blocks.size(), 1u);
@@ -138,6 +147,8 @@ namespace SmallCaliber::Gameplay
     {
         EXPECT_NE(GetError(Change("\"scale\"", "\"scael\"")).find("\"scael\" is not known"), std::string::npos);
         EXPECT_NE(GetError(Change("\"section_count\": 5", "\"section_count\": 0")).find("section_count"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"density_percent\": 150", "\"density_percent\": 500")).find("from 10 to 200"),
+                  std::string::npos);
         EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5]")).find("[x, z]"), std::string::npos);
         EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5, -1100]")).find("from -250 to 250"), std::string::npos);
         EXPECT_NE(GetError(Change("[2.5, 0]", "[0, 40]")).find("the same"), std::string::npos);

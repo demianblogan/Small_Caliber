@@ -19,7 +19,8 @@ namespace SmallCaliber::Gameplay
     // The smallest rectangle around the origin that contains the whole border.
     [[nodiscard]] World::LevelSize CalculateLevelSize(const Level& level);
 
-    // All props of a level: the ones of its list, the sections of its fences and the small stones along its water.
+    // All props of a level: the ones of its list, the sections of its fences and the small stones along its water. Without the
+    // rocks of its groves.
     [[nodiscard]] std::vector<PropPlace> CollectProps(const Level& level);
 
     // What covers the ground. The props are those of the function above: water flows around the rocks and under the bridges.

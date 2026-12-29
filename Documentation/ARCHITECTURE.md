@@ -683,12 +683,18 @@ what is near the picture has to be drawn.
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
   "enemies": [{"kind": "Grunt", "place": [5, -30], "heading_degrees": 180}],
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
+  "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
   ```
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
   closes the way. A level with a mistake is not loaded, and the message names the line.
+- **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
+  `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
+  same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall
+  of trees. A grove leaves free the roads, the water, sand and earth, the tape, the places where tanks start, and
+  everything that stands in the level by hand. So a road can lead through a forest without anyone clearing its way.
 - `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
   water that end behind the border go on over the edge of the map by themselves. Until there is a campaign
   the game starts with `Assets/Levels/TestGround/Level.json`.

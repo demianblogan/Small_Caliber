@@ -1,5 +1,6 @@
 #include "Gameplay/LevelBuilding.h"
 
+#include "Gameplay/Groves.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Plants.h"
 #include "Platform/ExecutableDirectory.h"
@@ -241,8 +242,15 @@ namespace SmallCaliber::Gameplay
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        const std::vector<PropPlace> propPlaces = CollectProps(level);
+        std::vector<PropPlace> propPlaces = CollectProps(level);
         World::GroundMap map = CreateGroundMap(level, propPlaces);
+
+        // The groves need to know where roads and water are, and never change the ground themselves.
+        const GroveContents groves = GrowGroves(level, propPlaces, map);
+        propPlaces.append_range(groves.props);
+        std::vector<PlantPlace> plantPlaces = level.plants;
+        plantPlaces.append_range(groves.plants);
+
         ground->map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear);
         ground->mapSize = map.GetSize();
         ground->streams = map.GetStreams();
@@ -259,13 +267,13 @@ namespace SmallCaliber::Gameplay
             border.push_back(corner.place);
         physics.AddBorder(border);
 
-        if (!level.plants.empty())
+        if (!plantPlaces.empty())
         {
             const std::expected<PlantModels, std::string> plants = LoadModels(renderSystem, PlantNames);
             if (!plants.has_value())
                 return std::unexpected(plants.error());
 
-            AddPlants(registry, physics, *plants, level.plants);
+            AddPlants(registry, physics, *plants, plantPlaces);
         }
 
         if (!propPlaces.empty())

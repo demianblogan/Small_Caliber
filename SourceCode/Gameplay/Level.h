@@ -88,6 +88,29 @@ namespace SmallCaliber::Gameplay
         bool hasEdgeStones = true;    // Small ones along both banks
     };
 
+    enum class GroveKind
+    {
+        BirchGrove,
+        FirForest, // With pines
+        OldForest, // Oaks above all
+        Bushes,
+        Rocks,
+    };
+
+    // In the order of GroveKind.
+    inline constexpr std::array<std::string_view, 5> GroveNames{"BirchGrove", "FirForest", "OldForest", "Bushes", "Rocks"};
+
+    // An ellipse full of plants that belong together. The game places them, see Groves.h.
+    struct Grove
+    {
+        GroveKind kind = GroveKind::BirchGrove;
+        glm::vec2 place{0.0f}; // Of its middle
+        glm::vec2 radii{10.0f};
+        float headingInDegrees = 0.0f;
+        int densityInPercent = 100; // 100 is an ordinary forest, 200 a wall of trees
+        int seed = 1;               // Another number gives other places
+    };
+
     // A plain box that stops tanks, for trying things out.
     struct Block
     {
@@ -113,6 +136,7 @@ namespace SmallCaliber::Gameplay
         std::vector<GroundPatch> patches;
         std::vector<Stream> streams;
 
+        std::vector<Grove> groves;
         std::vector<PlantPlace> plants;
         std::vector<PropPlace> props;
         std::vector<FenceRow> fences;

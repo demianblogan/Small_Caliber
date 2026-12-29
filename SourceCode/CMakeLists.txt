@@ -80,6 +80,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/Groves.cpp
+    Gameplay/Groves.h
     Gameplay/HeavyScene.cpp
     Gameplay/HeavyScene.h
     Gameplay/HullSway.cpp

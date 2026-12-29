@@ -43,6 +43,9 @@ namespace SmallCaliber::Gameplay
         constexpr Range BrightnessRange{0.0f, 100.0f};
         constexpr Range SunHeightRange{Renderer::SunLight::MinHeightInDegrees, Renderer::SunLight::MaxHeightInDegrees};
         constexpr int MaxSectionCount = 250;
+        constexpr int MinDensity = 10;
+        constexpr int MaxDensity = 200;
+        constexpr int MaxSeed = 9999;
 
         // --- Writing ---
 
@@ -168,6 +171,23 @@ namespace SmallCaliber::Gameplay
             return object;
         }
 
+        JSON ConvertGrove(const Grove& grove)
+        {
+            constexpr Grove Usual;
+
+            JSON object;
+            object["kind"] = GroveNames[static_cast<std::size_t>(grove.kind)];
+            object["place"] = ConvertPoint(grove.place);
+            object["radii"] = ConvertPoint(grove.radii);
+            WriteUnlessUsual(object, "heading_degrees", grove.headingInDegrees, Usual.headingInDegrees);
+            if (grove.densityInPercent != Usual.densityInPercent)
+                object["density_percent"] = grove.densityInPercent;
+            if (grove.seed != Usual.seed)
+                object["seed"] = grove.seed;
+
+            return object;
+        }
+
         // A plant or a prop.
         template <typename Place>
         JSON ConvertObject(const Place& place, std::span<const std::string_view> names)
@@ -224,15 +244,16 @@ namespace SmallCaliber::Gameplay
         // The library writes either all on one line or every number on its own. Here a value that is short enough takes one
         // line, a longer one is divided. Several objects in a list never share a line, so a change of one of them is one line
         // in Git.
-        std::string Format(const JSON& value, std::size_t indent)
+        std::string Format(const JSON& value, std::size_t indent, bool isItemOfList = false)
         {
             constexpr std::size_t MaxLineLength = 120;
+            constexpr std::size_t MaxItemLength = 140; // Room for a grove with all its values
             constexpr std::size_t IndentStep = 4;
 
             std::string line = FormatOnOneLine(value);
             const bool isWholeLevel = indent == 0;
             const bool isListOfObjects = value.is_array() && value.size() > 1 && value.front().is_object();
-            const bool isShort = indent + line.size() <= MaxLineLength;
+            const bool isShort = indent + line.size() <= (isItemOfList && value.is_object() ? MaxItemLength : MaxLineLength);
             if (!value.is_structured() || value.empty() || (isShort && !isWholeLevel && !isListOfObjects))
                 return line;
 
@@ -245,7 +266,7 @@ namespace SmallCaliber::Gameplay
                 text += innerIndent;
                 if (value.is_object())
                     text += JSON(key).dump() + ": ";
-                text += Format(item, indent + IndentStep);
+                text += Format(item, indent + IndentStep, value.is_array());
             }
 
             const std::string outerIndent(indent, ' ');
@@ -339,19 +360,29 @@ namespace SmallCaliber::Gameplay
                 return value != nullptr ? ConvertToFloat(*value, key, range) : usual;
             }
 
+            [[nodiscard]] int ConvertToWholeNumber(const JSON& value, std::string_view key, int min, int max)
+            {
+                if (value.is_number_integer())
+                    if (const auto number = value.get<std::int64_t>(); number >= min && number <= max)
+                        return static_cast<int>(number);
+
+                Report(value, std::format("\"{}\" has to be a whole number from {} to {}", key, min, max));
+
+                return min;
+            }
+
             [[nodiscard]] int ReadWholeNumber(const JSON& object, std::string_view key, int min, int max)
             {
                 const JSON* const value = FindNeeded(object, key);
-                if (value == nullptr)
-                    return min;
 
-                if (value->is_number_integer())
-                    if (const auto number = value->get<std::int64_t>(); number >= min && number <= max)
-                        return static_cast<int>(number);
+                return value != nullptr ? ConvertToWholeNumber(*value, key, min, max) : min;
+            }
 
-                Report(*value, std::format("\"{}\" has to be a whole number from {} to {}", key, min, max));
+            [[nodiscard]] int ReadWholeNumberOr(const JSON& object, std::string_view key, int min, int max, int usual)
+            {
+                const JSON* const value = Find(object, key);
 
-                return min;
+                return value != nullptr ? ConvertToWholeNumber(*value, key, min, max) : usual;
             }
 
             [[nodiscard]] bool ReadFlagOr(const JSON& object, std::string_view key, bool usual)
@@ -671,6 +702,22 @@ namespace SmallCaliber::Gameplay
             return stream;
         }
 
+        Grove ReadGrove(LevelReader& reader, const JSON& object)
+        {
+            constexpr Grove Usual;
+            reader.CheckKeys(object, {"kind", "place", "radii", "heading_degrees", "density_percent", "seed"});
+
+            return Grove{
+                .kind = reader.ReadKind<GroveKind>(object, GroveNames),
+                .place = reader.ReadPoint(object, "place", PlaceRange),
+                .radii = reader.ReadPoint(object, "radii", RadiusRange),
+                .headingInDegrees = reader.ReadNumberOr(object, "heading_degrees", AngleRange, Usual.headingInDegrees),
+                .densityInPercent =
+                    reader.ReadWholeNumberOr(object, "density_percent", MinDensity, MaxDensity, Usual.densityInPercent),
+                .seed = reader.ReadWholeNumberOr(object, "seed", 1, MaxSeed, Usual.seed),
+            };
+        }
+
         template <typename Place, typename Kind>
         Place ReadObjectPlace(LevelReader& reader, const JSON& object, std::size_t kind)
         {
@@ -734,8 +781,8 @@ namespace SmallCaliber::Gameplay
 
         Level ReadLevel(LevelReader& reader, const JSON& root)
         {
-            reader.CheckKeys(root, {"title", "light", "border", "player", "enemies", "roads", "patches", "streams", "objects",
-                                    "fences", "blocks"});
+            reader.CheckKeys(root, {"title", "light", "border", "player", "enemies", "roads", "patches", "streams", "groves",
+                                    "objects", "fences", "blocks"});
 
             Level level;
             level.title = reader.ReadText(root, "title");
@@ -754,6 +801,7 @@ namespace SmallCaliber::Gameplay
             readInto("roads", level.roads, ReadRoad);
             readInto("patches", level.patches, ReadPatch);
             readInto("streams", level.streams, ReadStream);
+            readInto("groves", level.groves, ReadGrove);
             readInto("fences", level.fences, ReadFence);
             readInto("blocks", level.blocks, ReadBlock);
             reader.ReadList(root, "objects", [&](const JSON& item) { ReadObject(reader, item, level); });
@@ -787,6 +835,7 @@ namespace SmallCaliber::Gameplay
         writeUnlessEmpty("roads", ConvertList(level.roads, ConvertRoad));
         writeUnlessEmpty("patches", ConvertList(level.patches, ConvertPatch));
         writeUnlessEmpty("streams", ConvertList(level.streams, ConvertStream));
+        writeUnlessEmpty("groves", ConvertList(level.groves, ConvertGrove));
         writeUnlessEmpty("objects", std::move(objects));
         writeUnlessEmpty("fences", ConvertList(level.fences, ConvertFence));
         writeUnlessEmpty("blocks", ConvertList(level.blocks, ConvertBlock));

@@ -84,6 +84,7 @@ namespace SmallCaliber::Gameplay
     {
         testGround.enemies.clear();
         testGround.streams.clear();
+        testGround.groves.clear();
         testGround.plants.clear();
         testGround.props.clear();
         testGround.fences.clear();
