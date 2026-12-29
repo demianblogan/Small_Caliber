@@ -8,11 +8,11 @@ next*. It is reviewed after every release.
 - **The graphics engine is the heart of the project.** Visual work comes first,
   game rules follow it.
 - **Every version adds something to see.**
-- **Only the next versions are fixed.** 0.1 to 0.4 are agreed; the later ones
-  are sketches, and their branches are planned when they start.
+- **Only the next versions are fixed.** 0.1 to 0.4 are agreed in detail. The order of the later
+  ones is agreed, too, but their branches are planned when they start.
 - **Architecture grows with need.** No speculative systems, but refactoring is
   done as soon as a need appears.
-- **Versions:** `0.1` … `0.9`, then `1.0`, see
+- **Versions:** `0.1` … `0.12`, then `1.0`, see
   [GIT_CONVENTIONS.md](GIT_CONVENTIONS.md#7-versions-and-releases).
 
 **Status legend:** ✅ done · 🔨 in progress · ⏳ planned · 💭 sketch
@@ -25,22 +25,27 @@ next*. It is reviewed after every release.
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | 🔨     | The first complete landscape: ground, grass, trees, water; level editor; then color grading, if the level needs it |
-| 0.5     | Weather       | 💭     | Time of day, rain, snow, fog, wind; levels 2 to 5 finished     |
-| 0.6     | Destruction   | 💭     | Shooting, explosions, fire and smoke, destruction of objects, sound; trying bloom; the desert |
-| 0.7     | Enemies       | 💭     | Enemies one by one and in waves, buildings, HUD, bonuses and upgrades |
-| 0.8     | Together      | 💭     | Co-op for two, missions, menus, settings of the controls, saves |
-| 0.9     | Campaign      | 💭     | The remaining landscapes, about 40 levels                      |
-| 1.0     | Release       | 💭     | Balance and polish                                             |
+| 0.5     | First Battle  | 💭     | Shooting with its sounds, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; the bonuses armor and shield; victory and defeat: level 1 can be played |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: time of day, rain, wind; waves, tasks, new enemies, mines, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the first upgrades of the tank |
+| 0.8     | Winter        | 💭     | Levels 11 to 15; the screen with the results of a level, three stars |
+| 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
+| 0.10    | Fifth Place   | 💭     | Levels 21 to 25                                                |
+| 0.11    | Finale        | 💭     | Levels 26 to 30, the end of the story; achievements            |
+| 0.12    | Together      | 💭     | Co-op for two and perhaps other modes, beside the campaign     |
+| 1.0     | Release       | 💭     | Languages, balance, optimization and polish; no new levels     |
 
-From 0.6 on, every version also adds a landscape where possible, so that 0.9
-does not have to make them all.
+**Five levels with every version.** From 0.6 on, each version brings one landscape and its five levels,
+finished, with everything that they need: models, weather, enemies, tasks and bonuses. So the work is
+spread evenly, and the campaign can be played from its beginning at any time. The last
+version before the release has no new levels, so that nothing has to be balanced in a hurry.
 
 **Grass (0.4).** Where a landscape has grass, it consists of real blades that
 sway in the wind. Tanks press it down and leave a trail of flattened grass
-behind them. From 0.5 on, the weather decides how strong the wind is. The blast of an
-explosion bends it from 0.6 on, together with the shots.
+behind them. From 0.6 on, the weather decides how strong the wind is. The blast of an
+explosion bends it from 0.5 on, together with the shots.
 
-**Help with aiming (0.7, an idea).** A stick gives only a direction, so hitting a
+**Help with aiming (0.5, an idea).** A stick gives only a direction, so hitting a
 distant tank with it is harder than with the mouse. When there are enemies to shoot
 at, we try a weak help: only with a gamepad, only when an enemy is within about 5° of the
 line of the barrel, never through walls and without aiming ahead of a moving tank. It
@@ -92,7 +97,7 @@ the picture is smooth on every video card.
 | 2 | `feat/sun-shadows`           | ✅     | Soft shadows of the sun, drawn anew in every frame, because trees sway and tanks drive; the window Lighting |
 | 3 | `feat/scene-lighting`        | ✅     | The game describes the light instead of constants in the shader; light and reflections of the sky; ambient occlusion (GTAO); shadows of clouds; a window for the light in the developer console |
 | 4 | `feat/temporal-antialiasing` | ✅     | How far every pixel has moved; TAA, switched in Display; cheaper shadows and ambient occlusion |
-| 5 | `feat/post-processing`       | ✅     | Sharpening and vignette; tilt-shift was tried and rejected, color grading waits for 0.4 and bloom for 0.6 |
+| 5 | `feat/post-processing`       | ✅     | Sharpening and vignette; tilt-shift was tried and rejected, color grading waits for 0.4 and bloom for 0.5 |
 | 6 | `feat/fsr-upscaling`         | ✅     | A scene smaller than the screen; FSR with its presets in Display → Anti-Aliasing; Resolution is disabled in Borderless |
 | 7 | `feat/dlss-upscaling`        | ✅     | The game measures itself with `--measure`, also the time of every pass; DLSS and DLAA with their presets, tried on a GeForce RTX 3060 |
 | 8 | `perf/frame-time`            | ✅     | The time of every pass, shown in the game; the profiler Tracy for development builds, with the processor and the video card on one timeline; the test ground and a heavy scene with hundreds of things are measured; what is expensive is made faster, with numbers before and after |
@@ -122,10 +127,10 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading |
 | 11 | `perf/deep-optimization` | ⏳     | The whole frame is measured pass by pass; techniques that the renderer does not use yet are tried one by one, and those that make the game faster without making it uglier stay; the speed, written down for comparison; release 0.4.0 |
 
-Models are made for the level that is built next and not in advance: lamp posts wait for the
-village of level 2. The bridge for the river of level 3 is ready.
+Models are made for the level that is built next and not in advance: lamp posts wait for a
+level that needs them. The bridge for the rivers of level 3 is ready.
 
-The landscape is flat. Shots, explosions and fire follow in 0.6; until then only tanks
+The landscape is flat. Shots, explosions and fire follow in 0.5; until then only tanks
 destroy things. The speed is measured once in every branch, before and after. There is no
 limit for the time of a frame: the game has to be beautiful and waste nothing, but the slow
 card of the development machine does not decide what it may show. The pictures become richer

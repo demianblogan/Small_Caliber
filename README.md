@@ -78,7 +78,7 @@ console.
 - **Keyboard and mouse, or a gamepad**
 - **[Enemies](Documentation/ENEMIES.md) with their own tactics**, from ordinary
   tanks to artillery and teleporters
-- **About 40 levels** with different missions
+- **30 levels** in six places, with different missions and a story
 - **Local co-op** for two on one screen
 - **A level editor** inside the game
 
@@ -124,11 +124,14 @@ The planned technologies; each is added when it is first needed.
 | **0.2** | **First Drive**   | ✅     |
 | **0.3** | **Light**         | ✅     |
 | 0.4     | Living World      | 🔨     |
-| 0.5     | Weather           | 💭     |
-| 0.6     | Destruction       | 💭     |
-| 0.7     | Enemies           | 💭     |
-| 0.8     | Together          | 💭     |
-| 0.9     | Campaign          | 💭     |
+| 0.5     | First Battle      | 💭     |
+| 0.6     | First Campaign    | 💭     |
+| 0.7     | Desert            | 💭     |
+| 0.8     | Winter            | 💭     |
+| 0.9     | Ruined City       | 💭     |
+| 0.10    | Fifth Place       | 💭     |
+| 0.11    | Finale            | 💭     |
+| 0.12    | Together          | 💭     |
 | 1.0     | Release           | 💭     |
 
 <sub>✅ done · 🔨 in progress · ⏳ planned · 💭 sketch, details in [ROADMAP.md](Documentation/ROADMAP.md)</sub>
