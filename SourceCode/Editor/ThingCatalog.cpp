@@ -1,0 +1,141 @@
+#include "Editor/ThingCatalog.h"
+
+#include "Core/Math/Angle.h"
+#include "Editor/LevelChanges.h"
+
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace SmallCaliber::Editor
+{
+    using Gameplay::EnemyKind;
+    using Gameplay::FenceRow;
+    using Gameplay::ItemPlace;
+    using Gameplay::Level;
+    using Gameplay::LevelItem;
+    using Gameplay::PlantKind;
+    using Gameplay::PropKind;
+
+    const std::vector<ThingGroup>& GetThingGroups()
+    {
+        static const std::vector<ThingGroup> Groups{
+            {"Trees", {PlantKind::Oak, PlantKind::Pine, PlantKind::Birch, PlantKind::Spruce}},
+            {"Bushes", {PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper}},
+            {"Rocks", {PropKind::Boulder, PropKind::FlatBoulder}},
+            {"Fences", {PropKind::RailFence, PropKind::PicketFence}},
+            {"Forest", {PropKind::LogPile, PropKind::ThickLogs, PropKind::Stump, PropKind::StumpWithAxe}},
+            {"Camp",
+             {PropKind::ArmyTent, PropKind::RidgeTent, PropKind::SandbagWall, PropKind::SandbagArc, PropKind::Crate,
+              PropKind::Barrel, PropKind::BlueBarrel, PropKind::Campfire}},
+            {"Road", {PropKind::HayBale, PropKind::Signpost, PropKind::WoodenBridge}},
+            {"Enemies", {EnemyKind::Grunt}},
+        };
+
+        return Groups;
+    }
+
+    std::string_view GetThingName(const ThingKind& kind) noexcept
+    {
+        if (const PlantKind* const plant = std::get_if<PlantKind>(&kind); plant != nullptr)
+            return Gameplay::PlantNames[std::to_underlying(*plant)];
+        if (const PropKind* const prop = std::get_if<PropKind>(&kind); prop != nullptr)
+            return Gameplay::PropNames[std::to_underlying(*prop)];
+
+        return Gameplay::EnemyNames[std::to_underlying(*std::get_if<EnemyKind>(&kind))];
+    }
+
+    bool IsFence(const ThingKind& kind) noexcept
+    {
+        return kind == ThingKind(PropKind::RailFence) || kind == ThingKind(PropKind::PicketFence);
+    }
+
+    bool HasSizes(const ThingKind& kind) noexcept
+    {
+        return !std::holds_alternative<EnemyKind>(kind) && !IsFence(kind) && kind != ThingKind(PropKind::WoodenBridge);
+    }
+
+    bool IsNatural(const ThingKind& kind) noexcept
+    {
+        return std::holds_alternative<PlantKind>(kind) || kind == ThingKind(PropKind::Boulder) ||
+               kind == ThingKind(PropKind::FlatBoulder) || kind == ThingKind(PropKind::Stump);
+    }
+
+    Level AddThing(const Level& level, const ThingKind& kind, const ItemPlace& place)
+    {
+        Level changed = level;
+        LevelItem item;
+        if (const PlantKind* const plant = std::get_if<PlantKind>(&kind); plant != nullptr)
+        {
+            item = LevelItem{LevelItem::Kind::Plant, changed.plants.size()};
+            changed.plants.push_back(Gameplay::PlantPlace{.kind = *plant});
+        }
+        else if (const EnemyKind* const enemy = std::get_if<EnemyKind>(&kind); enemy != nullptr)
+        {
+            item = LevelItem{LevelItem::Kind::Enemy, changed.enemies.size()};
+            changed.enemies.push_back(Gameplay::EnemyPlace{.kind = *enemy});
+        }
+        else if (IsFence(kind))
+        {
+            item = LevelItem{LevelItem::Kind::Fence, changed.fences.size()};
+            changed.fences.push_back(FenceRow{.section = std::get<PropKind>(kind)});
+        }
+        else
+        {
+            item = LevelItem{LevelItem::Kind::Prop, changed.props.size()};
+            changed.props.push_back(Gameplay::PropPlace{.kind = std::get<PropKind>(kind)});
+        }
+
+        return SetItemPlace(changed, item, place);
+    }
+
+    Level AddFence(const Level& level, const FenceRow& row)
+    {
+        Level changed = level;
+        changed.fences.push_back(row);
+
+        // Rounds the numbers.
+        return SetItemPlace(changed, LevelItem{LevelItem::Kind::Fence, changed.fences.size() - 1},
+                            ItemPlace{.place = glm::vec2(row.x, row.z), .headingInDegrees = row.headingInDegrees});
+    }
+
+    FenceRow CreateFenceRow(PropKind section, glm::vec2 start, glm::vec2 end, std::optional<float> angleStep)
+    {
+        const glm::vec2 way = end - start;
+        float heading = glm::degrees(std::atan2(-way.y, way.x));
+        if (angleStep.has_value())
+            heading = std::round(heading / *angleStep) * *angleStep;
+
+        const auto count = static_cast<int>(std::lround(glm::length(way) / Gameplay::FenceSectionLength));
+
+        return FenceRow{.section = section,
+                        .x = start.x,
+                        .z = start.y,
+                        .headingInDegrees = heading,
+                        .sectionCount = std::clamp(count, 1, Gameplay::MaxFenceSectionCount)};
+    }
+
+    glm::vec2 FindFenceEnd(const FenceRow& row)
+    {
+        const float length = static_cast<float>(row.sectionCount) * Gameplay::FenceSectionLength;
+
+        return glm::vec2(row.x, row.z) + Core::TurnOnGround(glm::vec2(length, 0.0f), glm::radians(row.headingInDegrees));
+    }
+
+    std::optional<glm::vec2> FindFencePost(const Level& level, glm::vec2 place, float reach)
+    {
+        std::optional<glm::vec2> found;
+        for (const FenceRow& row : level.fences)
+            for (const glm::vec2 post : {glm::vec2(row.x, row.z), FindFenceEnd(row)})
+                if (const float distance = glm::distance(post, place); distance <= reach)
+                {
+                    reach = distance;
+                    found = post;
+                }
+
+        return found;
+    }
+}

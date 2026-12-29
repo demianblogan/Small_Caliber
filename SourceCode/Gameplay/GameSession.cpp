@@ -24,10 +24,16 @@
 #include "World/SceneObjects.h"
 
 #include <glm/common.hpp>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
+#include <cassert>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -187,6 +193,78 @@ namespace SmallCaliber::Gameplay
         m_time = time;
 
         return {};
+    }
+
+    std::expected<void, std::string> GameSession::LoadAllModels(Renderer::RenderSystem& renderSystem)
+    {
+        return Gameplay::LoadAllModels(renderSystem, m_models.level);
+    }
+
+    Renderer::Bounds GameSession::AddPreview(const Level& things, Renderer::Scene& scene) const
+    {
+        constexpr std::uint32_t FirstId = 0xF0000000; // No entity has such a number
+        constexpr float TankHeight = 2.2f;
+
+        assert(m_models.level.block.has_value() && m_models.level.plants.has_value() && m_models.level.props.has_value());
+
+        Renderer::Bounds all{.lowest = glm::vec3(std::numeric_limits<float>::max()),
+                             .highest = glm::vec3(std::numeric_limits<float>::lowest())};
+        std::uint32_t id = FirstId;
+        const auto add = [&](Renderer::ModelHandle model, const glm::vec3& position, float headingInDegrees,
+                             const glm::vec3& scale, const glm::vec3& color, const Renderer::Bounds& bounds)
+        {
+            const glm::mat4 turned = glm::rotate(glm::translate(glm::mat4(1.0f), position), glm::radians(headingInDegrees),
+                                                 glm::vec3(0.0f, 1.0f, 0.0f));
+            const glm::mat4 transform = glm::scale(turned, scale);
+            scene.objects.push_back(
+                Renderer::SceneObject{.model = model, .id = id++, .transform = transform, .paintColor = color});
+            for (const float x : {bounds.lowest.x, bounds.highest.x})
+                for (const float y : {bounds.lowest.y, bounds.highest.y})
+                    for (const float z : {bounds.lowest.z, bounds.highest.z})
+                    {
+                        const auto corner = glm::vec3(transform * glm::vec4(x, y, z, 1.0f));
+                        all.lowest = glm::min(all.lowest, corner);
+                        all.highest = glm::max(all.highest, corner);
+                    }
+        };
+
+        for (const PlantPlace& plant : things.plants)
+        {
+            constexpr float Roundness = 0.75f; // A round crown does not reach the corners of a box
+
+            const PlantTraits& traits = GetPlantTraits(plant.kind);
+            const float reach = traits.crownRadius * Roundness;
+            add((*m_models.level.plants)[std::to_underlying(plant.kind)], glm::vec3(plant.x, 0.0f, plant.z),
+                plant.headingInDegrees, glm::vec3(plant.scale), glm::vec3(1.0f),
+                Renderer::Bounds{.lowest = glm::vec3(-reach, 0.0f, -reach),
+                                 .highest = glm::vec3(reach, traits.height, reach)});
+        }
+
+        std::vector<PropPlace> props = things.props;
+        for (const FenceRow& fence : things.fences)
+            AddFence(fence, props);
+        for (const PropPlace& prop : props)
+        {
+            const std::size_t kind = std::to_underlying(prop.kind);
+            const float height = prop.kind == PropKind::WoodenBridge ? 0.0f : m_ground.ReadHeight(glm::vec2(prop.x, prop.z));
+            add(m_models.level.props->handles[kind], glm::vec3(prop.x, height, prop.z), prop.headingInDegrees,
+                glm::vec3(prop.scale), glm::vec3(1.0f), m_models.level.props->bounds[kind]);
+        }
+
+        for (const EnemyPlace& enemy : things.enemies)
+        {
+            const glm::vec2 halfSize = m_models.tankRig.hullSize * 0.5f;
+            add(m_models.tank, glm::vec3(enemy.place.x, 0.0f, enemy.place.y), enemy.headingInDegrees, glm::vec3(1.0f),
+                OtherColor,
+                Renderer::Bounds{.lowest = glm::vec3(-halfSize.x, 0.0f, -m_models.tankRig.muzzleDistance),
+                                 .highest = glm::vec3(halfSize.x, TankHeight, halfSize.y)});
+        }
+
+        for (const Block& block : things.blocks)
+            add(*m_models.level.block, glm::vec3(block.x, block.size.y * 0.5f, block.z), block.headingInDegrees, block.size,
+                block.color, Renderer::Bounds{.lowest = glm::vec3(-0.5f), .highest = glm::vec3(0.5f)});
+
+        return all;
     }
 
     void GameSession::Restart(float aspectRatio)

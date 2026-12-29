@@ -14,7 +14,6 @@
 #include <cstddef>
 #include <format>
 #include <limits>
-#include <numbers>
 #include <string>
 #include <utility>
 
@@ -37,21 +36,6 @@ namespace SmallCaliber::Editor
 
         // On the ring, along X and Z: at the lower right.
         constexpr glm::vec2 HandleDirection(0.7071f, 0.7071f);
-
-        std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading)
-        {
-            constexpr int PointCount = 64;
-
-            std::vector<glm::vec3> points;
-            for (int index = 0; index < PointCount; ++index)
-            {
-                const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(index) / PointCount;
-                const glm::vec2 way = Core::TurnOnGround(radii * glm::vec2(std::cos(angle), std::sin(angle)), heading);
-                points.emplace_back(middle.x + way.x, 0.0f, middle.y + way.y);
-            }
-
-            return points;
-        }
 
         float CalculateDistance(ImVec2 first, ImVec2 second)
         {
@@ -160,10 +144,7 @@ namespace SmallCaliber::Editor
         if (!m_selection.empty())
             DrawWindow(history, session);
 
-        const float fontSize = ImGui::GetFontSize();
-        const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
-        LevelPainter::DrawText(
-            ImVec2(corner.x + fontSize * 0.5f, corner.y + ImGui::GetMainViewport()->WorkSize.y - fontSize * 1.5f),
+        LevelPainter::DrawHint(
             m_selection.empty()
                 ? "Click: select   Drag: select with a frame   Shift: add   Right button: move the view   Wheel: zoom"
                 : "Drag: move   R or the ring: turn, with Shift by 15 degrees   Ctrl+D: copy   Del: delete   Ctrl+Z: undo");
@@ -242,9 +223,6 @@ namespace SmallCaliber::Editor
         // All of them always, so that a key that was held before does not count.
         const auto isHeld = [&devices](Key key) { return devices.keyboard.IsKeyHeld(key); };
         const bool isControlHeld = isHeld(Key::LeftControl) || isHeld(Key::RightControl);
-        const bool isShiftHeld = isHeld(Key::LeftShift) || isHeld(Key::RightShift);
-        const bool isUndoPressed = m_undoPress.Update(isHeld(Key::Z)) && isControlHeld;
-        const bool isRedoPressed = m_redoPress.Update(isHeld(Key::Y)) && isControlHeld;
         const bool isCopyPressed = m_copyPress.Update(isHeld(Key::D)) && isControlHeld;
         const bool isDeletePressed = m_deletePress.Update(isHeld(Key::Delete));
         const bool isCancelPressed = m_cancelPress.Update(isHeld(Key::Escape));
@@ -257,11 +235,7 @@ namespace SmallCaliber::Editor
             return;
         }
 
-        if (isRedoPressed || (isUndoPressed && isShiftHeld))
-            Redo(history);
-        else if (isUndoPressed)
-            Undo(history);
-        else if (isCancelPressed)
+        if (isCancelPressed)
             m_selection.clear();
         else if (isCopyPressed)
             Copy(history);

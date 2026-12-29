@@ -38,6 +38,9 @@ namespace SmallCaliber::Gameplay
         std::optional<Renderer::ModelHandle> block;
     };
 
+    // Loads what is missing: for the editor, which can place everything.
+    [[nodiscard]] std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem, LevelModels& models);
+
     // Fills the registry and the physics with everything of the level except the tanks, and brings the ground and the missing
     // models to the renderer. Everything that the designer has placed gets the component ItemPart. Returns what covers the
     // ground.

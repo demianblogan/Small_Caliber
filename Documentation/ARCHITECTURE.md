@@ -836,6 +836,15 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   old one, `LevelHistory` keeps all of them for undo and redo, and `GameSession::Rebuild` builds
   the level again: models and textures stay on the video card, the map of the ground is sent only
   if it is different. That takes about 60 ms.
+- **The tools** are buttons at the left, and only one of them works at a time. `SelectTool` changes what
+  is there, `PlaceTool` adds new things: the designer chooses one in the catalog at the bottom, it
+  hangs at the mouse as it will look, and every click leaves one on the level. Plants and rocks
+  get a random direction and a random size, so that no two look the same.
+- **The catalog** (`ThingCatalog`) knows every plant, prop and enemy that can be placed. The game takes
+  its pictures itself when the tool is opened for the first time (`CatalogPictures`): one hidden
+  frame with all things side by side, so a new model needs no picture of its own.
+- **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
+  mouse is near it, and Shift turns it in steps of 15 degrees.
 - **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.

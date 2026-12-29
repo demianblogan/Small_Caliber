@@ -14,21 +14,6 @@
 
 namespace SmallCaliber::Editor
 {
-    namespace
-    {
-        // Green as long as it is chosen.
-        bool DrawChoice(const char* label, bool isChosen)
-        {
-            if (isChosen)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            const bool isPressed = ImGui::Button(label);
-            if (isChosen)
-                ImGui::PopStyleColor();
-
-            return isPressed;
-        }
-    }
-
     void LevelEditor::Open(LevelLocation location, Gameplay::Level level, const glm::vec3& point)
     {
         m_fileTool.Open(std::move(location), level);
@@ -55,6 +40,7 @@ namespace SmallCaliber::Editor
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
         m_history.Start(std::move(level));
         m_selectTool.Reset();
+        m_placeTool.StopFence();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -74,6 +60,12 @@ namespace SmallCaliber::Editor
         const bool isDrivePressed = m_drivePress.Update(devices.keyboard.IsKeyHeld(Input::Key::F5));
         const bool isGameViewPressed = m_gameViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number1));
         const bool isWholeLevelPressed = m_wholeLevelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number2));
+        const bool isControlHeld =
+            devices.keyboard.IsKeyHeld(Input::Key::LeftControl) || devices.keyboard.IsKeyHeld(Input::Key::RightControl);
+        const bool isShiftHeld =
+            devices.keyboard.IsKeyHeld(Input::Key::LeftShift) || devices.keyboard.IsKeyHeld(Input::Key::RightShift);
+        const bool isUndoPressed = m_undoPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Z)) && isControlHeld;
+        const bool isRedoPressed = m_redoPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Y)) && isControlHeld;
         const bool isFastViewPressed = m_fastViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number3));
 
         if (isDrivePressed && IsOpen() && !m_selectTool.IsChanging() && !m_fileTool.IsAsking())
@@ -92,7 +84,52 @@ namespace SmallCaliber::Editor
         if (isFastViewPressed)
             m_isViewFast = !m_isViewFast;
         MoveCamera(devices, aspectRatio, seconds);
-        m_selectTool.Update(devices, m_camera.GetCamera(aspectRatio), aspectRatio, m_history, session);
+        if (!m_selectTool.IsChanging() && (isRedoPressed || (isUndoPressed && isShiftHeld)))
+        {
+            Redo();
+            return; // The level has to be built again before a tool looks at it
+        }
+        if (!m_selectTool.IsChanging() && isUndoPressed)
+        {
+            Undo();
+            return;
+        }
+
+        const Renderer::Camera camera = m_camera.GetCamera(aspectRatio);
+        switch (m_tool)
+        {
+            case Tool::Select:
+                m_selectTool.Update(devices, camera, aspectRatio, m_history, session);
+                break;
+            case Tool::Place:
+                if (!m_placeTool.Update(devices, camera, aspectRatio, m_history))
+                    SwitchTo(Tool::Select);
+                break;
+        }
+    }
+
+    std::expected<void, std::string> LevelEditor::PrepareTool(Renderer::RenderSystem& renderSystem,
+                                                              Gameplay::GameSession& session, Platform::WindowSize pictureSize)
+    {
+        m_arePicturesUsable = false;
+        if (!IsEditing() || m_tool != Tool::Place)
+            return {};
+
+        if (const auto loaded = session.LoadAllModels(renderSystem); !loaded.has_value())
+            return loaded;
+
+        if (!m_catalogPictures.has_value())
+        {
+            const std::expected<CatalogPictures, std::string> pictures =
+                CatalogPictures::Take(session, renderSystem, pictureSize);
+            if (!pictures.has_value())
+                return std::unexpected(pictures.error());
+
+            m_catalogPictures = *pictures;
+        }
+        m_arePicturesUsable = true;
+
+        return {};
     }
 
     std::optional<Gameplay::Level> LevelEditor::TakeChangedLevel()
@@ -101,6 +138,7 @@ namespace SmallCaliber::Editor
         {
             // What was selected may not be there any more.
             m_selectTool.Reset();
+            m_placeTool.StopFence();
             m_history.Add(std::move(*level), {}, {});
         }
         if (!m_history.TakeChange())
@@ -139,10 +177,12 @@ namespace SmallCaliber::Editor
         return std::exchange(m_isRestartNeeded, false);
     }
 
-    void LevelEditor::ChangeScene(Renderer::Scene& scene, float aspectRatio) const
+    void LevelEditor::ChangeScene(const Gameplay::GameSession& session, Renderer::Scene& scene, float aspectRatio)
     {
         scene.camera = m_camera.GetCamera(aspectRatio);
         scene.marks.clear(); // The aim of the player
+        if (m_arePicturesUsable)
+            m_placeTool.AddPreview(session, scene);
         if (!m_isViewFast)
             return;
 
@@ -160,7 +200,11 @@ namespace SmallCaliber::Editor
             if (m_camera.IsFartherThanPlayer())
                 DrawPlayerView(LevelPainter(camera, aspectRatio), aspectRatio);
             DrawBar(aspectRatio);
-            m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            DrawTools();
+            if (m_tool == Tool::Select)
+                m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            else if (m_arePicturesUsable)
+                m_placeTool.Draw(camera, aspectRatio, *m_catalogPictures);
             m_fileTool.Draw(catalog, m_history.GetLevel());
         }
         else if (IsOpen())
@@ -176,6 +220,26 @@ namespace SmallCaliber::Editor
         m_mode = mode;
         m_isRestartNeeded = true;
         m_heldPoint.reset();
+        m_placeTool.StopFence();
+    }
+
+    void LevelEditor::SwitchTo(Tool tool) noexcept
+    {
+        m_tool = tool;
+        m_selectTool.Reset();
+        m_placeTool.StopFence();
+    }
+
+    void LevelEditor::Undo()
+    {
+        m_placeTool.StopFence();
+        m_selectTool.Undo(m_history);
+    }
+
+    void LevelEditor::Redo()
+    {
+        m_placeTool.StopFence();
+        m_selectTool.Redo(m_history);
     }
 
     void LevelEditor::MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds)
@@ -192,7 +256,8 @@ namespace SmallCaliber::Editor
 
         const bool isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         const glm::vec2 mouse = FindMouse();
-        if (const float steps = ImGui::GetIO().MouseWheel; steps != 0.0f && isMouseOverLevel)
+        if (const float steps = ImGui::GetIO().MouseWheel;
+            steps != 0.0f && isMouseOverLevel && !(m_tool == Tool::Place && m_placeTool.IsUsingWheel()))
             m_camera.Zoom(steps, mouse, aspectRatio);
         m_camera.Update(seconds);
 
@@ -223,12 +288,12 @@ namespace SmallCaliber::Editor
             ImGui::SameLine();
             ImGui::BeginDisabled(!m_history.CanUndo() || m_selectTool.IsChanging());
             if (ImGui::Button("Undo"))
-                m_selectTool.Undo(m_history);
+                Undo();
             ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::BeginDisabled(!m_history.CanRedo() || m_selectTool.IsChanging());
             if (ImGui::Button("Redo"))
-                m_selectTool.Redo(m_history);
+                Redo();
             ImGui::EndDisabled();
             ImGui::SameLine();
             m_fileTool.DrawInBar(m_history.GetLevel(), m_selectTool.IsChanging());
@@ -257,6 +322,27 @@ namespace SmallCaliber::Editor
             ImGui::SameLine();
             if (ImGui::Button(Labels[4]))
                 SwitchTo(Mode::Driving);
+        }
+        ImGui::End();
+    }
+
+    void LevelEditor::DrawTools()
+    {
+        constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize |
+                                           ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                           ImGuiWindowFlags_NoFocusOnAppearing;
+
+        const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
+        const float distance = ImGui::GetFontSize() * 0.5f;
+        ImGui::SetNextWindowPos(ImVec2(corner.x + distance, corner.y + distance));
+        if (ImGui::Begin("Tools", nullptr, Flags))
+        {
+            ImGui::BeginDisabled(m_selectTool.IsChanging());
+            if (DrawChoice("Select ", m_tool == Tool::Select) && m_tool != Tool::Select)
+                SwitchTo(Tool::Select);
+            if (DrawChoice("Objects", m_tool == Tool::Place) && m_tool != Tool::Place)
+                SwitchTo(Tool::Place);
+            ImGui::EndDisabled();
         }
         ImGui::End();
     }

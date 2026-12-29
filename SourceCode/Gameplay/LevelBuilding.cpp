@@ -199,6 +199,33 @@ namespace SmallCaliber::Gameplay
             return owners;
         }
 
+        // These three do nothing if the models are there already.
+        std::expected<void, std::string> LoadBlockModel(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.block.has_value())
+                return {};
+
+            return renderSystem.AddModel(CreateBlockModel(), "Block")
+                .transform([&models](Renderer::ModelHandle model) { models.block = model; });
+        }
+
+        std::expected<void, std::string> LoadPlantModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.plants.has_value())
+                return {};
+
+            return LoadModels(renderSystem, PlantNames)
+                .transform([&models](const PlantModels& plants) { models.plants = plants; });
+        }
+
+        std::expected<void, std::string> LoadPropModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.props.has_value())
+                return {};
+
+            return LoadProps(renderSystem).transform([&models](PropModels props) { models.props = std::move(props); });
+        }
+
         // Brings the ground to the renderer, or only what is different from the one that it shows already.
         std::expected<void, std::string> ShowGround(const World::GroundMap& map, Renderer::RenderSystem& renderSystem,
                                                     const World::GroundMap* shownGround)
@@ -285,6 +312,13 @@ namespace SmallCaliber::Gameplay
         return map;
     }
 
+    std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+    {
+        return LoadBlockModel(renderSystem, models)
+            .and_then([&] { return LoadPlantModels(renderSystem, models); })
+            .and_then([&] { return LoadPropModels(renderSystem, models); });
+    }
+
     std::expected<World::GroundMap, std::string> BuildLevel(const Level& level, entt::registry& registry,
                                                             Physics::PhysicsWorld& physics,
                                                             Renderer::RenderSystem& renderSystem, LevelModels& models,
@@ -312,28 +346,15 @@ namespace SmallCaliber::Gameplay
 
         if (!level.blocks.empty())
         {
-            if (!models.block.has_value())
-            {
-                const std::expected<Renderer::ModelHandle, std::string> model =
-                    renderSystem.AddModel(CreateBlockModel(), "Block");
-                if (!model.has_value())
-                    return std::unexpected(model.error());
-
-                models.block = *model;
-            }
+            if (const auto loaded = LoadBlockModel(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
             AddBlocks(level.blocks, *models.block, registry, physics);
         }
 
         if (!plantPlaces.empty())
         {
-            if (!models.plants.has_value())
-            {
-                const std::expected<PlantModels, std::string> plants = LoadModels(renderSystem, PlantNames);
-                if (!plants.has_value())
-                    return std::unexpected(plants.error());
-
-                models.plants = *plants;
-            }
+            if (const auto loaded = LoadPlantModels(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
 
             const std::vector<entt::entity> plants = AddPlants(registry, physics, *models.plants, plantPlaces);
             for (std::size_t index = 0; index < plants.size(); ++index)
@@ -348,14 +369,8 @@ namespace SmallCaliber::Gameplay
 
         if (!propPlaces.empty())
         {
-            if (!models.props.has_value())
-            {
-                std::expected<PropModels, std::string> props = LoadProps(renderSystem);
-                if (!props.has_value())
-                    return std::unexpected(props.error());
-
-                models.props = std::move(*props);
-            }
+            if (const auto loaded = LoadPropModels(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
 
             const std::vector<entt::entity> props = AddProps(registry, physics, *models.props, propPlaces, map);
             const auto mark = [&](std::size_t index, const LevelItem& owner)

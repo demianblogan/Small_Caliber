@@ -1,0 +1,53 @@
+#pragma once
+
+#include "Gameplay/Level.h"
+#include "Gameplay/LevelItems.h"
+
+#include <glm/vec2.hpp>
+
+#include <optional>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace SmallCaliber::Editor
+{
+    // Something that the designer can place one by one. A prop may be the section of a fence, which comes in rows.
+    using ThingKind = std::variant<Gameplay::PlantKind, Gameplay::PropKind, Gameplay::EnemyKind>;
+
+    struct ThingGroup
+    {
+        std::string_view name;
+        std::vector<ThingKind> kinds;
+    };
+
+    // Everything that can be placed. The posts of fences are not there: every fence has its own.
+    [[nodiscard]] const std::vector<ThingGroup>& GetThingGroups();
+
+    // As in the file of the level.
+    [[nodiscard]] std::string_view GetThingName(const ThingKind& kind) noexcept;
+
+    [[nodiscard]] bool IsFence(const ThingKind& kind) noexcept;
+
+    // Tanks and bridges have only one size.
+    [[nodiscard]] bool HasSizes(const ThingKind& kind) noexcept;
+
+    // Plants and rocks: no two of them should look the same.
+    [[nodiscard]] bool IsNatural(const ThingKind& kind) noexcept;
+
+    // Both return a level that its file can hold. A fence begins at the place and gets one section.
+    [[nodiscard]] Gameplay::Level AddThing(const Gameplay::Level& level, const ThingKind& kind,
+                                           const Gameplay::ItemPlace& place);
+    [[nodiscard]] Gameplay::Level AddFence(const Gameplay::Level& level, const Gameplay::FenceRow& row);
+
+    // A row from the start in the direction of the end, with as many whole sections as fit best, at least one. With a step
+    // its angle is a multiple of it, in degrees.
+    [[nodiscard]] Gameplay::FenceRow CreateFenceRow(Gameplay::PropKind section, glm::vec2 start, glm::vec2 end,
+                                                    std::optional<float> angleStep);
+
+    // Where the last post stands.
+    [[nodiscard]] glm::vec2 FindFenceEnd(const Gameplay::FenceRow& row);
+
+    // The closest first or last post of a fence that is not farther away than the reach, in meters.
+    [[nodiscard]] std::optional<glm::vec2> FindFencePost(const Gameplay::Level& level, glm::vec2 place, float reach);
+}

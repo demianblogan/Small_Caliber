@@ -85,7 +85,7 @@ namespace SmallCaliber
         void OpenEditor(float aspectRatio);
 
         // Opens and closes the editor, lets it read the keys and the mouse, and shows what it has changed.
-        [[nodiscard]] std::expected<void, std::string> UpdateEditor(float aspectRatio, float seconds);
+        [[nodiscard]] std::expected<void, std::string> UpdateEditor(Platform::WindowSize pictureSize, float seconds);
 
         // Finds levels that have been added while the game runs.
         void UpdateLevelCatalog();

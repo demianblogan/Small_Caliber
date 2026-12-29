@@ -112,8 +112,6 @@ namespace SmallCaliber::Editor
         ImVec2 m_startOnScreen;
 
         Input::PressDetector m_turnPress;
-        Input::PressDetector m_undoPress;
-        Input::PressDetector m_redoPress;
         Input::PressDetector m_copyPress;
         Input::PressDetector m_deletePress;
         Input::PressDetector m_cancelPress;

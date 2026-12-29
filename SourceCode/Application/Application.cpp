@@ -197,7 +197,7 @@ namespace SmallCaliber
             const float aspectRatio = CalculateAspectRatio(pictureSize);
             if (const auto started = StartChosenLevel(aspectRatio); !started.has_value())
                 return started;
-            if (const auto updated = UpdateEditor(aspectRatio, std::chrono::duration<float>(frameTime).count());
+            if (const auto updated = UpdateEditor(pictureSize, std::chrono::duration<float>(frameTime).count());
                 !updated.has_value())
                 return updated;
 
@@ -225,7 +225,7 @@ namespace SmallCaliber
             m_scene.isGrassVolumetric = m_settings.graphics.isGrassVolumetric;
             m_scene.postEffects = m_settings.postEffects;
             if (m_editor.IsEditing())
-                m_editor.ChangeScene(m_scene, aspectRatio);
+                m_editor.ChangeScene(m_gameSession, m_scene, aspectRatio);
 
             if (m_measuringRun.has_value())
             {
@@ -330,8 +330,9 @@ namespace SmallCaliber
                       m_levels.level, m_gameSession.GetCamera(aspectRatio).target);
     }
 
-    std::expected<void, std::string> Application::UpdateEditor(float aspectRatio, float seconds)
+    std::expected<void, std::string> Application::UpdateEditor(Platform::WindowSize pictureSize, float seconds)
     {
+        const float aspectRatio = CalculateAspectRatio(pictureSize);
         if (m_console.TakeEditorSwitch())
         {
             if (m_editor.IsOpen())
@@ -362,7 +363,7 @@ namespace SmallCaliber
         if (m_editor.TakeCatalogChange())
             UpdateLevelCatalog();
 
-        return {};
+        return m_editor.PrepareTool(m_renderSystem, m_gameSession, pictureSize);
     }
 
     void Application::UpdateLevelCatalog()

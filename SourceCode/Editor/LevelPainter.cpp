@@ -1,8 +1,11 @@
 #include "Editor/LevelPainter.h"
 
+#include "Core/Math/Angle.h"
+
 #include <glm/vec4.hpp>
 
-#include <vector>
+#include <cmath>
+#include <numbers>
 
 namespace SmallCaliber::Editor
 {
@@ -14,6 +17,32 @@ namespace SmallCaliber::Editor
             return glm::vec2(0.0f);
 
         return glm::vec2(position.x / size.x * 2.0f - 1.0f, 1.0f - position.y / size.y * 2.0f);
+    }
+
+    std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading)
+    {
+        constexpr int PointCount = 64;
+
+        std::vector<glm::vec3> points;
+        for (int index = 0; index < PointCount; ++index)
+        {
+            const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(index) / PointCount;
+            const glm::vec2 way = Core::TurnOnGround(radii * glm::vec2(std::cos(angle), std::sin(angle)), heading);
+            points.emplace_back(middle.x + way.x, 0.0f, middle.y + way.y);
+        }
+
+        return points;
+    }
+
+    bool DrawChoice(const char* label, bool isChosen)
+    {
+        if (isChosen)
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        const bool isPressed = ImGui::Button(label);
+        if (isChosen)
+            ImGui::PopStyleColor();
+
+        return isPressed;
     }
 
     LevelPainter::LevelPainter(const Renderer::Camera& camera, float aspectRatio)
@@ -56,5 +85,14 @@ namespace SmallCaliber::Editor
             for (const float y : {-1.0f, 1.0f})
                 drawList->AddText(ImVec2(place.x + x, place.y + y), IM_COL32_BLACK, text);
         drawList->AddText(place, IM_COL32_WHITE, text);
+    }
+
+    void LevelPainter::DrawHint(const char* text, float usedHeight)
+    {
+        const float fontSize = ImGui::GetFontSize();
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        DrawText(ImVec2(viewport->WorkPos.x + fontSize * 0.5f,
+                        viewport->WorkPos.y + viewport->WorkSize.y - usedHeight - fontSize * 1.5f),
+                 text);
     }
 }

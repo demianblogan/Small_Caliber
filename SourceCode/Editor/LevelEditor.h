@@ -1,21 +1,26 @@
 #pragma once
 
+#include "Editor/CatalogPictures.h"
 #include "Editor/EditorCamera.h"
 #include "Editor/FileTool.h"
 #include "Editor/LevelDocument.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
+#include "Editor/PlaceTool.h"
 #include "Editor/SelectTool.h"
 #include "Gameplay/GameSession.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
+#include "Platform/Window.h"
 #include "Renderer/Camera.h"
+#include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 
 #include <glm/vec3.hpp>
 
+#include <expected>
 #include <optional>
 #include <string>
 
@@ -59,8 +64,13 @@ namespace SmallCaliber::Editor
         // True once after everything that puts the level back to its start.
         [[nodiscard]] bool TakeRestart() noexcept;
 
+        // Loads what the open tool needs. Called once per frame after Update(). After an error the game cannot go on.
+        [[nodiscard]] std::expected<void, std::string> PrepareTool(Renderer::RenderSystem& renderSystem,
+                                                                   Gameplay::GameSession& session,
+                                                                   Platform::WindowSize pictureSize);
+
         // Shows the level as the editor sees it instead of the player, also the settings of the picture.
-        void ChangeScene(Renderer::Scene& scene, float aspectRatio) const;
+        void ChangeScene(const Gameplay::GameSession& session, Renderer::Scene& scene, float aspectRatio);
 
         // The bar and everything that lies over the level.
         void Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session);
@@ -73,21 +83,37 @@ namespace SmallCaliber::Editor
             Driving,
         };
 
+        enum class Tool
+        {
+            Select,
+            Place,
+        };
+
         void SwitchTo(Mode mode) noexcept;
+        void SwitchTo(Tool tool) noexcept;
         void StartHistory(Gameplay::Level level);
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(float aspectRatio);
+        void DrawTools();
+        void Undo();
+        void Redo();
         void DrawPlayerView(const LevelPainter& painter, float aspectRatio) const;
 
         Mode m_mode = Mode::Closed;
         bool m_isRestartNeeded = false;
         bool m_isViewFast = true;
         LevelHistory m_history;
+        Tool m_tool = Tool::Select;
         SelectTool m_selectTool;
+        PlaceTool m_placeTool;
+        std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
+        bool m_arePicturesUsable = false;                 // Also the models of the level are there
         FileTool m_fileTool;
         EditorCamera m_camera;
         std::optional<glm::vec3> m_heldPoint; // The point of the ground that the mouse pulls
 
+        Input::PressDetector m_undoPress;
+        Input::PressDetector m_redoPress;
         Input::PressDetector m_drivePress;
         Input::PressDetector m_gameViewPress;
         Input::PressDetector m_wholeLevelPress;

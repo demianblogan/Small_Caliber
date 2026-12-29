@@ -28,9 +28,11 @@ namespace SmallCaliber::Editor
         std::optional<Request> request;
         const float fontSize = ImGui::GetFontSize();
         const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
-        ImGui::SetNextWindowPos(ImVec2(corner.x + fontSize, corner.y + fontSize), ImGuiCond_FirstUseEver);
+        constexpr float WidthOfTools = 7.0f;
+        ImGui::SetNextWindowPos(ImVec2(corner.x + fontSize * WidthOfTools, corner.y + fontSize * 0.5f),
+                                ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(fontSize * 24.0f, 0.0f));
-        if (ImGui::Begin("Levels", &m_isVisible, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
+        if (ImGui::Begin("Levels###List of Levels", &m_isVisible, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
         {
             const float buttonSize = ImGui::GetFrameHeight();
             const float buttonDistance = buttonSize + ImGui::GetStyle().ItemSpacing.x;

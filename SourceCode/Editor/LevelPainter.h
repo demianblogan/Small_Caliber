@@ -9,11 +9,18 @@
 
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace SmallCaliber::Editor
 {
     // Where the mouse is in the picture: (0, 0) in its middle and (1, 1) in its upper right corner.
     [[nodiscard]] glm::vec2 FindMouse();
+
+    // A closed line on the ground. The heading is in radians, counter-clockwise from above.
+    [[nodiscard]] std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading);
+
+    // A button that is green as long as it is chosen.
+    [[nodiscard]] bool DrawChoice(const char* label, bool isChosen);
 
     // Draws lines and text over the level and under all windows. For one frame.
     class LevelPainter
@@ -30,6 +37,9 @@ namespace SmallCaliber::Editor
 
         // White with a dark edge, readable on everything. The place is the one of its upper left corner.
         static void DrawText(ImVec2 place, const char* text);
+
+        // What the mouse and the keys do now, at the lower left corner. So many pixels under it are taken by a window.
+        static void DrawHint(const char* text, float usedHeight = 0.0f);
 
     private:
         glm::mat4 m_toPicture;

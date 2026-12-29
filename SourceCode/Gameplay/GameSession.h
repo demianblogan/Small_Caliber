@@ -13,6 +13,7 @@
 #include "Gameplay/TankRig.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
+#include "Renderer/ModelData.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "Renderer/SceneLight.h"
@@ -66,6 +67,12 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
         [[nodiscard]] std::vector<std::array<glm::vec3, 4>> FindItemOutlines(const LevelItem& item) const;
         void ShowItemAt(const LevelItem& item, const ItemPlace& builtPlace, const ItemPlace& shownPlace);
+
+        // For the editor, too. AddPreview() shows the plants, the props, the fences, the enemies and the blocks of a level,
+        // which do not belong to this one, and returns a box around all of them. LoadAllModels() has to be called before; it
+        // does nothing the second time.
+        [[nodiscard]] std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem);
+        Renderer::Bounds AddPreview(const Level& things, Renderer::Scene& scene) const;
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
