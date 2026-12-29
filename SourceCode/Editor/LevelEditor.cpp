@@ -29,9 +29,10 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void LevelEditor::Open(Gameplay::Level level, const glm::vec3& point)
+    void LevelEditor::Open(LevelLocation location, Gameplay::Level level, const glm::vec3& point)
     {
-        SetLevel(std::move(level));
+        m_fileTool.Open(std::move(location), level);
+        StartHistory(std::move(level));
         m_camera.Reset(point);
         m_heldPoint.reset();
         if (!IsOpen())
@@ -44,6 +45,12 @@ namespace SmallCaliber::Editor
     }
 
     void LevelEditor::SetLevel(Gameplay::Level level)
+    {
+        m_fileTool.Open(m_fileTool.GetLocation(), level);
+        StartHistory(std::move(level));
+    }
+
+    void LevelEditor::StartHistory(Gameplay::Level level)
     {
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
         m_history.Start(std::move(level));
@@ -69,9 +76,13 @@ namespace SmallCaliber::Editor
         const bool isWholeLevelPressed = m_wholeLevelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number2));
         const bool isFastViewPressed = m_fastViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number3));
 
-        if (isDrivePressed && IsOpen() && !m_selectTool.IsChanging())
+        if (isDrivePressed && IsOpen() && !m_selectTool.IsChanging() && !m_fileTool.IsAsking())
             SwitchTo(IsEditing() ? Mode::Driving : Mode::Editing);
         if (!IsEditing())
+            return;
+
+        m_fileTool.Update(devices, seconds, m_history.GetLevel(), m_selectTool.IsChanging());
+        if (m_fileTool.IsAsking())
             return;
 
         if (isGameViewPressed)
@@ -86,7 +97,41 @@ namespace SmallCaliber::Editor
 
     std::optional<Gameplay::Level> LevelEditor::TakeChangedLevel()
     {
-        return m_history.TakeChange() ? std::optional(m_history.GetLevel()) : std::nullopt;
+        if (std::optional<Gameplay::Level> level = m_fileTool.TakeNewLevel(); level.has_value())
+        {
+            // What was selected may not be there any more.
+            m_selectTool.Reset();
+            m_history.Add(std::move(*level), {}, {});
+        }
+        if (!m_history.TakeChange())
+            return std::nullopt;
+
+        m_camera.SetLevelSize(Gameplay::CalculateLevelSize(m_history.GetLevel()));
+        m_fileTool.KeepChange(m_history.GetLevel());
+
+        return m_history.GetLevel();
+    }
+
+    const std::string& LevelEditor::GetLevelName() const noexcept
+    {
+        return m_fileTool.GetLocation().name;
+    }
+
+    void LevelEditor::RequestLevel(std::string name)
+    {
+        m_fileTool.RequestLevel(std::move(name));
+        if (m_fileTool.IsAsking() && !IsEditing())
+            SwitchTo(Mode::Editing); // The question is seen only there
+    }
+
+    std::optional<std::string> LevelEditor::TakeChosenLevel() noexcept
+    {
+        return m_fileTool.TakeChosenLevel();
+    }
+
+    bool LevelEditor::TakeCatalogChange() noexcept
+    {
+        return m_fileTool.TakeCatalogChange();
     }
 
     bool LevelEditor::TakeRestart() noexcept
@@ -107,15 +152,16 @@ namespace SmallCaliber::Editor
         scene.antiAliasing = Renderer::AntiAliasing::Off;
     }
 
-    void LevelEditor::Draw(std::string_view levelName, float aspectRatio, Gameplay::GameSession& session)
+    void LevelEditor::Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session)
     {
         if (IsEditing())
         {
             const Renderer::Camera camera = m_camera.GetCamera(aspectRatio);
             if (m_camera.IsFartherThanPlayer())
                 DrawPlayerView(LevelPainter(camera, aspectRatio), aspectRatio);
-            DrawBar(levelName, aspectRatio);
+            DrawBar(aspectRatio);
             m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            m_fileTool.Draw(catalog, m_history.GetLevel());
         }
         else if (IsOpen())
         {
@@ -165,7 +211,7 @@ namespace SmallCaliber::Editor
             m_camera.Drag(*m_heldPoint, mouse, aspectRatio);
     }
 
-    void LevelEditor::DrawBar(std::string_view levelName, float aspectRatio)
+    void LevelEditor::DrawBar(float aspectRatio)
     {
         constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
 
@@ -185,8 +231,7 @@ namespace SmallCaliber::Editor
                 m_selectTool.Redo(m_history);
             ImGui::EndDisabled();
             ImGui::SameLine();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(levelName.data(), levelName.data() + levelName.size());
+            m_fileTool.DrawInBar(m_history.GetLevel(), m_selectTool.IsChanging());
 
             // The other buttons stand at the right end.
             constexpr std::array Labels{"Fast", "Final", "Game Camera (1)", "Whole Level (2)", "Drive (F5)"};

@@ -56,6 +56,9 @@ namespace SmallCaliber
             Gameplay::LevelCatalog catalog;
             std::string current;
             Gameplay::Level level; // The current one, as the editor has changed it
+
+            // For changes in the editor that are not saved yet. Empty if there is no folder for the settings either.
+            std::filesystem::path autosaveDirectory;
         };
 
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
@@ -73,9 +76,9 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
 
-        // Plays the level that was chosen in the developer console. Its file is read anew, also if it is the same level. After
-        // a mistake in the file the game goes on as before, and the log says what is wrong. Has to come before anything of the
-        // frame is prepared, because the models of the last level are gone then.
+        // Plays the level that was chosen in the developer console or in the editor. Its file is read anew, also if it is the
+        // same level. After a mistake in the file the game goes on as before, and the log says what is wrong. Has to come
+        // before anything of the frame is prepared, because the models of the last level are gone then.
         [[nodiscard]] std::expected<void, std::string> StartChosenLevel(float aspectRatio);
 
         // Shows the current level in the editor, at the place where the player is.

@@ -8,6 +8,9 @@
 
 namespace SmallCaliber::Gameplay
 {
+    // The level for measurements and for trying things out. It must keep its name.
+    inline constexpr std::string_view TestLevelName = "TestGround";
+
     // Which levels there are. A level is called by the name of its folder in Assets/Levels.
     struct LevelCatalog
     {
@@ -20,6 +23,10 @@ namespace SmallCaliber::Gameplay
 
     // Looks through the folder with all levels. A level of the campaign that is not there is a mistake.
     [[nodiscard]] std::expected<LevelCatalog, std::string> LoadLevelCatalog(const std::filesystem::path& directory);
+
+    // Writes Campaign.json. There must be at least one level.
+    [[nodiscard]] std::expected<void, std::string> SaveCampaign(const std::filesystem::path& directory,
+                                                                const std::vector<std::string>& campaign);
 
     [[nodiscard]] std::filesystem::path GetLevelPath(const std::filesystem::path& directory, std::string_view name);
 }

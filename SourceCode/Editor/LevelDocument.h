@@ -1,0 +1,59 @@
+#pragma once
+
+#include "Gameplay/Level.h"
+
+#include <expected>
+#include <filesystem>
+#include <optional>
+#include <string>
+
+namespace SmallCaliber::Editor
+{
+    struct LevelLocation
+    {
+        std::filesystem::path directory;         // With the folders of all levels
+        std::filesystem::path autosaveDirectory; // Empty if nothing should be saved by itself
+        std::string name;
+    };
+
+    // The file of the level that is being edited. It knows if the level differs from its file, and as long as it does, a copy
+    // of the level lies in another folder: nothing is lost if the game or the computer stops.
+    class LevelDocument
+    {
+    public:
+        // Reads the file to compare the level with it. A copy that an earlier run has left stays.
+        void Open(LevelLocation location, const Gameplay::Level& level);
+
+        [[nodiscard]] const LevelLocation& GetLocation() const noexcept;
+
+        // The level is not the same as in its file. Undoing everything makes it the same again.
+        [[nodiscard]] bool IsChanged() const noexcept;
+
+        // Called after every change of the level. Writes the copy, or removes it if nothing is left to be saved.
+        [[nodiscard]] std::expected<void, std::string> Update(const Gameplay::Level& level);
+
+        [[nodiscard]] std::expected<void, std::string> Save(const Gameplay::Level& level);
+
+        // The folder of the level has got another name.
+        [[nodiscard]] std::expected<void, std::string> Rename(std::string name, const Gameplay::Level& level);
+
+        // The copy with changes that were never saved, if there is one and it differs from the level.
+        [[nodiscard]] std::expected<std::optional<Gameplay::Level>, std::string> LoadAutosave() const;
+        void RemoveAutosave() const noexcept;
+
+        // What another program has written into the file since the last call, if it differs from the level. From then on the
+        // level counts as changed.
+        [[nodiscard]] std::expected<std::optional<Gameplay::Level>, std::string> LoadOutsideChange();
+
+    private:
+        [[nodiscard]] std::filesystem::path GetAutosavePath() const;
+
+        LevelLocation m_location;
+
+        // As the game writes them, so that spaces and the order of the lines make no difference.
+        std::string m_savedText;
+        std::string m_currentText;
+
+        std::filesystem::file_time_type m_fileTime;
+    };
+}

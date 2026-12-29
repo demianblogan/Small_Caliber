@@ -68,14 +68,22 @@ add_library(SmallCaliberCore STATIC
 
     Editor/EditorCamera.cpp
     Editor/EditorCamera.h
+    Editor/FileTool.cpp
+    Editor/FileTool.h
     Editor/LevelChanges.cpp
     Editor/LevelChanges.h
+    Editor/LevelDocument.cpp
+    Editor/LevelDocument.h
     Editor/LevelEditor.cpp
     Editor/LevelEditor.h
+    Editor/LevelFiles.cpp
+    Editor/LevelFiles.h
     Editor/LevelHistory.cpp
     Editor/LevelHistory.h
     Editor/LevelPainter.cpp
     Editor/LevelPainter.h
+    Editor/LevelsWindow.cpp
+    Editor/LevelsWindow.h
     Editor/SelectTool.cpp
     Editor/SelectTool.h
 

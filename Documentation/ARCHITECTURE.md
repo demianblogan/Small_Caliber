@@ -839,5 +839,15 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
 - **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.
+- **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
+  be committed at once. `LevelDocument` compares the level with its file as text: after undoing
+  everything there is nothing to save.
+- **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of
+  the player, and it goes away when the level is saved. If the game was closed before that, the
+  editor offers the changes the next time. It also asks before it leaves a level with changes.
+- **Another program may change the file** at the same time, a text editor or Git. The editor looks
+  once per second and asks which of both levels should stay.
+- **The window Levels** opens a level, orders the campaign, and makes, copies and renames levels.
+  `TestGround` keeps its name because the measurements need it. Levels are deleted only by hand.
 - The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
   and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.

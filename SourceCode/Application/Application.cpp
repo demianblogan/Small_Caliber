@@ -5,6 +5,7 @@
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
+#include "Editor/LevelDocument.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Gameplay/LevelFile.h"
@@ -69,7 +70,7 @@ namespace SmallCaliber
 
             // Always the same one, so that the measurements of all versions can be compared.
             if (options.isMeasuring || options.isSceneHeavy)
-                return "TestGround";
+                return std::string(Gameplay::TestLevelName);
 
             return catalog.campaign.front();
         }
@@ -86,7 +87,8 @@ namespace SmallCaliber
 
     std::expected<Application, std::string> Application::Create(const LaunchOptions& options, LogHistory& logHistory)
     {
-        UI::SettingsFile settingsFile(FindSettingsFile(options));
+        const std::filesystem::path settingsPath = FindSettingsFile(options);
+        UI::SettingsFile settingsFile(settingsPath);
         const UI::Settings settings = settingsFile.Load();
 
         std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Create();
@@ -137,13 +139,15 @@ namespace SmallCaliber
                                                   .processor = Platform::GetProcessorName()},
                                  CreateMeasuringSteps());
 
-        Application application(logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-                                std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
-                                Levels{.directory = levelDirectory,
-                                       .catalog = std::move(*levelCatalog),
-                                       .current = std::move(levelName),
-                                       .level = std::move(*level)},
-                                std::move(*gameSession), std::move(measuringRun), options.isTakingPicture, isInProject);
+        Application application(
+            logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
+            std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
+            Levels{.directory = levelDirectory,
+                   .catalog = std::move(*levelCatalog),
+                   .current = std::move(levelName),
+                   .level = std::move(*level),
+                   .autosaveDirectory = settingsPath.empty() ? settingsPath : settingsPath.parent_path() / "Autosaves"},
+            std::move(*gameSession), std::move(measuringRun), options.isTakingPicture, isInProject);
         if (options.isEditorOpen)
             application.OpenEditor(CalculateAspectRatio(application.m_window.GetSizeInPixels()));
 
@@ -274,6 +278,12 @@ namespace SmallCaliber
     std::expected<void, std::string> Application::StartChosenLevel(float aspectRatio)
     {
         std::optional<std::string> name = m_console.TakeChosenLevel();
+        if (m_editor.IsOpen())
+        {
+            if (name.has_value())
+                m_editor.RequestLevel(std::move(*name));
+            name = m_editor.TakeChosenLevel();
+        }
         if (!name.has_value())
             return {};
 
@@ -314,7 +324,10 @@ namespace SmallCaliber
 
     void Application::OpenEditor(float aspectRatio)
     {
-        m_editor.Open(m_levels.level, m_gameSession.GetCamera(aspectRatio).target);
+        m_editor.Open(Editor::LevelLocation{.directory = m_levels.directory,
+                                            .autosaveDirectory = m_levels.autosaveDirectory,
+                                            .name = m_levels.current},
+                      m_levels.level, m_gameSession.GetCamera(aspectRatio).target);
     }
 
     std::expected<void, std::string> Application::UpdateEditor(float aspectRatio, float seconds)
@@ -332,15 +345,22 @@ namespace SmallCaliber
         if (std::optional<Gameplay::Level> level = m_editor.TakeChangedLevel(); level.has_value())
         {
             const TimePoint start = Clock::now();
+            const bool isLightNew = level->light != m_levels.level.light;
             m_levels.level = std::move(*level);
             if (const auto rebuilt = m_gameSession.Rebuild(m_renderSystem, m_levels.level, aspectRatio); !rebuilt.has_value())
                 return rebuilt;
+            if (isLightNew)
+                m_light = m_gameSession.GetLevelLight();
 
             Log::Write(LogCategory::Gameplay, LogLevel::Debug, "The level was built again in {} ms",
                        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
         }
         if (m_editor.TakeRestart())
             m_gameSession.Restart(aspectRatio);
+        if (m_editor.IsOpen())
+            m_levels.current = m_editor.GetLevelName();
+        if (m_editor.TakeCatalogChange())
+            UpdateLevelCatalog();
 
         return {};
     }
@@ -452,7 +472,7 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
-        m_editor.Draw(m_levels.current, aspectRatio, m_gameSession); // Its bar is below the one of the console
+        m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
 }
