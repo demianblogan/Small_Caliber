@@ -50,13 +50,16 @@ namespace SmallCaliber::Physics
         void AddObstacle(const Box& box);
 
         // The same, but round, like the trunk of a tree. The radius is in meters.
-        void AddRoundObstacle(const glm::vec3& position, float radius);
+        BodyHandle AddRoundObstacle(const glm::vec3& position, float radius);
 
         // The same, with any shape: the points X and Z of a closed line around it, at least four.
         void AddOutline(std::span<const glm::vec2> points);
 
-        // Obstacles around a rectangle in the middle of the world, so that nothing can leave it.
-        void AddBorder(const glm::vec2& size);
+        // A closed line that nothing can leave: the points X and Z of its corners, at least three, in either direction.
+        void AddBorder(std::span<const glm::vec2> corners);
+
+        // Takes an obstacle away for a time, or brings it back.
+        void SetObstacleActive(BodyHandle obstacle, bool isActive);
 
         // Something that drives by itself, like a tank. It slides along obstacles without friction, and a collision hardly
         // turns it: where it points is decided by whoever drives it.

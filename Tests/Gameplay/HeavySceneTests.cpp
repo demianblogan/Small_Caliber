@@ -20,9 +20,25 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(tanks.size(), 30);
         for (const Block& block : blocks)
         {
-            EXPECT_LT(std::abs(block.x), TestGroundSize.width * 0.5f);
-            EXPECT_LT(std::abs(block.z), TestGroundSize.depth * 0.5f);
+            EXPECT_LT(std::abs(block.x), 58.0f);
+            EXPECT_LT(std::abs(block.z), 30.0f);
         }
+    }
+
+    TEST(HeavySceneTests, KeepsOnlyTheGroundOfTheLevel)
+    {
+        Level level{.title = "Test"};
+        level.roads.resize(1);
+        level.streams.resize(1);
+        level.plants.resize(1);
+        level.props.resize(1);
+        level.fences.resize(1);
+
+        const Level scene = CreateHeavyScene(level);
+
+        EXPECT_EQ(scene.roads.size(), 1);
+        EXPECT_TRUE(scene.streams.empty() && scene.plants.empty() && scene.props.empty() && scene.fences.empty());
+        EXPECT_EQ(scene.blocks.size(), 300);
     }
 
     // Otherwise two measurements could not be compared.

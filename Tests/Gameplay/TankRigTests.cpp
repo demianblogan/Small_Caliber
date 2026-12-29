@@ -67,6 +67,10 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(left.size.x, 0.36f, 0.01f);
         EXPECT_GT(left.size.y, 2.0f);
         EXPECT_LT(left.size.y, m_rig.hullSize.y);
+
+        // It rises at both ends, so the whole track is longer.
+        EXPECT_LT(m_rig.tracks[LeftSide].front, left.middle.y - left.size.y * 0.5f);
+        EXPECT_GT(m_rig.tracks[LeftSide].rear, left.middle.y + left.size.y * 0.5f);
     }
 
     TEST_F(TankRigTests, NothingMovesWithoutAWay)

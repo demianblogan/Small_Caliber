@@ -52,23 +52,35 @@ namespace SmallCaliber::Gameplay
 
         void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
         {
-            if (place.scale < MinObstacleScale)
-                return;
-
-            const float heading = glm::radians(place.headingInDegrees);
-            const glm::vec2 right(std::cos(heading), -std::sin(heading));
-            const glm::vec2 backwards(std::sin(heading), std::cos(heading));
-            for (const FootprintPart& part : GetFootprint(place.kind))
+            for (const FootprintPart& part : PlaceFootprint(place))
             {
-                const glm::vec2 middle = (right * part.middle.x + backwards * part.middle.y) * place.scale;
-                const glm::vec3 position(place.x + middle.x, 0.0f, place.z + middle.y);
+                const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
                 if (part.radius > 0.0f)
-                    physics.AddRoundObstacle(position, part.radius * place.scale);
+                    physics.AddRoundObstacle(position, part.radius);
                 else
-                    physics.AddObstacle(Physics::Box{
-                        .position = position, .size = part.size * place.scale, .heading = heading + part.heading});
+                    physics.AddObstacle(Physics::Box{.position = position, .size = part.size, .heading = part.heading});
             }
         }
+    }
+
+    std::vector<FootprintPart> PlaceFootprint(const PropPlace& place)
+    {
+        if (place.scale < MinObstacleScale)
+            return {};
+
+        const float heading = glm::radians(place.headingInDegrees);
+        const glm::vec2 right(std::cos(heading), -std::sin(heading));
+        const glm::vec2 backwards(std::sin(heading), std::cos(heading));
+        std::vector<FootprintPart> parts;
+        for (const FootprintPart& part : GetFootprint(place.kind))
+            parts.push_back(FootprintPart{
+                .middle = glm::vec2(place.x, place.z) + (right * part.middle.x + backwards * part.middle.y) * place.scale,
+                .radius = part.radius * place.scale,
+                .size = part.size * place.scale,
+                .heading = heading + part.heading,
+            });
+
+        return parts;
     }
 
     std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept

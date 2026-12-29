@@ -50,6 +50,16 @@ namespace SmallCaliber::Gameplay
         return glm::length(glm::max(outside, glm::vec2(0.0f))) + std::min(std::max(outside.x, outside.y), 0.0f);
     }
 
+    float CalculateApproachSpeed(const Hull& hull, const glm::vec2& point)
+    {
+        const glm::vec2 place = ConvertToHull(hull, point - hull.middle);
+        const glm::vec2 way = place - glm::clamp(place, -hull.halfSize, hull.halfSize);
+        const float distance = glm::length(way);
+
+        // Inside there is no nearest side, and every movement goes against the point.
+        return distance > 0.0f ? glm::dot(ConvertToHull(hull, hull.velocity), way) / distance : glm::length(hull.velocity);
+    }
+
     float CalculateWayOut(const Hull& hull, const glm::vec2& point, const glm::vec2& direction)
     {
         const glm::vec2 place = ConvertToHull(hull, point - hull.middle);

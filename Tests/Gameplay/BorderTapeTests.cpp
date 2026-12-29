@@ -12,13 +12,29 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        constexpr World::LevelSize Size{.width = 100.0f, .depth = 60.0f};
+        // 100 x 60 m.
+        const std::vector<BorderCorner> Rectangle{BorderCorner{{-50.0f, -30.0f}}, BorderCorner{{50.0f, -30.0f}},
+                                                  BorderCorner{{50.0f, 30.0f}}, BorderCorner{{-50.0f, 30.0f}}};
+
+        // With a corner that points into the level, a slanted side and one without the tape.
+        const std::vector<BorderCorner> Zigzag{BorderCorner{{-50.0f, -30.0f}}, BorderCorner{{0.0f, -30.0f}},
+                                               BorderCorner{{0.0f, 0.0f}},     BorderCorner{{40.0f, 0.0f}, false},
+                                               BorderCorner{{50.0f, 10.0f}},   BorderCorner{{50.0f, 30.0f}},
+                                               BorderCorner{{-50.0f, 30.0f}}};
 
         std::vector<Renderer::TapePiece> CreateTape(const std::vector<glm::vec3>& players,
                                                     TapeVisibility visibility = TapeVisibility::NearPlayers, double time = 0.0)
         {
             std::vector<Renderer::TapePiece> tape;
-            AddBorderTape(Size, players, visibility, time, tape);
+            AddBorderTape(Rectangle, players, visibility, time, tape);
+
+            return tape;
+        }
+
+        std::vector<Renderer::TapePiece> CreateWholeTape(const std::vector<BorderCorner>& border)
+        {
+            std::vector<Renderer::TapePiece> tape;
+            AddBorderTape(border, {}, TapeVisibility::Always, 0.0, tape);
 
             return tape;
         }
@@ -101,6 +117,89 @@ namespace SmallCaliber::Gameplay
         }
 
         EXPECT_EQ(cornerCount, 4);
+    }
+
+    TEST(BorderTapeTests, FollowsCornersThatPointIntoTheLevel)
+    {
+        std::vector<BorderCorner> border = Zigzag;
+        for (BorderCorner& corner : border)
+            corner.hasTape = true;
+
+        const std::vector<Renderer::TapePiece> tape = CreateWholeTape(border);
+        float mostNegativeSkew = 0.0f;
+        for (std::size_t index = 0; index < tape.size(); ++index)
+        {
+            const Renderer::TapePiece& piece = tape[index];
+            const Renderer::TapePiece& next = tape[(index + 1) % tape.size()];
+            EXPECT_EQ(piece.end, next.start);
+            EXPECT_GT(glm::cross(piece.end - piece.start, piece.up).y, 0.0f);
+
+            if (piece.up != next.up)
+            {
+                // Both sides are cut along the same line.
+                EXPECT_FLOAT_EQ(piece.endSkew, -next.startSkew);
+                const glm::vec3 cut = piece.up + glm::normalize(piece.end - piece.start) * piece.endSkew;
+                const glm::vec3 nextCut = next.up + glm::normalize(next.end - next.start) * next.startSkew;
+                EXPECT_NEAR(glm::distance(cut, nextCut), 0.0f, 0.001f);
+                mostNegativeSkew = std::min(mostNegativeSkew, piece.endSkew);
+            }
+        }
+        EXPECT_FLOAT_EQ(mostNegativeSkew, -1.0f);
+    }
+
+    TEST(BorderTapeTests, SideWithoutTapeStaysFreeAndItsNeighborsFadeOut)
+    {
+        const std::vector<Renderer::TapePiece> tape = CreateWholeTape(Zigzag);
+
+        int endCount = 0;
+        for (std::size_t index = 0; index < tape.size(); ++index)
+        {
+            const Renderer::TapePiece& piece = tape[index];
+            const bool isSlanted = std::abs(piece.up.x) > 0.1f && std::abs(piece.up.z) > 0.1f;
+            EXPECT_FALSE(isSlanted);
+
+            if (piece.end != tape[(index + 1) % tape.size()].start)
+            {
+                EXPECT_EQ(piece.endOpacity, 0.0f);
+                EXPECT_EQ(tape[(index + 1) % tape.size()].startOpacity, 0.0f);
+                ++endCount;
+            }
+        }
+        EXPECT_EQ(endCount, 1);
+    }
+
+    TEST(BorderTapeTests, DirectionOfTheCornersDoesNotMatter)
+    {
+        // The other way round, a corner stands before the side that was behind it.
+        std::vector<BorderCorner> reversed;
+        for (std::size_t index = Zigzag.size(); index-- > 0;)
+            reversed.push_back(BorderCorner{Zigzag[(index + 1) % Zigzag.size()].place, Zigzag[index].hasTape});
+
+        const std::vector<Renderer::TapePiece> tape = CreateWholeTape(Zigzag);
+        const std::vector<Renderer::TapePiece> other = CreateWholeTape(reversed);
+
+        ASSERT_EQ(tape.size(), other.size());
+        for (const Renderer::TapePiece& piece : tape)
+            EXPECT_TRUE(std::ranges::any_of(other,
+                                            [&piece](const Renderer::TapePiece& candidate)
+                                            {
+                                                return glm::distance(piece.start, candidate.start) < 0.001f &&
+                                                       glm::distance(piece.up, candidate.up) < 0.001f;
+                                            }));
+    }
+
+    // Two turns may be so near to each other that one word reaches both.
+    TEST(BorderTapeTests, AllPiecesUnderAWordKnowTheSameTurn)
+    {
+        const std::vector<Renderer::TapePiece> tape = CreateWholeTape(Zigzag);
+        constexpr float Length = Renderer::TapePiece::PatternLength;
+        for (std::size_t index = 1; index < tape.size(); ++index)
+        {
+            const auto findPattern = [](const Renderer::TapePiece& piece)
+            { return std::floor((piece.startPlace + piece.endPlace) * 0.5f / Length); };
+            if (findPattern(tape[index]) == findPattern(tape[index - 1]))
+                EXPECT_EQ(tape[index].turnPlace, tape[index - 1].turnPlace);
+        }
     }
 
     TEST(BorderTapeTests, WordsAreNeverUpsideDown)

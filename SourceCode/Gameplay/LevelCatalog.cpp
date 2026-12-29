@@ -1,0 +1,79 @@
+#include "Gameplay/LevelCatalog.h"
+
+#include "Core/Files/Path.h"
+#include "Core/Files/TextFile.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <format>
+#include <system_error>
+#include <utility>
+
+namespace SmallCaliber::Gameplay
+{
+    using JSON = nlohmann::json;
+
+    std::expected<std::vector<std::string>, std::string> ParseCampaign(std::string_view JSONText)
+    {
+        const JSON root = JSON::parse(JSONText, nullptr, false);
+        if (root.is_discarded())
+            return std::unexpected("The campaign is not valid JSON");
+
+        const auto levels = root.is_object() ? root.find("levels") : root.end();
+        if (levels == root.end() || !levels->is_array() || levels->empty())
+            return std::unexpected("The campaign needs a list \"levels\" with at least one level");
+
+        std::vector<std::string> names;
+        for (const JSON& level : *levels)
+        {
+            if (!level.is_string() || level.get_ref<const std::string&>().empty())
+                return std::unexpected("A level of the campaign has to be the name of its folder in quotation marks");
+
+            std::string name = level.get<std::string>();
+            if (std::ranges::contains(names, name))
+                return std::unexpected(std::format("The level \"{}\" is in the campaign twice", name));
+
+            names.push_back(std::move(name));
+        }
+
+        return names;
+    }
+
+    std::expected<LevelCatalog, std::string> LoadLevelCatalog(const std::filesystem::path& directory)
+    {
+        const std::filesystem::path campaignPath = directory / "Campaign.json";
+        const std::expected<std::string, std::string> text = Core::ReadTextFile(campaignPath);
+        if (!text.has_value())
+            return std::unexpected(text.error());
+
+        std::expected<std::vector<std::string>, std::string> campaign = ParseCampaign(*text);
+        if (!campaign.has_value())
+            return std::unexpected(std::format("{}: {}", Core::ConvertToUTF8(campaignPath), campaign.error()));
+
+        LevelCatalog catalog{.campaign = std::move(*campaign)};
+        std::error_code error;
+        for (const std::string& name : catalog.campaign)
+            if (!std::filesystem::is_regular_file(GetLevelPath(directory, name), error))
+                return std::unexpected(std::format("{}: there is no level \"{}\"", Core::ConvertToUTF8(campaignPath), name));
+
+        // Without exceptions: a folder that disappears meanwhile only ends the search.
+        for (std::filesystem::directory_iterator entry(directory, error), end; !error && entry != end; entry.increment(error))
+        {
+            std::error_code fileError;
+            const std::string name = Core::ConvertToUTF8(entry->path().filename());
+            if (std::filesystem::is_regular_file(entry->path() / "Level.json", fileError) &&
+                !std::ranges::contains(catalog.campaign, name))
+                catalog.otherLevels.push_back(name);
+        }
+        std::ranges::sort(catalog.otherLevels);
+
+        return catalog;
+    }
+
+    std::filesystem::path GetLevelPath(const std::filesystem::path& directory, std::string_view name)
+    {
+        // The names are UTF-8, but a path made of a std::string would take them for the code page of Windows.
+        return directory / std::filesystem::path(std::u8string(name.begin(), name.end())) / "Level.json";
+    }
+}

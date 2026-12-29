@@ -195,7 +195,17 @@ namespace SmallCaliber::World
         }
     }
 
+    void GroundMap::PaintDirt(glm::vec2 center, glm::vec2 radii, float heading)
+    {
+        PaintEllipse(Red, center, radii, heading);
+    }
+
     void GroundMap::PaintSand(glm::vec2 center, glm::vec2 radii, float heading)
+    {
+        PaintEllipse(Green, center, radii, heading);
+    }
+
+    void GroundMap::PaintEllipse(std::size_t channel, glm::vec2 center, glm::vec2 radii, float heading)
     {
         constexpr float Softness = 2.0f;
         assert(radii.x > 0.0f && radii.y > 0.0f);
@@ -211,8 +221,8 @@ namespace SmallCaliber::World
                         // Good enough for an edge that is not smooth anyway.
                         const float distance = (glm::length(turned / radii) - 1.0f) * smallerRadius;
 
-                        std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
-                        sand = StoreShare(std::max(ReadShare(sand), 1.0f - glm::smoothstep(-Softness, Softness, distance)));
+                        std::byte& share = m_image.pixels[pixel * BytesPerPixel + channel];
+                        share = StoreShare(std::max(ReadShare(share), 1.0f - glm::smoothstep(-Softness, Softness, distance)));
                     });
     }
 

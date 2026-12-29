@@ -4,6 +4,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
+#include "Gameplay/Level.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
@@ -22,20 +23,15 @@
 
 namespace SmallCaliber::Gameplay
 {
-    // What stands on the test ground.
-    enum class TestScene
-    {
-        Ordinary,
-        Heavy, // Hundreds of things, see HeavyScene.h
-    };
-
     // One level that is being played: everything in it and the camera that shows it.
     class GameSession
     {
     public:
-        // Brings the models of the level to the renderer. The aspect ratio of the picture is width / height.
+        // Brings the models of the level to the renderer. The aspect ratio of the picture is width / height. Circling tanks
+        // are only for the heavy scene, see HeavyScene.h.
         [[nodiscard]] static std::expected<GameSession, std::string> Create(Renderer::RenderSystem& renderSystem,
-                                                                            float aspectRatio, TestScene testScene);
+                                                                            const Level& level, float aspectRatio,
+                                                                            bool areTanksCircling);
 
         // Begins the level again, without loading anything.
         void Restart(float aspectRatio);
@@ -47,6 +43,9 @@ namespace SmallCaliber::Gameplay
 
         // The light that the designer of the level has chosen.
         [[nodiscard]] const Renderer::SceneLight& GetLevelLight() const noexcept;
+
+        // The rectangle around the border.
+        [[nodiscard]] World::LevelSize GetLevelSize() const noexcept;
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
@@ -60,11 +59,15 @@ namespace SmallCaliber::Gameplay
 
     private:
         GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
+                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
                     const World::LevelCamera& camera);
 
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
+        Renderer::SceneLight m_light;
+        std::vector<BorderCorner> m_border;
+        World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;

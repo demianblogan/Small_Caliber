@@ -1,13 +1,11 @@
 #include "Gameplay/Plants.h"
-#include "Gameplay/TestGround.h"
 #include "Renderer/ModelData.h"
 
 #include <glm/geometric.hpp>
-#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <format>
 #include <utility>
@@ -70,25 +68,4 @@ namespace SmallCaliber::Gameplay
                                              PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper),
                              [](const testing::TestParamInfo<PlantKind>& kind)
                              { return std::string(PlantNames[std::to_underlying(kind.param)]); });
-
-    TEST(TestGroundPlantsTests, StandInsideOfTheLevelAndNotInBlocks)
-    {
-        for (const PlantPlace& plant : GetTestGroundPlants())
-        {
-            EXPECT_LT(std::abs(plant.x), TestGroundSize.width * 0.5f);
-            EXPECT_LT(std::abs(plant.z), TestGroundSize.depth * 0.5f);
-            EXPECT_GT(glm::length(glm::vec2(plant.x, plant.z)), 5.0f); // The player starts in the middle
-
-            for (const Block& block : GetTestGroundBlocks())
-            {
-                // Into the directions of the block, which may be turned.
-                const float heading = glm::radians(block.headingInDegrees);
-                const glm::vec2 way(plant.x - block.x, plant.z - block.z);
-                const glm::vec2 place(way.x * std::cos(heading) - way.y * std::sin(heading),
-                                      way.x * std::sin(heading) + way.y * std::cos(heading));
-                const glm::vec2 outside = glm::abs(place) - glm::vec2(block.size.x, block.size.z) * 0.5f;
-                EXPECT_GT(std::max(outside.x, outside.y), 0.5f) << plant.x << ", " << plant.z;
-            }
-        }
-    }
 }

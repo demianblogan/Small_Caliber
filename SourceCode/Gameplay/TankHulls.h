@@ -26,6 +26,9 @@ namespace SmallCaliber::Gameplay
     // From the edge of the hull to the point, negative inside.
     [[nodiscard]] float CalculateGap(const Hull& hull, const glm::vec2& point);
 
+    // How fast the hull comes closer to a point outside of it, in meters per second. Below 0 it drives away.
+    [[nodiscard]] float CalculateApproachSpeed(const Hull& hull, const glm::vec2& point);
+
     // How far a point inside of the hull is from its edge in this direction.
     [[nodiscard]] float CalculateWayOut(const Hull& hull, const glm::vec2& point, const glm::vec2& direction);
 

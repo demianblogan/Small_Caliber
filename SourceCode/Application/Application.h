@@ -6,6 +6,7 @@
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameSession.h"
+#include "Gameplay/LevelCatalog.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/Binding.h"
 #include "Input/DeviceSelector.h"
@@ -26,6 +27,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <optional>
 #include <string>
 
@@ -45,16 +47,35 @@ namespace SmallCaliber
     private:
         static constexpr int TicksPerSecond = 60;
 
+        // Where the levels are and which one is played.
+        struct Levels
+        {
+            std::filesystem::path directory;
+            Gameplay::LevelCatalog catalog;
+            std::string current;
+        };
+
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                    Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile,
-                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun);
+                    Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
+                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture);
 
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
 
+        // For --picture: shows the whole level instead of the tank, and after a while saves what it shows.
+        void PreparePictureOfLevel(float aspectRatio);
+
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
+
+        // Plays the level that was chosen in the developer console. Its file is read anew, also if it is the same level. After
+        // a mistake in the file the game goes on as before, and the log says what is wrong. Has to come before anything of the
+        // frame is prepared, because the models of the last level are gone then.
+        [[nodiscard]] std::expected<void, std::string> StartChosenLevel(float aspectRatio);
+
+        // Finds levels that have been added while the game runs.
+        void UpdateLevelCatalog();
 
         // For --measure. Called before and after the frame is drawn.
         void PrepareMeasuredFrame(float aspectRatio);
@@ -83,6 +104,7 @@ namespace SmallCaliber
 
         Gameplay::TankBalanceFile m_balanceFile;
         Gameplay::TankBalance m_balance;
+        Levels m_levels;
         Gameplay::GameSession m_gameSession;
         Renderer::SceneLight m_light; // At first the one of the level; the developer console can change it
         Renderer::Scene m_scene;      // Kept between frames, so that the memory of its lists is used again
@@ -99,6 +121,7 @@ namespace SmallCaliber
         Input::PressDetector m_logWindowPress;
 
         std::optional<MeasuringRun> m_measuringRun; // Only with --measure
+        bool m_isTakingPicture = false;             // Only with --picture
 
         Core::FrameLimiter m_frameLimiter;
         Core::FixedTimestep m_fixedTimestep{TicksPerSecond};

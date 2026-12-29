@@ -24,8 +24,13 @@ add_executable(SmallCaliberTests
     Gameplay/BreakablesTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
+    Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/HullSwayTests.cpp
+    Gameplay/LevelBuildingTests.cpp
+    Gameplay/LevelCatalogTests.cpp
+    Gameplay/LevelCheckTests.cpp
+    Gameplay/LevelFileTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp
     Gameplay/PropsTests.cpp

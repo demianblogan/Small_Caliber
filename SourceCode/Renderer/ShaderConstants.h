@@ -27,7 +27,10 @@ namespace SmallCaliber::Renderer
 
         // 1 hides everything behind the mesh.
         float opacity = 1.0f;
-        float unused[3] = {}; // The size stays a multiple of 16 bytes, which video cards read faster
+
+        // See SceneObject.
+        float windShare = 1.0f;
+        float unused[2] = {}; // The size stays a multiple of 16 bytes, which video cards read faster
     };
 
     // The same for all copies that are drawn together.

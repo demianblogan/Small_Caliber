@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -44,7 +45,10 @@ namespace SmallCaliber::Gameplay
         {
             m_registry.clear();
             m_physics = Physics::PhysicsWorld();
-            m_physics.AddBorder(glm::vec2(LevelLength));
+            constexpr float Edge = LevelLength * 0.5f;
+            constexpr std::array Corners{glm::vec2(-Edge, -Edge), glm::vec2(Edge, -Edge), glm::vec2(Edge, Edge),
+                                         glm::vec2(-Edge, Edge)};
+            m_physics.AddBorder(Corners);
 
             m_tank = m_registry.create();
             m_registry.emplace<World::Placement>(m_tank).heading = heading;

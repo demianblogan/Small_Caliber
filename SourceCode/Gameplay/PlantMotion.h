@@ -3,12 +3,14 @@
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/Plants.h"
+#include "Physics/PhysicsWorld.h"
 #include "World/GroundMap.h"
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -30,7 +32,9 @@ namespace SmallCaliber::Gameplay
         PlantShape shape;
         PlantShape previousShape; // One tick earlier
 
-        // Only for a big tree that trembles after a blow. In radians per second.
+        std::optional<Physics::BodyHandle> obstacle; // Of a tree
+
+        // Only for a standing tree that trembles after a blow. In radians per second.
         glm::vec2 leanSpeed{0.0f};
 
         // Only for a small tree that a tank has knocked down.
@@ -50,13 +54,13 @@ namespace SmallCaliber::Gameplay
     // Called once per tick after MoveTanks(). Returns the blows of this tick.
     //
     // A big tree stops a tank, trembles and loses a few leaves, the more, the harder the blow. Every new blow does it again,
-    // but not a tank that only goes on pushing. A small tree takes a part of the speed and is pushed over by the hull, falls
-    // away from it, lies for a moment and sinks into the ground. A bush is pressed down as far as the hull gets over it, and
-    // stays like that.
-    std::vector<TreeBlow> MovePlants(entt::registry& registry, const World::GroundMap& ground, float seconds,
-                                     Core::RandomGenerator& random, FlyingDebris& debris);
+    // but not a tank that only goes on pushing. A small tree does the same while the tank is slow. A faster one loses a part
+    // of its speed and pushes the tree over, which falls away from it, lies for a moment and sinks into the ground. A bush is
+    // pressed down as far as the hull gets over it, and stays like that.
+    std::vector<TreeBlow> MovePlants(entt::registry& registry, Physics::PhysicsWorld& physics, const World::GroundMap& ground,
+                                     float seconds, Core::RandomGenerator& random, FlyingDebris& debris);
 
-    // Called once per tick after MovePlants(). The crown of a standing tree becomes half transparent while it is between a
+    // Called once per tick after MovePlants(). The crown of a big tree becomes half transparent while it is between a
     // tank and the camera.
     void FadeCrowns(entt::registry& registry, const glm::vec3& cameraPosition, float seconds);
 
@@ -65,5 +69,5 @@ namespace SmallCaliber::Gameplay
     void PosePlants(entt::registry& registry, float interpolationFactor);
 
     // All plants stand again as at the start of the level.
-    void ResetPlants(entt::registry& registry);
+    void ResetPlants(entt::registry& registry, Physics::PhysicsWorld& physics);
 }

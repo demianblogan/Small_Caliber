@@ -410,7 +410,8 @@ out of the height: deep ones in sand, weaker ones in dirt.
 a square that faces the camera; `Puff.hlsl` gives it lumps and lights it like a ball, with the shadows of the scene. The
 puffs are drawn after everything solid, the farthest first. They have no depth and no motion of their own.
 `PuffCloud` moves them in ticks, `TrackEffects` lets them rise behind the tracks. How many depends on the ground, on the
-speed and on how hard the tracks dig: a tank that starts or turns throws up more. With 31 driving tanks the dust costs
+speed and on how hard the tracks dig: a tank that starts or turns throws up more, but only once its tracks really run.
+With 31 driving tanks the dust costs
 about 0.1 ms.
 
 **Clods and shreds of grass** (`DebrisPiece`) are small squares that face the camera, too. `Debris.hlsl` cuts an uneven
@@ -450,9 +451,10 @@ the picture, also when the scene is smaller later.
 scene: tanks and walls in front of it hide it. Neither light nor shadows nor fog change
 its colors, so the player always sees where the level ends. The game describes it in pieces of one
 meter with an opacity at both ends, so it can fade out around any number of players.
-The pieces form a closed ring: at a corner two of them are cut along the same line, and
-the pattern bends around it. The shader draws the stripes and the letters without a
-texture.
+The tape follows the border of the level around any corner, also around one that points into the
+level: two pieces are cut there along the same line, and the pattern bends around it. A side of
+the border may have no tape; next to it the tape fades out. The shader draws the stripes and the
+letters without a texture.
 
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
@@ -652,13 +654,14 @@ what is near the picture has to be drawn.
   ramps (`Stance`), while the physics stays flat. A river is an obstacle: `CreateDeepWaterOutlines` gives
   closed lines a little inside of its banks, with a gap for every bridge, and `PhysicsWorld::AddOutline` stops tanks there.
   On a `Bridge` the height is that of its planks and there is no water; its railings are ordinary obstacles.
-- **Trees and bushes** (`Plant`). Only big trees are obstacles of the physics, round ones. After a blow the crown
+- **Trees and bushes** (`Plant`). Trees are obstacles of the physics, round ones. After a blow the crown
   trembles and loses a few leaves; `TankDrive::lostSpeed` tells how hard the blow was, so pushing on does nothing.
-  `MovePlants` compares the hulls with all other plants: the bumper pushes a small tree over, which lies for a
-  moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. A small
+  A small tree stops only a tank slower than 3 m/s. Shortly before a faster one touches it, `MovePlants` takes the
+  obstacle away: the bumper pushes the tree over, which lies for a moment, sinks into the ground and is `Hidden`.
+  A bush stays pressed down as far as a hull has got over it. What lies on the ground feels no wind. A small
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
-  The crown of a tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
+  The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
 - **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
@@ -672,8 +675,47 @@ what is near the picture has to be drawn.
 ## 8. Data
 
 - Balance, settings and levels are JSON files (nlohmann-json).
-- **A level** (planned for 0.4) keeps its things, roads and rivers in JSON and the painted
-  ground in a picture beside it. Things stand anywhere and not on a grid.
+- **A level** is a JSON file with its light, border, roads, water, objects and enemies
+  (`Level`, `LevelFile`). Things stand anywhere and not on a grid. The file is made to be written by hand as well
+  as by the editor: every object has one line, and what is as usual (no rotation, the ordinary size) is left out.
+
+  ```json
+  "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
+  "enemies": [{"kind": "Grunt", "place": [5, -30], "heading_degrees": 180}],
+  "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
+  "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
+  "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
+  ```
+
+  A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
+  line through its corners, so a level can have any shape; a side without the tape needs something that visibly
+  closes the way. A level with a mistake is not loaded, and the message names the line.
+- **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
+  `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
+  same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall
+  of trees. A grove leaves free the roads, the water, sand and earth, the tape, the places where tanks start, and
+  everything that stands in the level by hand. So a road can lead through a forest without anyone clearing its way.
+- `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
+  water that end behind the border go on over the edge of the map by themselves.
+- **`Assets/Levels/Campaign.json`** lists the levels in the order in which they are played, by the names of their
+  folders, and the game starts with the first one. Until level 1 is made this is the test ground. Every other folder is
+  a level for trying things out.
+- **The menu Levels** of the developer console starts any of them without a restart of the game, and **Reload** reads the
+  file of the current one again. If the file has a mistake, the game goes on with the old level and the log opens with the line of
+  the mistake. While the game runs from the project, it reads the levels there and not the copies next to the
+  program, so a change needs no build. `RenderSystem::RemoveModels` takes the last level off the video card.
+  Every texture has memory of its own and never that of an older one, see `ResourceUploader::CreateTexture`.
+- `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
+  trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
+  stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
+- **Two commands help to make a level** without driving through it:
+  - `Build/windows-msvc/Tools/Release/LevelChecker.exe [name]` says what is wrong with a level, or with all of them: a tank
+    that starts inside of something, an enemy that the player cannot reach, a tree in the water, a side without the tape
+    that nothing closes. `CheckLevel` divides the level into squares of 50 cm and drives through all of them that a tank fits in.
+    The tests check every level, too.
+  - `SmallCaliber.exe --level <name> --picture` takes a picture of the whole level from straight above, with its whole tape,
+    and closes. The picture is in the folder `LevelPictures` next to the game.
+- The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the
   default and reported in the log.

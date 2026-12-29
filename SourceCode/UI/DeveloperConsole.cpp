@@ -219,6 +219,7 @@ namespace SmallCaliber::UI
                                 const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                                 const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                                 Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
+                                const Gameplay::LevelCatalog& levels, std::string_view currentLevel,
                                 Core::LogHistory& logHistory)
     {
         if (m_isVisible)
@@ -239,6 +240,8 @@ namespace SmallCaliber::UI
                 if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
                     m_playerWindow.Toggle();
                 ImGui::Separator();
+                m_levelsMenu.Draw(levels, currentLevel);
+                ImGui::Separator();
                 ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
 
                 ImGui::EndMainMenuBar();
@@ -252,6 +255,11 @@ namespace SmallCaliber::UI
         }
 
         m_logWindow.Draw(settings.logWindow, logHistory);
+    }
+
+    std::optional<std::string> DeveloperConsole::TakeChosenLevel() noexcept
+    {
+        return m_levelsMenu.TakeChoice();
     }
 
     bool DeveloperConsole::IsChanging() const

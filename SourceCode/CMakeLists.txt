@@ -80,10 +80,21 @@ add_library(SmallCaliberCore STATIC
     Gameplay/FlyingDebris.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/Groves.cpp
+    Gameplay/Groves.h
     Gameplay/HeavyScene.cpp
     Gameplay/HeavyScene.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
+    Gameplay/Level.h
+    Gameplay/LevelBuilding.cpp
+    Gameplay/LevelBuilding.h
+    Gameplay/LevelCatalog.cpp
+    Gameplay/LevelCatalog.h
+    Gameplay/LevelCheck.cpp
+    Gameplay/LevelCheck.h
+    Gameplay/LevelFile.cpp
+    Gameplay/LevelFile.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/PlantMotion.cpp
@@ -113,8 +124,6 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankStance.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
-    Gameplay/TestGround.cpp
-    Gameplay/TestGround.h
     Gameplay/TrackEffects.cpp
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
@@ -276,6 +285,8 @@ add_library(SmallCaliberCore STATIC
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
     UI/GraphicsSettings.h
+    UI/LevelsMenu.cpp
+    UI/LevelsMenu.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp

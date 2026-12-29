@@ -30,21 +30,32 @@ if ($files.Count -eq 0)
     exit 1
 }
 
+# Windows refuses a command line with all files at once, so they go in groups.
+$arguments = if ($Fix) { @('-i') } else { @('--dry-run', '--Werror') }
+$groupSize = 100
+$isGood = $true
+for ($first = 0; $first -lt $files.Count; $first += $groupSize)
+{
+    $last = [Math]::Min($first + $groupSize, $files.Count) - 1
+    $global:LASTEXITCODE = 1 # Stays if the program does not even start
+    & $clangFormat $arguments $files[$first..$last]
+    if ($LASTEXITCODE -ne 0)
+    {
+        $isGood = $false
+    }
+}
+
 if ($Fix)
 {
-    & $clangFormat -i $files
-    $exitCode = $LASTEXITCODE
-    Write-Host "Formatted $($files.Count) files."
-    exit $exitCode
+    Write-Host $(if ($isGood) { "Formatted $($files.Count) files." } else { 'Some files could not be formatted.' })
 }
-
-& $clangFormat --dry-run --Werror $files
-
-if ($LASTEXITCODE -ne 0)
+elseif ($isGood)
+{
+    Write-Host "All $($files.Count) files are formatted."
+}
+else
 {
     Write-Host 'Some files are not formatted. Run Tools/Formatting/CheckFormat.ps1 -Fix.'
-    exit 1
 }
 
-Write-Host "All $($files.Count) files are formatted."
-exit 0
+exit $(if ($isGood) { 0 } else { 1 })

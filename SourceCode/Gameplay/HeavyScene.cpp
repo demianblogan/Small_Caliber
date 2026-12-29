@@ -80,6 +80,19 @@ namespace SmallCaliber::Gameplay
         return blocks;
     }
 
+    Level CreateHeavyScene(Level testGround)
+    {
+        testGround.enemies.clear();
+        testGround.streams.clear();
+        testGround.groves.clear();
+        testGround.plants.clear();
+        testGround.props.clear();
+        testGround.fences.clear();
+        testGround.blocks = CreateHeavySceneBlocks();
+
+        return testGround;
+    }
+
     void SteerCirclingTanks(entt::registry& registry, double time)
     {
         constexpr double TurnSpeed = 1.6; // In radians per second

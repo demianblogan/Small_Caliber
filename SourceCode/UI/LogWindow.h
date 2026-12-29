@@ -41,6 +41,7 @@ namespace SmallCaliber::UI
         void DrawEntries(const LogWindowSettings& settings, const Core::LogHistory& history);
 
         std::uint64_t m_seenCount = 0;           // LogHistory::GetAddedCount() at the last drawing
+        int m_framesToScroll = 0;                // How many frames more the window scrolls to the end
         std::vector<std::size_t> m_shownEntries; // Kept between frames, so that its memory is used again
     };
 }

@@ -105,7 +105,7 @@ end.
 | Ford, brook                 | It drives through, 15 % slower, and splashes        |
 | Bridge                      | It drives across; the railings keep it on the bridge |
 | Big tree, rock              | It has to drive around                              |
-| Small tree, lamp post       | It knocks it down, and the thing sinks into the ground |
+| Small tree, lamp post       | It knocks it down with a short run, and the thing sinks into the ground; a slow tank is stopped |
 | Bush, fence                 | It crushes it                                       |
 
 What stops a tank must be recognized at once: a big tree has a much thicker trunk than

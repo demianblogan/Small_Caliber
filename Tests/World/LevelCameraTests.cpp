@@ -29,6 +29,14 @@ namespace SmallCaliber::World
             return camera.position - direction * (camera.position.y / direction.y);
         }
 
+        // Where a point of the world is in the picture: from -1 to 1.
+        glm::vec2 FindPlaceInPicture(const Renderer::Camera& camera, float aspectRatio, const glm::vec3& point)
+        {
+            const glm::vec4 place = Renderer::CalculateViewProjection(camera, aspectRatio) * glm::vec4(point, 1.0f);
+
+            return glm::vec2(place) / place.w;
+        }
+
         LevelCamera CreateCameraAt(const glm::vec3& point, float aspectRatio, LevelSize levelSize = LargeLevel)
         {
             LevelCamera camera(ViewSettings{}, levelSize);
@@ -156,5 +164,22 @@ namespace SmallCaliber::World
         const Renderer::Camera corner = CreateCameraAt(glm::vec3(58.0f, 0.0f, -30.0f), Wide).GetCamera(Wide, 1.0f);
 
         EXPECT_NEAR(glm::distance(middle.target - middle.position, corner.target - corner.position), 0.0f, Tolerance);
+    }
+
+    TEST(OverviewCameraTests, ShowsTheWholeLevel)
+    {
+        constexpr LevelSize DeepLevel{.width = 40.0f, .depth = 500.0f};
+        for (const LevelSize size : {LargeLevel, DeepLevel})
+            for (const float aspectRatio : {Wide, 1.0f})
+            {
+                const Renderer::Camera camera = CreateOverviewCamera(size, aspectRatio);
+                const glm::vec2 corner =
+                    FindPlaceInPicture(camera, aspectRatio, glm::vec3(size.width * 0.5f, 0.0f, -size.depth * 0.5f));
+
+                // In the upper right part, and one of the two sides fills the picture almost.
+                EXPECT_GT(std::min(corner.x, corner.y), 0.0f);
+                EXPECT_LT(std::max(corner.x, corner.y), 1.0f);
+                EXPECT_GT(std::max(corner.x, corner.y), 0.75f);
+            }
     }
 }

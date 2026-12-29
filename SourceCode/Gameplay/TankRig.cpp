@@ -15,6 +15,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <string_view>
 
 namespace SmallCaliber::Gameplay
@@ -185,6 +186,10 @@ namespace SmallCaliber::Gameplay
                 return std::unexpected("The links of the tracks have no shape");
 
             track.contact = FindContact(track, model.meshes[*linkMesh]);
+            const auto [front, rear] = std::ranges::minmax(
+                track.places | std::views::transform([](const TankRig::LinkPlace& place) { return place.position.z; }));
+            track.front = front;
+            track.rear = rear;
         }
 
         const bool hasGoodWheels =

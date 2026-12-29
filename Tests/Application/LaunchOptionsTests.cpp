@@ -13,7 +13,34 @@ namespace SmallCaliber
         ASSERT_TRUE(options.has_value());
         EXPECT_TRUE(options->settingsPath.empty());
         EXPECT_FALSE(options->isMeasuring);
+        EXPECT_FALSE(options->isTakingPicture);
         EXPECT_FALSE(options->isSceneHeavy);
+        EXPECT_TRUE(options->levelName.empty());
+    }
+
+    TEST(LaunchOptionsTests, PictureCanBeTaken)
+    {
+        constexpr std::array Arguments{L"--level", L"Zigzag", L"--picture"};
+        constexpr std::array WithMeasuring{L"--picture", L"--measure"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isTakingPicture);
+        EXPECT_FALSE(ParseLaunchOptions(WithMeasuring).has_value());
+    }
+
+    TEST(LaunchOptionsTests, LevelCanBeChosen)
+    {
+        constexpr std::array Arguments{L"--level", L"Zigzag", L"--measure"};
+        constexpr std::array WithoutName{L"--level"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_EQ(options->levelName, "Zigzag");
+        EXPECT_TRUE(options->isMeasuring);
+        EXPECT_FALSE(ParseLaunchOptions(WithoutName).has_value());
     }
 
     TEST(LaunchOptionsTests, MeasuringUsesNoOtherSettings)

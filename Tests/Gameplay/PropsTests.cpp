@@ -1,5 +1,4 @@
 #include "Gameplay/Props.h"
-#include "Gameplay/TestGround.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
@@ -12,7 +11,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <filesystem>
 #include <format>
 #include <string_view>
@@ -120,43 +118,5 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_NEAR(drive(0.0f), 18.0f, 0.1f);
         EXPECT_NEAR(drive(90.0f), 9.0f - 2.55f - 1.5f, 0.1f);
-    }
-
-    // From the middle of the thing to its farthest corner, at least that of a post.
-    float CalculateReach(const PropPlace& prop)
-    {
-        float reach = 0.2f;
-        for (const FootprintPart& part : GetFootprint(prop.kind))
-            reach = std::max(reach, (glm::length(part.middle) + part.radius + glm::length(part.size) * 0.5f) * prop.scale);
-
-        return reach;
-    }
-
-    TEST(TestGroundPropsTests, StandInsideOfTheLevelAndNotInOtherThings)
-    {
-        for (const PropPlace& prop : GetTestGroundProps())
-        {
-            const glm::vec2 place(prop.x, prop.z);
-            EXPECT_LT(std::abs(prop.x), TestGroundSize.width * 0.5f);
-            // The brook goes on behind the border, and so do its low stones.
-            if (prop.scale >= MinObstacleScale)
-                EXPECT_LT(std::abs(prop.z), TestGroundSize.depth * 0.5f);
-            EXPECT_GT(glm::length(place), 5.0f); // The player starts in the middle
-
-            const float radius = CalculateReach(prop);
-            for (const PlantPlace& plant : GetTestGroundPlants())
-                EXPECT_GT(glm::distance(place, glm::vec2(plant.x, plant.z)), radius + 0.8f) << prop.x << ", " << prop.z;
-
-            for (const Block& block : GetTestGroundBlocks())
-            {
-                // Into the directions of the block, which may be turned.
-                const float heading = glm::radians(block.headingInDegrees);
-                const glm::vec2 way = place - glm::vec2(block.x, block.z);
-                const glm::vec2 turned(way.x * std::cos(heading) - way.y * std::sin(heading),
-                                       way.x * std::sin(heading) + way.y * std::cos(heading));
-                const glm::vec2 outside = glm::abs(turned) - glm::vec2(block.size.x, block.size.z) * 0.5f;
-                EXPECT_GT(std::max(outside.x, outside.y), radius) << prop.x << ", " << prop.z;
-            }
-        }
     }
 }

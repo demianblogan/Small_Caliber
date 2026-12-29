@@ -50,9 +50,12 @@ namespace SmallCaliber::Renderer
         // Waits until the screen can take the next frame. Called first in a frame, before the input is read.
         void WaitForNextFrame() const;
 
-        // Brings a model to the video card, where it stays as long as the renderer. Waits until it is there. The name (ASCII)
-        // is shown in messages of the debug layer and in RenderDoc.
+        // Brings a model to the video card, where it stays until RemoveModels(). Waits until it is there. The name (ASCII) is
+        // shown in messages of the debug layer and in RenderDoc.
         [[nodiscard]] std::expected<ModelHandle, std::string> AddModel(ModelData data, std::string_view name);
+
+        // Forgets all models, before another level is loaded. Their handles must not be used any more.
+        [[nodiscard]] std::expected<void, std::string> RemoveModels();
 
         // The ground is drawn in every frame from now on and replaces the last one. Waits until it is on the video card.
         [[nodiscard]] std::expected<void, std::string> SetGround(const GroundData& data);

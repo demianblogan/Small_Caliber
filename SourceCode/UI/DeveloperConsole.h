@@ -1,16 +1,22 @@
 #pragma once
 
+#include "Gameplay/LevelCatalog.h"
 #include "Input/Gamepad.h"
 #include "Platform/DisplayResolutions.h"
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/SceneLight.h"
 #include "UI/ControlsWindow.h"
 #include "UI/GameplayWindow.h"
+#include "UI/LevelsMenu.h"
 #include "UI/LightingWindow.h"
 #include "UI/LogWindow.h"
 #include "UI/PlayerWindow.h"
 #include "UI/PostEffectsWindow.h"
 #include "UI/Settings.h"
+
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace SmallCaliber::UI
 {
@@ -24,18 +30,22 @@ namespace SmallCaliber::UI
         [[nodiscard]] bool IsVisible() const noexcept;
 
         // Changes the settings, the light and the balance when something is chosen. The light of the level is the one to go
-        // back to. Called between Platform::DebugInterface::StartFrame()
-        // and the drawing of the frame.
+        // back to. Called between Platform::DebugInterface::StartFrame() and the drawing of the frame.
         void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
                   const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                   const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
-                  Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, Core::LogHistory& logHistory);
+                  Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, const Gameplay::LevelCatalog& levels,
+                  std::string_view currentLevel, Core::LogHistory& logHistory);
+
+        // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
+        [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
 
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.
         [[nodiscard]] bool IsChanging() const;
 
     private:
         bool m_isVisible = false;
+        LevelsMenu m_levelsMenu;
         LightingWindow m_lightingWindow;
         PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;

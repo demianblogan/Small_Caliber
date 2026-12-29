@@ -90,7 +90,10 @@ namespace SmallCaliber::Renderer
         const CD3DX12_RESOURCE_DESC description =
             CD3DX12_RESOURCE_DESC::Tex2D(format, static_cast<UINT64>(data.levels.front().width),
                                          static_cast<UINT>(data.levels.front().height), 1, static_cast<UINT16>(levelCount));
-        const D3D12MA::CALLOCATION_DESC allocationDescription(D3D12_HEAP_TYPE_DEFAULT);
+        // Every texture has memory of its own. On Intel UHD Graphics a texture in memory that another one has left showed old
+        // values wherever the new ones are 0: after a level was loaded again, its meadow was sand. An aliasing barrier did not
+        // help.
+        const D3D12MA::CALLOCATION_DESC allocationDescription(D3D12_HEAP_TYPE_DEFAULT, D3D12MA::ALLOCATION_FLAG_COMMITTED);
         ComPtr<D3D12MA::Allocation> texture;
         const HRESULT result = m_allocator->CreateResource(
             &allocationDescription, &description, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, &texture, IID_NULL, nullptr);

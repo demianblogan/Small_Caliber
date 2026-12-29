@@ -13,6 +13,12 @@ namespace SmallCaliber
         // --settings <file>: settings to use instead of those of the player, for example for a test. Empty if not given.
         std::filesystem::path settingsPath;
 
+        // --level <name>: the level to play, the name of a folder in Assets/Levels. Empty if not given.
+        std::string levelName;
+
+        // --picture: takes a picture of the whole level from above and closes, see LevelPicture. With the default settings.
+        bool isTakingPicture = false;
+
         // --measure: the game plays by itself, writes down how fast it is and closes, see MeasuringRun. It uses the default
         // settings, so --settings cannot be given, too.
         bool isMeasuring = false;

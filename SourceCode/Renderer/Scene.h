@@ -57,6 +57,10 @@ namespace SmallCaliber::Renderer
         // a rod that is fixed in the ground. 0 for everything that is stiff.
         float windBend = 0.0f;
 
+        // How much of that is left, from 0 to 1, together with the trembling of the branches: a plant that lies on the ground
+        // does not move any more.
+        float windShare = 1.0f;
+
         // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
         // nodes stay as they are in the model.
         std::optional<std::size_t> firstNodeTransform;

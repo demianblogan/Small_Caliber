@@ -43,6 +43,35 @@ namespace SmallCaliber::Physics
 
             return b2CreateBody(b2LoadWorldId(world), &definition);
         }
+
+        // The side of a closed line that stops things. From the other one they pass through.
+        enum class SolidSide
+        {
+            Inner,
+            Outer,
+        };
+
+        void AddClosedLine(std::uint32_t world, std::span<const glm::vec2> points, SolidSide solidSide)
+        {
+            std::vector<b2Vec2> line;
+            float doubledArea = 0.0f; // Above 0 if the line runs counter-clockwise
+            for (std::size_t index = 0; index < points.size(); ++index)
+            {
+                const b2Vec2 point = ToBox2D(glm::vec3(points[index].x, 0.0f, points[index].y));
+                const glm::vec2& following = points[(index + 1) % points.size()];
+                doubledArea += b2Cross(point, ToBox2D(glm::vec3(following.x, 0.0f, following.y)));
+                line.push_back(point);
+            }
+            // The solid side of a line in Box2D is at the right of its direction.
+            if ((doubledArea > 0.0f) != (solidSide == SolidSide::Outer))
+                std::ranges::reverse(line);
+
+            b2ChainDef definition = b2DefaultChainDef();
+            definition.points = line.data();
+            definition.pointCount = static_cast<int>(line.size());
+            definition.isLoop = true;
+            b2CreateChain(AddBody(world, Box{}, b2_staticBody), &definition);
+        }
     }
 
     PhysicsWorld::PhysicsWorld()
@@ -79,49 +108,42 @@ namespace SmallCaliber::Physics
         b2CreatePolygonShape(body, &definition, &shape);
     }
 
-    void PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius)
+    BodyHandle PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius)
     {
         const b2BodyId body = AddBody(m_world, Box{.position = position}, b2_staticBody);
         const b2ShapeDef definition = b2DefaultShapeDef();
         const b2Circle shape{.center = b2Vec2{0.0f, 0.0f}, .radius = radius};
         b2CreateCircleShape(body, &definition, &shape);
+
+        return BodyHandle{b2StoreBodyId(body)};
+    }
+
+    void PhysicsWorld::SetObstacleActive(BodyHandle obstacle, bool isActive)
+    {
+        const b2BodyId id = b2LoadBodyId(obstacle.value);
+        if (isActive)
+            b2Body_Enable(id);
+        else
+            b2Body_Disable(id);
     }
 
     void PhysicsWorld::AddOutline(std::span<const glm::vec2> points)
     {
         assert(points.size() >= 4);
 
-        std::vector<b2Vec2> line;
-        float doubledArea = 0.0f; // Above 0 if the line runs counter-clockwise
-        for (std::size_t index = 0; index < points.size(); ++index)
-        {
-            const b2Vec2 point = ToBox2D(glm::vec3(points[index].x, 0.0f, points[index].y));
-            const glm::vec2& following = points[(index + 1) % points.size()];
-            doubledArea += b2Cross(point, ToBox2D(glm::vec3(following.x, 0.0f, following.y)));
-            line.push_back(point);
-        }
-        // Only one side of the line stops things: with this direction it is the outer one.
-        if (doubledArea < 0.0f)
-            std::ranges::reverse(line);
-
-        b2ChainDef definition = b2DefaultChainDef();
-        definition.points = line.data();
-        definition.pointCount = static_cast<int>(line.size());
-        definition.isLoop = true;
-        b2CreateChain(AddBody(m_world, Box{}, b2_staticBody), &definition);
+        AddClosedLine(m_world, points, SolidSide::Outer);
     }
 
-    void PhysicsWorld::AddBorder(const glm::vec2& size)
+    void PhysicsWorld::AddBorder(std::span<const glm::vec2> corners)
     {
-        constexpr float Thickness = 10.0f;
-        const glm::vec2 distance = (size + Thickness) * 0.5f;
-        const glm::vec2 length = size + Thickness * 2.0f;
+        assert(corners.size() >= 3);
 
-        for (const float side : {-1.0f, 1.0f})
-        {
-            AddObstacle(Box{.position = glm::vec3(distance.x * side, 0.0f, 0.0f), .size = glm::vec2(Thickness, length.y)});
-            AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, distance.y * side), .size = glm::vec2(length.x, Thickness)});
-        }
+        // Box2D wants at least four points, so a triangle gets one more in the middle of a side.
+        std::vector<glm::vec2> points(corners.begin(), corners.end());
+        if (points.size() == 3)
+            points.push_back((points.back() + points.front()) * 0.5f);
+
+        AddClosedLine(m_world, points, SolidSide::Inner);
     }
 
     BodyHandle PhysicsWorld::AddMovingBox(const Box& box)

@@ -190,6 +190,7 @@ namespace SmallCaliber::Renderer
                             .windBend = objects[object]->windBend,
                             .previousPicture = previousCamera * previousWorld,
                             .opacity = node >= objects[object]->firstTransparentNode ? objects[object]->opacity : 1.0f,
+                            .windShare = objects[object]->windShare,
                         };
                         sorted.Add(instance, isSeenByCamera, isSeenBySun);
                     }
