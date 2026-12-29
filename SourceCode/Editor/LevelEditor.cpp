@@ -114,6 +114,7 @@ namespace SmallCaliber::Editor
             return;
 
         scene.isGrassVolumetric = false;
+        scene.lighting.areShadowsOn = false; // A third of the time of the video card
         scene.lighting.isOcclusionOn = false;
         scene.antiAliasing = Renderer::AntiAliasing::Off;
     }
@@ -195,7 +196,7 @@ namespace SmallCaliber::Editor
 
             if (DrawChoice(Labels[0], m_isViewFast))
                 m_isViewFast = true;
-            ImGui::SetItemTooltip("Flat grass and simple light, for building. Key 3 changes the view");
+            ImGui::SetItemTooltip("Flat grass and no shadows, for building. Key 3 changes the view");
             ImGui::SameLine();
             if (DrawChoice(Labels[1], !m_isViewFast))
                 m_isViewFast = false;

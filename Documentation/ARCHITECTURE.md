@@ -826,7 +826,8 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   arrows move it, the middle or the right button of the mouse pulls the ground, the wheel zooms to
   the point under the mouse. Key 1 goes back to the distance of the game, key 2 shows the whole
   level. Farther away, a white frame shows what the player would see there.
-- **Two views**, key 3: *Fast* has flat grass, no ambient occlusion and no anti-aliasing; *Final* is
+- **Two views**, key 3: *Fast* has flat grass, no shadows of the sun, no ambient occlusion
+  and no anti-aliasing; *Final* is
   the picture of the player with their settings. The settings themselves do not change.
 - The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
   and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.
