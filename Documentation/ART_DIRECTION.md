@@ -70,7 +70,7 @@ The camera looks from above, never turns and is far from every object. So:
   sharpened a little.
 - The whole picture is sharp. A blur at the top and the bottom (tilt-shift) was tried
   and rejected: at the border of a level the words on the tape became unreadable.
-- Whether bright places glow (bloom) is decided in 0.6. Before there are shots,
+- Whether bright places glow (bloom) is decided in 0.5. Before there are shots,
   explosions and fire, nothing is bright enough to judge it.
 
 ## Making models

@@ -18,7 +18,7 @@ tanks and destroys their buildings.
 | Devices | Keyboard | Keyboard and mouse, gamepad |
 | Players | One | One, or two on one computer |
 | Light | Simple | Modern lighting, time of day, weather |
-| Levels | About 30 | About 40, in different landscapes |
+| Levels | About 30 | 30, in six different landscapes |
 
 ## Camera
 
@@ -80,14 +80,14 @@ developer console is open, later also in the pause menu.
 
 ## Levels
 
-About 40 levels. They get their variety from three things that are combined:
+30 levels. They get their variety from three things that are combined:
 
 1. **Landscape**: the ground, the plants and the objects.
 2. **Time of day**: morning, day, evening, night.
 3. **Weather**: it is seen and it also affects play.
 
 The levels come in blocks of five, and every block is a different place: summer
-fields, the desert, snow, a ruined city and four more. The places and the
+fields, the desert, snow, a ruined city and two more. The places and the
 weather of every level are collected in [LEVELS.md](LEVELS.md).
 
 **Borders.** A level ends where its designer says, without walls and without
@@ -113,12 +113,10 @@ one that can be felled.
 
 **Large levels.** A level may be larger than the screen; the test ground of 0.2 is
 116 × 60 m, about 2.5 × 2 screens. That gives room for
-missions with several tasks, one after another, and needs a hint where enemies
-outside of the picture are.
+missions with several tasks, one after another.
 
 **Settings of the game** (the page "Gameplay"): the tape is always visible or, at the
-first start, only near a tank. Later: the hints to enemies outside of the picture
-are shown or not.
+first start, only near a tank.
 
 **Weather in play.** Examples to try: ice makes tanks slide, mud slows them
 down, fog shortens the sight of enemies.
@@ -147,27 +145,68 @@ first tank. Upgrades appear in the level as bonuses: a tank that picks one up
 becomes stronger and **looks different**. So the first tank looks light and
 simple, to leave room for the stronger ones.
 
-Bonuses known from Tank-O-Box: tank upgrade, speed, invulnerability, an air
-strike. There will be more of them than there.
+The upgrades begin with level 6.
+
+| Bonus       | What it does                                | First seen |
+|-------------|---------------------------------------------|------------|
+| Armor       | Gives back 25 % of the armor, never above 100 % | Level 2 |
+| Shield      | Nothing can hurt the tank for 10 s          | Level 5    |
+| Upgrade     | The tank becomes stronger and looks different | Level 6  |
+
+Known from Tank-O-Box and possible later: speed, an air strike. There will be more of them than
+there.
+
+## Story
+
+A simple story leads from one level to the next. The player is a recruit who has just left the
+military academy and goes into the first battle. What happens in each level is in
+[LEVELS.md](LEVELS.md).
+
+- **Briefing.** The loading screen of every level tells in a text where the player goes, what there is to
+  do, and which enemies and friends are there, and how many.
+- **Radio.** Short messages during the level go on with the story and tell of new tasks. They do not
+  stop the game.
+
+A training level at a large base, offered before level 1, is an idea for later. Without it every
+level explains briefly what is new in it.
 
 ## Missions
 
-Levels have different goals, not only "destroy every enemy".
+Every level is special and, if possible, brings a new task. The first five have: destroy all enemies;
+survive waves; fetch somebody and get away; reach a place in time; defend a base. For waves the
+player sees how many enemies are left, the number of the wave and the time until the next one.
+
+## Stars and skins
+
+Every level can be finished with three stars, which are shown where a level is chosen:
+
+1. The player was not hit once. Perhaps too hard for the large levels; it has to be tried.
+2. The level was finished quickly.
+3. A special task of the level, which the briefing names.
+
+Five levels with all stars give a **skin**. It changes only the paint of the tank, while an upgrade
+changes its parts, so both can be seen together. Skins are chosen in the main menu and in the
+pause menu.
 
 ## Two players
 
-Local co-op for two on one screen, part of version 1.0.
+Local co-op for two on one screen, and perhaps other modes. They are an addition beside the
+campaign, which is made for one player.
+
+## Languages
+
+The game will support many languages. They are added near the end, when all texts are
+written.
 
 ## Open questions
 
 | Question | Decided in |
 |----------|------------|
-| The places of levels 21–40, and the weather of levels 6–20 | 0.4 |
-| How many levels there are: about 40 small ones or fewer large ones | 0.4 |
-| The hint where enemies outside of the picture are: arrows or a small map | 0.7 |
+| The places of levels 21–30 | 0.8 |
+| Whether a hint shows where enemies outside of the picture are; levels 1–5 do without it | 0.7 |
 | How many upgrades there are, and what each of them changes | 0.7 |
-| The final list of enemies | 0.7, one by one |
-| The list of bonuses | 0.7 |
-| Goals of the missions | 0.8 |
-| Rules of co-op: lives, shared or separate upgrades, friendly fire | 0.8 |
-| Three stars for a level, and what they are given for | 0.8 |
+| The final list of enemies | One by one |
+| The list of bonuses | One by one |
+| How much the player sees in the rainy night of level 4, and what helps if it is too little | 0.6 |
+| Rules of co-op: lives, shared or separate upgrades, friendly fire | 0.12 |
+| The third star of every level | With the level |

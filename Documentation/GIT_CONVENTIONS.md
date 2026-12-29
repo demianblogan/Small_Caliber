@@ -160,12 +160,13 @@ It is filled in automatically when a PR is opened on GitHub.
 
 | Stage               | Versions                  | Meaning                           |
 |---------------------|---------------------------|-----------------------------------|
-| Development         | `0.1.0` … `0.9.0`         | One minor version per milestone   |
+| Development         | `0.1.0` … `0.12.0`        | One minor version per milestone   |
 | Release             | `1.0.0`                   | The full game                     |
 | After release       | `1.0.1`, `1.0.2`, …       | Bug fixes                         |
 | New content         | `1.1.0`, `1.2.0`, …       | Features added after the release  |
 
-- There is **no** `0.10`: after the last milestone (`0.9`) comes `1.0`.
+- `0.10` comes after `0.9`: the numbers are counted and are not decimals. After the last
+  milestone comes `1.0`.
 - Fixes to a development milestone use a patch number: `0.3.1`.
 
 **Releasing a milestone**

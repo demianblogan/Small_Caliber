@@ -22,6 +22,15 @@
 
 `?` is not decided yet.
 
+## Shared behavior: driving
+
+Every tank finds its way in the same manner; the kinds differ only in their tactics.
+
+- It never gets stuck: it drives around what stops it and knows what it can crush.
+- Tanks let each other pass. Five of them cross a bridge that is wide enough for one, one after another.
+- The level says what a tank does until it notices the player: stand still and turn the turret now and then, patrol along
+  a way, or drive to a place.
+
 ## Shared behavior: hunting
 
 Most enemies look for the player in the same way, called **hunting** below:
@@ -39,7 +48,8 @@ Most enemies look for the player in the same way, called **hunting** below:
 ## The enemies
 
 ### 1. Grunt
-Hunts. Fires a single barrel at the player it sees.
+The scout of level 1 and the first enemy that is built. Its drivers are recruits: it drives straight
+towards the player, stops at some distance and fires its single barrel. It does not try to avoid shells.
 
 ### 2. Boomer
 Hunts, but keeps no distance: once it notices the player, it tries to touch
