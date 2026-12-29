@@ -68,7 +68,7 @@ namespace SmallCaliber::Gameplay
     // Found by the number of the kind.
     using PlantModels = std::array<Renderer::ModelHandle, PlantNames.size()>;
 
-    // Big trees become obstacles. The plants get the component Plant, see PlantMotion.h.
+    // Trees become obstacles, small ones until a tank fells them. The plants get the component Plant, see PlantMotion.h.
     void AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,
                    std::span<const PlantPlace> places);
 }

@@ -80,6 +80,11 @@ namespace SmallCaliber::Gameplay
             std::vector<LinkPlace> places;
             float linkLength = 1.0f;
             Contact contact;
+
+            // The ends of the whole track, which rises from the ground to the first and to the last wheel. In meters
+            // backwards from the middle of the tank, so the one of the front is below 0.
+            float front = 0.0f;
+            float rear = 0.0f;
         };
 
         std::vector<glm::mat4> restTransforms; // Of all nodes, relative to their parents

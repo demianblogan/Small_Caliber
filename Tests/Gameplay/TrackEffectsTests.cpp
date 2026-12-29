@@ -22,7 +22,7 @@ namespace SmallCaliber::Gameplay
         constexpr glm::vec3 MeadowPlace(40.0f, 0.0f, 0.0f);
     }
 
-    // A tank that points up on the screen, with tracks 1 m from its middle and 3 m long.
+    // A tank that points up on the screen, with tracks 1 m from its middle. They lie on the ground on 3 m and reach farther.
     class TrackEffectsTests : public testing::Test
     {
     protected:
@@ -31,8 +31,12 @@ namespace SmallCaliber::Gameplay
             m_ground.PaintSand(glm::vec2(0.0f), glm::vec2(15.0f), 0.0f);
 
             TankRig rig;
-            rig.tracks[LeftSide].contact = TankRig::Contact{.middle = {-1.0f, 0.0f}, .size = {0.4f, 3.0f}};
-            rig.tracks[RightSide].contact = TankRig::Contact{.middle = {1.0f, 0.0f}, .size = {0.4f, 3.0f}};
+            for (const std::size_t side : {LeftSide, RightSide})
+                rig.tracks[side] = TankRig::Track{
+                    .contact = {.middle = {side == LeftSide ? -1.0f : 1.0f, 0.0f}, .size = {0.4f, 3.0f}},
+                    .front = -1.9f,
+                    .rear = 1.8f,
+                };
 
             m_tank = m_registry.create();
             m_registry.emplace<TankRig>(m_tank, rig);
@@ -118,7 +122,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(turning, straight);
     }
 
-    TEST_F(TrackEffectsTests, DustRisesWhereTheTracksLeaveTheGround)
+    TEST_F(TrackEffectsTests, DustRisesAtTheEndThatTheTracksLeaveBehind)
     {
         constexpr float Spread = 0.25f;
 
@@ -126,13 +130,43 @@ namespace SmallCaliber::Gameplay
         RunTracks(SandPlace, 8.0f, 8.0f);
         for (const Renderer::Puff& puff : GetPuffs())
         {
-            EXPECT_NEAR(puff.position.z, 1.5f, Spread);
+            EXPECT_NEAR(puff.position.z, 1.8f, Spread);
             EXPECT_NEAR(glm::abs(puff.position.x), 1.0f, Spread);
         }
 
         RunTracks(SandPlace, -5.0f, -5.0f);
         for (const Renderer::Puff& puff : GetPuffs())
-            EXPECT_NEAR(puff.position.z, -1.5f, Spread);
+            EXPECT_NEAR(puff.position.z, -1.9f, Spread);
+    }
+
+    // Whoever presses the key again and again accelerates all the time, but gets nowhere.
+    TEST_F(TrackEffectsTests, ManyShortStartsThrowUpLittle)
+    {
+        const TankHandling handling;
+        const auto drive = [&](int ticksOfPressing, int ticksOfPause)
+        {
+            m_registry.replace<TrackEffects>(m_tank);
+            m_debris.Clear();
+            m_registry.get<World::Placement>(m_tank).position = MeadowPlace;
+            float speed = 0.0f;
+            for (int tick = 0; tick < 60; ++tick)
+            {
+                const bool isPressed = tick % (ticksOfPressing + ticksOfPause) < ticksOfPressing;
+                speed = std::clamp(speed + (isPressed ? handling.acceleration : -handling.braking) * TickTime, 0.0f,
+                                   handling.maxSpeed);
+                auto& tracks = m_registry.get<TankTracks>(m_tank);
+                tracks.previousDistances = tracks.distances;
+                for (float& distance : tracks.distances)
+                    distance += speed * TickTime;
+                AddTrackEffects(m_registry, m_ground, TickTime, m_random, m_puffs, m_debris);
+            }
+
+            return m_debris.GetCount();
+        };
+
+        const std::size_t whole = drive(60, 0);
+        EXPECT_GT(whole, 30u);
+        EXPECT_LT(drive(5, 5) * 5, whole);
     }
 
     TEST_F(TrackEffectsTests, GrassIsTornOnlyOnTheMeadow)

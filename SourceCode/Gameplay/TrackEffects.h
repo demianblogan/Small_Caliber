@@ -19,6 +19,7 @@ namespace SmallCaliber::Gameplay
         float previousSpeed = 0.0f; // Of the tank one tick earlier, in meters per second
 
         // How hard the tracks dig into the ground, from 0 to 1: much when the tank starts or turns, nothing when it rolls on.
+        // Tracks that hardly move hardly dig, even if the player presses the key again and again.
         float strain = 0.0f;
 
         std::array<Emitter, SideCount> puffs;

@@ -47,14 +47,14 @@ namespace SmallCaliber::Gameplay
                            .windBend = traits.windShift / (traits.height * traits.height * place.scale),
                        });
             registry.emplace<World::Pose>(plant);
-            registry.emplace<Plant>(plant, Plant{.kind = place.kind});
-
-            // Through the crown a tank is seen. The first node is the trunk. A bush is too low to hide anything.
+            Plant& added = registry.emplace<Plant>(plant, Plant{.kind = place.kind});
             if (traits.size != PlantSize::Bush)
-                registry.emplace<World::Transparency>(plant, World::Transparency{.firstNode = 1});
+                added.obstacle = physics.AddRoundObstacle(glm::vec3(place.x, 0.0f, place.z), traits.trunkRadius * place.scale);
 
+            // Through the crown of a big tree a tank is seen. The first node is the trunk. The other plants hide little, and
+            // they fall when a tank drives into them.
             if (traits.size == PlantSize::BigTree)
-                physics.AddRoundObstacle(glm::vec3(place.x, 0.0f, place.z), traits.trunkRadius * place.scale);
+                registry.emplace<World::Transparency>(plant, World::Transparency{.firstNode = 1});
         }
     }
 }

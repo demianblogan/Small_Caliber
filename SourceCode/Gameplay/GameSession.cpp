@@ -166,7 +166,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<World::Stance>(tank);
         }
 
-        ResetPlants(m_registry);
+        ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry);
         m_previousTime = 0.0;
         m_time = 0.0;
@@ -224,7 +224,7 @@ namespace SmallCaliber::Gameplay
         m_surfaceMarks.Update(seconds);
         AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
-        for (const TreeBlow& blow : MovePlants(m_registry, m_ground, seconds, m_effectRandom, m_debris))
+        for (const TreeBlow& blow : MovePlants(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris))
             if (m_registry.all_of<Player>(blow.tank))
                 m_camera.Push(blow.lostVelocity);
         BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);

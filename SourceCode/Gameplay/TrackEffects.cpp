@@ -55,18 +55,22 @@ namespace SmallCaliber::Gameplay
                                          glm::vec3(0.120f, 0.230f, 0.060f)};
 
         // Digging starts at once and stops a little later.
-        void UpdateStrain(TrackEffects& effects, float speed, float turnSpeed, const TankHandling& handling, float seconds)
+        void UpdateStrain(TrackEffects& effects, const TrackMovement& movement, const TankHandling& handling, float seconds)
         {
             constexpr float RiseTime = 0.03f; // In seconds
             constexpr float FallTime = 0.18f;
             constexpr float TurnStrain = 0.75f;
+            constexpr float FullSpeed = 3.0f; // In meters per second: from here on a track digs with all its strength
 
-            const float acceleration = std::max(std::abs(speed) - std::abs(effects.previousSpeed), 0.0f) / seconds;
-            const float strain =
-                std::min(acceleration / handling.acceleration + std::abs(turnSpeed) / handling.turnSpeed * TurnStrain, 1.0f);
+            const float acceleration =
+                std::max(std::abs(movement.speed) - std::abs(effects.previousSpeed), 0.0f) / seconds / handling.acceleration;
+            const float turn = std::abs(movement.turnSpeed) / handling.turnSpeed * TurnStrain;
+            const float trackSpeed = std::max(std::abs(movement.speeds[LeftSide]), std::abs(movement.speeds[RightSide]));
+            const float speedShare = std::min(trackSpeed / FullSpeed, 1.0f);
+            const float strain = std::min(acceleration + turn, 1.0f) * speedShare * speedShare;
             const float time = strain > effects.strain ? RiseTime : FallTime;
             effects.strain += (strain - effects.strain) * (1.0f - std::exp(-seconds / time));
-            effects.previousSpeed = speed;
+            effects.previousSpeed = movement.speed;
         }
 
         // The direction is the one in which the track throws the dust, on the ground.
@@ -173,7 +177,7 @@ namespace SmallCaliber::Gameplay
         for (const auto [entity, effects, rig, tracks, drive, placement] : tanks.each())
         {
             const TrackMovement movement = CalculateMovement(tracks, seconds);
-            UpdateStrain(effects, movement.speed, movement.turnSpeed, drive.handling, seconds);
+            UpdateStrain(effects, movement, drive.handling, seconds);
 
             // On the ground: X and Z. At the heading 0 the tank points to -Z.
             const glm::vec2 position(placement.position.x, placement.position.z);
@@ -185,18 +189,21 @@ namespace SmallCaliber::Gameplay
                 if (std::abs(movement.speeds[side]) < MinSpeed)
                     continue;
 
-                // Everything flies up where the track leaves the ground: at its front end when it runs backwards.
+                // Everything flies up at the end that the track leaves behind: at its front when it runs backwards. The ground
+                // is the one under the last link that lies on it.
                 const float way = movement.speeds[side] > 0.0f ? 1.0f : -1.0f;
-                const TankRig::Contact& contact = rig.tracks[side].contact;
-                const glm::vec2 place =
-                    position + right * contact.middle.x + backwards * (contact.middle.y + contact.size.y * 0.5f * way);
+                const TankRig::Track& track = rig.tracks[side];
+                const TankRig::Contact& contact = track.contact;
+                const glm::vec2 middle = position + right * contact.middle.x;
+                const glm::vec2 lastContact = middle + backwards * (contact.middle.y + contact.size.y * 0.5f * way);
+                const glm::vec2 place = middle + backwards * (way > 0.0f ? track.rear : track.front);
 
                 // Under water nothing is dry enough to fly, and the planks of a bridge are clean.
-                if (ground.ReadWaterDepth(place) > 0.0f || ground.IsOnBridge(place))
+                if (ground.ReadWaterDepth(lastContact) > 0.0f || ground.IsOnBridge(lastContact))
                     continue;
 
                 const glm::vec2 direction = backwards * way;
-                const World::GroundShares shares = ground.Read(place);
+                const World::GroundShares shares = ground.Read(lastContact);
                 const float meadow = 1.0f - shares.dirt - shares.sand;
                 const float speedShare = std::min(std::abs(movement.speeds[side]) / drive.handling.maxSpeed, 1.0f);
 

@@ -50,7 +50,7 @@ namespace SmallCaliber::Gameplay
                 m_physics.Step(TickTime);
                 MoveTanks(m_registry, m_physics, TickTime);
                 m_debris.Update(TickTime);
-                m_blows.append_range(MovePlants(m_registry, m_ground, TickTime, m_random, m_debris));
+                m_blows.append_range(MovePlants(m_registry, m_physics, m_ground, TickTime, m_random, m_debris));
             }
         }
 
@@ -122,8 +122,10 @@ namespace SmallCaliber::Gameplay
         Drive(Stop, 6.0f);
         EXPECT_TRUE(m_registry.all_of<World::Hidden>(tree));
 
-        ResetPlants(m_registry);
+        ResetPlants(m_registry, m_physics);
         EXPECT_FALSE(m_registry.all_of<World::Hidden>(tree));
+        EXPECT_TRUE(m_physics.FindObstacle(glm::vec3(0.0f, 0.0f, -PlantDistance + 1.0f), glm::vec3(0.0f, 0.0f, -PlantDistance))
+                        .has_value());
         EXPECT_EQ(m_registry.get<Plant>(tree).shape.lean, glm::vec2(0.0f));
     }
 
@@ -158,13 +160,46 @@ namespace SmallCaliber::Gameplay
         EXPECT_FLOAT_EQ(m_registry.get<TankDrive>(m_tank).speed, TankHandling{}.maxSpeed);
     }
 
-    TEST_F(PlantMotionTests, SlowTankPushesSmallTreeOver)
+    TEST_F(PlantMotionTests, SmallTreeStopsASlowTank)
     {
         const entt::entity tree = AddPlant(PlantKind::Spruce);
-        Drive(Up * 0.15f, 8.0f);
-        Drive(Stop, 3.0f);
+        Drive(Up * 0.3f, 6.0f);
+        EXPECT_FALSE(m_registry.get<Plant>(tree).isFelled);
+        EXPECT_NEAR(GetTankZ(), -(PlantDistance - 0.16f - HullSize.y * 0.5f), 0.1f);
 
-        EXPECT_NEAR(glm::length(m_registry.get<Plant>(tree).shape.lean), glm::radians(82.0f), 0.01f);
+        // From here it cannot get faster, however hard it pushes.
+        Drive(Up, 3.0f);
+        EXPECT_FALSE(m_registry.get<Plant>(tree).isFelled);
+
+        // But a short run is enough.
+        Drive(Down, 0.5f);
+        Drive(Up, 2.0f);
+        EXPECT_TRUE(m_registry.get<Plant>(tree).isFelled);
+        EXPECT_LT(GetTankZ(), -PlantDistance);
+    }
+
+    TEST_F(PlantMotionTests, SmallTreeAtTheSideDoesNotFall)
+    {
+        const entt::entity tree = AddPlant(PlantKind::Birch, HullSize.x * 0.5f + 0.15f);
+        Drive(Up, 3.0f);
+
+        EXPECT_FALSE(m_registry.get<Plant>(tree).isFelled);
+        EXPECT_LT(GetTankZ(), -PlantDistance - 5.0f);
+    }
+
+    TEST_F(PlantMotionTests, WhatLiesOnTheGroundFeelsNoWind)
+    {
+        const entt::entity bush = AddPlant(PlantKind::Hazel);
+        PosePlants(m_registry, 1.0f);
+        EXPECT_FLOAT_EQ(m_registry.get<World::Appearance>(bush).windShare, 1.0f);
+
+        Drive(Up, 3.0f);
+        PosePlants(m_registry, 1.0f);
+        EXPECT_FLOAT_EQ(m_registry.get<World::Appearance>(bush).windShare, 0.0f);
+
+        ResetPlants(m_registry, m_physics);
+        PosePlants(m_registry, 1.0f);
+        EXPECT_FLOAT_EQ(m_registry.get<World::Appearance>(bush).windShare, 1.0f);
     }
 
     TEST_F(PlantMotionTests, BushIsPressedDownAndStaysSo)
@@ -241,17 +276,16 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(transparency.opacity, 0.9f);
     }
 
-    TEST_F(PlantMotionTests, FelledTreeAndBushDoNotFade)
+    TEST_F(PlantMotionTests, OnlyBigTreesFade)
     {
         const entt::entity bush = AddPlant(PlantKind::Hazel);
         EXPECT_FALSE(m_registry.all_of<World::Transparency>(bush));
         m_registry.destroy(bush);
 
-        const entt::entity tree = AddPlant(PlantKind::Birch);
-        m_registry.get<Plant>(tree).isFelled = true;
-        const glm::vec3 behind(0.0f, 0.0f, -PlantDistance - 1.5f);
-        m_registry.get<World::Placement>(m_tank).position = behind;
-        FadeCrowns(m_registry, behind + glm::vec3(0.0f, 32.0f, 18.0f), TickTime);
-        EXPECT_FLOAT_EQ(m_registry.get<Plant>(tree).shape.fade, 0.0f);
+        const entt::entity smallTree = AddPlant(PlantKind::Birch);
+        EXPECT_FALSE(m_registry.all_of<World::Transparency>(smallTree));
+        m_registry.destroy(smallTree);
+
+        EXPECT_TRUE(m_registry.all_of<World::Transparency>(AddPlant(PlantKind::Pine)));
     }
 }

@@ -410,7 +410,8 @@ out of the height: deep ones in sand, weaker ones in dirt.
 a square that faces the camera; `Puff.hlsl` gives it lumps and lights it like a ball, with the shadows of the scene. The
 puffs are drawn after everything solid, the farthest first. They have no depth and no motion of their own.
 `PuffCloud` moves them in ticks, `TrackEffects` lets them rise behind the tracks. How many depends on the ground, on the
-speed and on how hard the tracks dig: a tank that starts or turns throws up more. With 31 driving tanks the dust costs
+speed and on how hard the tracks dig: a tank that starts or turns throws up more, but only once its tracks really run.
+With 31 driving tanks the dust costs
 about 0.1 ms.
 
 **Clods and shreds of grass** (`DebrisPiece`) are small squares that face the camera, too. `Debris.hlsl` cuts an uneven
@@ -653,13 +654,14 @@ what is near the picture has to be drawn.
   ramps (`Stance`), while the physics stays flat. A river is an obstacle: `CreateDeepWaterOutlines` gives
   closed lines a little inside of its banks, with a gap for every bridge, and `PhysicsWorld::AddOutline` stops tanks there.
   On a `Bridge` the height is that of its planks and there is no water; its railings are ordinary obstacles.
-- **Trees and bushes** (`Plant`). Only big trees are obstacles of the physics, round ones. After a blow the crown
+- **Trees and bushes** (`Plant`). Trees are obstacles of the physics, round ones. After a blow the crown
   trembles and loses a few leaves; `TankDrive::lostSpeed` tells how hard the blow was, so pushing on does nothing.
-  `MovePlants` compares the hulls with all other plants: the bumper pushes a small tree over, which lies for a
-  moment, sinks into the ground and is `Hidden`; a bush stays pressed down as far as a hull has got over it. A small
+  A small tree stops only a tank slower than 3 m/s. Shortly before a faster one touches it, `MovePlants` takes the
+  obstacle away: the bumper pushes the tree over, which lies for a moment, sinks into the ground and is `Hidden`.
+  A bush stays pressed down as far as a hull has got over it. What lies on the ground feels no wind. A small
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
-  The crown of a tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
+  The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
 - **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their

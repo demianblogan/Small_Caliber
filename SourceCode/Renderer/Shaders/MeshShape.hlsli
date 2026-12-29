@@ -21,7 +21,10 @@ struct InstanceData
 
     // 1 hides everything behind the mesh.
     float opacity;
-    float3 unused;
+
+    // How much of the wind the thing feels, from 0 to 1.
+    float windShare;
+    float2 unused;
 };
 
 struct BatchConstants
@@ -59,7 +62,7 @@ float3 CalculateWindShift(InstanceData instance, float3 place, SamplerState spot
     const float branch = saturate(length(place.xz - root) * 0.4) * (0.04 + 0.08 * gust);
     const float2 trembling = sin(time * float2(2.6, 3.3) + dot(place, float3(1.1, 1.4, 0.9)) + phase + float2(0.0, 1.7));
 
-    return float3(bend + trembling * branch, 0.0).xzy;
+    return float3((bend + trembling * branch) * instance.windShare, 0.0).xzy;
 }
 
 float4 CalculateMeshPlace(InstanceData instance, float3 position, SamplerState spotSampler)
