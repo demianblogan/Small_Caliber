@@ -1,7 +1,7 @@
 # Makes the models of rocks, fences and the things of level 1 from random numbers. The same numbers come out every time, so
 # a model changes only when this file does.
 #
-#   python MakeProps.py <folder>
+#   python MakeProps.py <folder> [names of things]
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
 # closes the row. Every part that flies away when a tank breaks a thing is a node of its own. The game reads from the name
@@ -17,7 +17,9 @@ from pathlib import Path
 import numpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Models"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from PaletteModel import MakeIcosphere, Mesh, Normalize, Palette, SaveModel
+from RockSurface import MakeRock
 
 SECTION_LENGTH = 2.0
 
@@ -39,33 +41,6 @@ def MakeNoise(random, points, size, layers):
 
 
 class PropMesh(Mesh):
-    def AddRock(self, random, radii, height, planeCount, sharpness, moss):
-        """A ball that is cut by planes. The more planes, the rounder it is; the sharpness is that of the edges between them."""
-        STONE, MOSS = 0, 1
-        points, triangles = MakeIcosphere(4)
-        planes = Normalize(random.normal(size=(planeCount, 3)))
-        distances = random.uniform(0.72, 1.0, planeCount)
-        reach = (numpy.maximum(points @ planes.T, 0.001) / distances) ** sharpness
-        reach = numpy.minimum(reach.sum(1) ** (-1 / sharpness), 1.25)
-        dents = MakeNoise(random, points, 0.55, 3)
-        fine = MakeNoise(random, points, 0.16, 2)
-        positions = points * (reach * (1 + 0.06 * dents + 0.02 * fine))[:, None] * radii
-        positions[:, 2] += height
-
-        a, b, c = (positions[triangles[:, corner]] for corner in range(3))
-        fronts = numpy.cross(b - a, c - a)
-        normals = numpy.zeros_like(positions)
-        for corner in range(3):
-            numpy.add.at(normals, triangles[:, corner], fronts)
-        normals = Normalize(normals)
-
-        # Dark at the ground, light on the edges; moss lies on top.
-        light = (1 + 0.24 * dents + 0.22 * fine) * (0.60 + 0.40 * numpy.clip(positions[:, 2] / 0.7, 0, 1))
-        mossiness = normals[:, 2] + 0.55 * dents + 0.20 * fine - 1.0 + 0.35 * moss
-        # The two colors are neighbors in the palette, so the edge between them runs smoothly through the triangles.
-        column = STONE + (MOSS - STONE) * numpy.clip(0.5 + mossiness * 4, 0, 1)
-        self.Add(positions, normals, column, light, triangles)
-
     def AddSolid(self, middle, triangles, column, brightness):
         """Flat sides that are turned away from the middle."""
         triangles = numpy.array(triangles, float)
@@ -253,21 +228,16 @@ def MakeHalves(random, half, middle, size, column, freshColumn, brightness, tilt
 
 # --- The things --------------------------------------------------------------
 
-ROCK_COLORS = Palette((.300, .295, .280), (.085, .150, .026))
-
-
 def MakeBoulder():
     """Round, with a cap of moss."""
-    rock = PropMesh()
-    rock.AddRock(numpy.random.default_rng(3), (1.70, 1.55, 1.40), 0.60, 17, 26, 0.65)
-    return ROCK_COLORS, {"Rock": rock}
+    textures, rock = MakeRock(3, (1.70, 1.55, 1.40), 0.60, 17, 26, 0.65)
+    return textures, {"Rock": rock}
 
 
 def MakeFlatBoulder():
     """Lower and with more edges, so that a group does not look like copies of one rock."""
-    rock = PropMesh()
-    rock.AddRock(numpy.random.default_rng(8), (1.42, 1.45, 1.10), 0.45, 13, 34, 0.45)
-    return ROCK_COLORS, {"Rock": rock}
+    textures, rock = MakeRock(8, (1.42, 1.45, 1.10), 0.45, 13, 34, 0.45)
+    return textures, {"Rock": rock}
 
 
 RAIL_COLORS = Palette((.290, .150, .062), (.235, .118, .048), (.330, .180, .080), (.560, .360, .170))
@@ -739,11 +709,11 @@ PROPS = {
 
 
 def Main():
-    folder = Path(sys.argv[1])
-    for name, make in PROPS.items():
-        palette, meshes = make()
+    folder, names = Path(sys.argv[1]), sys.argv[2:] or PROPS
+    for name in names:
+        colors, meshes = PROPS[name]()
         path = folder / f"{name}.glb"
-        SaveModel(path, "MakeProps.py", palette, meshes)
+        SaveModel(path, "MakeProps.py", colors, meshes)
         triangles = sum(len(part) for mesh in meshes.values() for part in mesh.triangles)
         print(f"{name}: {triangles} triangles, {path.stat().st_size // 1024} KB")
 
