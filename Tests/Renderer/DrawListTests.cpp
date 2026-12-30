@@ -254,4 +254,22 @@ namespace SmallCaliber::Renderer
                       drawList);
         EXPECT_EQ(drawList.batches.size(), 1);
     }
+
+    TEST(DrawListTests, ObjectsAreFoundAgainInAnotherOrder)
+    {
+        const auto createObject = [](std::uint32_t id, float x)
+        { return SceneObject{.model = {1}, .id = id, .transform = Move(x)}; };
+        DrawList drawList;
+        BuildDrawList(Scene{.objects = {createObject(1, 10.0f), createObject(2, 20.0f), createObject(3, 30.0f)}}, Models,
+                      SeeAll, drawList);
+
+        // The first one is gone, the others have changed places, and a new one has come between them.
+        BuildDrawList(Scene{.objects = {createObject(3, 31.0f), createObject(4, 41.0f), createObject(2, 21.0f)}}, Models,
+                      SeeAll, drawList);
+
+        ASSERT_EQ(drawList.instances.size(), 3u);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 0), 30.0f);
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 1), 41.0f); // Was nowhere before, so it stands still
+        EXPECT_FLOAT_EQ(GetPreviousX(drawList, 2), 20.0f);
+    }
 }

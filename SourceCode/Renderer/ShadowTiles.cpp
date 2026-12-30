@@ -10,9 +10,25 @@
 
 namespace SmallCaliber::Renderer
 {
-    std::vector<std::uint32_t> FindUsedShadowTiles(std::span<const BoundingSphere> spheres, const SunView& view, int tileCount)
+    namespace
     {
         constexpr int BitCount = 32;
+
+        // Sets the bits from the first to the last column, a whole number at once.
+        void MarkColumns(std::span<std::uint32_t> row, int firstColumn, int lastColumn)
+        {
+            constexpr std::uint32_t AllBits = 0xFFFFFFFF;
+            for (int index = firstColumn / BitCount; index * BitCount <= lastColumn; ++index)
+            {
+                const int first = std::max(firstColumn - index * BitCount, 0);
+                const int last = std::min(lastColumn - index * BitCount, BitCount - 1);
+                row[static_cast<std::size_t>(index)] |= (AllBits << first) & (AllBits >> (BitCount - 1 - last));
+            }
+        }
+    }
+
+    std::vector<std::uint32_t> FindUsedShadowTiles(std::span<const BoundingSphere> spheres, const SunView& view, int tileCount)
+    {
         assert(tileCount > 0 && tileCount % BitCount == 0);
 
         // The balls do not know that the wind makes branches tremble.
@@ -20,6 +36,7 @@ namespace SmallCaliber::Renderer
 
         const float tilesPerMeter = static_cast<float>(tileCount) / view.width;
         std::vector<std::uint32_t> tiles(static_cast<std::size_t>(tileCount) * tileCount / BitCount, 0);
+        const auto rowSize = static_cast<std::size_t>(tileCount / BitCount);
         for (const BoundingSphere& sphere : spheres)
         {
             // Rows are counted from the top.
@@ -37,8 +54,8 @@ namespace SmallCaliber::Renderer
 
                 const int firstColumn = std::max(static_cast<int>(std::floor(middle.x - halfWidth)), 0);
                 const int lastColumn = std::min(static_cast<int>(std::floor(middle.x + halfWidth)), tileCount - 1);
-                for (int column = firstColumn; column <= lastColumn; ++column)
-                    tiles[static_cast<std::size_t>(row * tileCount + column) / BitCount] |= 1u << (column % BitCount);
+                MarkColumns(std::span(tiles).subspan(static_cast<std::size_t>(row * tileCount / BitCount), rowSize),
+                            firstColumn, lastColumn);
             }
         }
 

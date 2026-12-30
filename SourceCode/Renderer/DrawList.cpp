@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -33,17 +34,65 @@ namespace SmallCaliber::Renderer
             }
         }
 
-        // The place in the list of the previous transforms where the ones of the object start. Empty if the object is new.
-        std::optional<std::size_t> FindPreviousPlace(const NodePlaces& previousPlaces, const SceneObject& object)
+        // Finds objects in the last frame. They almost always come in the same order again, so the search goes on where the
+        // last one has ended and usually finds the object at once.
+        class PreviousObjects
         {
-            if (!object.id.has_value())
-                return std::nullopt;
+        public:
+            explicit PreviousObjects(const std::vector<NodePlaces::Object>& objects)
+                : m_objects(objects)
+            {}
 
-            const auto found = previousPlaces.objects.find(*object.id);
-            if (found == previousPlaces.objects.end() || found->second.model != object.model.index)
-                return std::nullopt;
+            // Where the transforms of the object started. Empty if the object is new.
+            std::optional<std::size_t> FindFirstTransform(const SceneObject& object)
+            {
+                if (!object.id.has_value())
+                    return std::nullopt;
 
-            return found->second.firstTransform;
+                const auto isSame = [&](const NodePlaces::Object& previous) { return previous.id == object.id; };
+                const auto start = m_objects.begin() + static_cast<std::ptrdiff_t>(m_next);
+                auto found = std::find_if(start, m_objects.end(), isSame);
+                if (found == m_objects.end())
+                {
+                    found = std::find_if(m_objects.begin(), start, isSame);
+                    if (found == start)
+                        return std::nullopt;
+                }
+                m_next = static_cast<std::size_t>(found - m_objects.begin()) + 1;
+
+                return found->model == object.model.index ? std::optional(found->firstTransform) : std::nullopt;
+            }
+
+        private:
+            const std::vector<NodePlaces::Object>& m_objects;
+            std::size_t m_next = 0;
+        };
+
+        // The numbers of the objects, those of the same model next to each other and otherwise in their old order.
+        struct SortedObjects
+        {
+            std::vector<std::size_t> numbers;
+            std::vector<std::size_t> firstPlaces; // One for every model, and the end of the last one
+        };
+
+        SortedObjects SortByModel(std::span<const SceneObject> objects, std::size_t modelCount)
+        {
+            SortedObjects sorted{
+                .numbers = std::vector<std::size_t>(objects.size()),
+                .firstPlaces = std::vector<std::size_t>(modelCount + 1, 0),
+            };
+            for (const SceneObject& object : objects)
+            {
+                assert(object.model.index < modelCount);
+                ++sorted.firstPlaces[object.model.index + 1];
+            }
+            std::partial_sum(sorted.firstPlaces.begin(), sorted.firstPlaces.end(), sorted.firstPlaces.begin());
+
+            std::vector<std::size_t> nextPlaces = sorted.firstPlaces;
+            for (std::size_t number = 0; number < objects.size(); ++number)
+                sorted.numbers[nextPlaces[objects[number].model.index]++] = number;
+
+            return sorted;
         }
 
         // The copies of one mesh, sorted by who sees them. In this order the ones of the sun and the ones of the camera are
@@ -140,43 +189,44 @@ namespace SmallCaliber::Renderer
         drawList.previousCamera = views.camera;
 
         SortedInstances sorted;
-        std::vector<const SceneObject*> objects;
-        std::vector<std::optional<std::size_t>> previousPlaces;
+        const SortedObjects sortedObjects = SortByModel(scene.objects, models.size());
+        std::vector<NodePlaces::Object>& places = drawList.places.objects;
+        std::vector<std::optional<std::size_t>> previousPlaces; // Of the first transform of every object
+        PreviousObjects previousObjects(drawList.previousPlaces.objects);
+        for (const SceneObject& object : scene.objects)
+        {
+            places.push_back(NodePlaces::Object{.id = object.id, .model = object.model.index});
+            previousPlaces.push_back(previousObjects.FindFirstTransform(object));
+        }
+
         std::vector<glm::mat4>& transforms = drawList.places.transforms;
         for (std::size_t model = 0; model < models.size(); ++model)
         {
             const std::vector<ModelNode>& nodes = models[model].nodes;
 
-            objects.clear();
-            previousPlaces.clear();
-            const std::size_t firstTransform = transforms.size();
-            for (const SceneObject& object : scene.objects)
-            {
-                assert(object.model.index < models.size());
-                if (object.model.index != model)
-                    continue;
+            const std::span numbers = std::span(sortedObjects.numbers)
+                                          .subspan(sortedObjects.firstPlaces[model],
+                                                   sortedObjects.firstPlaces[model + 1] - sortedObjects.firstPlaces[model]);
 
-                // Also for what nobody sees: in the next frame it can come into the picture.
-                objects.push_back(&object);
-                if (object.id.has_value())
-                    drawList.places.objects[*object.id] =
-                        NodePlaces::Object{.model = object.model.index, .firstTransform = transforms.size()};
-                previousPlaces.push_back(FindPreviousPlace(drawList.previousPlaces, object));
-                AppendWorldTransforms(scene, object, nodes, transforms);
+            // Also for what nobody sees: in the next frame it can come into the picture.
+            for (const std::size_t number : numbers)
+            {
+                places[number].firstTransform = transforms.size();
+                AppendWorldTransforms(scene, scene.objects[number], nodes, transforms);
             }
 
             for (std::size_t mesh = 0; mesh < models[model].meshes.size(); ++mesh)
             {
                 const ModelParts::MeshPart& part = models[model].meshes[mesh];
                 sorted.Clear();
-                for (std::size_t object = 0; object < objects.size(); ++object)
+                for (const std::size_t number : numbers)
                 {
+                    const SceneObject& object = scene.objects[number];
                     for (const std::size_t node : part.nodes)
                     {
-                        const glm::mat4& world = transforms[firstTransform + object * nodes.size() + node];
-                        const BoundingSphere sphere = AddWind(TransformSphere(part.sphere, world), objects[object]->windBend);
-                        const bool isSeenBySun =
-                            objects[object]->isThrowingShadow && sunSpace.has_value() && sunSpace->Contains(sphere);
+                        const glm::mat4& world = transforms[places[number].firstTransform + node];
+                        const BoundingSphere sphere = AddWind(TransformSphere(part.sphere, world), object.windBend);
+                        const bool isSeenBySun = object.isThrowingShadow && sunSpace.has_value() && sunSpace->Contains(sphere);
                         const bool isSeenByCamera = cameraSpace.Contains(sphere);
                         if (!isSeenByCamera && !isSeenBySun)
                             continue;
@@ -184,16 +234,16 @@ namespace SmallCaliber::Renderer
                             drawList.shadowSpheres.push_back(sphere);
 
                         const glm::mat4& previousWorld =
-                            previousPlaces[object].has_value()
-                                ? drawList.previousPlaces.transforms[*previousPlaces[object] + node]
+                            previousPlaces[number].has_value()
+                                ? drawList.previousPlaces.transforms[*previousPlaces[number] + node]
                                 : world;
                         const InstanceData instance{
                             .world = world,
-                            .paintColor = objects[object]->paintColor,
-                            .windBend = objects[object]->windBend,
+                            .paintColor = object.paintColor,
+                            .windBend = object.windBend,
                             .previousPicture = previousCamera * previousWorld,
-                            .opacity = node >= objects[object]->firstTransparentNode ? objects[object]->opacity : 1.0f,
-                            .windShare = objects[object]->windShare,
+                            .opacity = node >= object.firstTransparentNode ? object.opacity : 1.0f,
+                            .windShare = object.windShare,
                         };
                         sorted.Add(instance, isSeenByCamera, isSeenBySun);
                     }
