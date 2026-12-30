@@ -29,12 +29,11 @@ VertexOutput VertexMain(uint vertex : SV_VertexID, uint tile : SV_InstanceID)
 {
     VertexOutput output = (VertexOutput)0; // All corners of a triangle in one point: nothing is drawn
 
-    const Plant plant = GetPlant(vertex, tile);
-    if (!plant.isThere)
+    const PlantCorner corner = GetPlantCorner(vertex, tile);
+    if (corner.plant.height == 0.0)
         return output;
 
-    const float2 lean = plant.lean + CalculateSway(plant, Ground.largeGusts, Ground.smallGusts, Ground.time);
-    output.position = mul(Camera.viewProjection, float4(GetPlantVertex(plant, lean).place, 1.0));
+    output.position = mul(Camera.viewProjection, float4(GetPlantVertex(corner, corner.plant.lean).place, 1.0));
 
     return output;
 }

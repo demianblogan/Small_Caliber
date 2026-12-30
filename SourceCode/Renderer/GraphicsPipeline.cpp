@@ -1,7 +1,6 @@
 #include "Renderer/GraphicsPipeline.h"
 
-#include "Core/Files/BinaryFile.h"
-#include "Platform/ExecutableDirectory.h"
+#include "Renderer/CompiledShader.h"
 #include "Renderer/DirectXError.h"
 
 #include <directx/d3dx12_core.h>
@@ -10,7 +9,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <filesystem>
 #include <format>
 #include <utility>
 #include <vector>
@@ -50,14 +48,6 @@ namespace SmallCaliber::Renderer
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
         {
             commandList->SetGraphicsRoot32BitConstants(std::to_underlying(parameter), ValueCount<Constants>, &constants, 0);
-        }
-
-        // CMake/Shaders.cmake compiles the shaders and puts them next to the game.
-        std::expected<Bytecode, std::string> LoadShader(std::string_view shaderName, std::string_view stage)
-        {
-            const std::filesystem::path fileName = std::format("{}.{}.cso", shaderName, stage);
-
-            return Core::ReadBinaryFile(Platform::GetExecutableDirectory() / "Shaders" / fileName);
         }
 
         // A root signature is the list of parameters of the shaders, like the one of a function.
@@ -128,7 +118,7 @@ namespace SmallCaliber::Renderer
     std::expected<GraphicsPipeline, std::string> GraphicsPipeline::Create(ID3D12Device* device,
                                                                           const GraphicsPipelineDescription& description)
     {
-        const std::expected<Bytecode, std::string> vertexShader = LoadShader(description.shaderName, "Vertex");
+        const std::expected<Bytecode, std::string> vertexShader = LoadCompiledShader(description.shaderName, "Vertex");
         if (!vertexShader.has_value())
             return std::unexpected(vertexShader.error());
 
@@ -137,7 +127,7 @@ namespace SmallCaliber::Renderer
         Bytecode pixelShader;
         if (hasColors)
         {
-            std::expected<Bytecode, std::string> loaded = LoadShader(description.shaderName, "Pixel");
+            std::expected<Bytecode, std::string> loaded = LoadCompiledShader(description.shaderName, "Pixel");
             if (!loaded.has_value())
                 return std::unexpected(loaded.error());
 

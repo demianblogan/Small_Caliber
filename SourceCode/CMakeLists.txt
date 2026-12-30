@@ -227,6 +227,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/CompiledShader.cpp
+    Renderer/CompiledShader.h
     Renderer/DLSSPreset.h
     Renderer/DLSSUpscaler.cpp
     Renderer/DLSSUpscaler.h
@@ -255,6 +257,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Grass.h
     Renderer/GrassData.cpp
     Renderer/GrassData.h
+    Renderer/GrassPlants.cpp
+    Renderer/GrassPlants.h
     Renderer/Ground.cpp
     Renderer/Ground.h
     Renderer/GroundData.cpp
@@ -421,7 +425,10 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassDepth.hlsl
         Renderer/Shaders/GroundDepth.hlsl
         Renderer/Shaders/Shadow.hlsl
+    COMPUTE
+        Renderer/Shaders/GrassPlants.hlsl
     SHARED
+        Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/GroundSurface.hlsli

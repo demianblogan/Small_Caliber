@@ -144,6 +144,7 @@ nothing of Direct3D, so tests can check it.
 
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
+| Grass        | A buffer                   | Where every blade that is seen stands and how the wind bends it |
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
@@ -381,11 +382,21 @@ meter. From the height of the camera a pixel covers about 2 cm, so they shimmere
 TAA, and a frame took 15.6 ms.
 
 Nothing is stored for a blade: random numbers that belong to its place in the world say where it stands and how it
-looks (`GrassShape.hlsli`), and the map of the ground says whether it grows there at all. The processor only
-selects the seen ones among square tiles of 2 m (`GrassData`), and one command draws them all.
+looks, and the map of the ground says whether it grows there at all. The processor only selects the seen ones
+among square tiles of 2 m (`GrassData`). A compute shader (`GrassPlants.hlsl`) then calculates every blade of these
+tiles once in a frame and writes it into a buffer. The passes for the depth and for the scene read it, and
+`GrassShape.hlsli` builds the vertices. When every vertex calculated its whole blade by itself, a frame with the TAA took
+0.6 ms longer, and 0.1 to 0.3 ms without anti-aliasing.
+
+Tried for the grass and left out:
+
+- Leaving out single blades beside the picture and on bare ground, on the video card with an indirect draw: the search
+  took as long as it saved.
+- Drawing the near tiles first: no difference.
+- Drawing only the two sides of a blade that the camera sees: 0.2 ms, but single pixels at the edges changed.
 
 The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at different speeds, so the waves
-do not visibly repeat, and every blade trembles by itself. The pass for depth and motion works out the wind of
+do not visibly repeat, and every blade trembles by itself. The compute shader works out the wind of
 the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 
 Trees and bushes bend in the same gusts (`MeshShape.hlsli`), the more, the higher a point is above the ground:

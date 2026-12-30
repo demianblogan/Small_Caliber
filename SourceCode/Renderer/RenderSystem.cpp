@@ -16,6 +16,7 @@
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
 #include "Renderer/Grass.h"
+#include "Renderer/GrassPlants.h"
 #include "Renderer/Ground.h"
 #include "Renderer/ImageData.h"
 #include "Renderer/Jitter.h"
@@ -300,6 +301,7 @@ namespace SmallCaliber::Renderer
         SwapChain swapChain;
         DescriptorHeap descriptorHeap;
         std::vector<GraphicsPipeline> pipelines; // PipelineKind is an index in this list
+        GrassPlants grassPlants;
         GPUTimer timer;
 
         RenderGraph renderGraph{FramesInFlight}; // After the descriptor heap, whose address it keeps
@@ -350,12 +352,13 @@ namespace SmallCaliber::Renderer
         Duration timeSinceLastFrame{};
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
-              std::vector<GraphicsPipeline> newPipelines, GPUTimer newTimer)
+              std::vector<GraphicsPipeline> newPipelines, GrassPlants newGrassPlants, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , descriptorHeap(std::move(newDescriptorHeap))
             , pipelines(std::move(newPipelines))
+            , grassPlants(std::move(newGrassPlants))
             , timer(std::move(newTimer))
         {}
 
@@ -711,7 +714,7 @@ namespace SmallCaliber::Renderer
                 return;
 
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].grassTiles.GetAddress());
+            GraphicsPipeline::SetInstances(commandList.Get(), grassPlants.GetAddress());
             grass->Draw(commandList.Get());
         }
 
@@ -976,6 +979,16 @@ namespace SmallCaliber::Renderer
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
+            const auto grassTileCount = grass.has_value() ? static_cast<std::uint32_t>(grass->GetSeenTiles().size()) : 0;
+            if (grassTileCount > 0)
+                renderGraph.AddPass({.name = "Grass"},
+                                    [this, grassTileCount]
+                                    {
+                                        const Frame& frame = frames[frameIndex];
+                                        grassPlants.Calculate(commandList.Get(), frame.grassTiles.GetAddress(), grassTileCount,
+                                                              frame.ground.GetAddress());
+                                    });
+
             RenderPassDescription scenePass{.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth};
             std::optional<GraphTexture> shadowMap;
             if (scene.lighting.areShadowsOn)
@@ -1187,6 +1200,16 @@ namespace SmallCaliber::Renderer
                 if (const auto written = frame.grassTiles.Write(device, std::as_bytes(std::span(grass->GetSeenTiles())));
                     !written.has_value())
                     return written;
+
+                if (const auto tileCount = static_cast<std::uint32_t>(grass->GetSeenTiles().size());
+                    !grassPlants.HasRoomFor(tileCount))
+                {
+                    // The frame in work still reads the old buffer.
+                    if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                        return waited;
+                    if (const auto grown = grassPlants.Grow(device, tileCount); !grown.has_value())
+                        return grown;
+                }
             }
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
@@ -1346,12 +1369,17 @@ namespace SmallCaliber::Renderer
         if (!pipelines.has_value())
             return std::unexpected(pipelines.error());
 
+        std::expected<GrassPlants, std::string> grassPlants = GrassPlants::Create(device->GetDevice());
+        if (!grassPlants.has_value())
+            return std::unexpected(grassPlants.error());
+
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*descriptorHeap), std::move(*pipelines), std::move(*timer));
+                                             std::move(*descriptorHeap), std::move(*pipelines), std::move(*grassPlants),
+                                             std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

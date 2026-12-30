@@ -12,7 +12,7 @@
 
 namespace SmallCaliber::Renderer
 {
-    // The grass and the flowers of the meadow. GrassShape.hlsli says how they look.
+    // The grass and the flowers of the meadow. GrassPlants calculates how they look.
     class Grass
     {
     public:
@@ -22,14 +22,14 @@ namespace SmallCaliber::Renderer
         // After the map of the ground was changed: on bare ground no grass is drawn.
         void FindTiles(const ImageData& map, glm::vec2 mapSize);
 
-        // Finds the tiles that this camera sees. The shaders need them as their instances.
+        // Finds the tiles that this camera sees, for GrassPlants.
         void SelectTiles(const glm::mat4& viewProjection);
 
         // Instead of it, for a flat meadow: nothing is drawn.
         void SelectNone() noexcept;
         [[nodiscard]] const std::vector<glm::ivec2>& GetSeenTiles() const noexcept;
 
-        // Draws the seen tiles. The pipeline, the constants and the instances must be bound.
+        // Draws the seen tiles. The pipeline, the constants and the plants must be bound, those in the place of the instances.
         void Draw(ID3D12GraphicsCommandList* commandList) const;
 
     private:

@@ -29,7 +29,8 @@ namespace SmallCaliber::Renderer
     {
         std::string name; // Shown in RenderDoc and PIX
 
-        // At least one of them. All targets of a pass have the same size.
+        // All targets of a pass have the same size. A pass that writes only into buffers has none, and it has to say by itself
+        // how their use changes.
         std::optional<GraphTexture> colorTarget;
         std::optional<GraphTexture> depthTarget;
 

@@ -21,7 +21,7 @@ namespace SmallCaliber::Renderer
         constexpr std::uint32_t FlowerVertexCount = FlowersPerSide * FlowersPerSide * VerticesPerFlower;
         static_assert(BladeVertexCount + FlowerVertexCount <= std::numeric_limits<std::uint16_t>::max());
 
-        // Red is dirt and green is sand. Where they are stronger than that, no blade grows, see GrassShape.hlsli.
+        // Red is dirt and green is sand. Where they are stronger than that, no blade grows, see GrassPlants.hlsl.
         constexpr int MaxBareGround = 191;
 
         bool HasMeadow(const TextureLevel& map, glm::ivec2 firstPixel, glm::ivec2 lastPixel)
