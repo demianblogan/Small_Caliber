@@ -234,6 +234,8 @@ the last picture, for the TAA, FSR and DLSS. `BuildDrawList()` keeps the
 matrices of all nodes from one frame to the next, so every link of a track and the turret
 have their own motion. An object is found again by its `id`; without one, or in its first
 frame, it counts as standing still. The movement of the camera is a part of the result.
+Without anti-aliasing nobody needs the motion. Then the pass is called **Depth**, has no pixel shader
+and leaves the motion out.
 
 **TAA.** In every frame the camera looks at another of eight places inside of the pixels
 (`CalculateJitter()`), and `TemporalAntiAliasing.hlsl` mixes a tenth of the new picture with

@@ -101,6 +101,9 @@ namespace SmallCaliber::Renderer
         {
             Shadow,
             CloudMap,
+            MeshDepth,
+            GroundDepth,
+            GrassDepth,
             Motion,
             GroundMotion,
             GrassMotion,
@@ -114,7 +117,6 @@ namespace SmallCaliber::Renderer
             SurfaceMark,
             Debris,
             Puff,
-            TransparentDepth,
             TransparentMesh,
             Tape,
             TapeOverScene,
@@ -133,6 +135,15 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
+                // For half transparent meshes, too: first their depth, so that of each only the side next to the camera is
+                // seen.
+                GraphicsPipelineDescription{
+                    .shaderName = "Shadow",
+                    .inputLayout = Mesh::GetInputLayout(),
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{.shaderName = "GroundDepth", .depthFormat = RenderTexture::DepthFormat},
+                GraphicsPipelineDescription{.shaderName = "GrassDepth", .depthFormat = RenderTexture::DepthFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Motion",
                     .inputLayout = Mesh::GetInputLayout(),
@@ -200,12 +211,7 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
-                // Half transparent meshes: first their depth, so that of each only the side next to the camera is seen.
-                GraphicsPipelineDescription{
-                    .shaderName = "Shadow",
-                    .inputLayout = Mesh::GetInputLayout(),
-                    .depthFormat = RenderTexture::DepthFormat,
-                },
+                // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
                     .inputLayout = Mesh::GetInputLayout(),
@@ -709,18 +715,19 @@ namespace SmallCaliber::Renderer
             grass->Draw(commandList.Get());
         }
 
-        // The depth and the motion of the ground and of its grass. After the things that stand on it: what they hide is not
-        // drawn. In the same way the grass hides the ground.
-        void DrawGroundShape(const CameraConstants& cameraConstants) const
+        // The depth of the ground and of its grass, with or without their motion. After the things that stand on it: what they
+        // hide is not drawn. In the same way the grass hides the ground.
+        void DrawGroundShape(PipelineKind grassPipeline, PipelineKind groundPipeline,
+                             const CameraConstants& cameraConstants) const
         {
             if (!ground.has_value())
                 return;
 
-            BindPipeline(PipelineKind::GrassMotion);
+            BindPipeline(grassPipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             DrawGrass();
 
-            BindPipeline(PipelineKind::GroundMotion);
+            BindPipeline(groundPipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             DrawGround();
         }
@@ -791,7 +798,7 @@ namespace SmallCaliber::Renderer
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
                 return;
 
-            for (const PipelineKind pipeline : {PipelineKind::TransparentDepth, PipelineKind::TransparentMesh})
+            for (const PipelineKind pipeline : {PipelineKind::MeshDepth, PipelineKind::TransparentMesh})
             {
                 bindPipeline(pipeline);
                 GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
@@ -992,15 +999,28 @@ namespace SmallCaliber::Renderer
 
             // The depth comes before the colors: the occlusion is found from it, and no light is calculated for what is hidden
             // in the end.
-            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = sceneSize, .format = MotionFormat});
-            renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
-                                [&]
-                                {
-                                    DrawShapes(PipelineKind::Motion, cameraConstants);
-                                    DrawGroundShape(cameraConstants);
-                                    if (!IsUpscalerUsed())
-                                        DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
-                                });
+            // Without anti-aliasing nobody asks how far the pixels have moved, and the depth alone is drawn faster.
+            std::optional<GraphTexture> motion;
+            if (antiAliasing != AntiAliasing::Off)
+            {
+                motion = renderGraph.AddTexture("Motion", {.size = sceneSize, .format = MotionFormat});
+                renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
+                                    [&]
+                                    {
+                                        DrawShapes(PipelineKind::Motion, cameraConstants);
+                                        DrawGroundShape(PipelineKind::GrassMotion, PipelineKind::GroundMotion,
+                                                        cameraConstants);
+                                        if (!IsUpscalerUsed())
+                                            DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
+                                    });
+            }
+            else
+                renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
+                                    [&]
+                                    {
+                                        DrawShapes(PipelineKind::MeshDepth, cameraConstants);
+                                        DrawGroundShape(PipelineKind::GrassDepth, PipelineKind::GroundDepth, cameraConstants);
+                                    });
 
             std::optional<GraphTexture> occlusion;
             if (scene.lighting.isOcclusionOn)
@@ -1029,9 +1049,9 @@ namespace SmallCaliber::Renderer
 
             GraphTexture finishedScene = sceneColor;
             if (antiAliasing == AntiAliasing::TAA)
-                finishedScene = AddTemporalPass(sceneColor, motion, sceneDepth, size);
+                finishedScene = AddTemporalPass(sceneColor, *motion, sceneDepth, size);
             else if (IsUpscalerUsed())
-                finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, motion, sceneDepth, size);
+                finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, *motion, sceneDepth, size);
 
             renderGraph.AddPass(
                 {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},

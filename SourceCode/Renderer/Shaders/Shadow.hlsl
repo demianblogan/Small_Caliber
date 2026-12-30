@@ -1,5 +1,4 @@
-// Draws the scene as the sun sees it, or half transparent meshes as the camera sees them. Only the depth is kept, so there is
-// no pixel shader.
+// Draws the meshes as the sun or the camera sees them. Only the depth is kept, so there is no pixel shader.
 
 #include "MeshShape.hlsli"
 

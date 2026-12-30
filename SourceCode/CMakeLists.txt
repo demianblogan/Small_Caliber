@@ -418,6 +418,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/TrackPrint.hlsl
     Renderer/Shaders/Water.hlsl
     VERTEX_ONLY
+        Renderer/Shaders/GrassDepth.hlsl
+        Renderer/Shaders/GroundDepth.hlsl
         Renderer/Shaders/Shadow.hlsl
     SHARED
         Renderer/Shaders/GrassShape.hlsli
