@@ -25,9 +25,9 @@ next*. It is reviewed after every release.
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | 🔨     | The first complete landscape: ground, grass, trees, water; level editor; then color grading, if the level needs it |
-| 0.5     | First Battle  | 💭     | Shooting with its sounds, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; the bonuses armor and shield; victory and defeat: level 1 can be played |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: time of day, rain, wind; waves, tasks, new enemies, mines, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
-| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the first upgrades of the tank |
+| 0.5     | First Battle  | 💭     | Shooting with its sounds, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; the bonuses armor and shield; victory and defeat: level 1 can be played; the editor gets a better look and becomes easier to understand |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the screen with the results of a level, three stars |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
 | 0.10    | Fifth Place   | 💭     | Levels 21 to 25                                                |
@@ -124,7 +124,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 7 | `feat/level-files`        | ✅     | Levels are read from text files; a border of any shape with tape along it; groves that grow out of one line; choosing and reloading levels in the developer console; a program that checks levels and a picture of a whole level from above |
 | 8 | `feat/level-editor`       | ✅     | The editor inside the game: things, fences, enemies and groves are placed from a catalog with pictures, moved, turned, copied and deleted, all with undo; F5 drives through the level at once; the border, the starts, the light and a check with a way to every problem; saving, and copies of changes that were not saved |
 | 9 | `feat/editor-brushes`     | ✅     | Roads, brooks and rivers are drawn point by point and changed later; fords and bridges with one click, which go along with their stream; a brush for meadow, earth and sand that is seen at once, kept as a picture beside the level |
-| 10 | `feat/first-levels`       | ⏳     | Level 1 complete, a draft of level 3 by day; trying color grading |
+| 10 | `feat/first-levels`       | ⏳     | More things for level 1; level 1 complete; a draft of level 3 by day, with plain blocks for the buildings; trying color grading |
 | 11 | `perf/deep-optimization` | ⏳     | The whole frame is measured pass by pass; techniques that the renderer does not use yet are tried one by one, and those that make the game faster without making it uglier stay; the speed, written down for comparison; release 0.4.0 |
 
 Models are made for the level that is built next and not in advance: lamp posts wait for a

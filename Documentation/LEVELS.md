@@ -21,27 +21,31 @@ change from one block to the next is sharp.
 
 ## 1–5: Summer ✅
 
-| # | Place                                              | Time and weather     | Task                         |
-|---|----------------------------------------------------|----------------------|------------------------------|
-| 1 | Meadows that lead into a forest                    | Sunny day            | Destroy the scouts           |
-| 2 | A small camp of our own with obstacles             | Afternoon            | Survive three waves          |
-| 3 | The enemy's base on an island between rivers       | Evening              | Free the prisoner and escape |
-| 4 | Fields of wheat                                    | Deep rainy night     | Reach our base in time       |
-| 5 | Our central base in a swamp                        | Cloudy day           | Defend the base              |
+| # | Place                                              | Time and weather     | Task                         | Extra task |
+|---|----------------------------------------------------|----------------------|------------------------------|------------|
+| 1 | Meadows that lead into a forest                    | Sunny day            | Destroy the scouts           | Find the crate with supplies |
+| 2 | A small camp of our own with obstacles             | Afternoon            | Survive the waves            | Destroy the communication station |
+| 3 | The enemy's base on an island between rivers       | Evening              | Free the prisoner and escape | Destroy the four fuel tanks |
+| 4 | Fields of wheat                                    | Deep rainy night     | Reach our base in time       | Stay unnoticed |
+| 5 | Our central base in a swamp                        | Cloudy day           | Defend the base              | Keep three turrets alive |
 
 - The same grass grows on all five; light and weather make the difference.
-- **Level 1** has a narrow, shallow brook that a tank can cross everywhere; its plan is
-  [below](#level-1-the-scouts-).
-- **Level 3** has deep rivers and two bridges. Version 0.4 makes a draft of it by day, the
-  evening follows in 0.6.
+- **The extra task** gives the third star, and it makes the **next level** easier, see
+  [DESIGN.md](DESIGN.md#missions).
+- **The maps below are plans** and not exact: the levels are made in the editor and change while they are
+  tried. All numbers are starting values.
+- **Mud** slows a tank down by about 40 % and lets it sink in a little, and deep tracks stay behind. It appears first in
+  level 2, where the player sees on one way what it does. It is built in version 0.6.
 
 ### Level 1: the scouts ✅
 
-**Story.** The player is a recruit of a tank division, and this is the first battle. The
+<img src="Images/Levels/Level1.svg" width="380" alt="Map of level 1: a road from the start at the bottom over a brook and through a forest to the camp">
+
+**Story.** The player is a recruit of a tank division, and this is the first real battle. The
 general has a task: enemy scouts hide somewhere in the forest, find and destroy all of
 them.
 
-**Enemies.** Five Grunts, the most ordinary tank of [ENEMIES.md](ENEMIES.md). Here they do
+**Enemies.** Five Scouts, the weakest tank of [ENEMIES.md](ENEMIES.md). Here they do
 not wander: each one stands still until it notices the player and then hunts as usual. The
 level is won when all five are destroyed.
 
@@ -54,50 +58,135 @@ the higher, the denser the forest. From the bottom to the top:
 | Pasture      | On the right: a rail fence and hay bales, all of it can be crushed | 1              |
 | Brook        | From the left to the right edge, the road leads through it         | None           |
 | Boulders     | On the left: rocks between birches, cover for both sides; a signpost at the fork of the road | 1 |
-| Clearing     | On the right: stumps, and piles of logs that stop shells           | 1              |
+| Clearing     | On the right: stumps, and piles of logs that stop shells; behind it a small path to the hidden crate | 1 |
 | Dense forest | Pines and spruces; the road leads straight to the camp, a side path on the left leads to its flank | None |
 | Camp         | Sandbags, tents, crates, barrels and a campfire                    | 2              |
 
 The first three enemies stand so far apart that the player can fight each of them alone. The
 sight of 18 m is a starting value.
 
+**Extra task.** A special crate with supplies is hidden in the forest. Who picks it up finds two bonuses
+*armor* in level 2 instead of one.
+
+**More things for variety** 💡, chosen from pictures before the models are made: a wooden cart, a water trough
+and a scarecrow for the pasture; reeds at the brook; a fallen trunk with moss, mushrooms and
+beehives in the forest; ammunition boxes, a table with a radio, a camouflage net and a wooden lookout for the camp.
+
 ### Level 2: the answer ✅
+
+<img src="Images/Levels/Level2.svg" width="560" alt="Map of level 2: our camp at the bottom and three ways up, the middle one through mud and brooks">
 
 One of the scouts has told the enemy about the attack, and reinforcements come. The player starts at once in
 a small camp of our own.
 
-- **Three waves** of 3, 4 and 5 tanks. The player sees how many enemies are on the map, the number of the wave
-  and the time until the next one.
-- **New:** the bonus armor. Two of them lie on the left and on the right of the player.
+**Map.** Like a pyramid that stands on its top: 50 m wide at the bottom, where our camp is, 110 m at the top, 95 m
+high. So the ways spread out from the camp by themselves: a road to the upper left, a road to the upper right, and
+between them a way that crosses several small brooks and **mud**. There the player sees the enemies wade
+through it and can try it, too.
+
+| Wave | Tanks    | From where                             |
+|------|----------|----------------------------------------|
+| 1    | 3 Scouts | Upper left                             |
+| 2    | 4 Scouts | Upper right                            |
+| 3    | 5 Scouts | Above, through the mud and the brooks  |
+| 4    | 6 Scouts | All three sides                        |
+
+- The next wave comes after 45 s, even if the last one is not destroyed yet, so nobody can wait forever.
+- At the upper left the player sees the wave ("Current wave 1/4") and, below it, the enemies on the map: an icon of a tank
+  with their number at its lower right. The time until the next wave is shown, too.
+- **New:** the bonus *armor*. One lies beside the player at the start, or two, on the left and on the right,
+  if the crate of level 1 was found.
+- **Extra task.** Destroy the communication station, a small building at the top in the middle, behind the mud. Then
+  there are three waves instead of four. The task has failed as soon as the fourth wave begins.
 
 ### Level 3: the prisoner ✅
+
+<img src="Images/Levels/Level3.svg" width="760" alt="Map of level 3: a square base with stone walls on an island, a winding dirt road leads to a bridge and a gate on both sides">
 
 Our command has found out from where the reinforcements came: a base on an island, with only two bridges. A
 prisoner is held there.
 
-- The player drives into the base and stops at a marked place. The prisoner, a small figure, runs out and gets
-  into the tank. Then the player has to leave the base.
-- The level begins at the upper left and ends at the lower right. As soon as the prisoner is in the tank, many
-  enemies appear at the upper right, drive to the base and search for the player.
-- **New:** a second kind of tank, and tanks on patrol.
+- The level begins at the upper left and ends at the lower right. The player drives into the base and stops at a marked
+  place. The prisoner, a small figure, runs out and gets into the tank. Then the player has to leave the base.
+- **Outside of the base** a dirt road winds through the landscape to a bridge on each side. No straight road leads
+  through the level.
+- **The base is a square** of 90 × 90 m with stone walls, a tower at every corner and two at each gate. The
+  walls cannot be destroyed, so the two gates are the only ways in and out. Inside, straight roads cross at
+  right angles and divide it into nine blocks: a hangar in each corner, the prison in the middle, and stores,
+  a garage and barracks between them. The gates do not face each other, and the prison stands in the way.
+- **As soon as the prisoner is in the tank, an alarm sounds**, and an arrow shows the way to the exit. Four
+  large hangars open, which cannot be destroyed. Each of them sends a tank every 2 s, and the tanks
+  patrol through the base and search for the player.
+- **The hangars never run empty.** The player has to understand that this fight cannot be won and that it is time to flee.
+  Only the number of tanks that drive at the same time is limited, for the sake of the computer; for
+  each one that is destroyed the next one comes.
+- **New:** the Boomer, and tanks on patrol.
+
+| Enemies before the alarm | Where                                  |
+|--------------------------|----------------------------------------|
+| 4 Scouts                 | Two at each bridge                     |
+| 2 Scouts                 | On patrol along the walls inside       |
+| 3 Scouts, 2 Boomers      | Standing in the middle of the base     |
+
+- Two bonuses *armor* lie in the base.
+- **Extra task.** Destroy all four fuel tanks. They explode and hurt everything around them, also the enemies that stand
+  there. In level 4 the player then has 30 s more.
+
+**The base needs many things** 💡 to look like one: the stone wall, its towers and gates, the hangars,
+the prison, the stores, the garage, the barracks and the fuel tanks, and besides them barbed wire,
+concrete barriers, containers, trucks, searchlights, a siren on a pole, a generator, a radio mast and a flag. The models are made in version 0.6.
+
+Version 0.4 makes a draft of the level by day with plain blocks for the buildings; the evening follows in 0.6.
 
 ### Level 4: the way home ✅
 
-The prisoner is wounded, so there is little time to bring them to our base on a long way.
+<img src="Images/Levels/Level4.svg" width="900" alt="Map of level 4: a winding road through five guarded places and over two bridges, with three hidden paths around them">
 
-- A timer runs, and the player has to reach a certain place. Enemies may be destroyed or avoided; there are too many
-  to simply race past them.
-- Hidden ways lead around some of the fights, for players who look around.
-- **New:** wheat hides a tank from its enemies. Mines.
+The prisoner is wounded, so there is little time to bring them to our base on a long, winding way.
+
+**Map.** 210 × 118 m. The road from the upper left to our base at the lower right is about 400 m long. It leads over
+two bridges and through wide clearings where the enemies camp:
+
+| Place      | What is there                                              | Enemies            |
+|------------|------------------------------------------------------------|--------------------|
+| 1 Post     | Sandbags and a barrier at the road                         | 2 Scouts           |
+| 2 Hay yard | Hay bales, stacks of hay, a cart                           | 1 Scout, 1 Grunt   |
+| 3 Mill     | The largest clearing, with a mill at a brook               | 2 Scouts, 2 Grunts |
+| 4 Farm     | A dead end with an abandoned farm; a bonus *armor* lies there | 1 Scout, 1 Grunt |
+| 5 Camp     | Tents and crates, the last camp before our base            | 1 Scout, 2 Grunts  |
+| The road   | Patrols between the places                                 | 3 Scouts           |
+
+**Three hidden paths** lead around the guarded places, so the whole level can be finished unnoticed:
+
+1. Through the forest and the wheat, around the post.
+2. Through a ford in the deep river and a field of wheat, around the hay yard, the mill and both bridges. It is also
+   the shortest way.
+3. Through wheat, a brook and mud, around the last camp.
+
+- **Water:** two arms of a deep river stop a tank everywhere except at the bridges and the ford. The shallow brooks can be
+  crossed everywhere.
+- **A timer** of about 4 minutes runs. Enemies may be destroyed or avoided; there are too many to simply race past them.
+- **Half a stealth level.** Wheat hides a tank. **The faster the tank drives, the louder it is**, and enemies
+  notice it from farther away. On the keyboard a key for driving quietly is held; on a gamepad the stick is enough.
+- **New: the Grunt**, stronger, a little larger and slower than the Scout.
+- **New:** mines, most of them on the road, a few on the hidden paths. Enemies do not set them off.
+- **Extra task.** Reach the goal without being noticed. In level 5 fewer tanks attack then, about a quarter less.
+
+**Things for this level** 💡: a mill, a farmhouse, a barn, stacks of hay, a cart, a well, a fence, a scarecrow, sacks of
+grain, a plough, a barrier for the road, mines. The models are made in version 0.6.
 
 ### Level 5: the siege ✅
 
+<img src="Images/Levels/Level5.svg" width="600" alt="Map of level 5: our base in the middle with six turrets, swamps in the corners, roads from four sides">
+
 The prisoner knows that a large attack on our base is coming.
 
-- **Five waves:** at first from one side, then from another, at the end from all sides. The swamp slows the
-  enemies down.
+- **Five waves** of about 4, 6, 7, 9 and 12 tanks: at first from one side, then from another, at the end from all sides.
+- **Three kinds of enemies** attack together: Scouts, Boomers and Grunts.
 - The enemies try to destroy the turrets and the base. If the base falls, the level is lost.
-- **New:** a building to defend; turrets, here on our side; the bonus shield.
+- The base stands in the middle, with six turrets around it. The swamp between the roads is mud: it slows the enemies down.
+- **New:** a building to defend; turrets, here on our side; the bonus *shield*.
+- **Extra task.** At least three turrets are still alive at the end. In level 6 arrows then show where all the stations are.
 
 ## 6–10: Desert
 
