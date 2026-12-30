@@ -5,12 +5,15 @@
 #include "Input/Key.h"
 #include "World/GroundMap.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <span>
 #include <utility>
@@ -29,6 +32,8 @@ namespace SmallCaliber::Editor
         constexpr float LineWidth = 0.16f;
         constexpr float EdgeWidth = 0.1f;
         constexpr float PointSize = 0.35f;
+
+        constexpr float FordRadius = 2.3f; // In meters
 
         struct KindText
         {
@@ -79,6 +84,16 @@ namespace SmallCaliber::Editor
             return isInside(curve.points.front()) || isInside(curve.points.back());
         }
 
+        // In the axes of the bridge: along it and across it.
+        glm::vec2 FindPlaceOnBridge(const BridgePlace& bridge, glm::vec2 place)
+        {
+            const float heading = glm::radians(bridge.headingInDegrees);
+            const glm::vec2 along(std::cos(heading), -std::sin(heading));
+            const glm::vec2 way = place - bridge.place;
+
+            return glm::vec2(glm::dot(way, along), glm::dot(way, glm::vec2(-along.y, along.x)));
+        }
+
         // Shows where the water flows.
         void DrawArrows(const LevelPainter& painter, std::span<const glm::vec2> curve, ImU32 color)
         {
@@ -107,6 +122,8 @@ namespace SmallCaliber::Editor
         m_action = Action::None;
         m_chosenCurve.reset();
         m_chosenPoint.reset();
+        m_chosenCrossing.reset();
+        m_newCrossing.reset();
         m_draft.reset();
         m_isDrawing = false;
         m_mistake.clear();
@@ -126,7 +143,10 @@ namespace SmallCaliber::Editor
         if (isCancelPressed)
         {
             const bool isAnythingChosen = m_chosenCurve.has_value() || IsChanging();
-            Reset();
+            if (m_newCrossing.has_value())
+                m_newCrossing.reset(); // The stream stays chosen
+            else
+                Reset();
 
             return isAnythingChosen;
         }
@@ -150,6 +170,11 @@ namespace SmallCaliber::Editor
         }
         else if (IsChanging())
             return true; // In the window
+        else if (m_newCrossing.has_value())
+        {
+            if (m_isMouseOverLevel && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+                PlaceCrossing(history);
+        }
         else if (keys.isDeletePressed && m_chosenCurve.has_value())
             Delete(history);
         else if (m_isMouseOverLevel && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
@@ -173,9 +198,12 @@ namespace SmallCaliber::Editor
             hint = "Click: next point   Double click or Enter: finish   Del: take the last point back   Esc: give it up";
         else if (m_action != Action::None)
             hint = "Esc: give it up";
+        else if (m_newCrossing.has_value())
+            hint = "Click: place it here. It finds the middle of the water and a road by itself   Esc: give it up";
         else if (m_chosenCurve.has_value())
-            hint = "Drag a point or the whole line: move   Double click: new point   Shift + click: make it longer   "
-                   "Del: remove   Esc: stop";
+            hint =
+                "Drag a point, a crossing or the whole line: move   Double click: new point   Shift + click: make it longer   "
+                "Del: remove   Esc: stop";
         LevelPainter::DrawHint(hint);
     }
 
@@ -215,9 +243,11 @@ namespace SmallCaliber::Editor
     {
         m_mistake.clear();
         m_startOnGround = m_mouseOnGround;
+        m_chosenCrossing.reset();
         if (m_chosenCurve.has_value())
         {
             const Curve curve = GetCurve(level, *m_chosenCurve);
+            m_heldCurve = curve;
             m_chosenPoint = FindPoint(painter, curve);
             if (m_chosenPoint.has_value())
             {
@@ -227,6 +257,12 @@ namespace SmallCaliber::Editor
             if (isShiftHeld)
             {
                 HoldPoint(AppendPoint(curve, m_mouseOnGround));
+                return;
+            }
+            m_chosenCrossing = FindCrossingAtMouse(curve);
+            if (m_chosenCrossing.has_value())
+            {
+                m_action = Action::MovingCrossing;
                 return;
             }
         }
@@ -246,9 +282,30 @@ namespace SmallCaliber::Editor
     void CurveTool::HoldPoint(NewPoint added)
     {
         // It can be pulled at once.
+        m_heldCurve = added.curve;
         m_draft = std::move(added.curve);
         m_chosenPoint = added.point;
         m_action = Action::MovingPoint;
+    }
+
+    void CurveTool::PlaceCrossing(LevelHistory& history)
+    {
+        Curve curve = GetCurve(history.GetLevel(), *m_chosenCurve);
+        const BridgePlace place = FindCrossing(history.GetLevel(), curve, m_mouseOnGround);
+        if (m_newCrossing == CrossingKind::Bridge)
+        {
+            m_chosenCrossing = CrossingID{.kind = CrossingKind::Bridge, .index = curve.bridges.size()};
+            curve.bridges.push_back(place);
+        }
+        else
+        {
+            m_chosenCrossing = CrossingID{.kind = CrossingKind::Ford, .index = curve.fords.size()};
+            curve.fords.push_back(place.place);
+        }
+        m_newCrossing.reset();
+        m_chosenPoint.reset();
+        m_draft = std::move(curve);
+        Commit(history);
     }
 
     void CurveTool::Move(const Level& level)
@@ -257,15 +314,44 @@ namespace SmallCaliber::Editor
         if (!ImGui::IsMouseDragging(ImGuiMouseButton_Left))
             return;
 
-        if (m_action == Action::MovingPoint)
-            m_draft = MovePoint(GetChosenCurve(level), *m_chosenPoint, m_mouseOnGround);
-        else
-            m_draft = MoveCurve(GetCurve(level, *m_chosenCurve), m_mouseOnGround - m_startOnGround);
+        switch (m_action)
+        {
+            case Action::None:
+                break;
+            case Action::MovingPoint:
+                m_draft = MovePoint(m_heldCurve, *m_chosenPoint, m_mouseOnGround);
+                break;
+            case Action::MovingCurve:
+                m_draft = MoveCurve(m_heldCurve, m_mouseOnGround - m_startOnGround);
+                break;
+            case Action::MovingCrossing:
+            {
+                const BridgePlace place = FindCrossing(level, m_heldCurve, m_mouseOnGround);
+                m_draft = m_heldCurve;
+                if (m_chosenCrossing->kind == CrossingKind::Bridge)
+                    m_draft->bridges.at(m_chosenCrossing->index) = place;
+                else
+                    m_draft->fords.at(m_chosenCrossing->index) = place.place;
+                break;
+            }
+        }
     }
 
     void CurveTool::Delete(LevelHistory& history)
     {
         const Curve curve = GetCurve(history.GetLevel(), *m_chosenCurve);
+        if (m_chosenCrossing.has_value())
+        {
+            const auto index = static_cast<std::ptrdiff_t>(m_chosenCrossing->index);
+            m_draft = curve;
+            if (m_chosenCrossing->kind == CrossingKind::Bridge)
+                m_draft->bridges.erase(m_draft->bridges.begin() + index);
+            else
+                m_draft->fords.erase(m_draft->fords.begin() + index);
+            m_chosenCrossing.reset();
+            Commit(history);
+            return;
+        }
         if (m_chosenPoint.has_value() && curve.points.size() > 2)
         {
             m_draft = RemovePoint(curve, *m_chosenPoint);
@@ -287,7 +373,8 @@ namespace SmallCaliber::Editor
         m_mistake = FindCurveMistake(curve).value_or(std::string());
         if (!m_mistake.empty())
         {
-            m_chosenPoint.reset(); // A new point is not there
+            m_chosenPoint.reset(); // A new one is not there
+            m_chosenCrossing.reset();
             return;
         }
         if (m_chosenCurve.has_value() && GetCurve(history.GetLevel(), *m_chosenCurve) == curve)
@@ -309,6 +396,21 @@ namespace SmallCaliber::Editor
         for (std::size_t point = 0; point < curve.points.size(); ++point)
             if (painter.IsMouseAt(PutOnGround(curve.points[point])))
                 return point;
+
+        return std::nullopt;
+    }
+
+    std::optional<CurveTool::CrossingID> CurveTool::FindCrossingAtMouse(const Curve& curve) const
+    {
+        constexpr World::Bridge Usual;
+
+        for (std::size_t index = 0; index < curve.bridges.size(); ++index)
+            if (const glm::vec2 way = glm::abs(FindPlaceOnBridge(curve.bridges[index], m_mouseOnGround));
+                way.x <= Usual.length * 0.5f && way.y <= Usual.width * 0.5f)
+                return CrossingID{.kind = CrossingKind::Bridge, .index = index};
+        for (std::size_t index = 0; index < curve.fords.size(); ++index)
+            if (glm::distance(curve.fords[index], m_mouseOnGround) <= FordRadius)
+                return CrossingID{.kind = CrossingKind::Ford, .index = index};
 
         return std::nullopt;
     }
@@ -363,7 +465,18 @@ namespace SmallCaliber::Editor
             DrawChangedCurve(painter, curve);
         }
         else if (m_chosenCurve.has_value())
-            DrawChangedCurve(painter, GetChosenCurve(level));
+        {
+            const Curve curve = GetChosenCurve(level);
+            DrawChangedCurve(painter, curve);
+            if (m_newCrossing.has_value() && m_isMouseOverLevel)
+            {
+                const BridgePlace place = FindCrossing(level, curve, m_mouseOnGround);
+                if (m_newCrossing == CrossingKind::Bridge)
+                    DrawBridge(painter, place, IM_COL32_WHITE);
+                else
+                    DrawFord(painter, place.place, IM_COL32_WHITE);
+            }
+        }
     }
 
     void CurveTool::DrawChangedCurve(const LevelPainter& painter, const Curve& curve) const
@@ -380,8 +493,17 @@ namespace SmallCaliber::Editor
                 DrawArrows(painter, line, color);
         }
 
-        const bool canPointBeHeld = m_isMouseOverLevel && !IsChanging();
-        const std::optional<std::size_t> hovered = canPointBeHeld ? FindPoint(painter, curve) : std::nullopt;
+        const bool canAnythingBeHeld = m_isMouseOverLevel && !IsChanging() && !m_newCrossing.has_value();
+        const std::optional<std::size_t> hovered = canAnythingBeHeld ? FindPoint(painter, curve) : std::nullopt;
+        const std::optional<CrossingID> hoveredCrossing =
+            canAnythingBeHeld && !hovered.has_value() ? FindCrossingAtMouse(curve) : std::nullopt;
+        const auto findCrossingColor = [&](const CrossingID& id)
+        { return hoveredCrossing == id || m_chosenCrossing == id ? IM_COL32_WHITE : color; };
+        for (std::size_t index = 0; index < curve.fords.size(); ++index)
+            DrawFord(painter, curve.fords[index], findCrossingColor(CrossingID{CrossingKind::Ford, index}));
+        for (std::size_t index = 0; index < curve.bridges.size(); ++index)
+            DrawBridge(painter, curve.bridges[index], findCrossingColor(CrossingID{CrossingKind::Bridge, index}));
+
         for (std::size_t point = 0; point < curve.points.size(); ++point)
         {
             const bool isBright = hovered == point || m_chosenPoint == point;
@@ -457,6 +579,7 @@ namespace SmallCaliber::Editor
             }
             if (IsEndSeen(curve, history.GetLevel()))
                 ImGui::TextWrapped("The water ends inside of the level. Pull the end over the border");
+            DrawCrossingButtons(curve);
         }
 
         if (m_chosenPoint.has_value() && *m_chosenPoint < curve.points.size())
@@ -478,16 +601,66 @@ namespace SmallCaliber::Editor
 
         ImGui::Separator();
         ImGui::BeginDisabled(IsChanging());
-        const bool canRemovePoint = m_chosenPoint.has_value() && before.points.size() > 2;
-        if (canRemovePoint && ImGui::Button("Remove Point"))
-            Delete(history);
-        if (canRemovePoint)
+        const char* removal = nullptr;
+        if (m_chosenCrossing.has_value())
+            removal = m_chosenCrossing->kind == CrossingKind::Bridge ? "Remove Bridge" : "Remove Ford";
+        else if (m_chosenPoint.has_value() && before.points.size() > 2)
+            removal = "Remove Point";
+        if (removal != nullptr)
+        {
+            if (ImGui::Button(removal))
+                Delete(history);
             ImGui::SameLine();
+        }
         if (ImGui::Button("Delete Whole") && m_chosenCurve.has_value())
         {
             m_chosenPoint.reset();
+            m_chosenCrossing.reset();
             Delete(history);
         }
         ImGui::EndDisabled();
+    }
+
+    void CurveTool::DrawCrossingButtons(Curve& curve)
+    {
+        ImGui::SeparatorText("Crossings");
+        const auto drawButton = [this](const char* label, CrossingKind kind)
+        {
+            if (DrawChoice(label, m_newCrossing == kind))
+                m_newCrossing = m_newCrossing == kind ? std::nullopt : std::optional(kind);
+        };
+        if (curve.kind == CurveKind::Brook)
+        {
+            drawButton("New Ford", CrossingKind::Ford);
+            ImGui::SameLine();
+        }
+        const bool isTooWide = curve.width > MaxBridgedWidth;
+        ImGui::BeginDisabled(isTooWide);
+        drawButton("New Bridge", CrossingKind::Bridge);
+        ImGui::EndDisabled();
+        if (isTooWide)
+            ImGui::TextWrapped("The bridge is too short for more than %.0f m of water", MaxBridgedWidth);
+
+        if (m_chosenCrossing.has_value() && m_chosenCrossing->kind == CrossingKind::Bridge &&
+            m_chosenCrossing->index < curve.bridges.size())
+            ImGui::DragFloat("Rotation", &curve.bridges[m_chosenCrossing->index].headingInDegrees, 0.5f, -180.0f, 180.0f,
+                             "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+    }
+
+    void CurveTool::DrawFord(const LevelPainter& painter, glm::vec2 place, ImU32 color)
+    {
+        painter.DrawOutline(CreateEllipse(place, glm::vec2(FordRadius), 0.0f), color, LineWidth);
+    }
+
+    void CurveTool::DrawBridge(const LevelPainter& painter, const BridgePlace& bridge, ImU32 color)
+    {
+        constexpr World::Bridge Usual;
+
+        const float heading = glm::radians(bridge.headingInDegrees);
+        const glm::vec2 along = glm::vec2(std::cos(heading), -std::sin(heading)) * (Usual.length * 0.5f);
+        const glm::vec2 across = glm::vec2(std::sin(heading), std::cos(heading)) * (Usual.width * 0.5f);
+        painter.DrawOutline(std::array{PutOnGround(bridge.place + along + across), PutOnGround(bridge.place + along - across),
+                                       PutOnGround(bridge.place - along - across), PutOnGround(bridge.place - along + across)},
+                            color, LineWidth);
     }
 }

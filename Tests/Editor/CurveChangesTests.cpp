@@ -1,9 +1,12 @@
 #include "Editor/CurveChanges.h"
 #include "Editor/LevelFiles.h"
+#include "Gameplay/LevelCheck.h"
 #include "Gameplay/LevelFile.h"
 
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
+
+#include <cmath>
 
 namespace SmallCaliber::Editor
 {
@@ -109,6 +112,88 @@ namespace SmallCaliber::Editor
     {
         EXPECT_EQ(TurnAround(CreateBrook()).points.front(), glm::vec2(20.0f, 0.0f));
         EXPECT_EQ(TurnAround(TurnAround(CreateBrook())), CreateBrook());
+    }
+
+    TEST(CurveChangesTests, BridgeLiesAcrossTheWater)
+    {
+        const Curve river = ChangeKind(CreateBrook(), CurveKind::River);
+
+        const BridgePlace bridge = FindCrossing(CreateNewLevel("Meadow"), river, {3.0f, 2.0f});
+
+        EXPECT_LT(glm::distance(bridge.place, glm::vec2(3.0f, 0.0f)), Tolerance);
+        EXPECT_NEAR(std::abs(bridge.headingInDegrees), 90.0f, 0.1f);
+    }
+
+    TEST(CurveChangesTests, RoadLeadsOverTheBridge)
+    {
+        const Curve river = ChangeKind(CreateBrook(), CurveKind::River);
+        Curve road = CreateRoad();
+        road.points = {{-3.0f, 15.0f}, {3.0f, -15.0f}};
+
+        const BridgePlace bridge = FindCrossing(AddCurve(CreateNewLevel("Meadow"), road).level, river, {1.5f, 1.0f});
+
+        EXPECT_LT(glm::distance(bridge.place, glm::vec2(0.0f, 0.0f)), 0.3f);
+        EXPECT_NEAR(bridge.headingInDegrees, 78.7f, 0.2f); // Up on the screen and a little to the right
+    }
+
+    TEST(CurveChangesTests, BridgeGoesAlongWithTheRiver)
+    {
+        Curve river = ChangeKind(CreateBrook(), CurveKind::River);
+        river.bridges = {BridgePlace{.place = {-10.0f, 0.0f}, .headingInDegrees = 80.0f}};
+        ChangedCurve added = AddCurve(CreateNewLevel("Meadow"), river);
+        ASSERT_EQ(added.level.props.size(), 1u);
+        EXPECT_EQ(GetCurve(added.level, added.id), river);
+
+        // Down to the right.
+        Curve turned = river;
+        turned.points = {{-20.0f, 0.0f}, {20.0f, 0.0f}};
+        turned = MovePoint(turned, 1, {20.0f, 40.0f});
+        EXPECT_NEAR(turned.bridges.front().headingInDegrees, 35.0f, 0.2f);
+        added = ReplaceCurve(added.level, added.id, turned);
+        ASSERT_EQ(added.level.props.size(), 1u);
+        EXPECT_EQ(GetCurve(added.level, added.id), turned);
+
+        EXPECT_TRUE(RemoveCurve(added.level, added.id).props.empty());
+        EXPECT_TRUE(ReplaceCurve(added.level, added.id, ChangeKind(turned, CurveKind::Road)).level.props.empty());
+    }
+
+    TEST(CurveChangesTests, BridgeOfAnotherRiverStays)
+    {
+        Curve first = ChangeKind(CreateBrook(), CurveKind::River);
+        first.bridges = {BridgePlace{.place = {0.0f, 0.0f}, .headingInDegrees = 90.0f}};
+        const Curve second = MoveCurve(ChangeKind(CreateBrook(), CurveKind::River), {0.0f, 15.0f});
+        const ChangedCurve added = AddCurve(AddCurve(CreateNewLevel("Meadow"), first).level, second);
+
+        EXPECT_TRUE(GetCurve(added.level, added.id).bridges.empty());
+        EXPECT_EQ(RemoveCurve(added.level, added.id).props.size(), 1u);
+    }
+
+    TEST(CurveChangesTests, WideRiverHasNoBridge)
+    {
+        Curve river = ChangeKind(CreateBrook(), CurveKind::River);
+        river.width = MaxBridgedWidth + 1.0f;
+        EXPECT_FALSE(FindCurveMistake(river).has_value());
+
+        river.bridges = {BridgePlace{}};
+        EXPECT_TRUE(FindCurveMistake(river).has_value());
+    }
+
+    TEST(CurveChangesTests, LongestBridgeStillReachesBothBanks)
+    {
+        Curve river = ChangeKind(CreateBrook(), CurveKind::River);
+        river.points = {{-60.0f, 0.0f}, {60.0f, 0.0f}};
+        river.width = MaxBridgedWidth;
+        Curve road = CreateRoad();
+        road.points = {{-15.0f, 15.0f}, {15.0f, -15.0f}}; // More slanting than the bridge may lie
+        Level level = AddCurve(CreateNewLevel("Meadow"), road).level;
+        level.playerPlace = {0.0f, 14.0f};
+        level.enemies = {Gameplay::EnemyPlace{.place = {0.0f, -14.0f}}};
+        EXPECT_FALSE(Gameplay::CheckLevel(AddCurve(level, river).level).empty());
+
+        river.bridges = {FindCrossing(level, river, {0.0f, 0.0f})};
+
+        EXPECT_NEAR(river.bridges.front().headingInDegrees, 70.0f, 0.2f);
+        EXPECT_TRUE(Gameplay::CheckLevel(AddCurve(level, river).level).empty());
     }
 
     TEST(CurveChangesTests, MistakesAreFound)

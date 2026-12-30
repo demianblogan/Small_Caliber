@@ -852,9 +852,13 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   mouse is near it, and Shift turns it in steps of 15 degrees.
 - **Roads, brooks and rivers** belong to `CurveTool`. For it all three are the same (`Curve`): points with a
   smooth curve through them, drawn click by click, so a road can also become a river. While a point is
-  pulled only lines are seen, and the ground follows when the mouse lets go. Fords stay on their
-  brook when its points move. Behind the border a stream goes on by itself, therefore the window says when
+  pulled only lines are seen, and the ground follows when the mouse lets go. Behind the border a stream goes on by itself, therefore the window says when
   an end of the water would be seen inside of the level.
+- **Fords and bridges** are placed on the chosen stream with one click. `FindCrossing` puts them into the middle
+  of the water, and a bridge across it, or along a road that crosses the water nearby. In the file a bridge is a
+  thing like any other, but `GetCurve` finds the bridges that lie on a stream. So they go along when its
+  points are pulled, keep their angle to the water, and disappear together with it. The bridge has one length;
+  a river of more than 10 m (`MaxBridgedWidth`) cannot get one.
 - **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
   tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click

@@ -41,6 +41,22 @@ namespace SmallCaliber::Editor
             None,
             MovingPoint,
             MovingCurve,
+            MovingCrossing,
+        };
+
+        enum class CrossingKind
+        {
+            Ford,
+            Bridge,
+        };
+
+        // Its number in the list of the chosen curve.
+        struct CrossingID
+        {
+            CrossingKind kind = CrossingKind::Ford;
+            std::size_t index = 0;
+
+            [[nodiscard]] bool operator==(const CrossingID&) const = default;
         };
 
         struct Keys
@@ -55,6 +71,7 @@ namespace SmallCaliber::Editor
 
         void PressButton(const LevelPainter& painter, const Gameplay::Level& level, bool isShiftHeld);
         void HoldPoint(NewPoint added);
+        void PlaceCrossing(LevelHistory& history);
         void Move(const Gameplay::Level& level);
         void Delete(LevelHistory& history);
 
@@ -66,12 +83,16 @@ namespace SmallCaliber::Editor
 
         // What the mouse points at, or nothing. The chosen curve comes before the others.
         [[nodiscard]] static std::optional<std::size_t> FindPoint(const LevelPainter& painter, const Curve& curve);
+        [[nodiscard]] std::optional<CrossingID> FindCrossingAtMouse(const Curve& curve) const;
         [[nodiscard]] std::optional<CurveID> FindCurve(const LevelPainter& painter, const Gameplay::Level& level) const;
 
         void DrawCurves(const LevelPainter& painter, const Gameplay::Level& level) const;
         void DrawChangedCurve(const LevelPainter& painter, const Curve& curve) const;
         void DrawWindow(LevelHistory& history);
         void DrawNumbers(LevelHistory& history);
+        void DrawCrossingButtons(Curve& curve);
+        static void DrawFord(const LevelPainter& painter, glm::vec2 place, ImU32 color);
+        static void DrawBridge(const LevelPainter& painter, const BridgePlace& bridge, ImU32 color);
 
         Action m_action = Action::None;
         glm::vec2 m_mouseOnGround{0.0f};
@@ -80,9 +101,12 @@ namespace SmallCaliber::Editor
 
         std::optional<CurveID> m_chosenCurve;
         std::optional<std::size_t> m_chosenPoint;
+        std::optional<CrossingID> m_chosenCrossing; // Never together with a point
+        std::optional<CrossingKind> m_newCrossing;  // Hangs at the mouse until it is placed
 
         // Not in the history yet: the chosen curve with its changes, or a new one that is drawn.
         std::optional<Curve> m_draft;
+        Curve m_heldCurve; // As it was when the mouse took hold of it, or fords would slowly slide away
         bool m_isDrawing = false;
 
         std::string m_mistake; // Why the last change was not made
