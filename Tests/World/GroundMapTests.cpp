@@ -77,6 +77,19 @@ namespace SmallCaliber::World
     }
 
     // Partly outside of the map, which must not matter.
+    TEST(GroundMapTests, RoadLeadsThroughSand)
+    {
+        GroundMap map(glm::vec2(40.0f));
+        map.PaintSand(glm::vec2(0.0f), glm::vec2(15.0f, 15.0f), 0.0f);
+        constexpr std::array Points{glm::vec2(-20.0f, 0.0f), glm::vec2(20.0f, 0.0f)};
+
+        map.PaintRoad(Points, 4.0f, false);
+
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f)).sand, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f)).dirt, 1.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f, 6.0f)).sand, 1.0f);
+    }
+
     TEST(GroundMapTests, SandIsATurnedEllipse)
     {
         GroundMap map(glm::vec2(40.0f, 20.0f));

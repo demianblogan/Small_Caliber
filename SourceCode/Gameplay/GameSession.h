@@ -75,6 +75,12 @@ namespace SmallCaliber::Gameplay
         Renderer::Bounds AddPreview(const Level& things, const World::GroundMap& ground, Renderer::Scene& scene) const;
         [[nodiscard]] const World::GroundMap& GetGround() const noexcept;
 
+        // Shows a rectangle of the ground with other paint than the one of the level, which has to be the one of this session.
+        // The groves stay as they are. After an error the game cannot go on.
+        [[nodiscard]] std::expected<void, std::string> RepaintGround(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                                     const Renderer::ImageData* paint, glm::vec2 lowest,
+                                                                     glm::vec2 highest);
+
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 

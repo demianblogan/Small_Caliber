@@ -3,12 +3,15 @@
 #include "Editor/LevelFiles.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Gameplay/LevelFile.h"
+#include "World/PaintedGround.h"
 
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Editor
 {
@@ -64,6 +67,23 @@ namespace SmallCaliber::Editor
                 const auto time = std::filesystem::last_write_time(GetPath());
                 ASSERT_TRUE(Core::WriteTextFile(GetPath(), text).has_value());
                 std::filesystem::last_write_time(GetPath(), time + std::chrono::seconds(2));
+            }
+
+            // One pixel at the right of the middle.
+            static World::PaintedGround CreatePaint(int red)
+            {
+                Renderer::ImageData image{.width = 2, .height = 2, .pixels = std::vector<std::byte>(16)};
+                image.pixels[4] = static_cast<std::byte>(red);
+
+                return World::CreatePaintedGround(image);
+            }
+
+            Level CreatePaintedLevel(int red = 255) const
+            {
+                Level level = m_level;
+                level.paintedGround = CreatePaint(red);
+
+                return level;
             }
 
             std::filesystem::path m_directory;
@@ -125,6 +145,72 @@ namespace SmallCaliber::Editor
         ASSERT_TRUE(change->has_value());
         EXPECT_EQ((*change)->playerPlace, CreateChangedLevel().playerPlace);
         EXPECT_TRUE(m_document.IsChanged()); // The editor still has the other one
+        EXPECT_FALSE(m_document.LoadOutsideChange()->has_value());
+    }
+
+    TEST_F(LevelDocumentTests, PaintedGroundIsAChange)
+    {
+        ASSERT_TRUE(m_document.Update(CreatePaintedLevel()).has_value());
+        EXPECT_TRUE(m_document.IsChanged());
+        EXPECT_TRUE(std::filesystem::exists(m_directory / "Autosaves" / "MeadowGround.png"));
+
+        ASSERT_TRUE(m_document.Update(m_level).has_value());
+        EXPECT_FALSE(m_document.IsChanged());
+        EXPECT_FALSE(std::filesystem::exists(m_directory / "Autosaves" / "MeadowGround.png"));
+    }
+
+    TEST_F(LevelDocumentTests, NextRunFindsTheLastPaintedGround)
+    {
+        ASSERT_TRUE(m_document.Update(CreatePaintedLevel(100)).has_value());
+        ASSERT_TRUE(m_document.Update(CreatePaintedLevel(200)).has_value());
+
+        LevelDocument nextDocument;
+        Open(nextDocument);
+        const auto autosave = nextDocument.LoadAutosave();
+
+        ASSERT_TRUE(autosave.has_value()) << autosave.error();
+        ASSERT_TRUE(autosave->has_value());
+        ASSERT_NE((*autosave)->paintedGround, nullptr);
+        EXPECT_EQ(*(*autosave)->paintedGround, *CreatePaint(200));
+    }
+
+    // Undone paint must not come back from the copy.
+    TEST_F(LevelDocumentTests, AutosaveForgetsThePaintedGroundWithTheLevel)
+    {
+        ASSERT_TRUE(m_document.Update(CreatePaintedLevel()).has_value());
+        ASSERT_TRUE(m_document.Update(CreateChangedLevel()).has_value());
+
+        const auto autosave = m_document.LoadAutosave();
+
+        EXPECT_TRUE(std::filesystem::exists(m_directory / "Autosaves" / "Meadow.json"));
+        EXPECT_FALSE(std::filesystem::exists(m_directory / "Autosaves" / "MeadowGround.png"));
+        ASSERT_TRUE(autosave.has_value()) << autosave.error();
+    }
+
+    TEST_F(LevelDocumentTests, PaintedGroundIsSavedAndRemoved)
+    {
+        ASSERT_TRUE(m_document.Save(CreatePaintedLevel()).has_value());
+        EXPECT_FALSE(m_document.IsChanged());
+        EXPECT_FALSE(m_document.LoadOutsideChange()->has_value());
+        const auto painted = Gameplay::LoadLevel(GetPath());
+        ASSERT_TRUE(painted.has_value()) << painted.error();
+        ASSERT_NE(painted->paintedGround, nullptr);
+        EXPECT_EQ(*painted->paintedGround, *CreatePaint(255));
+
+        ASSERT_TRUE(m_document.Save(m_level).has_value());
+        EXPECT_FALSE(std::filesystem::exists(Gameplay::GetPaintedGroundPath(GetPath())));
+        EXPECT_FALSE(m_document.LoadOutsideChange()->has_value());
+    }
+
+    TEST_F(LevelDocumentTests, PictureFromOutsideIsReportedOnce)
+    {
+        ASSERT_TRUE(Gameplay::SavePaintedGround(GetPath(), CreatePaint(255)).has_value());
+
+        const auto change = m_document.LoadOutsideChange();
+
+        ASSERT_TRUE(change.has_value()) << change.error();
+        ASSERT_TRUE(change->has_value());
+        EXPECT_NE((*change)->paintedGround, nullptr);
         EXPECT_FALSE(m_document.LoadOutsideChange()->has_value());
     }
 

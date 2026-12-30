@@ -42,6 +42,12 @@ namespace SmallCaliber::Renderer
         return Texture(std::move(*texture), descriptorHeap, descriptorIndex);
     }
 
+    std::expected<void, std::string> Texture::Update(ResourceUploader& uploader, const TextureData& part,
+                                                     glm::ivec2 firstPixel)
+    {
+        return uploader.UpdateTexture(m_texture->GetResource(), part, firstPixel);
+    }
+
     Texture::Texture(ComPtr<D3D12MA::Allocation> texture, DescriptorHeap& descriptorHeap, UINT descriptorIndex) noexcept
         : m_texture(std::move(texture))
         , m_descriptorHeap(&descriptorHeap)

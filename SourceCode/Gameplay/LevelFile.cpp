@@ -1,8 +1,10 @@
 #include "Gameplay/LevelFile.h"
 
+#include "Core/Files/BinaryFile.h"
 #include "Core/Files/Path.h"
 #include "Core/Files/TextFile.h"
 #include "Gameplay/LevelBorder.h"
+#include "Renderer/ImageData.h"
 
 // Every value remembers where it stands in the text, so a message can name the line. The library gives its types other names
 // then, so the other files that use it are not touched.
@@ -19,7 +21,9 @@
 #include <initializer_list>
 #include <optional>
 #include <span>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -730,6 +734,30 @@ namespace SmallCaliber::Gameplay
 
             return level;
         }
+
+        // Null if there is no such file.
+        std::expected<World::PaintedGround, std::string> LoadPaintedGround(const std::filesystem::path& path)
+        {
+            // As far as the ground of the largest level is seen, and a little more.
+            constexpr int MaxSize = static_cast<int>((MaxLevelReach + 50.0f) * 2.0f * World::PaintPixelsPerMeter);
+
+            std::error_code error;
+            if (!std::filesystem::exists(path, error))
+                return nullptr;
+
+            const std::expected<std::vector<std::byte>, std::string> file = Core::ReadBinaryFile(path);
+            if (!file.has_value())
+                return std::unexpected(file.error());
+
+            const std::expected<Renderer::ImageData, std::string> image = Renderer::DecodeImage(*file);
+            if (!image.has_value())
+                return std::unexpected(std::format("{}: {}", Core::ConvertToUTF8(path), image.error()));
+            if (image->width % 2 != 0 || image->height % 2 != 0 || image->width > MaxSize || image->height > MaxSize)
+                return std::unexpected(std::format("{}: the width and the height have to be even and at most {} pixels",
+                                                   Core::ConvertToUTF8(path), MaxSize));
+
+            return World::CreatePaintedGround(*image);
+        }
     }
 
     std::string ConvertToJSON(const Level& level)
@@ -785,18 +813,52 @@ namespace SmallCaliber::Gameplay
         return level;
     }
 
+    std::filesystem::path GetPaintedGroundPath(const std::filesystem::path& levelPath)
+    {
+        std::filesystem::path name = levelPath.stem();
+        name += "Ground.png";
+
+        return levelPath.parent_path() / name;
+    }
+
     std::expected<Level, std::string> LoadLevel(const std::filesystem::path& path)
     {
         const std::expected<std::string, std::string> text = Core::ReadTextFile(path);
         if (!text.has_value())
             return std::unexpected(text.error());
 
-        return ParseLevel(*text).transform_error([&path](const std::string& error)
-                                                 { return std::format("{}: {}", Core::ConvertToUTF8(path), error); });
+        std::expected<Level, std::string> level = ParseLevel(*text);
+        if (!level.has_value())
+            return std::unexpected(std::format("{}: {}", Core::ConvertToUTF8(path), level.error()));
+
+        std::expected<World::PaintedGround, std::string> paintedGround = LoadPaintedGround(GetPaintedGroundPath(path));
+        if (!paintedGround.has_value())
+            return std::unexpected(std::move(paintedGround.error()));
+
+        level->paintedGround = std::move(*paintedGround);
+
+        return level;
     }
 
     std::expected<void, std::string> SaveLevel(const std::filesystem::path& path, const Level& level)
     {
-        return Core::WriteTextFile(path, ConvertToJSON(level));
+        return SavePaintedGround(path, level.paintedGround)
+            .and_then([&] { return Core::WriteTextFile(path, ConvertToJSON(level)); });
+    }
+
+    std::expected<void, std::string> SavePaintedGround(const std::filesystem::path& levelPath,
+                                                       const World::PaintedGround& paintedGround)
+    {
+        const std::filesystem::path path = GetPaintedGroundPath(levelPath);
+        if (paintedGround != nullptr)
+            return Renderer::EncodeImage(*paintedGround)
+                .and_then([&path](const std::vector<std::byte>& file) { return Core::WriteBinaryFile(path, file); });
+
+        std::error_code error;
+        std::filesystem::remove(path, error);
+        if (error)
+            return std::unexpected(std::format("The file {} could not be removed", Core::ConvertToUTF8(path)));
+
+        return {};
     }
 }

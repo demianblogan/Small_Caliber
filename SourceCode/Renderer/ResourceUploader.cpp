@@ -6,6 +6,7 @@
 #include <directx/d3dx12_core.h>
 #include <directx/d3dx12_resource_helpers.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <format>
@@ -33,12 +34,15 @@ namespace SmallCaliber::Renderer
         commandAllocator->SetName(L"Commands of the uploader");
         commandList->SetName(L"Command list of the uploader");
 
-        return ResourceUploader(device.GetAllocator(), std::move(commandAllocator), std::move(commandList));
+        return ResourceUploader(device.GetDevice(), device.GetAllocator(), std::move(commandAllocator),
+                                std::move(commandList));
     }
 
-    ResourceUploader::ResourceUploader(D3D12MA::Allocator* allocator, ComPtr<ID3D12CommandAllocator> commandAllocator,
+    ResourceUploader::ResourceUploader(ID3D12Device* device, D3D12MA::Allocator* allocator,
+                                       ComPtr<ID3D12CommandAllocator> commandAllocator,
                                        ComPtr<ID3D12GraphicsCommandList> commandList) noexcept
-        : m_allocator(allocator)
+        : m_device(device)
+        , m_allocator(allocator)
         , m_commandAllocator(std::move(commandAllocator))
         , m_commandList(std::move(commandList))
     {}
@@ -141,6 +145,58 @@ namespace SmallCaliber::Renderer
         m_stagingBuffers.push_back(std::move(*staging));
 
         return texture;
+    }
+
+    std::expected<void, std::string> ResourceUploader::UpdateTexture(ID3D12Resource* texture, const TextureData& part,
+                                                                     glm::ivec2 firstPixel)
+    {
+        assert(part.format == TextureFormat::RGBA);
+
+        const D3D12_RESOURCE_DESC description = texture->GetDesc();
+        for (UINT index = 0; index < description.MipLevels && index < part.levels.size(); ++index)
+        {
+            const int step = 1 << index; // Pixels of the largest level in one of this
+            if (firstPixel.x % step != 0 || firstPixel.y % step != 0)
+                break;
+
+            // At the edge of the texture a level may have no pixels for the last ones of the part.
+            const TextureLevel& level = part.levels[index];
+            const glm::ivec2 first = firstPixel / step;
+            const int width = std::min(level.width, std::max(static_cast<int>(description.Width) / step, 1) - first.x);
+            const int height = std::min(level.height, std::max(static_cast<int>(description.Height) / step, 1) - first.y);
+            if (width <= 0 || height <= 0)
+                break;
+
+            const CD3DX12_RESOURCE_DESC levelDescription =
+                CD3DX12_RESOURCE_DESC::Tex2D(description.Format, static_cast<UINT64>(width), static_cast<UINT>(height), 1, 1);
+            D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+            UINT64 stagingSize = 0;
+            m_device->GetCopyableFootprints(&levelDescription, 0, 1, 0, &footprint, nullptr, nullptr, &stagingSize);
+            std::expected<ComPtr<D3D12MA::Allocation>, std::string> staging = AllocateBuffer(
+                static_cast<std::size_t>(stagingSize), D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
+            if (!staging.has_value())
+                return std::unexpected(staging.error());
+
+            void* target = nullptr;
+            const CD3DX12_RANGE nothingIsRead(0, 0);
+            if (const HRESULT result = (*staging)->GetResource()->Map(0, &nothingIsRead, &target); FAILED(result))
+                return std::unexpected(DescribeFailure("Map", result));
+
+            const std::size_t bytesPerRow = CalculateTextureLayout(part.format, level.width, level.height).bytesPerRow;
+            const std::size_t copiedPerRow = CalculateTextureLayout(part.format, width, height).bytesPerRow;
+            for (int row = 0; row < height; ++row)
+                std::memcpy(static_cast<std::byte*>(target) + static_cast<std::size_t>(row) * footprint.Footprint.RowPitch,
+                            level.bytes.data() + static_cast<std::size_t>(row) * bytesPerRow, copiedPerRow);
+            (*staging)->GetResource()->Unmap(0, nullptr);
+
+            // No barrier before it: after its last use the texture has returned to the state COMMON.
+            const CD3DX12_TEXTURE_COPY_LOCATION from((*staging)->GetResource(), footprint);
+            const CD3DX12_TEXTURE_COPY_LOCATION to(texture, index);
+            m_commandList->CopyTextureRegion(&to, static_cast<UINT>(first.x), static_cast<UINT>(first.y), 0, &from, nullptr);
+            m_stagingBuffers.push_back(std::move(*staging));
+        }
+
+        return {};
     }
 
     std::expected<void, std::string> ResourceUploader::Finish(CommandQueue& commandQueue)

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Editor/CatalogPictures.h"
+#include "Editor/CurveTool.h"
 #include "Editor/EditorCamera.h"
 #include "Editor/FileTool.h"
+#include "Editor/GroundTool.h"
 #include "Editor/LevelDocument.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
@@ -65,7 +67,8 @@ namespace SmallCaliber::Editor
         // True once after everything that puts the level back to its start.
         [[nodiscard]] bool TakeRestart() noexcept;
 
-        // Loads what the open tool needs. Called once per frame after Update(). After an error the game cannot go on.
+        // Loads what the open tool needs, and shows what the brush for the ground has painted. Called once per frame after
+        // Update(). After an error the game cannot go on.
         [[nodiscard]] std::expected<void, std::string> PrepareTool(Renderer::RenderSystem& renderSystem,
                                                                    Gameplay::GameSession& session,
                                                                    Platform::WindowSize pictureSize);
@@ -88,6 +91,8 @@ namespace SmallCaliber::Editor
         {
             Select,
             Place,
+            Curve,
+            Ground,
             Level,
         };
 
@@ -97,6 +102,9 @@ namespace SmallCaliber::Editor
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(float aspectRatio);
         void DrawTools();
+
+        // Whatever they hold is given up. The selection stays.
+        void StopTools() noexcept;
 
         // A tool is in the middle of a change that is not in the history yet.
         [[nodiscard]] bool IsToolBusy() const noexcept;
@@ -111,6 +119,8 @@ namespace SmallCaliber::Editor
         Tool m_tool = Tool::Select;
         SelectTool m_selectTool;
         PlaceTool m_placeTool;
+        CurveTool m_curveTool;
+        GroundTool m_groundTool;
         LevelTool m_levelTool;
         std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
         bool m_arePicturesUsable = false;                 // Also the models of the level are there

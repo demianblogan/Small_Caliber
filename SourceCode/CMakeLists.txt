@@ -70,10 +70,18 @@ add_library(SmallCaliberCore STATIC
     Editor/BorderChanges.h
     Editor/CatalogPictures.cpp
     Editor/CatalogPictures.h
+    Editor/CurveChanges.cpp
+    Editor/CurveChanges.h
+    Editor/CurveTool.cpp
+    Editor/CurveTool.h
     Editor/EditorCamera.cpp
     Editor/EditorCamera.h
     Editor/FileTool.cpp
     Editor/FileTool.h
+    Editor/GroundStroke.cpp
+    Editor/GroundStroke.h
+    Editor/GroundTool.cpp
+    Editor/GroundTool.h
     Editor/GroveBrush.cpp
     Editor/GroveBrush.h
     Editor/GroveChanges.cpp
@@ -347,6 +355,8 @@ add_library(SmallCaliberCore STATIC
     World/GroundMap.h
     World/LevelCamera.cpp
     World/LevelCamera.h
+    World/PaintedGround.cpp
+    World/PaintedGround.h
     World/SceneObjects.cpp
     World/SceneObjects.h
 )

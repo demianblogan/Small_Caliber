@@ -5,6 +5,8 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/TextureData.h"
 
+#include <glm/vec2.hpp>
+
 #include <expected>
 #include <string>
 #include <string_view>
@@ -21,6 +23,11 @@ namespace SmallCaliber::Renderer
                                                                         DescriptorHeap& descriptorHeap,
                                                                         const TextureData& data, ColorSpace colorSpace,
                                                                         std::string_view name);
+
+        // Replaces a rectangle of an uncompressed texture, also after Finish(). Of the mip levels only those are changed where
+        // the first pixel falls on a whole one.
+        [[nodiscard]] std::expected<void, std::string> Update(ResourceUploader& uploader, const TextureData& part,
+                                                              glm::ivec2 firstPixel);
 
         Texture(const Texture&) = delete;
         Texture& operator=(const Texture&) = delete;

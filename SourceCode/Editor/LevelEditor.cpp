@@ -41,8 +41,7 @@ namespace SmallCaliber::Editor
         m_history.Start(std::move(level));
         m_levelTool.ForgetProblems();
         m_selectTool.Reset();
-        m_placeTool.Stop();
-        m_levelTool.Reset();
+        StopTools();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -107,6 +106,14 @@ namespace SmallCaliber::Editor
                 if (!m_placeTool.Update(devices, camera, aspectRatio, m_history))
                     SwitchTo(Tool::Select);
                 break;
+            case Tool::Curve:
+                if (!m_curveTool.Update(devices, camera, aspectRatio, m_history))
+                    SwitchTo(Tool::Select);
+                break;
+            case Tool::Ground:
+                if (!m_groundTool.Update(devices, camera, aspectRatio, m_history, session))
+                    SwitchTo(Tool::Select);
+                break;
             case Tool::Level:
                 if (!m_levelTool.Update(devices, camera, aspectRatio, m_history))
                     SwitchTo(Tool::Select);
@@ -118,6 +125,9 @@ namespace SmallCaliber::Editor
                                                               Gameplay::GameSession& session, Platform::WindowSize pictureSize)
     {
         m_arePicturesUsable = false;
+        if (IsOpen())
+            if (const auto shown = m_groundTool.ShowChange(m_history.GetLevel(), renderSystem, session); !shown.has_value())
+                return shown;
         if (!IsEditing() || m_tool != Tool::Place)
             return {};
 
@@ -144,8 +154,7 @@ namespace SmallCaliber::Editor
         {
             // What was selected may not be there any more.
             m_selectTool.Reset();
-            m_placeTool.Stop();
-            m_levelTool.Reset();
+            StopTools();
             m_history.Add(std::move(*level), {}, {});
         }
         if (!m_history.TakeChange())
@@ -213,6 +222,10 @@ namespace SmallCaliber::Editor
             DrawTools();
             if (m_tool == Tool::Select)
                 m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            else if (m_tool == Tool::Curve)
+                m_curveTool.Draw(camera, aspectRatio, m_history);
+            else if (m_tool == Tool::Ground)
+                m_groundTool.Draw(camera, aspectRatio);
             else if (m_tool == Tool::Level)
             {
                 m_levelTool.Draw(camera, aspectRatio, m_history);
@@ -236,29 +249,33 @@ namespace SmallCaliber::Editor
         m_mode = mode;
         m_isRestartNeeded = true;
         m_heldPoint.reset();
-        m_placeTool.Stop();
-        m_levelTool.Reset();
+        StopTools();
     }
 
     void LevelEditor::SwitchTo(Tool tool) noexcept
     {
         m_tool = tool;
         m_selectTool.Reset();
+        StopTools();
+    }
+
+    void LevelEditor::StopTools() noexcept
+    {
         m_placeTool.Stop();
+        m_curveTool.Reset();
+        m_groundTool.Reset();
         m_levelTool.Reset();
     }
 
     void LevelEditor::Undo()
     {
-        m_placeTool.Stop();
-        m_levelTool.Reset();
+        StopTools();
         m_selectTool.Undo(m_history);
     }
 
     void LevelEditor::Redo()
     {
-        m_placeTool.Stop();
-        m_levelTool.Reset();
+        StopTools();
         m_selectTool.Redo(m_history);
     }
 
@@ -276,8 +293,9 @@ namespace SmallCaliber::Editor
 
         const bool isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         const glm::vec2 mouse = FindMouse();
-        if (const float steps = ImGui::GetIO().MouseWheel;
-            steps != 0.0f && isMouseOverLevel && !(m_tool == Tool::Place && m_placeTool.IsUsingWheel()))
+        const bool isWheelTaken =
+            (m_tool == Tool::Place && m_placeTool.IsUsingWheel()) || (m_tool == Tool::Ground && GroundTool::IsUsingWheel());
+        if (const float steps = ImGui::GetIO().MouseWheel; steps != 0.0f && isMouseOverLevel && !isWheelTaken)
             m_camera.Zoom(steps, mouse, aspectRatio);
         m_camera.Update(seconds);
 
@@ -362,6 +380,12 @@ namespace SmallCaliber::Editor
                 SwitchTo(Tool::Select);
             if (DrawChoice("Objects", m_tool == Tool::Place) && m_tool != Tool::Place)
                 SwitchTo(Tool::Place);
+            if (DrawChoice("Roads  ", m_tool == Tool::Curve) && m_tool != Tool::Curve)
+                SwitchTo(Tool::Curve);
+            ImGui::SetItemTooltip("Roads, brooks and rivers");
+            if (DrawChoice("Ground ", m_tool == Tool::Ground) && m_tool != Tool::Ground)
+                SwitchTo(Tool::Ground);
+            ImGui::SetItemTooltip("Meadow, earth and sand");
             if (DrawChoice("Level  ", m_tool == Tool::Level) && m_tool != Tool::Level)
                 SwitchTo(Tool::Level);
             ImGui::EndDisabled();
@@ -371,7 +395,7 @@ namespace SmallCaliber::Editor
 
     bool LevelEditor::IsToolBusy() const noexcept
     {
-        return m_selectTool.IsChanging() || m_levelTool.IsChanging();
+        return m_selectTool.IsChanging() || m_curveTool.IsChanging() || m_groundTool.IsChanging() || m_levelTool.IsChanging();
     }
 
     void LevelEditor::DrawPlayerView(const LevelPainter& painter, float aspectRatio) const

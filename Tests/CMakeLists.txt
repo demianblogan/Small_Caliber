@@ -20,7 +20,9 @@ add_executable(SmallCaliberTests
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
     Editor/BorderChangesTests.cpp
+    Editor/CurveChangesTests.cpp
     Editor/EditorCameraTests.cpp
+    Editor/GroundStrokeTests.cpp
     Editor/GroveChangesTests.cpp
     Editor/LevelChangesTests.cpp
     Editor/LevelDocumentTests.cpp
@@ -91,6 +93,7 @@ add_executable(SmallCaliberTests
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp
     World/GroundMapTests.cpp
+    World/PaintedGroundTests.cpp
     World/LevelCameraTests.cpp
     World/SceneObjectsTests.cpp
 )

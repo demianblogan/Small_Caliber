@@ -21,6 +21,9 @@ namespace SmallCaliber::Editor
         float growth = 1.0f;
     };
 
+    // To a centimeter, and not out of the largest level.
+    [[nodiscard]] glm::vec2 RoundPlace(glm::vec2 place);
+
     // The items that stand in a list one after another, the player first.
     [[nodiscard]] std::vector<Gameplay::LevelItem> CollectItems(const Gameplay::Level& level);
 

@@ -22,6 +22,8 @@ namespace SmallCaliber::Renderer
         int width = 0;
         int height = 0;
         std::vector<std::byte> pixels;
+
+        [[nodiscard]] bool operator==(const ImageData&) const = default;
     };
 
     // Reads the content of a PNG file.

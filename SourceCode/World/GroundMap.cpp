@@ -1,6 +1,7 @@
 #include "World/GroundMap.h"
 
 #include "Renderer/GroundData.h"
+#include "World/PaintedGround.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -10,7 +11,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <execution>
 #include <limits>
+#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -114,6 +117,11 @@ namespace SmallCaliber::World
             return way.x <= bridge.length * 0.5f && way.y <= bridge.width * 0.5f;
         }
 
+        glm::ivec2 CalculateImageSize(glm::vec2 size)
+        {
+            return glm::max(glm::ivec2(glm::round(size * PixelsPerMeter)), glm::ivec2(1));
+        }
+
         float ReadShare(std::byte value)
         {
             return static_cast<float>(std::to_integer<int>(value)) / 255.0f;
@@ -123,6 +131,48 @@ namespace SmallCaliber::World
         {
             return static_cast<std::byte>(std::lround(glm::clamp(share, 0.0f, 1.0f) * 255.0f));
         }
+    }
+
+    std::optional<GroundMap> GroundMap::CreatePart(glm::vec2 lowest, glm::vec2 highest) const
+    {
+        assert(!IsPart());
+
+        // The place of a pixel is moved before anything is painted there.
+        const glm::vec2 pixelsPerMeter = glm::vec2(m_wholeSize) / m_size;
+        const glm::ivec2 first(glm::floor((lowest - RoughEdge.distance + m_size * 0.5f) * pixelsPerMeter / float(PartStep)));
+        const glm::ivec2 last(glm::ceil((highest + RoughEdge.distance + m_size * 0.5f) * pixelsPerMeter / float(PartStep)));
+        const glm::ivec2 firstPixel = glm::max(first * PartStep, glm::ivec2(0));
+        const glm::ivec2 pixelCount = glm::min(last * PartStep, m_wholeSize) - firstPixel;
+        if (pixelCount.x <= 0 || pixelCount.y <= 0)
+            return std::nullopt;
+
+        return GroundMap(m_size, m_wholeSize, firstPixel, pixelCount);
+    }
+
+    void GroundMap::Replace(const GroundMap& part)
+    {
+        assert(!IsPart() && part.m_wholeSize == m_wholeSize);
+
+        const std::size_t rowLength = static_cast<std::size_t>(part.m_image.width) * BytesPerPixel;
+        for (int row = 0; row < part.m_image.height; ++row)
+        {
+            const std::size_t target =
+                (static_cast<std::size_t>(part.m_firstPixel.y + row) * static_cast<std::size_t>(m_image.width) +
+                 static_cast<std::size_t>(part.m_firstPixel.x)) *
+                BytesPerPixel;
+            std::ranges::copy(std::span(part.m_image.pixels).subspan(static_cast<std::size_t>(row) * rowLength, rowLength),
+                              m_image.pixels.begin() + static_cast<std::ptrdiff_t>(target));
+        }
+    }
+
+    glm::ivec2 GroundMap::GetFirstPixel() const noexcept
+    {
+        return m_firstPixel;
+    }
+
+    bool GroundMap::IsPart() const noexcept
+    {
+        return m_wholeSize != glm::ivec2(m_image.width, m_image.height);
     }
 
     std::vector<glm::vec2> CreateCurve(std::span<const glm::vec2> points)
@@ -151,12 +201,17 @@ namespace SmallCaliber::World
     }
 
     GroundMap::GroundMap(glm::vec2 size)
-        : m_size(size)
-    {
-        assert(size.x > 0.0f && size.y > 0.0f);
+        : GroundMap(size, CalculateImageSize(size), glm::ivec2(0), CalculateImageSize(size))
+    {}
 
-        m_image.width = std::max(1, static_cast<int>(std::lround(size.x * PixelsPerMeter)));
-        m_image.height = std::max(1, static_cast<int>(std::lround(size.y * PixelsPerMeter)));
+    GroundMap::GroundMap(glm::vec2 size, glm::ivec2 wholeSize, glm::ivec2 firstPixel, glm::ivec2 pixelCount)
+        : m_size(size)
+        , m_wholeSize(wholeSize)
+        , m_firstPixel(firstPixel)
+        , m_image{.width = pixelCount.x, .height = pixelCount.y}
+    {
+        assert(size.x > 0.0f && size.y > 0.0f && pixelCount.x > 0 && pixelCount.y > 0);
+
         m_image.pixels.resize(static_cast<std::size_t>(m_image.width) * static_cast<std::size_t>(m_image.height) *
                               BytesPerPixel);
     }
@@ -187,6 +242,8 @@ namespace SmallCaliber::World
             const float distance = distances[pixel];
             std::byte& earth = m_image.pixels[pixel * BytesPerPixel + Red];
             float share = 1.0f - glm::smoothstep(width * 0.5f - Softness, width * 0.5f + Softness, distance);
+            std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
+            sand = StoreShare(ReadShare(sand) * (1.0f - share));
             share = std::max(share, ReadShare(earth)); // Roads may cross
             if (hasGrassStrip)
                 share *= 1.0f - StripStrength * (1.0f - glm::smoothstep(StripWidth * 0.5f - StripSoftness,
@@ -223,6 +280,22 @@ namespace SmallCaliber::World
 
                         std::byte& share = m_image.pixels[pixel * BytesPerPixel + channel];
                         share = StoreShare(std::max(ReadShare(share), 1.0f - glm::smoothstep(-Softness, Softness, distance)));
+                    });
+    }
+
+    void GroundMap::Paint(const Renderer::ImageData& paint)
+    {
+        const glm::vec2 reach = glm::vec2(paint.width, paint.height) * (0.5f / PaintPixelsPerMeter) +
+                                1.0f / PaintPixelsPerMeter + RoughEdge.distance;
+        VisitPixels(-reach, reach, RoughEdge,
+                    [&](std::size_t pixel, glm::vec2 place)
+                    {
+                        const PaintShares painted = ReadPaint(paint, place);
+                        const float rest = std::max(1.0f - painted.dirt - painted.sand - painted.meadow, 0.0f);
+                        std::byte& earth = m_image.pixels[pixel * BytesPerPixel + Red];
+                        std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
+                        earth = StoreShare(ReadShare(earth) * rest + painted.dirt);
+                        sand = StoreShare(ReadShare(sand) * rest + painted.sand);
                     });
     }
 
@@ -317,7 +390,7 @@ namespace SmallCaliber::World
 
     void GroundMap::AddWaterStone(glm::vec2 place, float radius)
     {
-        if (ReadHeight(place) >= Renderer::WaterHeight)
+        if (IsPart() || ReadHeight(place) >= Renderer::WaterHeight)
             return;
 
         const auto findDistance = [&place](const Renderer::WaterStream& stream)
@@ -470,18 +543,31 @@ namespace SmallCaliber::World
     void GroundMap::VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,
                                 const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const
     {
-        const glm::vec2 imageSize(m_image.width, m_image.height);
-        const glm::vec2 pixelsPerMeter = imageSize / m_size;
-        const glm::ivec2 first(glm::clamp(glm::floor((lowest + m_size * 0.5f) * pixelsPerMeter), glm::vec2(0.0f), imageSize));
-        const glm::ivec2 last(glm::clamp(glm::ceil((highest + m_size * 0.5f) * pixelsPerMeter), glm::vec2(0.0f), imageSize));
-        for (int y = first.y; y < last.y; ++y)
+        constexpr int MinPixelsForThreads = 16'384; // Starting them takes some time, too
+
+        const glm::vec2 pixelsPerMeter = glm::vec2(m_wholeSize) / m_size;
+        const glm::vec2 firstInImage(m_firstPixel);
+        const glm::vec2 lastInImage = firstInImage + glm::vec2(m_image.width, m_image.height);
+        const glm::ivec2 first(glm::clamp(glm::floor((lowest + m_size * 0.5f) * pixelsPerMeter), firstInImage, lastInImage));
+        const glm::ivec2 last(glm::clamp(glm::ceil((highest + m_size * 0.5f) * pixelsPerMeter), firstInImage, lastInImage));
+        const auto visitRow = [&](int y)
+        {
             for (int x = first.x; x < last.x; ++x)
             {
                 const glm::vec2 place = (glm::vec2(x, y) + 0.5f) / pixelsPerMeter - m_size * 0.5f;
                 const glm::vec2 noise(CalculateNoise(place * unevenness.hillsPerMeter),
                                       CalculateNoise(place * unevenness.hillsPerMeter + 40.0f));
-                visit(static_cast<std::size_t>(y) * static_cast<std::size_t>(m_image.width) + static_cast<std::size_t>(x),
+                visit(static_cast<std::size_t>(y - m_firstPixel.y) * static_cast<std::size_t>(m_image.width) +
+                          static_cast<std::size_t>(x - m_firstPixel.x),
                       place + (noise * 2.0f - 1.0f) * unevenness.distance);
             }
+        };
+
+        std::vector<int> rows(static_cast<std::size_t>(last.y - first.y));
+        std::iota(rows.begin(), rows.end(), first.y);
+        if ((last.x - first.x) * (last.y - first.y) < MinPixelsForThreads)
+            std::for_each(rows.begin(), rows.end(), visitRow);
+        else
+            std::for_each(std::execution::par, rows.begin(), rows.end(), visitRow);
     }
 }

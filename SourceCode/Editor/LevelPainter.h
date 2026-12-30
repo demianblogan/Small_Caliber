@@ -16,6 +16,12 @@ namespace SmallCaliber::Editor
     // Where the mouse is in the picture: (0, 0) in its middle and (1, 1) in its upper right corner.
     [[nodiscard]] glm::vec2 FindMouse();
 
+    // The point of the ground under the mouse, X and Z.
+    [[nodiscard]] glm::vec2 FindMouseOnGround(const Renderer::Camera& camera, float aspectRatio);
+
+    // X and Z become a point of the world.
+    [[nodiscard]] glm::vec3 PutOnGround(glm::vec2 place);
+
     // A closed line on the ground. The heading is in radians, counter-clockwise from above.
     [[nodiscard]] std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading);
 

@@ -65,8 +65,7 @@ namespace SmallCaliber::Editor
         if (!m_kind.has_value() || !m_isMouseOverLevel)
             return true;
 
-        const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
-        m_mouseOnGround = glm::vec2(point.x, point.z);
+        m_mouseOnGround = FindMouseOnGround(camera, aspectRatio);
         if (IsBrushUsed())
         {
             if (isTurnPressed)

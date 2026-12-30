@@ -678,6 +678,10 @@ what is near the picture has to be drawn.
 - **A level** is a JSON file with its light, border, roads, water, objects and enemies
   (`Level`, `LevelFile`). Things stand anywhere and not on a grid. The file is made to be written by hand as well
   as by the editor: every object has one line, and what is as usual (no rotation, the ordinary size) is left out.
+- **Painted ground** (`World::PaintedGround`) is a picture beside the level, `LevelGround.png`, with 4 pixels per
+  meter and its middle at the origin. Red is earth, green is sand, blue is meadow, and where it is black, nothing is
+  painted. The game lays the patches of the file first, then this picture, then roads, then water. Black edges are cut
+  off, and a level without paint has no picture. The example shows a part of `Level.json`:
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
@@ -850,6 +854,21 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   and rocks of it (`TakeGrovesApart`), at the same places.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
   mouse is near it, and Shift turns it in steps of 15 degrees.
+- **Roads, brooks and rivers** belong to `CurveTool`. For it all three are the same (`Curve`): points with a
+  smooth curve through them, drawn click by click, so a road can also become a river. While a point is
+  pulled only lines are seen, and the ground follows when the mouse lets go. Behind the border a stream goes on by itself, therefore the window says when
+  an end of the water would be seen inside of the level.
+- **Fords and bridges** are placed on the chosen stream with one click. `FindCrossing` puts them into the middle
+  of the water, and a bridge across it, or along a road that crosses the water nearby. In the file a bridge is a
+  thing like any other, but `GetCurve` finds the bridges that lie on a stream. So they go along when its
+  points are pulled, keep their angle to the water, and disappear together with it. The bridge has one length;
+  a river of more than 10 m (`MaxBridgedWidth`) cannot get one.
+- **The brush for the ground** is `GroundTool`: meadow, earth or sand, round or square, with a soft edge. A
+  `GroundStroke` keeps for every pixel how much of the new paint lies there and takes the most of it, so the edge
+  stays soft when the way crosses itself. The ground follows the mouse in every frame:
+  `GroundMap::CreatePart` makes a map of only the changed pieces of 8 × 8 m, `PaintGround` lays all layers on
+  it, and `RenderSystem::UpdateGroundMap` copies them into the texture. This takes 10 to 20 ms, and the whole level is built
+  again only when the button is released. A part has exactly the pixels of the whole map, which a test checks.
 - **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
   tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
@@ -865,8 +884,9 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.
 - **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
-  be committed at once. `LevelDocument` compares the level with its file as text: after undoing
-  everything there is nothing to save.
+  be committed at once. `LevelDocument` compares the text of the level and its painted ground with the
+  files: after undoing everything there is nothing to save. All states of the history share one picture until
+  it is changed, and only then it is written again.
 - **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of
   the player, and it goes away when the level is saved. If the game was closed before that, the
   editor offers the changes the next time. It also asks before it leaves a level with changes.

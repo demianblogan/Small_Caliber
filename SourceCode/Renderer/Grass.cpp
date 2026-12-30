@@ -32,6 +32,12 @@ namespace SmallCaliber::Renderer
         , m_tiles(std::move(tiles))
     {}
 
+    void Grass::FindTiles(const ImageData& map, glm::vec2 mapSize)
+    {
+        m_tiles = FindGrassTiles(
+            TextureData{.levels = {TextureLevel{.width = map.width, .height = map.height, .bytes = map.pixels}}}, mapSize);
+    }
+
     void Grass::SelectNone() noexcept
     {
         m_seenTiles.clear();

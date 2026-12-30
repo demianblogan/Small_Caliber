@@ -19,6 +19,7 @@ namespace SmallCaliber::Input
         Number1 = 30, // Above the letters
         Number2 = 31,
         Number3 = 32,
+        Enter = 40,
         Escape = 41,
         Grave = 53, // Left of 1, with ~ or Ё on it
         F1 = 58,

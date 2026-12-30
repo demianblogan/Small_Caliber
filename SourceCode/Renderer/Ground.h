@@ -45,6 +45,11 @@ namespace SmallCaliber::Renderer
         // The video card must not use the last one any more.
         void SetShape(Shape shape) noexcept;
 
+        // Replaces a part of the map, see RenderSystem::UpdateGroundMap(). The video card must not use it at this moment.
+        [[nodiscard]] std::expected<void, std::string> UpdateMap(ResourceUploader& uploader, const TextureData& part,
+                                                                 glm::ivec2 firstPixel);
+        [[nodiscard]] glm::vec2 GetMapSize() const noexcept;
+
         // What the shaders need in a frame. The matrix takes a point of the world to its place in the previous picture.
         [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
                                                    const WindState& previousWind, UINT trackTexture, bool isGrassVolumetric,
