@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <unordered_map>
 #include <vector>
 
 namespace SmallCaliber::Renderer
@@ -61,12 +60,13 @@ namespace SmallCaliber::Renderer
     {
         struct Object
         {
+            std::optional<std::uint32_t> id; // SceneObject::id
             std::uint32_t model = 0;
             std::size_t firstTransform = 0;
         };
 
         std::vector<glm::mat4> transforms;
-        std::unordered_map<std::uint32_t, Object> objects; // Found by SceneObject::id
+        std::vector<Object> objects; // In the order of the scene
     };
 
     // Everything that has to be drawn in a frame, without what nobody sees. Equal meshes are together, whichever object they
@@ -75,6 +75,7 @@ namespace SmallCaliber::Renderer
     {
         std::vector<InstanceData> instances;
         std::vector<DrawBatch> batches;
+        std::vector<BoundingSphere> shadowSpheres; // Around every copy that the sun sees
 
         // Kept from one frame to the next, to find out how far everything has moved.
         NodePlaces places;

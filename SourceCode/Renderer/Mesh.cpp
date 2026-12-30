@@ -1,15 +1,18 @@
 #include "Renderer/Mesh.h"
 
+#include "Renderer/MeshOrder.h"
+
 #include <array>
 #include <cstddef>
 #include <format>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
     using Microsoft::WRL::ComPtr;
 
-    std::span<const D3D12_INPUT_ELEMENT_DESC> Mesh::GetInputLayout() noexcept
+    std::span<const D3D12_INPUT_ELEMENT_DESC> Mesh::GetInputLayout(MeshDetail detail) noexcept
     {
         static constexpr std::array InputLayout{
             D3D12_INPUT_ELEMENT_DESC{
@@ -34,45 +37,66 @@ namespace SmallCaliber::Renderer
             },
         };
 
-        return InputLayout;
+        // The first element is the position, which is all that a shape has.
+        static_assert(offsetof(Vertex, position) == 0);
+
+        return detail == MeshDetail::Full ? std::span(InputLayout) : std::span(InputLayout).first(1);
     }
 
     std::expected<Mesh, std::string> Mesh::Create(ResourceUploader& uploader, const MeshData& data, std::string_view name)
     {
-        std::expected<ComPtr<D3D12MA::Allocation>, std::string> vertexBuffer =
-            uploader.CreateBuffer(std::as_bytes(std::span(data.vertices)), std::format("Vertices of {}", name));
-        if (!vertexBuffer.has_value())
-            return std::unexpected(vertexBuffer.error());
+        const MeshData full = SortMesh(data);
+        const MeshShape shape = CollectShape(data);
 
-        std::expected<ComPtr<D3D12MA::Allocation>, std::string> indexBuffer =
-            uploader.CreateBuffer(std::as_bytes(std::span(data.indices)), std::format("Indices of {}", name));
-        if (!indexBuffer.has_value())
-            return std::unexpected(indexBuffer.error());
+        // All of these numbers have 4 bytes, so the parts can follow each other without gaps.
+        const std::array parts{
+            std::as_bytes(std::span(full.vertices)),
+            std::as_bytes(std::span(full.indices)),
+            std::as_bytes(std::span(shape.positions)),
+            std::as_bytes(std::span(shape.indices)),
+        };
+        std::vector<std::byte> content;
+        for (const std::span<const std::byte> part : parts)
+            content.append_range(part);
+        std::expected<ComPtr<D3D12MA::Allocation>, std::string> buffer =
+            uploader.CreateBuffer(content, std::format("Triangles of {}", name));
+        if (!buffer.has_value())
+            return std::unexpected(buffer.error());
 
-        return Mesh(std::move(*vertexBuffer), std::move(*indexBuffer), data);
+        D3D12_GPU_VIRTUAL_ADDRESS address = (*buffer)->GetResource()->GetGPUVirtualAddress();
+        const auto takeTriangles =
+            [&address](std::span<const std::byte> vertices, std::size_t vertexSize, std::span<const std::byte> indices)
+        {
+            const Triangles triangles{
+                .vertices = {.BufferLocation = address,
+                             .SizeInBytes = static_cast<UINT>(vertices.size()),
+                             .StrideInBytes = static_cast<UINT>(vertexSize)},
+                .indices = {.BufferLocation = address + vertices.size(),
+                            .SizeInBytes = static_cast<UINT>(indices.size()),
+                            .Format = DXGI_FORMAT_R32_UINT},
+                .indexCount = static_cast<UINT>(indices.size() / sizeof(std::uint32_t)),
+            };
+            address += vertices.size() + indices.size();
+
+            return triangles;
+        };
+        const Triangles fullTriangles = takeTriangles(parts[0], sizeof(Vertex), parts[1]);
+        const Triangles shapeTriangles = takeTriangles(parts[2], sizeof(glm::vec3), parts[3]);
+
+        return Mesh(std::move(*buffer), fullTriangles, shapeTriangles);
     }
 
-    Mesh::Mesh(ComPtr<D3D12MA::Allocation> vertexBuffer, ComPtr<D3D12MA::Allocation> indexBuffer,
-               const MeshData& data) noexcept
-        : m_vertexBuffer(std::move(vertexBuffer))
-        , m_indexBuffer(std::move(indexBuffer))
-        , m_vertexBufferView{
-              .BufferLocation = m_vertexBuffer->GetResource()->GetGPUVirtualAddress(),
-              .SizeInBytes = static_cast<UINT>(data.vertices.size() * sizeof(Vertex)),
-              .StrideInBytes = sizeof(Vertex),
-          }
-        , m_indexBufferView{
-              .BufferLocation = m_indexBuffer->GetResource()->GetGPUVirtualAddress(),
-              .SizeInBytes = static_cast<UINT>(data.indices.size() * sizeof(std::uint32_t)),
-              .Format = DXGI_FORMAT_R32_UINT,
-          }
-        , m_indexCount(static_cast<UINT>(data.indices.size()))
+    Mesh::Mesh(ComPtr<D3D12MA::Allocation> buffer, const Triangles& full, const Triangles& shape) noexcept
+        : m_buffer(std::move(buffer))
+        , m_full(full)
+        , m_shape(shape)
     {}
 
-    void Mesh::Draw(ID3D12GraphicsCommandList* commandList, UINT instanceCount) const
+    void Mesh::Draw(ID3D12GraphicsCommandList* commandList, MeshDetail detail, UINT instanceCount) const
     {
-        commandList->IASetVertexBuffers(0, 1, &m_vertexBufferView);
-        commandList->IASetIndexBuffer(&m_indexBufferView);
-        commandList->DrawIndexedInstanced(m_indexCount, instanceCount, 0, 0, 0);
+        const Triangles& triangles = detail == MeshDetail::Full ? m_full : m_shape;
+        commandList->IASetVertexBuffers(0, 1, &triangles.vertices);
+        commandList->IASetIndexBuffer(&triangles.indices);
+        commandList->DrawIndexedInstanced(triangles.indexCount, instanceCount, 0, 0, 0);
     }
 }

@@ -45,7 +45,7 @@ namespace SmallCaliber::Renderer
         if (!map.has_value())
             return std::unexpected(map.error());
 
-        const GroundPieces found = FindGroundPieces(layout.map, layout.mapSize);
+        GroundPieces found = FindGroundPieces(layout.map, layout.mapSize);
         std::vector<GroundPiece> all = found.flat;
         all.append_range(found.bed);
         std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> buffer =
@@ -57,7 +57,7 @@ namespace SmallCaliber::Renderer
                      .mapSize = layout.mapSize,
                      .pieces = std::move(*buffer),
                      .flatCount = static_cast<UINT>(found.flat.size()),
-                     .bedCount = static_cast<UINT>(found.bed.size())};
+                     .bed = std::move(found.bed)};
     }
 
     void Ground::SetShape(Shape shape) noexcept
@@ -128,6 +128,11 @@ namespace SmallCaliber::Renderer
         };
     }
 
+    void Ground::SelectPieces(const glm::mat4& viewProjection)
+    {
+        m_seenBed = FindSeenPieces(m_shape.bed, VisibleSpace(viewProjection));
+    }
+
     void Ground::Draw(ID3D12GraphicsCommandList* commandList) const
     {
         constexpr UINT VerticesPerCell = 6;
@@ -136,11 +141,11 @@ namespace SmallCaliber::Renderer
         GraphicsPipeline::SetInstances(commandList, address);
         commandList->DrawInstanced(VerticesPerCell, m_shape.flatCount, 0, 0);
 
-        if (m_shape.bedCount == 0)
-            return;
-
         // The shader counts the instances from 0 in every draw.
-        GraphicsPipeline::SetInstances(commandList, address + m_shape.flatCount * sizeof(GroundPiece));
-        commandList->DrawInstanced(VerticesPerCell * BedCellsPerSide * BedCellsPerSide, m_shape.bedCount, 0, 0);
+        for (const GroundPieceRange& range : m_seenBed)
+        {
+            GraphicsPipeline::SetInstances(commandList, address + (m_shape.flatCount + range.first) * sizeof(GroundPiece));
+            commandList->DrawInstanced(VerticesPerCell * BedCellsPerSide * BedCellsPerSide, range.count, 0, 0);
+        }
     }
 }

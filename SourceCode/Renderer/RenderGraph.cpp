@@ -80,8 +80,8 @@ namespace SmallCaliber::Renderer
 
     void RenderGraph::AddPass(RenderPassDescription description, RecordFunction record)
     {
-        assert(description.computeOutput.has_value() !=
-               (description.colorTarget.has_value() || description.depthTarget.has_value()));
+        assert(!description.computeOutput.has_value() ||
+               (!description.colorTarget.has_value() && !description.depthTarget.has_value()));
 
         m_passes.push_back(Pass{.description = std::move(description), .record = std::move(record)});
     }
@@ -206,7 +206,7 @@ namespace SmallCaliber::Renderer
         }
         ChangeUsages(commandList, accesses);
 
-        if (!output.has_value())
+        if (color.has_value() || depth.has_value())
             PrepareTargets(commandList, pass.description);
 
         pass.record();

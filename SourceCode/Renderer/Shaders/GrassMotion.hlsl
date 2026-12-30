@@ -2,6 +2,7 @@
 // Motion.hlsl does it for meshes.
 
 #include "GrassShape.hlsli"
+#include "GroundShape.hlsli"
 
 // The same struct is in ShaderConstants.h.
 struct CameraConstants
@@ -38,18 +39,15 @@ PixelInput VertexMain(uint vertex : SV_VertexID, uint tile : SV_InstanceID)
 {
     PixelInput output = (PixelInput)0; // All corners of a triangle in one point: nothing is drawn
 
-    const Plant plant = GetPlant(vertex, tile);
-    if (!plant.isThere)
+    const PlantCorner corner = GetPlantCorner(vertex, tile);
+    if (corner.plant.height == 0.0)
         return output;
 
-    const float2 lean = plant.lean + CalculateSway(plant, Ground.largeGusts, Ground.smallGusts, Ground.time);
-    const float2 previousLean =
-        plant.lean + CalculateSway(plant, Ground.previousLargeGusts, Ground.previousSmallGusts, Ground.previousTime);
-
-    output.position = mul(Camera.viewProjection, float4(GetPlantVertex(plant, lean).place, 1.0));
+    output.position = mul(Camera.viewProjection, float4(GetPlantVertex(corner, corner.plant.lean).place, 1.0));
     // The jitter is no movement.
     output.place = output.position - float4(Camera.jitter * output.position.w, 0.0, 0.0);
-    output.previousPlace = mul(Ground.previousViewProjection, float4(GetPlantVertex(plant, previousLean).place, 1.0));
+    output.previousPlace =
+        mul(Ground.previousViewProjection, float4(GetPlantVertex(corner, corner.plant.previousLean).place, 1.0));
 
     return output;
 }

@@ -8,6 +8,7 @@ struct AmbientOcclusionBlurConstants
 };
 
 ConstantBuffer<AmbientOcclusionBlurConstants> Constants : register(b0);
+SamplerState PictureSampler : register(s2); // Goes on with the edge behind it
 
 struct PixelInput
 {
@@ -40,14 +41,17 @@ PixelOutput PixelMain(PixelInput input)
     const float distance = occlusionTexture.Load(int3(pixel, 0)).y;
     float visibility = 0.0;
     float weightSum = 0.0;
-    [unroll] for (int y = -1; y <= 2; ++y)[unroll] for (int x = -1; x <= 2; ++x)
+    [unroll] for (int y = 0; y <= 2; y += 2)[unroll] for (int x = 0; x <= 2; x += 2)
     {
-        const float2 neighbor = occlusionTexture.Load(int3(clamp(pixel + int2(x, y), 0, size - 1), 0));
+        // The four pixels around a corner.
+        const float2 corner = float2(pixel + int2(x, y)) / size;
+        const float4 visibilities = occlusionTexture.GatherRed(PictureSampler, corner);
+        const float4 distances = occlusionTexture.GatherGreen(PictureSampler, corner);
 
         // What lies a quarter of a meter nearer or farther is another thing: its shade must not spread to this one.
-        const float weight = max(1.0 - abs(neighbor.y - distance) * 4.0, 0.001);
-        visibility += neighbor.x * weight;
-        weightSum += weight;
+        const float4 weights = max(1.0 - abs(distances - distance) * 4.0, 0.001);
+        visibility += dot(visibilities, weights);
+        weightSum += dot(weights, 1.0);
     }
 
     PixelOutput output;

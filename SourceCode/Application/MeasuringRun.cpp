@@ -3,8 +3,8 @@
 #include "Core/Files/TextFile.h"
 #include "Core/Logging/Log.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
-#include <glm/vec2.hpp>
 
 #include <algorithm>
 #include <array>
@@ -43,6 +43,7 @@ namespace SmallCaliber
 
         // The last two show neighboring frames. Where they differ, the picture shakes or flickers.
         constexpr std::array Pictures{
+            Picture{MeasuringRun::StartPictureTick, "start"},
             Picture{DrivingEnd, "driving"},
             Picture{DrivingEnd + MeasuringRun::StoppingTicks, "standing"},
             Picture{DrivingEnd + MeasuringRun::StoppingTicks, "standing, next frame"},
@@ -79,9 +80,33 @@ namespace SmallCaliber
         return steps;
     }
 
-    MeasuringRun::MeasuringRun(std::filesystem::path directory, MeasuredComputer computer, std::vector<MeasuringStep> steps)
+    std::expected<std::vector<MeasuringStep>, std::string> ChooseMeasuringSteps(std::vector<MeasuringStep> steps,
+                                                                                std::string_view name)
+    {
+        std::string names;
+        for (const MeasuringStep& step : steps)
+            names += std::format("\n{}", step.name);
+
+        std::erase_if(steps, [name](const MeasuringStep& step) { return !step.name.starts_with(name); });
+        if (steps.empty())
+            return std::unexpected(std::format("No mode begins with \"{}\". The modes:{}", name, names));
+
+        return steps;
+    }
+
+    glm::vec2 FindWayToMiddle(glm::vec2 playerPlace)
+    {
+        // Up on the screen is -Z. Who starts in the middle drives up.
+        const float distance = glm::length(playerPlace);
+
+        return distance > 1.0f ? glm::vec2(-playerPlace.x, playerPlace.y) / distance : glm::vec2(0.0f, 1.0f);
+    }
+
+    MeasuringRun::MeasuringRun(std::filesystem::path directory, MeasuredComputer computer, MeasuredLevel level,
+                               std::vector<MeasuringStep> steps)
         : m_directory(std::move(directory))
         , m_computer(std::move(computer))
+        , m_level(std::move(level))
         , m_steps(std::move(steps))
     {}
 
@@ -107,6 +132,14 @@ namespace SmallCaliber
         // The barrel turns once in four seconds and stops together with the tank.
         const float angle = glm::radians(static_cast<float>(std::min(m_tick, DrivingEnd)) * 1.5f);
         Input::TankControls controls{.aimDirection = glm::vec2(glm::sin(angle), glm::cos(angle))};
+
+        if (m_level.wayToMiddle.has_value())
+        {
+            if (m_tick >= WarmUpTicks && m_tick < DrivingEnd)
+                controls.moveDirection = *m_level.wayToMiddle;
+
+            return controls;
+        }
 
         const auto part =
             std::ranges::find_if(Route, [this](const RoutePart& candidate) { return m_tick < candidate.endTick; });
@@ -170,7 +203,7 @@ namespace SmallCaliber
 
     void MeasuringRun::WriteReport() const
     {
-        const std::string report = CreateMeasurementReport(m_computer, m_results, IsFinished());
+        const std::string report = CreateMeasurementReport(m_computer, m_level.name, m_results, IsFinished());
         if (const auto written = WriteTextFile(m_directory / "Report.txt", report); !written.has_value())
             Log::Write(LogCategory::Core, LogLevel::Error, "{}", written.error());
     }

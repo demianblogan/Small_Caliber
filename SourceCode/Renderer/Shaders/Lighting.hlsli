@@ -31,8 +31,8 @@ struct SunConstants
     float texelSize;
     float depthRange;
 
-    // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
-    float softness;
+    // A place in the descriptor heap, see ShadowTiles.hlsl.
+    uint shadowTiles;
 
     // With the brightness.
     float3 color;
@@ -63,7 +63,10 @@ struct SkyConstants
 
     // 1 if the TAA puts several frames together, otherwise 0.
     uint areFramesMixed;
-    float3 unused4;
+
+    // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
+    float shadowSoftness;
+    float2 unused4;
 };
 
 struct OcclusionConstants
@@ -160,6 +163,20 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
     const float3 mapUp = Sun.viewProjection[1].xyz * (Sun.mapWidth * 0.5);
     const float2 slope = -float2(dot(normal, mapRight), dot(normal, mapUp)) / max(normalToSun, 0.15);
 
+    // Most of the ground lies in the open: nothing near the ray to the sun is higher. The tiles say it at once, and the search
+    // below would find nothing either. The four tiles around the point reach half a tile far.
+    // At the border of the map some of them come from the other side, which does no harm.
+    static const float TileSize = 16.0; // In pixels of the shadow map, the same number is in RenderSystem.cpp
+    const float searchRadius = max(MaxDistance * Sky.shadowSoftness, Sun.texelSize * 1.5);
+    [branch] if (searchRadius < (TileSize * 0.5 - 1.0) * Sun.texelSize)
+    {
+        const Texture2D<float> tiles = ResourceDescriptorHeap[Sun.shadowTiles];
+        const float4 depths = tiles.GatherRed(SurfaceSampler, texCoord);
+        const float distance = (max(max(depths.x, depths.y), max(depths.z, depths.w)) - place.z) * Sun.depthRange;
+        if (distance + max(length(slope) - MinSteepness, 0.0) * searchRadius <= Bias)
+            return 1.0;
+    }
+
     // From meters to places in the shadow map.
     const float2 mapScale = float2(1.0, -1.0) / Sun.mapWidth;
     const float2x2 turn = CalculateDiskTurn(pixel);
@@ -169,7 +186,6 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
     const float2x2 pointToMap = float2x2(turn[0] * mapScale.x, turn[1] * mapScale.y);
     const float2 turnedSlope = mul(slope, turn);
 
-    const float searchRadius = max(MaxDistance * Sun.softness, Sun.texelSize * 1.5);
     const float2x2 searchToTexels = pointToMap * (searchRadius * Sun.mapWidth / Sun.texelSize);
     const float2 middleTexel = texCoord * (Sun.mapWidth / Sun.texelSize);
     const float2 searchSlope = turnedSlope * searchRadius;
@@ -190,7 +206,7 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
     if (blockerCount == 0)
         return 1.0;
 
-    const float filterRadius = clamp(distanceSum / blockerCount * Sun.softness, Sun.texelSize * 1.2, searchRadius);
+    const float filterRadius = clamp(distanceSum / blockerCount * Sky.shadowSoftness, Sun.texelSize * 1.2, searchRadius);
     const float2x2 filterToMap = pointToMap * filterRadius;
     const float2 filterSlope = turnedSlope * (filterRadius / Sun.depthRange);
     const float filterSteepness = MinSteepness * filterRadius / Sun.depthRange;

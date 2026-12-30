@@ -70,6 +70,20 @@ namespace SmallCaliber
         EXPECT_FALSE(ParseLaunchOptions(WithSettings).has_value());
     }
 
+    TEST(LaunchOptionsTests, SingleModeCanBeMeasured)
+    {
+        constexpr std::array Arguments{L"--measure", L"--mode", L"FSR Quality"};
+        constexpr std::array WithoutName{L"--measure", L"--mode"};
+        constexpr std::array WithoutMeasuring{L"--mode", L"Off"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_EQ(options->measuredMode, "FSR Quality");
+        EXPECT_FALSE(ParseLaunchOptions(WithoutName).has_value());
+        EXPECT_FALSE(ParseLaunchOptions(WithoutMeasuring).has_value());
+    }
+
     TEST(LaunchOptionsTests, HeavySceneCanBeMeasured)
     {
         constexpr std::array Arguments{L"--measure", L"--heavy-scene"};

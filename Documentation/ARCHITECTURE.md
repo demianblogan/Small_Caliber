@@ -144,7 +144,9 @@ nothing of Direct3D, so tests can check it.
 
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
+| Grass        | A buffer                   | Where every blade that is seen stands and how the wind bends it |
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
+| Shadow tiles | Shadow tiles               | The highest point in every square of the shadow map |
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
@@ -189,6 +191,12 @@ circle is turned differently in every pixel, which leaves a fine grain at very s
 without the TAA. The window **Graphics → Lighting** of the developer console switches the
 shadows off and changes their softness.
 
+Most of the ground lies in the open, and there the search would find nothing. So the pass "Shadow tiles" writes down the
+highest point of every square of 16 × 16 pixels of the shadow map, and one reading of four squares tells the scene that
+nothing is above a point. The result is exactly the same as with the search. Reading the whole shadow map for that takes as
+long as it saves, so the processor marks the squares where anything can be (`FindUsedShadowTiles()`), and the others stay
+empty. With a softness above about 130 % the circle becomes larger than half a square, and the scene always searches.
+
 What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
 
 | Shadows                             | Video card |
@@ -224,16 +232,27 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 2 planes, 4 steps (used)            | 5.0 ms     |
 | 3 planes, 5 steps                   | 5.6 ms     |
 
+Almost half of this pass is the reading of the depth. Tried and left out:
+
+- Reading the steps from a map of distances with half the size: making the map takes as long as it saves.
+- Formulas without most of the sines and cosines: no difference.
+- 3 steps instead of 4: 0.2 ms, but the shade becomes worse.
+
 **Only what is seen is drawn.** `BuildDrawList()` puts a ball around every mesh and leaves out
 what is outside of the picture. The sun has a picture of its own, the shadow map, so a thing
 beside the screen still throws its shadow into it. The copies of a mesh stand in the order
 "only the sun, both, only the camera", so each of the two draws one piece of the list.
+
+The processor needs about 2.2 ms for a frame of level 1 with its 760 objects on the laptop, a sixth of what the video card needs.
+Therefore the frame is put together by one thread: the video card is the limit, so several threads would not bring more FPS.
 
 **Motion of pixels.** The pass of the depth also writes how far every pixel has moved since
 the last picture, for the TAA, FSR and DLSS. `BuildDrawList()` keeps the
 matrices of all nodes from one frame to the next, so every link of a track and the turret
 have their own motion. An object is found again by its `id`; without one, or in its first
 frame, it counts as standing still. The movement of the camera is a part of the result.
+Without anti-aliasing nobody needs the motion. Then the pass is called **Depth**, has no pixel shader
+and leaves the motion out.
 
 **TAA.** In every frame the camera looks at another of eight places inside of the pixels
 (`CalculateJitter()`), and `TemporalAntiAliasing.hlsl` mixes a tenth of the new picture with
@@ -266,20 +285,21 @@ for it.
 
 The presets (`FSRPreset`) draw the scene smaller, and FSR stretches it over the picture. Then
 the camera looks at more places inside of the pixels (`CalculateJitterLength()`), and textures
-are read sharper. The shadow map and the cloud map keep their size. At 1920 × 1080 on Intel
-UHD Graphics:
+are read sharper. The shadow map and the cloud map keep their size. Level 1 at 1920 × 1080 on
+Intel UHD Graphics:
 
 | Anti-aliasing           | Scene       | Video card | Video memory |
 |-------------------------|-------------|------------|--------------|
-| TAA                     | 1920 × 1080 | 11.3 ms    | 177 MB       |
-| FSR Native AA           | 1920 × 1080 | 28.7 ms    | 337 MB       |
-| FSR Quality             | 1280 × 720  | 18.6 ms    | 226 MB       |
-| FSR Balanced            | 1129 × 635  | 16.8 ms    | 219 MB       |
-| FSR Performance         | 960 × 540   | 15.0 ms    | 209 MB       |
-| FSR Ultra Performance   | 640 × 360   | 12.9 ms    | 198 MB       |
+| None                    | 1920 × 1080 | 11.6 ms    | 281 MB       |
+| TAA                     | 1920 × 1080 | 16.2 ms    | 345 MB       |
+| FSR Native AA           | 1920 × 1080 | 36.3 ms    | 506 MB       |
+| FSR Quality             | 1280 × 720  | 24.6 ms    | 395 MB       |
+| FSR Balanced            | 1129 × 635  | 22.4 ms    | 387 MB       |
+| FSR Performance         | 960 × 540   | 20.4 ms    | 378 MB       |
+| FSR Ultra Performance   | 640 × 360   | 16.9 ms    | 366 MB       |
 
 FSR works for every pixel of the picture, whatever the scene shows, and that takes longer on
-this card than the whole simple scene of the test ground. So the TAA stays the default. FSR
+this card than the whole level without anti-aliasing. So the TAA stays the default. FSR
 pays off when the scene is expensive or the video card is strong.
 
 **DLSS** does it with a neural network of NVIDIA (`DLSSUpscaler`) and gets the same as FSR. It
@@ -379,11 +399,21 @@ meter. From the height of the camera a pixel covers about 2 cm, so they shimmere
 TAA, and a frame took 15.6 ms.
 
 Nothing is stored for a blade: random numbers that belong to its place in the world say where it stands and how it
-looks (`GrassShape.hlsli`), and the map of the ground says whether it grows there at all. The processor only
-selects the seen ones among square tiles of 2 m (`GrassData`), and one command draws them all.
+looks, and the map of the ground says whether it grows there at all. The processor only selects the seen ones
+among square tiles of 2 m (`GrassData`). A compute shader (`GrassPlants.hlsl`) then calculates every blade of these
+tiles once in a frame and writes it into a buffer. The passes for the depth and for the scene read it, and
+`GrassShape.hlsli` builds the vertices. When every vertex calculated its whole blade by itself, a frame with the TAA took
+0.6 ms longer, and 0.1 to 0.3 ms without anti-aliasing.
+
+Tried for the grass and left out:
+
+- Leaving out single blades beside the picture and on bare ground, on the video card with an indirect draw: the search
+  took as long as it saved.
+- Drawing the near tiles first: no difference.
+- Drawing only the two sides of a blade that the camera sees: 0.2 ms, but single pixels at the edges changed.
 
 The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at different speeds, so the waves
-do not visibly repeat, and every blade trembles by itself. The pass for depth and motion works out the wind of
+do not visibly repeat, and every blade trembles by itself. The compute shader works out the wind of
 the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 
 Trees and bushes bend in the same gusts (`MeshShape.hlsli`), the more, the higher a point is above the ground:
@@ -430,6 +460,9 @@ stream and lets the bed shine through. The patterns of foam drift with the same 
 on the place would tear them more and more. Clouds are mirrored in the water: a soft pattern that drifts with the
 wind of their shadows, clear in a deep river and hardly seen in a brook. It is only painted, nothing is drawn twice.
 
+Only the pieces of a bed that are in the picture are drawn (`FindSeenPieces()`). When all of them were drawn, a frame of the
+test ground took about 1 ms longer.
+
 **Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
 them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and
 spray (`Puff`): a splash when a tank drives in, foam behind its tracks, drops from the hull and wet prints
@@ -459,6 +492,18 @@ letters without a texture.
 **Data on the video card.** `ResourceUploader` collects the data of many
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
+
+The video card remembers the last vertices that it has calculated, so triangles that share corners should follow each other.
+`SortMesh()` brings them into such an order while a model is loaded. The passes that need only the depth or the motion take
+the mesh from `CollectShape()`: it has only the positions, and corners that differ in the light or in the texture are one
+vertex there. The bridge has 33,500 vertices, but only 6,100 positions. Together this made a frame about 0.4 ms shorter, and
+the picture did not change in a single pixel: every triangle keeps the order of its corners, so its depth is the same in
+all passes.
+
+There are no simpler versions of the models for a larger distance. The camera is always equally high, so everything is seen
+from about the same distance. For the shadows, merging points closer than 2 cm would remove no triangles of trees and rocks
+and 5 to 30 % of the tested other models. Drawing only a quarter of all triangles, which ruins the shadows, saves 0.6 ms in
+their pass: too little for the risk.
 
 **Models** are read in two steps: `ModelData` is the content of the file in
 ordinary memory, which tests can check, and `Model` is the same on the video
@@ -529,14 +574,33 @@ tank drives the same way every time, so the modes can be compared. The folder
   FPS of the slowest hundredth of the frames, the longest frame, the time of the
   processor, of the video card and of every pass, and the memory in use. The
   memory of a mode includes what the ones before it have not given back.
-- Three pictures of every mode: while the tank drives, and two neighboring frames
-  after it has stopped. Where these two differ, the picture shakes or flickers.
+- Four pictures of every mode: at the start, while the tank drives, and two neighboring
+  frames after it has stopped. Where these two differ, the picture shakes or flickers.
 
 The report is written anew after every mode, so a mode that ends the game does
 not take the results of the others with it. The settings of the player are
 neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
 click from the folder of the game, adds the log and packs all into
 `Measurement.zip`.
+
+**Comparing two builds.** Whoever makes the game faster has to know that it looks as
+before:
+
+- `--measure --mode Off` measures only the modes whose names begin like that. With
+  `Off` it takes about ten seconds.
+- `--measure --level <name>` measures another level: the tank drives from its start to the
+  middle. The results go into the folder `MeasurementOf<name>`. The numbers of the versions
+  below always come from the test ground with its own route.
+- While the game is measured, every frame lasts exactly one tick for it, however long it
+  really took. Two runs of one build therefore draw the same frames, and their pictures
+  without anti-aliasing are equal in every pixel.
+- `Build/windows-msvc/Tools/Release/PictureComparer.exe <folder before> <folder after>
+  [folder for the differences]` compares the pictures with the same names: the largest and the
+  average difference, and how many pixels have changed. Where a picture of the differences is
+  black, nothing has.
+- The laptop becomes up to 15% slower when it is warm. So the build before and the one after are
+  measured right after each other, and a pass that nobody has changed shows whether both had the
+  same speed.
 
 The numbers of every version are kept here, so that the price of new things can be
 seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
@@ -549,9 +613,15 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 | 0.3.0   | The test ground, TAA               | 90  | 0.81 ms   | 11.1 ms    |
 | 0.3.0   | The same without anti-aliasing     | 118 | 0.74 ms   | 8.4 ms     |
 | 0.3.0   | The heavy scene, TAA               | 80  | 2.4 ms    | 12.4 ms    |
+| 0.4.0   | The test ground, TAA               | 63  | 1.3 ms    | 15.9 ms    |
+| 0.4.0   | The same without anti-aliasing     | 87  | 1.3 ms    | 11.4 ms    |
+| 0.4.0   | The heavy scene, TAA               | 66  | 3.8 ms    | 15.1 ms    |
+| 0.4.0   | Level 1, TAA                       | 62  | 2.8 ms    | 16.2 ms    |
+| 0.4.0   | Level 1 without anti-aliasing      | 86  | 2.2 ms    | 11.6 ms    |
 
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
-occlusion, HDR and the smoothing of the picture.
+occlusion, HDR and the smoothing of the picture. 0.4.0 added the living landscape: grass that
+covers the ground, plants that sway, water, tracks and particles.
 
 Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
@@ -578,6 +648,33 @@ video card with the TAA, in ms:
 Tried and left out, because it saved less than 0.3 ms: a rough map of the places where a
 shadow is possible, smaller formats of the textures, reading four pixels at once, and simpler
 trigonometry in the ambient occlusion.
+
+Before 0.4.0 the whole frame was made faster once more. The same landscape before and after,
+FPS and the time of the video card:
+
+| Anti-aliasing         | Level 1, before | After         | Test ground, before | After         |
+|-----------------------|-----------------|---------------|---------------------|---------------|
+| None                  | 70, 14.2 ms     | 86, 11.6 ms   | 69, 14.5 ms         | 87, 11.4 ms   |
+| TAA                   | 58, 17.3 ms     | 62, 16.2 ms   | 57, 17.6 ms         | 63, 15.9 ms   |
+| FSR Native AA         | 27, 37.3 ms     | 28, 36.3 ms   | 27, 37.5 ms         | 28, 35.9 ms   |
+| FSR Quality           | 39, 25.7 ms     | 41, 24.6 ms   | 39, 25.9 ms         | 41, 24.1 ms   |
+| FSR Balanced          | 43, 23.5 ms     | 45, 22.4 ms   | 42, 23.7 ms         | 45, 22.0 ms   |
+| FSR Performance       | 47, 21.5 ms     | 49, 20.4 ms   | 46, 21.7 ms         | 50, 19.9 ms   |
+| FSR Ultra Performance | 55, 18.1 ms     | 59, 16.9 ms   | 54, 18.4 ms         | 60, 16.5 ms   |
+
+- Without anti-aliasing nothing needs the motion of the pixels, so only their depth is drawn.
+  That is why this mode gained most.
+- The blades of the grass are calculated once in a frame and not in every pass.
+- A map of the highest points of the shadow map says where a shadow is possible at all.
+- The triangles of the models are sorted, and the passes that need only shapes read small
+  vertices. All modes need 12 MB less video memory.
+- The time of the TAA, of FSR and of the tone mapping is the same as before. The larger their
+  part of the frame is, the less the frame gains.
+- The pictures differ in single pixels and otherwise by rounding.
+
+Left out, because measurements showed that it saves almost nothing or looks worse: light with 16 bits, simpler
+models for things far away, ambient occlusion from a smaller depth or with fewer steps, and work
+in several threads.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display

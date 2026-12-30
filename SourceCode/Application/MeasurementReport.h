@@ -3,9 +3,12 @@
 #include "Application/FrameMeasurements.h"
 #include "Platform/DisplayResolutions.h"
 
+#include <glm/vec2.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SmallCaliber
@@ -15,6 +18,16 @@ namespace SmallCaliber
     {
         std::string videoCard;
         std::string processor;
+    };
+
+    // Where the tank drives.
+    struct MeasuredLevel
+    {
+        std::string name;
+
+        // From the start of the player to the middle of the level, as TankControls::moveDirection. Empty for the route of the
+        // test ground, which stays the same in all versions.
+        std::optional<glm::vec2> wayToMiddle;
     };
 
     struct MeasuredMode
@@ -29,6 +42,6 @@ namespace SmallCaliber
     };
 
     // The text of the report, for people.
-    [[nodiscard]] std::string CreateMeasurementReport(const MeasuredComputer& computer, const std::vector<MeasuredMode>& modes,
-                                                      bool isFinished);
+    [[nodiscard]] std::string CreateMeasurementReport(const MeasuredComputer& computer, std::string_view levelName,
+                                                      const std::vector<MeasuredMode>& modes, bool isFinished);
 }

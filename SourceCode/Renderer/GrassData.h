@@ -12,19 +12,19 @@
 
 namespace SmallCaliber::Renderer
 {
-    // The grass stands in square tiles. The video card draws the same blades for every tile and works out by itself what each
-    // of them looks like, see GrassShape.hlsli. So nothing is stored for a blade, and the processor only has to say which
-    // tiles are seen.
+    // The grass stands in square tiles. The video card works out by itself what every blade of a tile looks like, see
+    // GrassPlants.hlsl. So nothing is stored for a blade, and the processor only has to say which tiles are seen.
 
     constexpr float GrassTileLength = 2.0f; // In meters
 
-    // How a tile is made. The same numbers are in GrassShape.hlsli.
+    // How a tile is made. The same numbers are in GrassPlant.hlsli.
     constexpr std::uint32_t BladesPerSide = 9;
     constexpr std::uint32_t SidesPerBlade = 4; // A blade is a bent tube with a round tip
     constexpr std::uint32_t RingsPerBlade = 3;
     constexpr std::uint32_t VerticesPerBlade = SidesPerBlade * RingsPerBlade + 1;
     constexpr std::uint32_t FlowersPerSide = 2; // Many of the places stay empty
     constexpr std::uint32_t VerticesPerFlower = 19;
+    constexpr std::uint32_t PlantsPerTile = BladesPerSide * BladesPerSide + FlowersPerSide * FlowersPerSide;
 
     // The triangles of a whole tile: first all blades, then all flowers.
     [[nodiscard]] std::vector<std::uint16_t> CreateGrassIndices();

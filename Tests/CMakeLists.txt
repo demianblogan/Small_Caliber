@@ -77,12 +77,15 @@ add_executable(SmallCaliberTests
     Renderer/GrassDataTests.cpp
     Renderer/GroundDataTests.cpp
     Renderer/GroundPiecesTests.cpp
+    Renderer/ImageComparisonTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp
+    Renderer/MeshOrderTests.cpp
     Renderer/ModelDataTests.cpp
     Renderer/PostEffectSettingsTests.cpp
     Renderer/SceneLightTests.cpp
+    Renderer/ShadowTilesTests.cpp
     Renderer/SunViewTests.cpp
     Renderer/TextureDataTests.cpp
     Renderer/TextureTransitionsTests.cpp

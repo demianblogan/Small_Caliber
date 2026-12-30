@@ -75,6 +75,18 @@ namespace SmallCaliber
             return catalog.campaign.front();
         }
 
+        std::filesystem::path GetMeasurementFolder(const LaunchOptions& options, const std::string& levelName)
+        {
+            if (options.isSceneHeavy)
+                return "MeasurementOfHeavyScene";
+
+            if (levelName == Gameplay::TestLevelName)
+                return "Measurement";
+
+            // UTF-8 and not the code page of Windows
+            return u8"MeasurementOf" + std::u8string(levelName.begin(), levelName.end());
+        }
+
         // So long the picture of a level becomes smooth and the plants begin to sway.
         constexpr std::uint64_t FramesBeforePicture = 30;
 
@@ -133,11 +145,21 @@ namespace SmallCaliber
 
         std::optional<MeasuringRun> measuringRun;
         if (options.isMeasuring)
-            measuringRun.emplace(Platform::GetExecutableDirectory() /
-                                     (options.isSceneHeavy ? "MeasurementOfHeavyScene" : "Measurement"),
-                                 MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
-                                                  .processor = Platform::GetProcessorName()},
-                                 CreateMeasuringSteps());
+        {
+            std::expected<std::vector<MeasuringStep>, std::string> steps =
+                ChooseMeasuringSteps(CreateMeasuringSteps(), options.measuredMode);
+            if (!steps.has_value())
+                return std::unexpected(steps.error());
+
+            const bool isTestLevel = levelName == Gameplay::TestLevelName;
+            measuringRun.emplace(
+                Platform::GetExecutableDirectory() / GetMeasurementFolder(options, levelName),
+                MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
+                                 .processor = Platform::GetProcessorName()},
+                MeasuredLevel{.name = levelName,
+                              .wayToMiddle = isTestLevel ? std::nullopt : std::optional(FindWayToMiddle(level->playerPlace))},
+                std::move(*steps));
+        }
 
         Application application(
             logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
@@ -206,7 +228,8 @@ namespace SmallCaliber
                 PrepareMeasuredFrame(aspectRatio);
             else if (!m_isTakingPicture && !m_editor.IsEditing())
                 m_gameSession.SetControls(ReadControls());
-            const int tickCount = m_fixedTimestep.Advance(frameTime);
+            const int tickCount =
+                m_fixedTimestep.Advance(m_measuringRun.has_value() ? m_fixedTimestep.GetTickDuration() : frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
 

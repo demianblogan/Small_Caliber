@@ -42,16 +42,17 @@ namespace SmallCaliber
             std::filesystem::temp_directory_path() /
             (std::string("SmallCaliber") + testing::UnitTest::GetInstance()->current_test_info()->name());
         const MeasuredComputer m_computer{.videoCard = "Test card", .processor = "Test processor"};
+        const MeasuredLevel m_level{.name = "Test level"};
     };
 
     TEST_F(MeasuringRunTests, StepIsMeasuredAndPhotographed)
     {
-        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
+        MeasuringRun run(m_directory, m_computer, m_level, {MeasuringStep{.name = "TAA"}});
 
         const std::vector<std::string> pictures =
             PlayStep(run, MeasuringRun::FrameResult{.measurement = {.frame = 10ms, .processor = 1ms, .videoCard = 9ms}});
 
-        const std::vector<std::string> expected{"01 TAA driving.png", "01 TAA standing.png",
+        const std::vector<std::string> expected{"01 TAA start.png", "01 TAA driving.png", "01 TAA standing.png",
                                                 "01 TAA standing, next frame.png"};
         EXPECT_EQ(pictures, expected);
         EXPECT_TRUE(run.IsFinished());
@@ -59,13 +60,14 @@ namespace SmallCaliber
         const auto report = Core::ReadTextFile(m_directory / "Report.txt");
         ASSERT_TRUE(report.has_value());
         EXPECT_TRUE(report->contains("Test card"));
+        EXPECT_TRUE(report->contains("Test level"));
         EXPECT_TRUE(report->contains("100.0"));
         EXPECT_TRUE(report->contains("Finished:   yes"));
     }
 
     TEST_F(MeasuringRunTests, ModeThatDoesNotWorkIsSkipped)
     {
-        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "Broken"}, MeasuringStep{.name = "TAA"}});
+        MeasuringRun run(m_directory, m_computer, m_level, {MeasuringStep{.name = "Broken"}, MeasuringStep{.name = "TAA"}});
 
         EXPECT_TRUE(run.TakeStepStart());
         run.FinishFrame(MeasuringRun::FrameResult{.isModeAvailable = false});
@@ -91,9 +93,46 @@ namespace SmallCaliber
         EXPECT_EQ(names, expected);
     }
 
+    TEST_F(MeasuringRunTests, ModesAreChosenByTheStartOfTheirNames)
+    {
+        const auto all = ChooseMeasuringSteps(CreateMeasuringSteps(), "");
+        const auto off = ChooseMeasuringSteps(CreateMeasuringSteps(), "Off");
+        const auto upscaled = ChooseMeasuringSteps(CreateMeasuringSteps(), "DLSS");
+
+        ASSERT_TRUE(all.has_value());
+        EXPECT_EQ(all->size(), CreateMeasuringSteps().size());
+        ASSERT_TRUE(off.has_value());
+        ASSERT_EQ(off->size(), 1u);
+        EXPECT_EQ(off->front().antiAliasing, Renderer::AntiAliasing::Off);
+        ASSERT_TRUE(upscaled.has_value());
+        EXPECT_EQ(upscaled->size(), 5u);
+        EXPECT_FALSE(ChooseMeasuringSteps(CreateMeasuringSteps(), "off").has_value());
+    }
+
+    TEST_F(MeasuringRunTests, TankDrivesToTheMiddleOfOtherLevels)
+    {
+        // At the lower edge, a little to the right.
+        const glm::vec2 way = FindWayToMiddle(glm::vec2(30.0f, 40.0f));
+        EXPECT_FLOAT_EQ(way.x, -0.6f);
+        EXPECT_FLOAT_EQ(way.y, 0.8f);
+        EXPECT_EQ(FindWayToMiddle(glm::vec2(0.0f)), glm::vec2(0.0f, 1.0f));
+
+        MeasuringRun run(m_directory, m_computer, MeasuredLevel{.name = "Test level", .wayToMiddle = way},
+                         {MeasuringStep{.name = "TAA"}});
+        EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
+
+        for (int tick = 0; tick < MeasuringRun::WarmUpTicks; ++tick)
+            run.FinishTick();
+        EXPECT_EQ(run.GetControls().moveDirection, way);
+
+        for (int tick = 0; tick < MeasuringRun::MeasuredTicks; ++tick)
+            run.FinishTick();
+        EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
+    }
+
     TEST_F(MeasuringRunTests, TankDrivesOnlyWhileItIsMeasured)
     {
-        MeasuringRun run(m_directory, m_computer, {MeasuringStep{.name = "TAA"}});
+        MeasuringRun run(m_directory, m_computer, m_level, {MeasuringStep{.name = "TAA"}});
         EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
 
         for (int tick = 0; tick < MeasuringRun::WarmUpTicks; ++tick)

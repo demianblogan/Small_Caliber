@@ -4,6 +4,8 @@
 #include "GrassShape.hlsli"
 #include "Lighting.hlsli"
 
+SamplerState PlaceSampler : register(s2);
+
 struct PixelInput
 {
     // Exactly the same as in GrassMotion.hlsl, or the grass would not fit its own depth.
@@ -24,47 +26,25 @@ struct PixelOutput
     float4 color : SV_Target0;
 };
 
-float3 CalculateBladeColor(Plant plant, float share)
-{
-    static const float3 Lime = float3(0.108, 0.258, 0.037);
-    static const float3 Green = float3(0.073, 0.207, 0.033);
-    static const float3 Deep = float3(0.050, 0.163, 0.034);
-
-    // Every blade has one of three greens, and large areas are lighter or darker than others.
-    const float tone = plant.moreRandom.y + (plant.spots.r - plant.spots.g) * 0.35;
-    const float3 color = tone > 0.62 ? Lime : tone > 0.22 ? Green : Deep;
-
-    // Pressed blades have lost some of their freshness.
-    return color * lerp(0.88, 1.06, share) * lerp(1.0, 0.60, plant.pressed);
-}
-
-float3 GetPetalColor(Plant plant)
-{
-    static const float3 Colors[4] = {float3(0.70, 0.70, 0.64), float3(0.70, 0.46, 0.05), float3(0.62, 0.24, 0.32),
-                                     float3(0.70, 0.70, 0.64)};
-
-    return Colors[uint(plant.moreRandom.y * 4.0) & 3];
-}
-
 PixelInput VertexMain(uint vertex : SV_VertexID, uint tile : SV_InstanceID)
 {
     PixelInput output = (PixelInput)0; // All corners of a triangle in one point: nothing is drawn
 
-    const Plant plant = GetPlant(vertex, tile);
-    if (!plant.isThere)
+    const PlantCorner corner = GetPlantCorner(vertex, tile);
+    if (corner.plant.height == 0.0)
         return output;
 
-    const float2 lean = plant.lean + CalculateSway(plant, Ground.largeGusts, Ground.smallGusts, Ground.time);
-    const PlantVertex corner = GetPlantVertex(plant, lean);
-    precise const float3 worldPosition = corner.place;
+    const PlantVertex plantVertex = GetPlantVertex(corner, corner.plant.lean);
+    precise const float3 worldPosition = plantVertex.place;
     output.position = mul(Camera.viewProjection, float4(worldPosition, 1.0));
     output.worldPosition = worldPosition;
-    output.normal = corner.normal;
+    output.normal = plantVertex.normal;
 
-    const float share = plant.isFlower ? 1.0 : GetBladeShare(plant);
-    output.color = plant.isFlower ? GetPetalColor(plant) : CalculateBladeColor(plant, share);
+    // A blade is lighter towards its tip.
+    const float share = corner.isFlower ? 1.0 : GetBladeShare(corner);
+    output.color = corner.plant.color * (corner.isFlower ? 1.0 : lerp(0.88, 1.06, share));
     output.openness = lerp(0.50, 1.0, smoothstep(0.0, 0.7, share));
-    output.petalDistance = plant.isFlower ? length(GetPetalPlace(plant)) : 1.0;
+    output.petalDistance = corner.isFlower ? length(GetPetalPlace(corner)) : 1.0;
 
     return output;
 }

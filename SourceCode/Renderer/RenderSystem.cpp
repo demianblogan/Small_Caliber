@@ -16,6 +16,7 @@
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
 #include "Renderer/Grass.h"
+#include "Renderer/GrassPlants.h"
 #include "Renderer/Ground.h"
 #include "Renderer/ImageData.h"
 #include "Renderer/Jitter.h"
@@ -25,6 +26,7 @@
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
+#include "Renderer/ShadowTiles.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
 #include "Renderer/Texture.h"
@@ -70,6 +72,12 @@ namespace SmallCaliber::Renderer
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
 
+        // Every pixel of the small map tells the highest point of a square with that many pixels of the shadow map at a side,
+        // see ShadowTiles.hlsl. The same number is in Lighting.hlsli.
+        constexpr int ShadowTileSize = 16;
+        constexpr int ShadowTileCount = ShadowMapSize / ShadowTileSize;  // At a side
+        constexpr DXGI_FORMAT ShadowTilesFormat = DXGI_FORMAT_R16_UNORM; // Holds the numbers of the shadow map exactly
+
         // Of the shadows of clouds, which have no sharp edges: one pixel is about half a meter.
         constexpr int CloudMapSize = 128;
         constexpr DXGI_FORMAT CloudMapFormat = DXGI_FORMAT_R16_UNORM;
@@ -100,7 +108,11 @@ namespace SmallCaliber::Renderer
         enum class PipelineKind
         {
             Shadow,
+            ShadowTiles,
             CloudMap,
+            MeshDepth,
+            GroundDepth,
+            GrassDepth,
             Motion,
             GroundMotion,
             GrassMotion,
@@ -114,7 +126,6 @@ namespace SmallCaliber::Renderer
             SurfaceMark,
             Debris,
             Puff,
-            TransparentDepth,
             TransparentMesh,
             Tape,
             TapeOverScene,
@@ -129,13 +140,23 @@ namespace SmallCaliber::Renderer
             const std::array descriptions{
                 GraphicsPipelineDescription{
                     .shaderName = "Shadow",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
+                GraphicsPipelineDescription{.shaderName = "ShadowTiles", .renderTargetFormat = ShadowTilesFormat},
                 GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
+                // For half transparent meshes, too: first their depth, so that of each only the side next to the camera is
+                // seen.
+                GraphicsPipelineDescription{
+                    .shaderName = "Shadow",
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{.shaderName = "GroundDepth", .depthFormat = RenderTexture::DepthFormat},
+                GraphicsPipelineDescription{.shaderName = "GrassDepth", .depthFormat = RenderTexture::DepthFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Motion",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
                     .renderTargetFormat = MotionFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
@@ -159,7 +180,7 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{.shaderName = "AmbientOcclusionBlur", .renderTargetFormat = OcclusionFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::Full),
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
@@ -200,15 +221,10 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
-                // Half transparent meshes: first their depth, so that of each only the side next to the camera is seen.
-                GraphicsPipelineDescription{
-                    .shaderName = "Shadow",
-                    .inputLayout = Mesh::GetInputLayout(),
-                    .depthFormat = RenderTexture::DepthFormat,
-                },
+                // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::Full),
                     .isTransparent = true,
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
@@ -261,6 +277,7 @@ namespace SmallCaliber::Renderer
 
             // Where the things of the frame are.
             UploadBuffer instances;
+            UploadBuffer usedShadowTiles;
             UploadBuffer marks;
             UploadBuffer surfaceMarks;
             UploadBuffer debris;
@@ -294,6 +311,7 @@ namespace SmallCaliber::Renderer
         SwapChain swapChain;
         DescriptorHeap descriptorHeap;
         std::vector<GraphicsPipeline> pipelines; // PipelineKind is an index in this list
+        GrassPlants grassPlants;
         GPUTimer timer;
 
         RenderGraph renderGraph{FramesInFlight}; // After the descriptor heap, whose address it keeps
@@ -344,12 +362,13 @@ namespace SmallCaliber::Renderer
         Duration timeSinceLastFrame{};
 
         State(Device newDevice, CommandQueue newCommandQueue, SwapChain newSwapChain, DescriptorHeap newDescriptorHeap,
-              std::vector<GraphicsPipeline> newPipelines, GPUTimer newTimer)
+              std::vector<GraphicsPipeline> newPipelines, GrassPlants newGrassPlants, GPUTimer newTimer)
             : device(std::move(newDevice))
             , commandQueue(std::move(newCommandQueue))
             , swapChain(std::move(newSwapChain))
             , descriptorHeap(std::move(newDescriptorHeap))
             , pipelines(std::move(newPipelines))
+            , grassPlants(std::move(newGrassPlants))
             , timer(std::move(newTimer))
         {}
 
@@ -674,11 +693,11 @@ namespace SmallCaliber::Renderer
         }
 
         // The pipeline and the instances must be bound. The range tells whose picture it is.
-        void DrawBatches(InstanceRange DrawBatch::* range) const
+        void DrawBatches(InstanceRange DrawBatch::* range, MeshDetail detail) const
         {
             for (const DrawBatch& batch : drawList.batches)
                 if ((batch.*range).count > 0)
-                    models[batch.model].Draw(commandList.Get(), batch, batch.*range);
+                    models[batch.model].Draw(commandList.Get(), batch, batch.*range, detail);
         }
 
         // Without light.
@@ -688,7 +707,8 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
+            DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera,
+                        MeshDetail::ShapeOnly);
         }
 
         // Both need the pipeline and the constants of the camera and of the light.
@@ -705,22 +725,23 @@ namespace SmallCaliber::Renderer
                 return;
 
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].grassTiles.GetAddress());
+            GraphicsPipeline::SetInstances(commandList.Get(), grassPlants.GetAddress());
             grass->Draw(commandList.Get());
         }
 
-        // The depth and the motion of the ground and of its grass. After the things that stand on it: what they hide is not
-        // drawn. In the same way the grass hides the ground.
-        void DrawGroundShape(const CameraConstants& cameraConstants) const
+        // The depth of the ground and of its grass, with or without their motion. After the things that stand on it: what they
+        // hide is not drawn. In the same way the grass hides the ground.
+        void DrawGroundShape(PipelineKind grassPipeline, PipelineKind groundPipeline,
+                             const CameraConstants& cameraConstants) const
         {
             if (!ground.has_value())
                 return;
 
-            BindPipeline(PipelineKind::GrassMotion);
+            BindPipeline(grassPipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             DrawGrass();
 
-            BindPipeline(PipelineKind::GroundMotion);
+            BindPipeline(groundPipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             DrawGround();
         }
@@ -760,7 +781,7 @@ namespace SmallCaliber::Renderer
             bindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            DrawBatches(&DrawBatch::seenByCamera);
+            DrawBatches(&DrawBatch::seenByCamera, MeshDetail::Full);
 
             if (ground.has_value())
             {
@@ -791,12 +812,13 @@ namespace SmallCaliber::Renderer
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
                 return;
 
-            for (const PipelineKind pipeline : {PipelineKind::TransparentDepth, PipelineKind::TransparentMesh})
+            for (const PipelineKind pipeline : {PipelineKind::MeshDepth, PipelineKind::TransparentMesh})
             {
                 bindPipeline(pipeline);
                 GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
                 GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-                DrawBatches(&DrawBatch::transparent);
+                DrawBatches(&DrawBatch::transparent,
+                            pipeline == PipelineKind::TransparentMesh ? MeshDetail::Full : MeshDetail::ShapeOnly);
             }
         }
 
@@ -949,7 +971,6 @@ namespace SmallCaliber::Renderer
                 .mapWidth = sunView.width,
                 .texelSize = sunView.texelSize,
                 .depthRange = sunView.depthRange,
-                .softness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
                 .color = scene.light.sun.color * scene.light.sun.brightness,
             };
 
@@ -969,8 +990,19 @@ namespace SmallCaliber::Renderer
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
+            const auto grassTileCount = grass.has_value() ? static_cast<std::uint32_t>(grass->GetSeenTiles().size()) : 0;
+            if (grassTileCount > 0)
+                renderGraph.AddPass({.name = "Grass"},
+                                    [this, grassTileCount]
+                                    {
+                                        const Frame& frame = frames[frameIndex];
+                                        grassPlants.Calculate(commandList.Get(), frame.grassTiles.GetAddress(), grassTileCount,
+                                                              frame.ground.GetAddress());
+                                    });
+
             RenderPassDescription scenePass{.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth};
             std::optional<GraphTexture> shadowMap;
+            std::optional<GraphTexture> shadowTiles;
             if (scene.lighting.areShadowsOn)
             {
                 shadowMap = renderGraph.AddTexture("Shadow map", {.size = {.width = ShadowMapSize, .height = ShadowMapSize},
@@ -979,6 +1011,19 @@ namespace SmallCaliber::Renderer
                 renderGraph.AddPass(
                     {.name = "Shadows", .depthTarget = shadowMap},
                     [&] { DrawShapes(PipelineKind::Shadow, CameraConstants{.viewProjection = sunView.viewProjection}); });
+
+                shadowTiles =
+                    renderGraph.AddTexture("Shadow tiles", {.size = {.width = ShadowTileCount, .height = ShadowTileCount},
+                                                            .format = ShadowTilesFormat});
+                scenePass.inputs.push_back(*shadowTiles);
+                renderGraph.AddPass(
+                    {.name = "Shadow tiles", .colorTarget = shadowTiles, .inputs = {*shadowMap}},
+                    [this, shadowMap]
+                    {
+                        GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].usedShadowTiles.GetAddress());
+                        DrawPicture(PipelineKind::ShadowTiles,
+                                    ShadowTilesConstants{.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap)});
+                    });
             }
 
             std::optional<GraphTexture> cloudMap;
@@ -992,15 +1037,28 @@ namespace SmallCaliber::Renderer
 
             // The depth comes before the colors: the occlusion is found from it, and no light is calculated for what is hidden
             // in the end.
-            const GraphTexture motion = renderGraph.AddTexture("Motion", {.size = sceneSize, .format = MotionFormat});
-            renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
-                                [&]
-                                {
-                                    DrawShapes(PipelineKind::Motion, cameraConstants);
-                                    DrawGroundShape(cameraConstants);
-                                    if (!IsUpscalerUsed())
-                                        DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
-                                });
+            // Without anti-aliasing nobody asks how far the pixels have moved, and the depth alone is drawn faster.
+            std::optional<GraphTexture> motion;
+            if (antiAliasing != AntiAliasing::Off)
+            {
+                motion = renderGraph.AddTexture("Motion", {.size = sceneSize, .format = MotionFormat});
+                renderGraph.AddPass({.name = "Depth and motion", .colorTarget = motion, .depthTarget = sceneDepth},
+                                    [&]
+                                    {
+                                        DrawShapes(PipelineKind::Motion, cameraConstants);
+                                        DrawGroundShape(PipelineKind::GrassMotion, PipelineKind::GroundMotion,
+                                                        cameraConstants);
+                                        if (!IsUpscalerUsed())
+                                            DrawTape(PipelineKind::TapeMotion, scene, steadyCamera);
+                                    });
+            }
+            else
+                renderGraph.AddPass({.name = "Depth", .depthTarget = sceneDepth},
+                                    [&]
+                                    {
+                                        DrawShapes(PipelineKind::MeshDepth, cameraConstants);
+                                        DrawGroundShape(PipelineKind::GrassDepth, PipelineKind::GroundDepth, cameraConstants);
+                                    });
 
             std::optional<GraphTexture> occlusion;
             if (scene.lighting.isOcclusionOn)
@@ -1014,7 +1072,10 @@ namespace SmallCaliber::Renderer
                                 {
                                     SunConstants passConstants = sunConstants;
                                     if (shadowMap.has_value())
+                                    {
                                         passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
+                                        passConstants.shadowTiles = renderGraph.GetDescriptorIndex(*shadowTiles);
+                                    }
                                     if (cloudMap.has_value())
                                         passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
                                     const OcclusionConstants occlusionConstants{
@@ -1029,9 +1090,9 @@ namespace SmallCaliber::Renderer
 
             GraphTexture finishedScene = sceneColor;
             if (antiAliasing == AntiAliasing::TAA)
-                finishedScene = AddTemporalPass(sceneColor, motion, sceneDepth, size);
+                finishedScene = AddTemporalPass(sceneColor, *motion, sceneDepth, size);
             else if (IsUpscalerUsed())
-                finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, motion, sceneDepth, size);
+                finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, *motion, sceneDepth, size);
 
             renderGraph.AddPass(
                 {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
@@ -1114,6 +1175,11 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
                 !written.has_value())
                 return written;
+            const std::vector<std::uint32_t> usedShadowTiles =
+                FindUsedShadowTiles(drawList.shadowSpheres, sunView, ShadowTileCount);
+            if (const auto written = frame.usedShadowTiles.Write(device, std::as_bytes(std::span(usedShadowTiles)));
+                !written.has_value())
+                return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
                 return written;
             if (const auto written = frame.surfaceMarks.Write(device, std::as_bytes(std::span(scene.surfaceMarks)));
@@ -1136,6 +1202,7 @@ namespace SmallCaliber::Renderer
                 .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
                 .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
                 .areFramesMixed = areFramesMixed ? 1u : 0u,
+                .shadowSoftness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
@@ -1160,6 +1227,7 @@ namespace SmallCaliber::Renderer
                     !written.has_value())
                     return written;
 
+                ground->SelectPieces(viewProjection);
                 if (scene.isGrassVolumetric)
                     grass->SelectTiles(viewProjection);
                 else
@@ -1167,6 +1235,16 @@ namespace SmallCaliber::Renderer
                 if (const auto written = frame.grassTiles.Write(device, std::as_bytes(std::span(grass->GetSeenTiles())));
                     !written.has_value())
                     return written;
+
+                if (const auto tileCount = static_cast<std::uint32_t>(grass->GetSeenTiles().size());
+                    !grassPlants.HasRoomFor(tileCount))
+                {
+                    // The frame in work still reads the old buffer.
+                    if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                        return waited;
+                    if (const auto grown = grassPlants.Grow(device, tileCount); !grown.has_value())
+                        return grown;
+                }
             }
 
             if (const auto reset = CheckResult("Reset of the command allocator", frame.commandAllocator->Reset());
@@ -1326,12 +1404,17 @@ namespace SmallCaliber::Renderer
         if (!pipelines.has_value())
             return std::unexpected(pipelines.error());
 
+        std::expected<GrassPlants, std::string> grassPlants = GrassPlants::Create(device->GetDevice());
+        if (!grassPlants.has_value())
+            return std::unexpected(grassPlants.error());
+
         std::expected<GPUTimer, std::string> timer = GPUTimer::Create(*device, commandQueue->GetQueue(), FramesInFlight);
         if (!timer.has_value())
             return std::unexpected(timer.error());
 
         auto state = std::make_unique<State>(std::move(*device), std::move(*commandQueue), std::move(*swapChain),
-                                             std::move(*descriptorHeap), std::move(*pipelines), std::move(*timer));
+                                             std::move(*descriptorHeap), std::move(*pipelines), std::move(*grassPlants),
+                                             std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
 

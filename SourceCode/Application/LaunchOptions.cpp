@@ -48,6 +48,16 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--mode")
+            {
+                ++index;
+                if (index == arguments.size())
+                    return std::unexpected("The launch option --mode needs the name of a mode");
+
+                options.measuredMode = Core::ConvertToUTF8(arguments[index]);
+                continue;
+            }
+
             if (argument != L"--settings")
                 return std::unexpected(std::format("Unknown launch option: {}", Core::ConvertToUTF8(argument)));
 
@@ -60,6 +70,9 @@ namespace SmallCaliber
 
         if (options.isMeasuring && options.isTakingPicture)
             return std::unexpected("The launch options --measure and --picture cannot be used together");
+
+        if (!options.measuredMode.empty() && !options.isMeasuring)
+            return std::unexpected("The launch option --mode works only together with --measure");
 
         if (options.isEditorOpen && (options.isMeasuring || options.isTakingPicture))
             return std::unexpected("The launch option --editor cannot be used together with --measure or --picture");

@@ -227,6 +227,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Camera.h
     Renderer/CommandQueue.cpp
     Renderer/CommandQueue.h
+    Renderer/CompiledShader.cpp
+    Renderer/CompiledShader.h
     Renderer/DLSSPreset.h
     Renderer/DLSSUpscaler.cpp
     Renderer/DLSSUpscaler.h
@@ -255,12 +257,16 @@ add_library(SmallCaliberCore STATIC
     Renderer/Grass.h
     Renderer/GrassData.cpp
     Renderer/GrassData.h
+    Renderer/GrassPlants.cpp
+    Renderer/GrassPlants.h
     Renderer/Ground.cpp
     Renderer/Ground.h
     Renderer/GroundData.cpp
     Renderer/GroundData.h
     Renderer/GroundPieces.cpp
     Renderer/GroundPieces.h
+    Renderer/ImageComparison.cpp
+    Renderer/ImageComparison.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
     Renderer/Jitter.cpp
@@ -271,6 +277,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Mesh.h
     Renderer/MeshData.cpp
     Renderer/MeshData.h
+    Renderer/MeshOrder.cpp
+    Renderer/MeshOrder.h
     Renderer/Model.cpp
     Renderer/Model.h
     Renderer/ModelData.cpp
@@ -293,6 +301,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/SceneLight.cpp
     Renderer/SceneLight.h
     Renderer/ShaderConstants.h
+    Renderer/ShadowTiles.cpp
+    Renderer/ShadowTiles.h
     Renderer/SunView.cpp
     Renderer/SunView.h
     Renderer/SurfaceMark.h
@@ -408,6 +418,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
     Renderer/Shaders/Puff.hlsl
+    Renderer/Shaders/ShadowTiles.hlsl
     Renderer/Shaders/SurfaceMark.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl
@@ -416,8 +427,13 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/TrackPrint.hlsl
     Renderer/Shaders/Water.hlsl
     VERTEX_ONLY
+        Renderer/Shaders/GrassDepth.hlsl
+        Renderer/Shaders/GroundDepth.hlsl
         Renderer/Shaders/Shadow.hlsl
+    COMPUTE
+        Renderer/Shaders/GrassPlants.hlsl
     SHARED
+        Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/GroundSurface.hlsli
