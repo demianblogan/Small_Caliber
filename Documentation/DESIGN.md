@@ -103,6 +103,7 @@ end.
 |-----------------------------|-----------------------------------------------------|
 | Deep water                  | It cannot drive in; dark blue shows how deep it is  |
 | Ford, brook                 | It drives through, 15 % slower, and splashes        |
+| Mud                         | It drives through, about 40 % slower, sinks in a little and leaves deep tracks |
 | Bridge                      | It drives across; the railings keep it on the bridge |
 | Big tree, rock              | It has to drive around                              |
 | Small tree, lamp post       | It knocks it down with a short run, and the thing sinks into the ground; a slow tank is stopped |
@@ -131,8 +132,10 @@ gets its own behavior when it is added.
 
 ## Enemies and buildings
 
-- More than five kinds of moving enemies; the first list of ten is in
+- More than five kinds of moving enemies; the first list of eleven is in
   [ENEMIES.md](ENEMIES.md).
+- **Noise.** From level 4 on, enemies also hear the player: the faster the tank, the farther away. On the keyboard a key
+  for driving quietly is held.
 - Enemies are added **one at a time**: the next one is started when the current
   one works completely and is fun to fight.
 - Buildings known from Tank-O-Box: factories that produce tanks, radars that
@@ -145,7 +148,19 @@ first tank. Upgrades appear in the level as bonuses: a tank that picks one up
 becomes stronger and **looks different**. So the first tank looks light and
 simple, to leave room for the stronger ones.
 
-The upgrades begin with level 6.
+The upgrades begin with level 6. Every bonus *upgrade* takes the tank one step further:
+
+| Tank | Health | Damage       | What else changes                                               | How it looks |
+|------|--------|--------------|-----------------------------------------------------------------|--------------|
+| 1    | 100    | 10           | The speeds of today                                             | Light and simple |
+| 2    | 125    | 20           | Drives, turns and aims a tiny bit faster                        | A larger turret, a thicker barrel |
+| 3    | 150    | 30           | Fires a little faster; a small drone flies beside the tank and repairs it very slowly. Nothing can destroy the drone | Larger and more serious |
+| 4    | 200    | 2 × 30       | Two guns fire at the same time; the drone stays; a turret at the side fires a homing rocket by itself when an enemy is near | Two barrels and the rocket launcher |
+
+- The upgrade also gives the health that the tank has gained.
+- **The rocket** rises at a slant and then flies to the enemy. An obstacle in its way stops it. If the
+  enemy is destroyed before the rocket arrives, the rocket explodes in the air.
+- The models of the tanks and the drone are chosen from variants in 0.7.
 
 | Bonus       | What it does                                | First seen |
 |-------------|---------------------------------------------|------------|
@@ -176,13 +191,17 @@ Every level is special and, if possible, brings a new task. The first five have:
 survive waves; fetch somebody and get away; reach a place in time; defend a base. For waves the
 player sees how many enemies are left, the number of the wave and the time until the next one.
 
+**Every level has an extra task.** It gives a star and makes the next level easier: more bonuses, more time or
+fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
+tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
+
 ## Stars and skins
 
 Every level can be finished with three stars, which are shown where a level is chosen:
 
 1. The player was not hit once. Perhaps too hard for the large levels; it has to be tried.
 2. The level was finished quickly.
-3. A special task of the level, which the briefing names.
+3. The extra task of the level, which the briefing names.
 
 Five levels with all stars give a **skin**. It changes only the paint of the tank, while an upgrade
 changes its parts, so both can be seen together. Skins are chosen in the main menu and in the
@@ -204,9 +223,8 @@ written.
 |----------|------------|
 | The places of levels 21–30 | 0.8 |
 | Whether a hint shows where enemies outside of the picture are; levels 1–5 do without it | 0.7 |
-| How many upgrades there are, and what each of them changes | 0.7 |
 | The final list of enemies | One by one |
 | The list of bonuses | One by one |
 | How much the player sees in the rainy night of level 4, and what helps if it is too little | 0.6 |
 | Rules of co-op: lives, shared or separate upgrades, friendly fire | 0.12 |
-| The third star of every level | With the level |
+| The extra tasks from level 6 on | With the level |
