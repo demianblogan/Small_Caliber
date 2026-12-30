@@ -200,7 +200,7 @@ namespace SmallCaliber::Gameplay
         return Gameplay::LoadAllModels(renderSystem, m_models.level);
     }
 
-    Renderer::Bounds GameSession::AddPreview(const Level& things, Renderer::Scene& scene) const
+    Renderer::Bounds GameSession::AddPreview(const Level& things, const World::GroundMap& ground, Renderer::Scene& scene) const
     {
         constexpr std::uint32_t FirstId = 0xF0000000; // No entity has such a number
         constexpr float TankHeight = 2.2f;
@@ -246,7 +246,7 @@ namespace SmallCaliber::Gameplay
         for (const PropPlace& prop : props)
         {
             const std::size_t kind = std::to_underlying(prop.kind);
-            const float height = prop.kind == PropKind::WoodenBridge ? 0.0f : m_ground.ReadHeight(glm::vec2(prop.x, prop.z));
+            const float height = prop.kind == PropKind::WoodenBridge ? 0.0f : ground.ReadHeight(glm::vec2(prop.x, prop.z));
             add(m_models.level.props->handles[kind], glm::vec3(prop.x, height, prop.z), prop.headingInDegrees,
                 glm::vec3(prop.scale), glm::vec3(1.0f), m_models.level.props->bounds[kind]);
         }
@@ -265,6 +265,11 @@ namespace SmallCaliber::Gameplay
                 block.color, Renderer::Bounds{.lowest = glm::vec3(-0.5f), .highest = glm::vec3(0.5f)});
 
         return all;
+    }
+
+    const World::GroundMap& GameSession::GetGround() const noexcept
+    {
+        return m_ground;
     }
 
     void GameSession::Restart(float aspectRatio)

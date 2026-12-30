@@ -92,6 +92,7 @@ namespace SmallCaliber::Editor
 
         void Copy(LevelHistory& history);
         void Delete(LevelHistory& history);
+        void TakeApart(LevelHistory& history, const Gameplay::GameSession& session);
 
         void DrawMarks(const LevelPainter& painter, const LevelHistory& history, const Gameplay::GameSession& session) const;
         void DrawWindow(LevelHistory& history, Gameplay::GameSession& session);

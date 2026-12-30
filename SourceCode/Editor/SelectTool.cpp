@@ -1,6 +1,7 @@
 #include "Editor/SelectTool.h"
 
 #include "Core/Math/Angle.h"
+#include "Editor/GroveChanges.h"
 #include "Editor/LevelChanges.h"
 #include "Input/Key.h"
 
@@ -420,6 +421,13 @@ namespace SmallCaliber::Editor
         m_selection.clear();
     }
 
+    void SelectTool::TakeApart(LevelHistory& history, const Gameplay::GameSession& session)
+    {
+        CopiedItems parts = TakeGrovesApart(history.GetLevel(), m_selection, session.GetGround());
+        history.Add(std::move(parts.level), m_selection, parts.copies);
+        m_selection = std::move(parts.copies);
+    }
+
     void SelectTool::DrawMarks(const LevelPainter& painter, const LevelHistory& history,
                                const Gameplay::GameSession& session) const
     {
@@ -479,6 +487,13 @@ namespace SmallCaliber::Editor
             ImGui::SameLine();
             if (ImGui::Button("Delete"))
                 Delete(history);
+            if (std::ranges::contains(m_selection, LevelItem::Kind::Grove, &LevelItem::kind))
+            {
+                ImGui::SameLine();
+                if (ImGui::Button("Take Apart"))
+                    TakeApart(history, session);
+                ImGui::SetItemTooltip("Makes single plants of the grove, to move and delete them one by one");
+            }
             ImGui::EndDisabled();
         }
         ImGui::End();

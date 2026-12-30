@@ -69,10 +69,11 @@ namespace SmallCaliber::Gameplay
         void ShowItemAt(const LevelItem& item, const ItemPlace& builtPlace, const ItemPlace& shownPlace);
 
         // For the editor, too. AddPreview() shows the plants, the props, the fences, the enemies and the blocks of a level,
-        // which do not belong to this one, and returns a box around all of them. LoadAllModels() has to be called before; it
-        // does nothing the second time.
+        // which do not belong to this one, on the ground, and returns a box around all of them. Groves have to be grown
+        // before. LoadAllModels() has to be called first; it does nothing the second time.
         [[nodiscard]] std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem);
-        Renderer::Bounds AddPreview(const Level& things, Renderer::Scene& scene) const;
+        Renderer::Bounds AddPreview(const Level& things, const World::GroundMap& ground, Renderer::Scene& scene) const;
+        [[nodiscard]] const World::GroundMap& GetGround() const noexcept;
 
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);

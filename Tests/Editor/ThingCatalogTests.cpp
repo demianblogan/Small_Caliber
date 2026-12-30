@@ -32,8 +32,8 @@ namespace SmallCaliber::Editor
                 names.push_back(GetThingName(kind));
 
         constexpr std::size_t PostCount = 2;
-        EXPECT_EQ(names.size(),
-                  Gameplay::PlantNames.size() + Gameplay::PropNames.size() - PostCount + Gameplay::EnemyNames.size());
+        EXPECT_EQ(names.size(), Gameplay::PlantNames.size() + Gameplay::PropNames.size() - PostCount +
+                                    Gameplay::EnemyNames.size() + Gameplay::GroveNames.size());
         std::ranges::sort(names);
         EXPECT_TRUE(std::ranges::adjacent_find(names) == names.end());
     }

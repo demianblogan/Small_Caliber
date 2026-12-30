@@ -12,8 +12,9 @@
 
 namespace SmallCaliber::Editor
 {
-    // Something that the designer can place one by one. A prop may be the section of a fence, which comes in rows.
-    using ThingKind = std::variant<Gameplay::PlantKind, Gameplay::PropKind, Gameplay::EnemyKind>;
+    // Something that the designer can place: a single thing, or a set of plants that grow together as a grove. A prop may be
+    // the section of a fence, which comes in rows.
+    using ThingKind = std::variant<Gameplay::PlantKind, Gameplay::PropKind, Gameplay::EnemyKind, Gameplay::GroveKind>;
 
     struct ThingGroup
     {
@@ -29,13 +30,14 @@ namespace SmallCaliber::Editor
 
     [[nodiscard]] bool IsFence(const ThingKind& kind) noexcept;
 
-    // Tanks and bridges have only one size.
+    // Tanks and bridges have only one size. The size of fences and groves is no factor.
     [[nodiscard]] bool HasSizes(const ThingKind& kind) noexcept;
 
     // Plants and rocks: no two of them should look the same.
     [[nodiscard]] bool IsNatural(const ThingKind& kind) noexcept;
 
-    // Both return a level that its file can hold. A fence begins at the place and gets one section.
+    // Both return a level that its file can hold. A fence begins at the place and gets one section, a grove is
+    // small and round.
     [[nodiscard]] Gameplay::Level AddThing(const Gameplay::Level& level, const ThingKind& kind,
                                            const Gameplay::ItemPlace& place);
     [[nodiscard]] Gameplay::Level AddFence(const Gameplay::Level& level, const Gameplay::FenceRow& row);

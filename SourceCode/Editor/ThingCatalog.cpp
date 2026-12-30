@@ -14,6 +14,7 @@ namespace SmallCaliber::Editor
 {
     using Gameplay::EnemyKind;
     using Gameplay::FenceRow;
+    using Gameplay::GroveKind;
     using Gameplay::ItemPlace;
     using Gameplay::Level;
     using Gameplay::LevelItem;
@@ -23,6 +24,7 @@ namespace SmallCaliber::Editor
     const std::vector<ThingGroup>& GetThingGroups()
     {
         static const std::vector<ThingGroup> Groups{
+            {"Sets", {GroveKind::BirchGrove, GroveKind::FirForest, GroveKind::OldForest, GroveKind::Bushes, GroveKind::Rocks}},
             {"Trees", {PlantKind::Oak, PlantKind::Pine, PlantKind::Birch, PlantKind::Spruce}},
             {"Bushes", {PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper}},
             {"Rocks", {PropKind::Boulder, PropKind::FlatBoulder}},
@@ -45,6 +47,9 @@ namespace SmallCaliber::Editor
         if (const PropKind* const prop = std::get_if<PropKind>(&kind); prop != nullptr)
             return Gameplay::PropNames[std::to_underlying(*prop)];
 
+        if (const GroveKind* const grove = std::get_if<GroveKind>(&kind); grove != nullptr)
+            return Gameplay::GroveNames[std::to_underlying(*grove)];
+
         return Gameplay::EnemyNames[std::to_underlying(*std::get_if<EnemyKind>(&kind))];
     }
 
@@ -55,7 +60,8 @@ namespace SmallCaliber::Editor
 
     bool HasSizes(const ThingKind& kind) noexcept
     {
-        return !std::holds_alternative<EnemyKind>(kind) && !IsFence(kind) && kind != ThingKind(PropKind::WoodenBridge);
+        return !std::holds_alternative<EnemyKind>(kind) && !std::holds_alternative<GroveKind>(kind) && !IsFence(kind) &&
+               kind != ThingKind(PropKind::WoodenBridge);
     }
 
     bool IsNatural(const ThingKind& kind) noexcept
@@ -77,6 +83,13 @@ namespace SmallCaliber::Editor
         {
             item = LevelItem{LevelItem::Kind::Enemy, changed.enemies.size()};
             changed.enemies.push_back(Gameplay::EnemyPlace{.kind = *enemy});
+        }
+        else if (const GroveKind* const grove = std::get_if<GroveKind>(&kind); grove != nullptr)
+        {
+            constexpr float Radius = 6.0f;
+
+            item = LevelItem{LevelItem::Kind::Grove, changed.groves.size()};
+            changed.groves.push_back(Gameplay::Grove{.kind = *grove, .radii = glm::vec2(Radius)});
         }
         else if (IsFence(kind))
         {

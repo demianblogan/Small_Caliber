@@ -843,6 +843,10 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
 - **The catalog** (`ThingCatalog`) knows every plant, prop and enemy that can be placed. The game takes
   its pictures itself when the tool is opened for the first time (`CatalogPictures`): one hidden
   frame with all things side by side, so a new model needs no picture of its own.
+- **The tab Sets** places groves with a brush (`GroveBrush`): a click makes a round one, a stroke a long
+  one. The plants are seen before, grown on the real ground of the level by `GrowGroves`. Where nothing
+  would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
+  and rocks of it (`TakeGrovesApart`), at the same places.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
   mouse is near it, and Shift turns it in steps of 15 degrees.
 - **While the mouse holds something**, `SelectTool` only shows the things at their new places. The

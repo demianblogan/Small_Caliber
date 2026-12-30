@@ -32,9 +32,10 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void PlaceTool::StopFence() noexcept
+    void PlaceTool::Stop() noexcept
     {
         m_fenceStart.reset();
+        m_brush.Stop();
     }
 
     bool PlaceTool::Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
@@ -53,8 +54,8 @@ namespace SmallCaliber::Editor
             if (!m_kind.has_value())
                 return false;
 
-            if (m_fenceStart.has_value())
-                StopFence();
+            if (m_fenceStart.has_value() || m_brush.IsDrawing())
+                Stop();
             else
                 m_kind.reset();
         }
@@ -64,13 +65,23 @@ namespace SmallCaliber::Editor
         if (!m_kind.has_value() || !m_isMouseOverLevel)
             return true;
 
+        const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
+        m_mouseOnGround = glm::vec2(point.x, point.z);
+        if (IsBrushUsed())
+        {
+            if (isTurnPressed)
+                m_brush.Vary();
+            if (IsUsingWheel())
+                m_brush.ChangeSize(ImGui::GetIO().MouseWheel);
+            m_brush.Update(m_mouseOnGround, history);
+            return true;
+        }
+
         if (isTurnPressed)
             m_headingInDegrees = WrapDegrees(m_headingInDegrees + (isShiftHeld ? -TurnStepInDegrees : TurnStepInDegrees));
         if (IsUsingWheel())
             m_headingInDegrees = WrapDegrees(m_headingInDegrees + ImGui::GetIO().MouseWheel * TurnStepInDegrees);
 
-        const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
-        m_mouseOnGround = glm::vec2(point.x, point.z);
         m_place = FindPlace(history.GetLevel());
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             Click(history);
@@ -83,32 +94,39 @@ namespace SmallCaliber::Editor
         return m_kind.has_value() && !IsFence(*m_kind) && !ImGui::GetIO().KeyCtrl;
     }
 
-    void PlaceTool::AddPreview(const Gameplay::GameSession& session, Renderer::Scene& scene)
+    void PlaceTool::AddPreview(const Level& level, const Gameplay::GameSession& session, Renderer::Scene& scene)
     {
+        if (IsBrushUsed())
+        {
+            if (m_isMouseOverLevel)
+                m_brush.AddPreview(level, session, scene);
+            return;
+        }
+
         if (const std::optional<Level> preview = CreatePreview(); preview.has_value())
-            m_previewBounds = session.AddPreview(*preview, scene);
+            m_previewBounds = session.AddPreview(*preview, session.GetGround(), scene);
     }
 
     void PlaceTool::Draw(const Renderer::Camera& camera, float aspectRatio, const CatalogPictures& pictures)
     {
-        constexpr ImU32 MarkColor = IM_COL32(93, 255, 159, 255);
-        constexpr float MarkWidth = 0.14f; // In heights of the text
         constexpr float PostRadius = 0.4f; // In meters
 
         const LevelPainter painter(camera, aspectRatio);
         if (m_kind.has_value() && m_isMouseOverLevel)
         {
-            if (IsFence(*m_kind))
-                painter.DrawOutline(CreateEllipse(m_fenceStart.value_or(m_place), glm::vec2(PostRadius), 0.0f), MarkColor,
-                                    MarkWidth);
+            if (IsBrushUsed())
+                m_brush.DrawMark(painter);
+            else if (IsFence(*m_kind))
+                painter.DrawOutline(CreateEllipse(m_fenceStart.value_or(m_place), glm::vec2(PostRadius), 0.0f), PlaceMarkColor,
+                                    PlaceMarkWidth);
             else
             {
                 // The box lies along the axes and grows when the thing turns. The ring should not.
                 const float heading = glm::radians(m_headingInDegrees);
                 const float growth = std::abs(std::sin(heading)) + std::abs(std::cos(heading));
                 const glm::vec3 size = (m_previewBounds.highest - m_previewBounds.lowest) / growth;
-                painter.DrawOutline(CreateEllipse(m_place, glm::vec2(std::max(size.x, size.z) * 0.5f), 0.0f), MarkColor,
-                                    MarkWidth);
+                painter.DrawOutline(CreateEllipse(m_place, glm::vec2(std::max(size.x, size.z) * 0.5f), 0.0f), PlaceMarkColor,
+                                    PlaceMarkWidth);
             }
         }
 
@@ -116,26 +134,29 @@ namespace SmallCaliber::Editor
         if (m_kind.has_value())
             DrawWindow();
 
-        const char* hint = "Choose a thing below   Esc: back to selecting";
-        if (m_kind.has_value() && !IsFence(*m_kind))
-            hint = "Click: place   Wheel or R: turn   Ctrl+Wheel: zoom   Ctrl+Z: undo   Esc: stop";
-        else if (m_fenceStart.has_value())
-            hint =
-                "Click: go on with the fence   Shift: angles by 15 degrees   Esc or a click on the last post: end the fence";
-        else if (m_kind.has_value())
-            hint = "Click: first post of the fence   Wheel: zoom   Ctrl+Z: undo   Esc: stop";
-        LevelPainter::DrawHint(hint, height);
+        LevelPainter::DrawHint(GetHint(), height);
     }
 
     void PlaceTool::Choose(const ThingKind& kind)
     {
-        StopFence();
+        Stop();
         m_kind = kind;
+        if (const Gameplay::GroveKind* const grove = std::get_if<Gameplay::GroveKind>(&kind); grove != nullptr)
+        {
+            m_brush.Choose(*grove);
+            return;
+        }
+
         m_headingInDegrees = 0.0f;
         m_sizeInPercent = 100.0f;
         m_isHeadingRandom = IsNatural(kind);
         m_isSizeRandom = IsNatural(kind);
         Vary();
+    }
+
+    bool PlaceTool::IsBrushUsed() const noexcept
+    {
+        return m_kind.has_value() && std::holds_alternative<Gameplay::GroveKind>(*m_kind);
     }
 
     void PlaceTool::Vary()
@@ -181,7 +202,7 @@ namespace SmallCaliber::Editor
         const std::optional<Level> preview = CreatePreview();
         if (!preview.has_value())
         {
-            StopFence();
+            Stop();
             return;
         }
 
@@ -245,6 +266,8 @@ namespace SmallCaliber::Editor
                     m_group = index;
             }
 
+            // Some sets have the same name as a tab.
+            ImGui::PushID("Things");
             std::size_t thing = 0;
             for (std::size_t index = 0; index < m_group; ++index)
                 thing += groups[index].kinds.size();
@@ -273,6 +296,7 @@ namespace SmallCaliber::Editor
                 if (isChosen)
                     ImGui::PopStyleColor();
             }
+            ImGui::PopID();
             height = ImGui::GetWindowHeight() + fontSize * 0.5f;
         }
         ImGui::End();
@@ -282,14 +306,6 @@ namespace SmallCaliber::Editor
 
     void PlaceTool::DrawWindow()
     {
-        struct Grid
-        {
-            const char* label;
-            float step;
-        };
-
-        constexpr std::array Grids{Grid{"Off", 0.0f}, Grid{"1 m", 1.0f}, Grid{"2 m", 2.0f}};
-
         const ImGuiViewport* viewport = ImGui::GetMainViewport();
         const float fontSize = ImGui::GetFontSize();
         ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - fontSize, viewport->WorkPos.y + fontSize),
@@ -299,30 +315,62 @@ namespace SmallCaliber::Editor
         {
             const std::string_view name = GetThingName(*m_kind);
             ImGui::TextUnformatted(name.data(), name.data() + name.size());
-            if (!IsFence(*m_kind))
-            {
-                ImGui::DragFloat("Rotation", &m_headingInDegrees, 1.0f, 0.0f, 360.0f, "%.0f deg",
-                                 ImGuiSliderFlags_AlwaysClamp);
-                if (ImGui::Checkbox("Random Rotation", &m_isHeadingRandom))
-                    Vary();
-            }
-            if (HasSizes(*m_kind))
-            {
-                ImGui::DragFloat("Size", &m_sizeInPercent, 1.0f, Gameplay::MinThingScale * 100.0f, 300.0f, "%.0f %%",
-                                 ImGuiSliderFlags_AlwaysClamp);
-                if (ImGui::Checkbox("Random Size, +-10 %", &m_isSizeRandom))
-                    Vary();
-            }
-
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("Grid");
-            for (const Grid& grid : Grids)
-            {
-                ImGui::SameLine();
-                if (DrawChoice(grid.label, m_gridStep == grid.step))
-                    m_gridStep = grid.step;
-            }
+            if (IsBrushUsed())
+                m_brush.DrawNumbers();
+            else
+                DrawThingNumbers();
         }
         ImGui::End();
+    }
+
+    void PlaceTool::DrawThingNumbers()
+    {
+        struct Grid
+        {
+            const char* label;
+            float step;
+        };
+
+        constexpr std::array Grids{Grid{"Off", 0.0f}, Grid{"1 m", 1.0f}, Grid{"2 m", 2.0f}};
+
+        if (!IsFence(*m_kind))
+        {
+            ImGui::DragFloat("Rotation", &m_headingInDegrees, 1.0f, 0.0f, 360.0f, "%.0f deg", ImGuiSliderFlags_AlwaysClamp);
+            if (ImGui::Checkbox("Random Rotation", &m_isHeadingRandom))
+                Vary();
+        }
+        if (HasSizes(*m_kind))
+        {
+            ImGui::DragFloat("Size", &m_sizeInPercent, 1.0f, Gameplay::MinThingScale * 100.0f, 300.0f, "%.0f %%",
+                             ImGuiSliderFlags_AlwaysClamp);
+            if (ImGui::Checkbox("Random Size, +-10 %", &m_isSizeRandom))
+                Vary();
+        }
+
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Grid");
+        for (const Grid& grid : Grids)
+        {
+            ImGui::SameLine();
+            if (DrawChoice(grid.label, m_gridStep == grid.step))
+                m_gridStep = grid.step;
+        }
+    }
+
+    const char* PlaceTool::GetHint() const
+    {
+        if (!m_kind.has_value())
+            return "Choose a thing below   Esc: back to selecting";
+        if (IsBrushUsed())
+            return m_brush.IsDrawing() ? "Pull: a longer grove   Release: let it grow   Esc: give it up"
+                                       : "Click: round grove   Drag: long grove   Wheel: size   R: another variant   "
+                                         "Ctrl+Wheel: zoom   Esc: stop";
+        if (!IsFence(*m_kind))
+            return "Click: place   Wheel or R: turn   Ctrl+Wheel: zoom   Ctrl+Z: undo   Esc: stop";
+        if (m_fenceStart.has_value())
+            return "Click: go on with the fence   Shift: angles by 15 degrees   Esc or a click on the last post: end the "
+                   "fence";
+
+        return "Click: first post of the fence   Wheel: zoom   Ctrl+Z: undo   Esc: stop";
     }
 }

@@ -40,7 +40,7 @@ namespace SmallCaliber::Editor
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
         m_history.Start(std::move(level));
         m_selectTool.Reset();
-        m_placeTool.StopFence();
+        m_placeTool.Stop();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -138,7 +138,7 @@ namespace SmallCaliber::Editor
         {
             // What was selected may not be there any more.
             m_selectTool.Reset();
-            m_placeTool.StopFence();
+            m_placeTool.Stop();
             m_history.Add(std::move(*level), {}, {});
         }
         if (!m_history.TakeChange())
@@ -182,7 +182,7 @@ namespace SmallCaliber::Editor
         scene.camera = m_camera.GetCamera(aspectRatio);
         scene.marks.clear(); // The aim of the player
         if (m_arePicturesUsable)
-            m_placeTool.AddPreview(session, scene);
+            m_placeTool.AddPreview(m_history.GetLevel(), session, scene);
         if (!m_isViewFast)
             return;
 
@@ -220,25 +220,25 @@ namespace SmallCaliber::Editor
         m_mode = mode;
         m_isRestartNeeded = true;
         m_heldPoint.reset();
-        m_placeTool.StopFence();
+        m_placeTool.Stop();
     }
 
     void LevelEditor::SwitchTo(Tool tool) noexcept
     {
         m_tool = tool;
         m_selectTool.Reset();
-        m_placeTool.StopFence();
+        m_placeTool.Stop();
     }
 
     void LevelEditor::Undo()
     {
-        m_placeTool.StopFence();
+        m_placeTool.Stop();
         m_selectTool.Undo(m_history);
     }
 
     void LevelEditor::Redo()
     {
-        m_placeTool.StopFence();
+        m_placeTool.Stop();
         m_selectTool.Redo(m_history);
     }
 

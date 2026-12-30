@@ -19,6 +19,10 @@ namespace SmallCaliber::Editor
     // A closed line on the ground. The heading is in radians, counter-clockwise from above.
     [[nodiscard]] std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading);
 
+    // For what hangs at the mouse and is not on the level yet. The width is in heights of the text.
+    inline constexpr ImU32 PlaceMarkColor = IM_COL32(93, 255, 159, 255);
+    inline constexpr float PlaceMarkWidth = 0.14f;
+
     // A button that is green as long as it is chosen.
     [[nodiscard]] bool DrawChoice(const char* label, bool isChosen);
 

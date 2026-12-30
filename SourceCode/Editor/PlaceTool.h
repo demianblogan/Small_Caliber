@@ -2,6 +2,7 @@
 
 #include "Core/Math/RandomGenerator.h"
 #include "Editor/CatalogPictures.h"
+#include "Editor/GroveBrush.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
 #include "Editor/ThingCatalog.h"
@@ -21,28 +22,29 @@
 namespace SmallCaliber::Editor
 {
     // Places things one by one: the designer chooses one in the catalog, it hangs at the mouse, and every click leaves one on
-    // the level. A fence is drawn from post to post.
+    // the level. A fence is drawn from post to post, a set of plants with a brush.
     class PlaceTool
     {
     public:
-        // Lets go of a fence that has been begun: the level has changed in another way.
-        void StopFence() noexcept;
+        // Lets go of a fence or a grove that has been begun: the level has changed in another way.
+        void Stop() noexcept;
 
         // Called once per frame. Returns false if the designer wants to leave the tool.
         [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                                   LevelHistory& history);
 
-        // The wheel of the mouse turns the thing and does not move the camera. A fence needs no turning.
+        // The wheel of the mouse turns the thing or changes the brush, and does not move the camera. A fence needs neither.
         [[nodiscard]] bool IsUsingWheel() const noexcept;
 
         // Shows the thing at the mouse. The session must have all models.
-        void AddPreview(const Gameplay::GameSession& session, Renderer::Scene& scene);
+        void AddPreview(const Gameplay::Level& level, const Gameplay::GameSession& session, Renderer::Scene& scene);
 
         // The catalog and the window with the numbers of the thing.
         void Draw(const Renderer::Camera& camera, float aspectRatio, const CatalogPictures& pictures);
 
     private:
         void Choose(const ThingKind& kind);
+        [[nodiscard]] bool IsBrushUsed() const noexcept;
 
         // Takes new random numbers, where the designer wants them.
         void Vary();
@@ -58,6 +60,8 @@ namespace SmallCaliber::Editor
         // Returns the height of the window.
         float DrawCatalog(const CatalogPictures& pictures);
         void DrawWindow();
+        void DrawThingNumbers();
+        [[nodiscard]] const char* GetHint() const;
 
         std::size_t m_group = 0;
         std::optional<ThingKind> m_kind;
@@ -76,6 +80,7 @@ namespace SmallCaliber::Editor
         bool m_isAngleSnapped = false;
         std::optional<glm::vec2> m_fenceStart; // Its first post stands already
         Renderer::Bounds m_previewBounds;
+        GroveBrush m_brush;
 
         Input::PressDetector m_turnPress;
         Input::PressDetector m_cancelPress;
