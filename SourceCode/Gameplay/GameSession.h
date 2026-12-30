@@ -27,6 +27,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -95,12 +96,18 @@ namespace SmallCaliber::Gameplay
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
+        struct TankModel
+        {
+            Renderer::ModelHandle handle;
+            TankRig rig;
+        };
+
         // Stay on the video card as long as the session.
         struct Models
         {
             LevelModels level;
-            Renderer::ModelHandle tank;
-            TankRig tankRig;
+            TankModel player;
+            std::array<TankModel, EnemyNames.size()> enemies; // Found by the number of the kind
         };
 
         // Everything that is made from the level alone.
@@ -110,6 +117,10 @@ namespace SmallCaliber::Gameplay
             Physics::PhysicsWorld physics;
             World::GroundMap ground;
         };
+
+        // The name of the file without ".glb". The exhaust is where TankRig has it.
+        [[nodiscard]] static std::expected<TankModel, std::string> LoadTank(Renderer::RenderSystem& renderSystem,
+                                                                            std::string_view name, const glm::vec3& exhaust);
 
         // The shown ground is the one of BuildLevel().
         [[nodiscard]] static std::expected<Content, std::string> CreateContent(Renderer::RenderSystem& renderSystem,

@@ -30,11 +30,14 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -104,30 +107,54 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    std::expected<GameSession::TankModel, std::string> GameSession::LoadTank(Renderer::RenderSystem& renderSystem,
+                                                                             std::string_view name, const glm::vec3& exhaust)
+    {
+        std::expected<Renderer::ModelData, std::string> data =
+            Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / std::format("{}.glb", name));
+        if (!data.has_value())
+            return std::unexpected(data.error());
+
+        std::expected<TankRig, std::string> rig = CreateTankRig(*data);
+        if (!rig.has_value())
+            return std::unexpected(std::format("{}: {}", name, rig.error()));
+        rig->exhaust = exhaust;
+
+        const std::expected<Renderer::ModelHandle, std::string> handle = renderSystem.AddModel(std::move(*data), name);
+        if (!handle.has_value())
+            return std::unexpected(handle.error());
+
+        return TankModel{.handle = *handle, .rig = std::move(*rig)};
+    }
+
     std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, const Level& level,
                                                                 float aspectRatio, bool areTanksCircling)
     {
-        std::expected<Renderer::ModelData, std::string> tankData =
-            Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
-        if (!tankData.has_value())
-            return std::unexpected(tankData.error());
+        // As in Tools/Blender/MakePlayerTank.py and MakeEnemyTanks.py. The enemies are in the order of EnemyKind.
+        constexpr glm::vec3 PlayerExhaust(-0.55f, 1.12f, 2.10f);
+        constexpr std::array<glm::vec3, EnemyNames.size()> EnemyExhausts{glm::vec3(-1.02f, 1.18f, 1.82f),
+                                                                         glm::vec3(-1.09f, 1.19f, 2.13f)};
 
-        std::expected<TankRig, std::string> rig = CreateTankRig(*tankData);
-        if (!rig.has_value())
-            return std::unexpected(rig.error());
+        std::expected<TankModel, std::string> player = LoadTank(renderSystem, "PlayerTank", PlayerExhaust);
+        if (!player.has_value())
+            return std::unexpected(player.error());
 
-        const std::expected<Renderer::ModelHandle, std::string> tankModel =
-            renderSystem.AddModel(std::move(*tankData), "PlayerTank");
-        if (!tankModel.has_value())
-            return std::unexpected(tankModel.error());
+        Models models{.level = {}, .player = std::move(*player), .enemies = {}};
+        for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
+        {
+            std::expected<TankModel, std::string> enemy = LoadTank(renderSystem, EnemyNames[kind], EnemyExhausts[kind]);
+            if (!enemy.has_value())
+                return std::unexpected(enemy.error());
 
-        Models models{.level = {}, .tank = *tankModel, .tankRig = std::move(*rig)};
+            models.enemies[kind] = std::move(*enemy);
+        }
+
         std::expected<Content, std::string> content = CreateContent(renderSystem, level, models, nullptr);
         if (!content.has_value())
             return std::unexpected(content.error());
 
         if (areTanksCircling)
-            AddCirclingTanks(content->registry, content->physics, models.tank, models.tankRig);
+            AddCirclingTanks(content->registry, content->physics, models.player.handle, models.player.rig);
 
         return GameSession(std::move(models), std::move(*content), level, aspectRatio);
     }
@@ -143,14 +170,14 @@ namespace SmallCaliber::Gameplay
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        const auto addTank = [&](const LevelItem& item, const glm::vec3& color)
+        const auto addTank = [&](const LevelItem& item, const TankModel& model, const glm::vec3& color)
         {
             constexpr float Height = 1.6f; // Of the turret, only for the mouse of the editor
 
             const ItemPlace place = GetItemPlace(level, item);
-            const entt::entity tank = CreateTank(registry, physics, models.tank, models.tankRig, color,
+            const entt::entity tank = CreateTank(registry, physics, model.handle, model.rig, color,
                                                  CreateStartPlace(place.place, place.headingInDegrees));
-            const glm::vec2 halfSize = models.tankRig.hullSize * 0.5f;
+            const glm::vec2 halfSize = model.rig.hullSize * 0.5f;
             registry.emplace<ItemPart>(tank, ItemPart{.item = item,
                                                       .bounds = {.lowest = glm::vec3(-halfSize.x, 0.0f, -halfSize.y),
                                                                  .highest = glm::vec3(halfSize.x, Height, halfSize.y)},
@@ -158,9 +185,10 @@ namespace SmallCaliber::Gameplay
 
             return tank;
         };
-        registry.emplace<Player>(addTank(LevelItem{LevelItem::Kind::Player}, PlayerColor), Player{.number = 0});
+        registry.emplace<Player>(addTank(LevelItem{LevelItem::Kind::Player}, models.player, PlayerColor), Player{.number = 0});
         for (std::size_t index = 0; index < level.enemies.size(); ++index)
-            addTank(LevelItem{LevelItem::Kind::Enemy, index}, OtherColor);
+            addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(level.enemies[index].kind)],
+                    OtherColor);
 
         return Content{.registry = std::move(registry), .physics = std::move(physics), .ground = std::move(*ground)};
     }
@@ -253,10 +281,11 @@ namespace SmallCaliber::Gameplay
 
         for (const EnemyPlace& enemy : things.enemies)
         {
-            const glm::vec2 halfSize = m_models.tankRig.hullSize * 0.5f;
-            add(m_models.tank, glm::vec3(enemy.place.x, 0.0f, enemy.place.y), enemy.headingInDegrees, glm::vec3(1.0f),
+            const TankModel& model = m_models.enemies[std::to_underlying(enemy.kind)];
+            const glm::vec2 halfSize = model.rig.hullSize * 0.5f;
+            add(model.handle, glm::vec3(enemy.place.x, 0.0f, enemy.place.y), enemy.headingInDegrees, glm::vec3(1.0f),
                 OtherColor,
-                Renderer::Bounds{.lowest = glm::vec3(-halfSize.x, 0.0f, -m_models.tankRig.muzzleDistance),
+                Renderer::Bounds{.lowest = glm::vec3(-halfSize.x, 0.0f, -model.rig.muzzleDistance),
                                  .highest = glm::vec3(halfSize.x, TankHeight, halfSize.y)});
         }
 

@@ -5,8 +5,9 @@
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
 # closes the row. Every part that flies away when a tank breaks a thing is a node of its own. The game reads from the name
-# what happens to it: Post, Stone and Log only when the hull itself touches them, Barrel rolls, Hay and Tent are pressed flat,
-# Ash stays, and all others fly away together. See SourceCode/Gameplay/Breakables.cpp.
+# what happens to it: Post, Stone, Log, Shaft and Mushroom only when the hull itself touches them, Barrel rolls, Hay, Tent,
+# Net, Parachute and Reeds are pressed flat, Ash stays, and all others fly away together. See
+# SourceCode/Gameplay/Breakables.cpp.
 #
 # Needs numpy; Blender brings a Python with it, see MakeProps.ps1. Z is up here, lengths are in meters.
 
@@ -18,7 +19,7 @@ import numpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Models"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from PaletteModel import MakeIcosphere, Mesh, Normalize, Palette, SaveModel
+from PaletteModel import MakeIcosphere, Mesh, Normalize, Palette, Repeat, SaveModel
 from RockSurface import MakeRock
 
 SECTION_LENGTH = 2.0
@@ -683,6 +684,476 @@ def MakeCampfire():
                    (.175, .165, .155), (.105, .072, .048)), nodes
 
 
+def MakeRodTurn(start, end):
+    """The axes along a rod, X is its length."""
+    along = Normalize(numpy.array(end, float) - start)
+    across = Normalize(numpy.cross((0, 1, 0) if abs(along[2]) > 0.9 else (0, 0, 1), along))
+    return numpy.stack([along, across, numpy.cross(along, across)], 1)
+
+
+def AddRodNode(nodes, name, start, end, radius, column, brightness, sides=8):
+    rod = PropMesh()
+    rod.turn = MakeRodTurn(start, end)
+    rod.AddRod(start, end, radius, column, brightness, sides)
+    nodes[name] = rod
+
+
+def AddBoardNode(nodes, name, middle, size, column, brightness, turn=None):
+    board = PropMesh()
+    if turn is not None:
+        board.turn = turn
+    board.AddBoard(middle, size, column, brightness, turn=board.turn)
+    nodes[name] = board
+
+
+def MakeCartWheel(middle, radius, wood, iron):
+    """Upright, with its axle along X."""
+    WIDTH, RIM, SPOKES = 0.10, 0.10, 5
+    wheel, middle = PropMesh(), numpy.array(middle, float)
+    side = middle - (WIDTH / 2, 0, 0)
+    axle = (1, 0, 0)
+    wheel.AddRound(side, [(radius - RIM, 0), (radius, 0), (radius, WIDTH), (radius - RIM, WIDTH), (radius - RIM, 0)], wood, 0.9,
+                   axle, 22)
+    wheel.AddRound(side + (0.01, 0, 0), [(radius, 0), (radius + 0.025, 0), (radius + 0.025, WIDTH - 0.02),
+                                         (radius, WIDTH - 0.02)], iron, 1, axle, 22)
+    for spoke in range(SPOKES):  # Each one goes through the hub
+        wheel.AddBoard(middle, (0.05, 0.075, 2 * radius - 0.12), wood, 1.1, cut=0.012,
+                       turn=MakeTurn(0, 0, math.pi * spoke / SPOKES))
+    wheel.AddRound(middle - (WIDTH, 0, 0), [(0, 0), (0.08, 0), (0.09, WIDTH), (0.08, 2 * WIDTH), (0, 2 * WIDTH)], wood,
+                   0.8, axle, 12)
+    return wheel
+
+
+def MakeHayHeap(random, center, radii, columns):
+    """A half ball of stalks."""
+    STALKS, LENGTH = 900, 0.3
+    heap = PropMesh()
+    points, triangles = MakeIcosphere(3)
+    surface = points * radii * (1 + 0.10 * MakeNoise(random, points, 0.6, 2))[:, None] + center
+    heap.AddSurface(surface, Normalize(points / numpy.array(radii)), columns[0],
+                    0.85 * (1 + 0.15 * MakeNoise(random, points, 0.4, 2)), triangles)
+
+    out = Normalize(random.normal(size=(STALKS, 3)))
+    out[:, 2] = abs(out[:, 2])
+    starts = out * radii + center
+    along = Normalize(random.normal(size=(STALKS, 3)) * (1, 1, 0.4) + out * 0.25)
+    along *= random.uniform(0.5, 1, STALKS)[:, None] * LENGTH
+    side = Normalize(numpy.cross(along, out)) * 0.02
+    positions = numpy.stack([starts - side, starts + side, starts + along], 1).reshape(-1, 3)
+    for index, column in enumerate(columns):
+        chosen = numpy.repeat(numpy.arange(STALKS) % len(columns) == index, 3)
+        count = chosen.sum() // 3
+        heap.AddSurface(positions[chosen], numpy.repeat(out, 3, 0)[chosen], column,
+                        numpy.repeat(random.uniform(0.8, 1.25, count), 3), numpy.arange(count * 3).reshape(-1, 3))
+    return heap
+
+
+def MakeHayCart():
+    """A farm cart full of hay. No horse is there, so its shafts lie on the ground."""
+    random, nodes = numpy.random.default_rng(61), {}
+    WOOD, LIGHT, IRON, HAY, DARK_HAY, LIGHT_HAY = range(6)
+    for index in range(6):
+        AddBoardNode(nodes, f"Floor{index + 1}", ((index - 2.5) * 0.235, 0, 0.80), (0.225, 2.5, 0.06), WOOD,
+                     random.uniform(0.8, 1.15))
+    for index, side in enumerate((-1, 1)):
+        TILT = side * 0.12
+        wall = PropMesh()
+        for z in (0.98, 1.22):
+            wall.AddBoard((side * 0.74, 0, z), (0.05, 2.55, 0.19), LIGHT, random.uniform(0.85, 1.1), TILT)
+        for y in (-1.1, 0, 1.1):
+            wall.AddBoard((side * 0.79, y, 1.05), (0.06, 0.09, 0.66), WOOD, 0.9, TILT)
+        nodes[f"Wall{index + 1}"] = wall
+        nodes[f"Wheel{index + 1}"] = MakeCartWheel((side * 0.98, 0.12, 0.60), 0.60, LIGHT, IRON)
+        AddRodNode(nodes, f"Shaft{index + 1}", (side * 0.52, -1.2, 0.78), (side * 0.50, -3.0, 0.12), 0.05, LIGHT, 1.0)
+        AddBoardNode(nodes, f"End{index + 1}", (0, side * 1.26, 1.02), (1.44, 0.05, 0.34), LIGHT, 1.0)
+    AddRodNode(nodes, "Axle", (-0.98, 0.12, 0.60), (0.98, 0.12, 0.60), 0.06, IRON, 1.0)
+    AddRodNode(nodes, "ShaftBar", (-0.52, -2.2, 0.45), (0.52, -2.2, 0.45), 0.035, WOOD, 1.0)
+    AddBoardNode(nodes, "Prop", (0.3, -1.0, 0.40), (0.08, 0.08, 0.78), WOOD, 1.0)
+    nodes["Hay"] = MakeHayHeap(random, (0, 0.05, 1.05), (0.72, 1.2, 0.55), (HAY, DARK_HAY, LIGHT_HAY))
+    return Palette((.270, .150, .065), (.390, .225, .100), (.085, .085, .090), (.560, .390, .110), (.430, .285, .070),
+                   (.660, .500, .190)), nodes
+
+
+def AddReedLeaf(mesh, base, heading, lean, height, width, column, brightness):
+    """A long leaf that bends to the side. It is seen from both sides."""
+    STEPS = 5
+    way = numpy.array((math.cos(heading), math.sin(heading), 0))
+    across = numpy.array((-way[1], way[0], 0)) * width / 2
+    points = []
+    for step in range(STEPS + 1):
+        share = step / STEPS
+        middle = base + way * lean * share ** 2 + (0, 0, height * share * (1 - 0.18 * lean * share))
+        half = across * (1 - share ** 2.5)
+        points += [middle - half, middle + half]
+    points = numpy.array(points)
+    triangles = numpy.array([corners for k in range(0, 2 * STEPS, 2) for corners in ((k, k + 1, k + 3), (k, k + 3, k + 2))])
+    light = brightness * numpy.repeat(0.65 + 0.5 * numpy.arange(STEPS + 1) / STEPS, 2)  # Dark between the leaves
+    for side in (-1, 1):
+        mesh.AddSurface(points, Repeat(-way * side + (0, 0, 1.6), len(points)), column, light, triangles)
+
+
+def MakeReeds():
+    """For the banks of a brook."""
+    random, reeds = numpy.random.default_rng(64), PropMesh()
+    LEAF_KINDS, CATTAIL, STEM = 3, 3, 4
+
+    def ChooseBase(reach):
+        angle, distance = random.uniform(0, 2 * math.pi), math.sqrt(random.uniform(0, 1)) * reach
+        return angle, numpy.array((math.cos(angle) * distance, math.sin(angle) * distance * 0.62, 0))
+
+    for index in range(58):
+        angle, base = ChooseBase(1.0)
+        AddReedLeaf(reeds, base, angle + random.normal() * 0.6, random.uniform(0.15, 0.75), random.uniform(1.0, 1.75),
+                    random.uniform(0.07, 0.11), index % LEAF_KINDS, random.uniform(0.85, 1.2))
+    for _ in range(9):
+        _, base = ChooseBase(0.8)
+        top = base + (random.normal() * 0.12, random.normal() * 0.12, random.uniform(1.5, 2.0))
+        up = Normalize(top - base)
+        reeds.AddRod(base, top, 0.022, STEM, 1.0, 6)
+        reeds.AddRound(top - up * 0.30, [(0, 0), (0.055, 0.02), (0.062, 0.15), (0.05, 0.29), (0, 0.31)], CATTAIL,
+                       random.uniform(0.85, 1.2), up, 10)
+        reeds.AddRod(top, top + up * 0.14, 0.014, STEM, 1.2, 5)
+    return Palette((.190, .320, .090), (.270, .400, .120), (.380, .450, .150), (.230, .095, .030), (.340, .350, .140)), {
+        "Reeds": reeds}
+
+
+def AddTrunkMoss(mesh, random, start, end, turn, column, findRadius, height):
+    """A patch with an uneven edge on the upper side of a trunk along X."""
+    waves = random.uniform(0, 2 * math.pi, 3)
+
+    def FindPoint(along, across):
+        edge = math.sin(math.pi * along) ** 0.45
+        edge *= 0.85 + 0.16 * math.sin(along * 13 + waves[0]) + 0.12 * math.sin(along * 29 + waves[1])
+        angle = math.pi / 2 + turn + (across * 2 - 1) * 1.05 * edge
+        x = start + (end - start) * along + 0.06 * math.sin(across * 11 + waves[2])
+        # Thick in the middle, and in the bark at the edge.
+        radius = findRadius(x) + 0.055 * math.sin(math.pi * across) ** 0.5 * min(1, edge * 1.2) - 0.012
+        return x, math.cos(angle) * radius, height + math.sin(angle) * radius
+
+    mesh.AddCloth(FindPoint, (0, 0, height), column, 1.0, random, (26, 12))
+
+
+def MakeFallenTrunk():
+    """An old spruce that the wind has thrown over: roots with earth at one end, splinters at the other."""
+    random, trunk = numpy.random.default_rng(65), PropMesh()
+    BARK, FRESH, INNER, MOSS, LIGHT_MOSS, SOIL = range(6)
+    LENGTH, RADIUS, HEIGHT = 5.2, 0.44, 0.40
+    foot, top = -LENGTH / 2, LENGTH / 2
+    axis = (1, 0, 0)
+
+    trunk.AddRound((foot, 0, HEIGHT), [(RADIUS * 1.18, 0), (RADIUS * 1.02, 0.4), (RADIUS, 1.6), (RADIUS * 0.93, 3.6),
+                                       (RADIUS * 0.86, LENGTH)], BARK, 1.0, axis, 18, random, 0.28)
+    trunk.AddRound((top, 0, HEIGHT), [(RADIUS * 0.86, 0), (RADIUS * 0.5, 0.03), (0, 0.05)], FRESH, 0.95, axis, 14)
+    for index in range(9):
+        angle, length = index * 2 * math.pi / 9, random.uniform(0.18, 0.5)
+        middle = (top + length / 2 - 0.05, math.cos(angle) * RADIUS * 0.62, HEIGHT + math.sin(angle) * RADIUS * 0.62)
+        trunk.AddBoard(middle, (length, 0.16, 0.09), FRESH if index % 3 else INNER, random.uniform(0.8, 1.15), cut=0.03,
+                       turn=MakeTurn(0, 0, angle + math.pi / 2))
+
+    trunk.AddRound((foot - 0.16, 0, HEIGHT + 0.10), [(0, 0), (0.62, 0.02), (0.74, 0.10), (0.60, 0.24), (RADIUS, 0.34)], SOIL,
+                   1.0, axis, 16, random, 0.35)
+    rootStart = numpy.array((foot - 0.02, 0, HEIGHT + 0.10))
+    for index in range(11):
+        angle = index * 2 * math.pi / 11 + random.normal() * 0.1
+        way = numpy.array((-0.25, math.cos(angle), math.sin(angle)))
+        start, end = rootStart + way * 0.45, rootStart + way * random.uniform(0.85, 1.25)
+        end[2] = max(end[2], 0.02)
+        length = numpy.linalg.norm(end - start)
+        trunk.AddRound(start, [(0.12, 0), (0.07, length * 0.6), (0.02, length)], BARK, 1.1, end - start, 8)
+
+    for x, angle, length in ((-0.6, 1.1, 0.55), (0.7, 2.2, 0.45), (1.5, 0.7, 0.5), (1.9, 2.6, 0.35), (0.1, 2.5, 0.3)):
+        way = Normalize(numpy.array((0.35, math.cos(angle), math.sin(angle))))  # A broken branch
+        start = numpy.array((x, math.cos(angle) * RADIUS * 0.85, HEIGHT + math.sin(angle) * RADIUS * 0.85))
+        trunk.AddRound(start, [(0.09, 0), (0.06, length), (0, length)], BARK, 1.1, way, 8)
+        trunk.AddRound(start + way * (length + 0.004), [(0.055, 0), (0, 0)], FRESH, 1.0, way, 8)
+
+    def FindRadius(x):
+        return RADIUS * (1.02 - 0.12 * (x - foot) / LENGTH)
+
+    for start, end, turn, column in ((-2.2, 0.1, 0.15, MOSS), (0.2, 1.5, -0.25, LIGHT_MOSS), (1.55, 2.35, 0.2, MOSS)):
+        AddTrunkMoss(trunk, random, start, end, turn, column, FindRadius, HEIGHT)
+    return Palette((.150, .092, .052), (.560, .370, .170), (.400, .240, .105), (.150, .230, .035), (.200, .270, .050),
+                   (.110, .070, .042)), {"Trunk": trunk}
+
+
+def MakeMushroom(random, x, y, height, radius, lean, capColumn, hasSpots):
+    STEM, UNDER, SPOT = 2, 3, 1
+    FLATNESS = 0.72  # Of the cap
+    mushroom, base = PropMesh(), numpy.array((x, y, 0))
+    axis = numpy.array((*lean, 1.0))
+    up = Normalize(axis)
+    cap = base + up * height * 0.78
+    mushroom.AddRound(base, [(radius * 0.36, 0), (radius * 0.26, height * 0.25), (radius * 0.22, height * 0.8)], STEM, 1.0,
+                      axis, 12)
+    mushroom.AddRound(base + up * height * 0.55, [(radius * 0.23, 0.03), (radius * 0.42, -0.02), (radius * 0.23, 0.04)], STEM,
+                      1.1, axis, 12)
+    mushroom.AddRound(cap, [(radius * 0.22, -0.02 * radius), (radius * 0.97, -0.02 * radius)], UNDER, 1.0, axis, 18)
+
+    turn, size = MakeTurn(0, math.atan2(lean[0], 1), -math.atan2(lean[1], 1)), numpy.array((1, 1, FLATNESS))
+    points, triangles = MakeIcosphere(3)
+    isUpper = numpy.all(points[triangles][:, :, 2] > -0.12, 1)
+    mushroom.AddSurface(points * size * radius @ turn.T + cap, Normalize(points / size) @ turn.T, capColumn,
+                        1.0 + 0.12 * points[:, 2], triangles[isUpper])
+    for index in range(13 if hasSpots else 0):
+        angle, rise = index * 2.4, math.pi / 2 - math.sqrt((index + 0.4) / 13) * 1.35
+        way = numpy.array((math.cos(angle) * math.cos(rise), math.sin(angle) * math.cos(rise), math.sin(rise)))
+        out = Normalize(turn @ (way / size))
+        mushroom.AddRound(turn @ (way * size * radius) + cap - out * 0.01,
+                          [(radius * random.uniform(0.09, 0.15), 0), (radius * 0.07, 0.025), (0, 0.03)], SPOT, 1.0, out, 8)
+    return mushroom
+
+
+def MakeMushrooms():
+    """Larger than real ones, or the grass would hide them."""
+    random, nodes = numpy.random.default_rng(66), {}
+    RED, BROWN = 0, 4
+    SIZE = 0.8
+    for x, y, height, radius, column, lean in (
+            (0, 0, 0.95, 0.40, RED, (0.05, -0.05)), (0.55, -0.25, 0.62, 0.27, RED, (0.2, -0.1)),
+            (-0.48, -0.22, 0.55, 0.23, RED, (-0.2, -0.1)), (0.20, -0.58, 0.44, 0.17, RED, (0.1, -0.25)),
+            (-0.35, 0.42, 0.60, 0.25, BROWN, (-0.15, 0.1)), (0.50, 0.40, 0.50, 0.20, BROWN, (0.2, 0.2))):
+        nodes[f"Mushroom{len(nodes) + 1}"] = MakeMushroom(random, x * SIZE, y * SIZE, height * SIZE, radius * SIZE, lean,
+                                                          column, column == RED)
+    return Palette((.560, .050, .020), (.800, .770, .680), (.720, .660, .520), (.600, .500, .340), (.360, .170, .055)), nodes
+
+
+def MakeAmmoBoxes():
+    """Boxes with shells. One is open, and its lid leans on it."""
+    random, nodes = numpy.random.default_rng(68), {}
+    GREEN, STRAP, WHITE, ROPE, BRASS, TIP, DARK = range(7)
+    LENGTH, WIDTH, HEIGHT = 1.35, 0.55, 0.38
+
+    def AddHandles(box, place):
+        for side in (-1, 1):
+            x = side * LENGTH / 2
+            points = [place((x + side * 0.03, -0.13, HEIGHT * 0.6)), place((x + side * 0.09, -0.07, HEIGHT * 0.45)),
+                      place((x + side * 0.09, 0.07, HEIGHT * 0.45)), place((x + side * 0.03, 0.13, HEIGHT * 0.6))]
+            for start, end in zip(points, points[1:]):
+                box.AddRod(start, end, 0.02, ROPE, 1.0, 6)
+
+    def StartBox(corner, heading):
+        box = PropMesh()
+        box.turn = MakeTurn(heading)
+        return box, lambda point: box.turn @ numpy.array(point) + corner
+
+    for corner, heading in (((-0.2, 0.35, 0), 0.04), ((-0.15, -0.32, 0), -0.05), ((-0.2, 0.05, 0.40), 0.13)):
+        box, place = StartBox(corner, heading)
+        box.AddBoard(place((0, 0, HEIGHT / 2)), (LENGTH, WIDTH, HEIGHT - 0.05), GREEN, random.uniform(0.9, 1.1), turn=box.turn)
+        box.AddBoard(place((0, 0, HEIGHT - 0.02)), (LENGTH + 0.05, WIDTH + 0.05, 0.06), GREEN, 1.2, turn=box.turn)
+        for x in (-0.42, 0.42):
+            box.AddBoard(place((x, 0, HEIGHT + 0.015)), (0.10, WIDTH + 0.07, 0.04), STRAP, 1.0, cut=0.012, turn=box.turn)
+        box.AddBoard(place((0, 0, HEIGHT + 0.013)), (0.40, 0.09, 0.01), WHITE, 1.0, cut=0.002, turn=box.turn)
+        AddHandles(box, place)
+        nodes[f"Box{len(nodes) + 1}"] = box
+
+    box, place = StartBox((1.25, -0.35, 0), 1.35)
+    box.AddBoard(place((0, 0, 0.05)), (LENGTH, WIDTH, 0.06), DARK, 2.0, turn=box.turn)
+    for side in (-1, 1):
+        box.AddBoard(place((0, side * WIDTH / 2, HEIGHT / 2)), (LENGTH, 0.05, HEIGHT), GREEN, 1.0, turn=box.turn)
+        box.AddBoard(place((side * LENGTH / 2, 0, HEIGHT / 2)), (0.05, WIDTH + 0.05, HEIGHT), GREEN, 1.1, turn=box.turn)
+    AddHandles(box, place)
+    nodes["OpenBox"] = box
+    axis = box.turn @ (1, 0, 0)
+    for index in range(5):
+        y, shell = (index - 2) * 0.095, PropMesh()
+        shell.turn = box.turn
+        shell.AddRound(place((-0.55, y, 0.27)), [(0, 0), (0.045, 0), (0.045, 0.72)], BRASS, random.uniform(0.9, 1.15), axis, 10)
+        shell.AddRound(place((0.17, y, 0.27)), [(0.04, 0), (0.035, 0.18), (0, 0.36)], TIP, 1.0, axis, 10)
+        nodes[f"Shell{index + 1}"] = shell
+    AddBoardNode(nodes, "Lid", place((0, WIDTH / 2 + 0.13, HEIGHT + 0.22)), (LENGTH + 0.04, WIDTH + 0.03, 0.05), GREEN, 1.15,
+                 box.turn @ MakeTurn(0, 0, -1.15))
+    return Palette((.135, .185, .055), (.250, .190, .090), (.740, .720, .620), (.520, .420, .250), (.640, .400, .080),
+                   (.340, .130, .045), (.040, .035, .025)), nodes
+
+
+def MakeRadioTable():
+    """A folding table with a radio, a map with the ways of the enemy and a lamp, and a stool in front of it."""
+    random, nodes = numpy.random.default_rng(69), {}
+    WOOD, GREEN, DARK, PAPER, LINE, STEEL, LAMP = range(7)
+    for index in range(4):
+        AddBoardNode(nodes, f"Board{index + 1}", (0, (index - 1.5) * 0.235, 0.82), (1.75, 0.225, 0.05), WOOD,
+                     random.uniform(0.85, 1.15))
+    for index, side in enumerate((-1, 1)):
+        legs = PropMesh()
+        for tilt in (-0.62, 0.62):
+            legs.AddBoard((side * 0.72, 0, 0.40), (0.07, 0.07, 1.05), WOOD, 0.8, turn=MakeTurn(0, 0, tilt))
+        nodes[f"Legs{index + 1}"] = legs
+    AddBoardNode(nodes, "Bar", (0, 0, 0.42), (1.5, 0.06, 0.06), WOOD, 0.8)
+
+    radio, front = PropMesh(), (0, -1, 0)
+    radio.AddBoard((-0.42, 0.16, 1.07), (0.66, 0.42, 0.44), GREEN, 1.0)
+    radio.AddBoard((-0.42, -0.06, 1.07), (0.58, 0.03, 0.36), DARK, 1.6, cut=0.006)
+    for x in (-0.60, -0.42, -0.24):
+        radio.AddRound((x, -0.075, 1.15), [(0, 0), (0.06, 0), (0.06, 0.02), (0, 0.02)], PAPER, 1.0, front, 12)
+    for x in (-0.60, -0.48, -0.36, -0.24):
+        radio.AddRound((x, -0.075, 0.97), [(0.035, 0), (0.03, 0.04), (0, 0.04)], STEEL, 1.4, front, 8)
+    radio.AddBoard((-0.42, 0.16, 1.30), (0.20, 0.05, 0.03), STEEL, 1.0)
+    nodes["Radio"] = radio
+    AddRodNode(nodes, "Antenna", (-0.68, 0.30, 1.28), (-0.73, 0.35, 2.60), 0.02, STEEL, 0.8, 6)
+
+    chart = PropMesh()
+    chart.turn = MakeTurn(0.12)
+    chart.AddBoard((0.42, -0.05, 0.856), (0.72, 0.60, 0.012), PAPER, 1.0, cut=0.003, turn=chart.turn)
+    for x, y, heading, length in ((0.3, 0.05, 0.5, 0.35), (0.52, -0.12, -0.4, 0.4), (0.45, 0.12, 1.2, 0.2)):
+        chart.AddBoard((x, y, 0.866), (length, 0.025, 0.008), LINE, 1.0, cut=0.002, turn=MakeTurn(heading))
+    nodes["Map"] = chart
+    lamp = PropMesh()
+    lamp.AddRound((0.76, 0.30, 0.845), [(0.09, 0), (0.09, 0.05), (0.05, 0.07), (0.055, 0.22), (0.08, 0.25), (0, 0.32)], LAMP,
+                  1.0, sides=12)
+    nodes["Lamp"] = lamp
+
+    stool, x, y = PropMesh(), 0.15, -0.95
+    stool.AddRound((x, y, 0), [(0.24, 0.42), (0.25, 0.44), (0.25, 0.49), (0, 0.50)], WOOD, 1.1, sides=14)
+    for leg in range(3):
+        angle = leg * 2 * math.pi / 3 + 0.4
+        way = numpy.array((math.cos(angle), math.sin(angle), 0))
+        stool.AddRod((x, y, 0.44) + way * 0.13, (x, y, 0) + way * 0.24, 0.03, WOOD, 0.8)
+    nodes["Stool"] = stool
+    return Palette((.350, .205, .095), (.140, .180, .065), (.035, .036, .034), (.720, .660, .480), (.520, .060, .030),
+                   (.180, .185, .190), (.640, .380, .060)), nodes
+
+
+def MakeCamouflageNet():
+    """A net with strips of cloth on five poles. Other things can stand under it."""
+    random, net, nodes = numpy.random.default_rng(70), PropMesh(), {}
+    POLE, DARK, GREEN, LIGHT, OCHRE, ROPE = range(6)
+    HALF_WIDTH, HALF_DEPTH, HEIGHT = 2.9, 2.3, 2.15
+    ROWS, COLUMNS = 40, 30
+
+    def FindPoint(u, v):
+        x, y = u * 2 - 1, v * 2 - 1
+        inside, edge = (1 - x * x) * (1 - y * y), max(abs(x), abs(y))
+        # Between the poles it sags, and its sides hang down.
+        height = HEIGHT - 0.45 * inside + 0.35 * inside ** 2 - 0.95 * (1 - abs(x * y)) * edge ** 6
+        return x * HALF_WIDTH * (0.90 + 0.10 * y * y), y * HALF_DEPTH * (0.90 + 0.10 * x * x), height
+
+    knots = numpy.array([[FindPoint(i / ROWS, j / COLUMNS) for j in range(COLUMNS + 1)] for i in range(ROWS + 1)])
+    knots += random.normal(size=knots.shape) * (0.025, 0.025, 0.03)
+    corners = numpy.stack([knots[:-1, :-1], knots[1:, :-1], knots[1:, 1:], knots[:-1, 1:]], 2).reshape(-1, 4, 3)
+    middles = corners.mean(1)
+    spots = MakeNoise(random, middles, 1.0, 2)
+    isThere = random.uniform(0, 1, len(middles)) > 0.06
+    for column, low, high in ((DARK, -9, -0.25), (GREEN, -0.25, 0.15), (LIGHT, 0.15, 0.5), (OCHRE, 0.5, 9)):
+        for cell in numpy.nonzero((spots >= low) & (spots < high) & isThere)[0]:
+            first, second = corners[cell, 1] - corners[cell, 0], corners[cell, 3] - corners[cell, 0]
+            angle, length, width = random.uniform(0, 2 * math.pi), random.uniform(0.75, 1.35), random.uniform(0.40, 0.70)
+            along = (math.cos(angle) * first + math.sin(angle) * second) * length
+            across = (math.cos(angle + math.pi / 2) * first + math.sin(angle + math.pi / 2) * second) * width
+            strip = middles[cell] + (along, across, -along, -across) + random.normal(size=3) * (0.04, 0.04, 0.03)
+            up = numpy.cross(along, across)
+            up = up if up[2] > 0 else -up
+            brightness = random.uniform(0.8, 1.2)
+            for side, light in ((1, 1.0), (-1, 0.7)):
+                net.AddSurface(strip, Repeat(up * side, 4), column, brightness * light, numpy.array([(0, 1, 2), (0, 2, 3)]))
+
+    for x in (-1, 1):
+        for y in (-1, 1):
+            top = numpy.array((x * HALF_WIDTH * 0.97, y * HALF_DEPTH * 0.97, HEIGHT))
+            net.AddRod(top, (x * (HALF_WIDTH + 0.75), y * (HALF_DEPTH + 0.55), 0.05), 0.018, ROPE, 1.0, 5)
+            AddRodNode(nodes, f"Pole{len(nodes) + 1}", top * (1, 1, 0), top + (0, 0, 0.12), 0.05, POLE, 1.0)
+    AddRodNode(nodes, "Pole5", (0, 0, 0), (0, 0, HEIGHT - 0.05), 0.05, POLE, 1.0)
+    nodes["Net"] = net
+    return Palette((.260, .180, .100), (.075, .125, .035), (.125, .180, .050), (.190, .215, .080), (.330, .240, .095),
+                   (.520, .440, .280)), nodes
+
+
+def MakeLookout():
+    """A wooden tower for a guard, with a ladder. It falls into its parts."""
+    random, nodes = numpy.random.default_rng(71), {}
+    POLE, PLANK, ROOF, LIGHT = range(4)
+    FLOOR, TOP, FOOT_REACH, REACH = 3.0, 5.0, 1.25, 0.92
+
+    def FindCorner(x, y, height):
+        reach = FOOT_REACH + (REACH - FOOT_REACH) * min(height / FLOOR, 1)
+        return numpy.array((x * reach, y * reach, height))
+
+    for x in (-1, 1):
+        for y in (-1, 1):
+            number = len(nodes) // 2 + 1
+            AddRodNode(nodes, f"Leg{number}", FindCorner(x, y, 0), FindCorner(x, y, FLOOR), 0.09, POLE,
+                       random.uniform(0.9, 1.1), 9)
+            AddRodNode(nodes, f"Pillar{number}", FindCorner(x, y, FLOOR), FindCorner(x, y, TOP - 0.35), 0.07, POLE, 1.0, 9)
+
+    # Crosses between the legs, not at the side of the ladder.
+    for side, (a, b) in enumerate((((-1, -1), (-1, 1)), ((1, -1), (1, 1)), ((-1, 1), (1, 1)))):
+        for level, (low, high) in enumerate(((0.35, 1.5), (1.6, 2.8))):
+            cross = PropMesh()
+            cross.AddRod(FindCorner(*a, low), FindCorner(*b, high), 0.045, POLE, 1.1)
+            cross.AddRod(FindCorner(*b, low), FindCorner(*a, high), 0.045, POLE, 1.1)
+            nodes[f"Cross{side * 2 + level + 1}"] = cross
+
+    for group in range(3):
+        floor = PropMesh()
+        for index in range(group * 3, group * 3 + 3):
+            floor.AddBoard(((index - 4) * 0.245, 0, FLOOR), (0.235, 2.3, 0.07), PLANK, random.uniform(0.8, 1.15))
+        nodes[f"Floor{group + 1}"] = floor
+    for index, side in enumerate((-1, 1)):
+        sideRails, endRails = PropMesh(), PropMesh()
+        for z in (FLOOR + 0.45, FLOOR + 0.9):
+            sideRails.AddBoard((side * 0.98, 0, z), (0.05, 2.0, 0.13), LIGHT, 1.0)
+            endRails.AddBoard((0, side * 0.98, z), (2.0, 0.05, 0.13), LIGHT, 1.0)
+        nodes[f"SideRails{index + 1}"], nodes[f"EndRails{index + 1}"] = sideRails, endRails
+
+        for part, boards in enumerate((range(-3, 0), range(0, 4))):
+            roof = PropMesh()
+            roof.turn = MakeTurn(0, side * 0.46)
+            for board in boards:
+                roof.AddBoard((side * 0.66, board * 0.375, TOP + 0.02), (1.50, 0.36, 0.05), ROOF, random.uniform(0.78, 1.2),
+                              turn=roof.turn)
+            nodes[f"Roof{index * 2 + part + 1}"] = roof
+    AddRodNode(nodes, "Ridge", (0, -1.4, TOP + 0.36), (0, 1.4, TOP + 0.36), 0.06, POLE, 1.0)
+
+    ladder, foot, top = PropMesh(), numpy.array((0.35, -1.95, 0)), numpy.array((0.35, -1.0, FLOOR + 0.55))
+    ladder.turn = MakeRodTurn(foot, top)
+    for side in (-0.24, 0.24):
+        ladder.AddRod(foot + (side, 0, 0), top + (side, 0, 0), 0.045, LIGHT, 1.0)
+    for step in range(9):
+        middle = foot + (top - foot) * (0.085 + step * 0.096)
+        ladder.AddRod(middle - (0.27, 0, 0), middle + (0.27, 0, 0), 0.032, LIGHT, 1.1)
+    nodes["Ladder"] = ladder
+    return Palette((.230, .140, .070), (.350, .215, .105), (.300, .195, .105), (.470, .300, .150)), nodes
+
+
+def MakeSupplyCrate():
+    """A steel box with a star of the player's side. The parachute has fallen beside it, so it is seen from far away."""
+    random, crate = numpy.random.default_rng(73), PropMesh()
+    GREEN, LIGHT, YELLOW, WHITE, STEEL, ORANGE, CLOTH, ROPE = range(8)
+    crate.turn = MakeTurn(0.25)
+
+    def Place(*point):
+        return crate.turn @ numpy.array(point, float) + (-1.35, -0.5, 0)
+
+    crate.AddBoard(Place(0, 0, 0.52), (1.30, 1.0, 0.88), GREEN, 1.0, turn=crate.turn)
+    crate.AddBoard(Place(0, 0, 0.96), (1.38, 1.08, 0.10), LIGHT, 1.0, turn=crate.turn)
+    for side in (-1, 1):
+        crate.AddBoard(Place(0, side * 0.42, 0.06), (1.3, 0.14, 0.12), STEEL, 1.0, turn=crate.turn)
+        crate.AddBoard(Place(side * 0.40, 0, 0.53), (0.12, 1.12, 0.99), YELLOW, 1.0, cut=0.012, turn=crate.turn)
+        for end in (-1, 1):
+            crate.AddBoard(Place(side * 0.65, end * 0.50, 0.52), (0.10, 0.10, 0.92), STEEL, 1.2, turn=crate.turn)
+    corners = [Place(math.sin(k * math.pi / 5) * radius, math.cos(k * math.pi / 5) * radius, 1.016)
+               for k, radius in enumerate((0.30, 0.12) * 5)]
+    crate.AddSolid(Place(0, 0, 0.5), [(Place(0, 0, 1.016), corners[k], corners[(k + 1) % 10]) for k in range(10)], WHITE, 1.15)
+
+    parachute, middle, GORES, RADIUS = PropMesh(), numpy.array((1.15, 0.45, 0)), 12, 2.0
+    for gore in range(GORES):
+        def FindPoint(out, across):
+            angle = (gore + across) * 2 * math.pi / GORES
+            wave = 0.16 * math.sin(angle * 3 + 1) * out + 0.10 * math.sin(angle * 7) * out * out
+            # Some air is still under it, and every gore bulges between its seams.
+            height = 0.06 + 0.62 * (1 - out ** 2.2) + 0.39 * math.sin(angle * 2 + out * 4) * out * (1 - out)
+            height += 0.20 * abs(math.sin(math.pi * across)) * out * (1.05 - out)
+            return middle + (math.cos(angle) * RADIUS * out * (1.05 + wave * 0.7),
+                             math.sin(angle) * RADIUS * 0.78 * out * (1 + wave * 0.6), max(height, 0.05))
+
+        parachute.AddCloth(FindPoint, middle - (0, 0, 3), ORANGE if gore % 2 else CLOTH, 1.0, random, (12, 6))
+    for seam in range(4, 9):
+        angle = seam * 2 * math.pi / GORES
+        parachute.AddRod(middle + (math.cos(angle) * RADIUS, math.sin(angle) * RADIUS * 0.76, 0.12),
+                         (-0.95, -0.42 + 0.1 * (seam - 6), 1.0), 0.016, ROPE, 1.0, 5)
+    return Palette((.140, .190, .060), (.210, .260, .095), (.780, .500, .030), (.760, .740, .660), (.080, .082, .085),
+                   (.700, .200, .030), (.740, .720, .660), (.550, .480, .330)), {"Supply": crate, "Parachute": parachute}
+
+
 PROPS = {
     "Boulder": MakeBoulder,
     "FlatBoulder": MakeFlatBoulder,
@@ -705,6 +1176,15 @@ PROPS = {
     "Signpost": MakeSignpost,
     "Campfire": MakeCampfire,
     "WoodenBridge": MakeWoodenBridge,
+    "HayCart": MakeHayCart,
+    "Reeds": MakeReeds,
+    "FallenTrunk": MakeFallenTrunk,
+    "Mushrooms": MakeMushrooms,
+    "AmmoBoxes": MakeAmmoBoxes,
+    "RadioTable": MakeRadioTable,
+    "CamouflageNet": MakeCamouflageNet,
+    "Lookout": MakeLookout,
+    "SupplyCrate": MakeSupplyCrate,
 }
 
 

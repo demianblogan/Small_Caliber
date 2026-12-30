@@ -105,6 +105,16 @@ class Node:
             shape.faces.new((middle, points[i], points[(i + 1) % 10]))
         self._Add(shape, material, 0, 30)
 
+    def Scale(self, factor):
+        """Makes everything larger or smaller, also the distance from the origin of the model."""
+        for part in self.parts:
+            part.data.transform(Matrix.Scale(factor, 4))
+            for modifier in part.modifiers:
+                if modifier.type == "BEVEL":
+                    modifier.width *= factor
+        self.origin = tuple(factor * value for value in self.origin)
+        self.copies = [(name, tuple(factor * value for value in origin)) for name, origin in self.copies]
+
     def Finish(self, finished):
         """Joins the parts into one object and adds it to the finished ones."""
         graph = bpy.context.evaluated_depsgraph_get()

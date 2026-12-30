@@ -29,12 +29,16 @@ namespace SmallCaliber::Editor
             {"Bushes", {PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper}},
             {"Rocks", {PropKind::Boulder, PropKind::FlatBoulder}},
             {"Fences", {PropKind::RailFence, PropKind::PicketFence}},
-            {"Forest", {PropKind::LogPile, PropKind::ThickLogs, PropKind::Stump, PropKind::StumpWithAxe}},
+            {"Forest",
+             {PropKind::LogPile, PropKind::ThickLogs, PropKind::Stump, PropKind::StumpWithAxe, PropKind::FallenTrunk,
+              PropKind::Mushrooms}},
             {"Camp",
              {PropKind::ArmyTent, PropKind::RidgeTent, PropKind::SandbagWall, PropKind::SandbagArc, PropKind::Crate,
-              PropKind::Barrel, PropKind::BlueBarrel, PropKind::Campfire}},
-            {"Road", {PropKind::HayBale, PropKind::Signpost, PropKind::WoodenBridge}},
-            {"Enemies", {EnemyKind::Grunt}},
+              PropKind::Barrel, PropKind::BlueBarrel, PropKind::Campfire, PropKind::AmmoBoxes, PropKind::RadioTable,
+              PropKind::CamouflageNet, PropKind::Lookout, PropKind::SupplyCrate}},
+            {"Meadow", {PropKind::HayBale, PropKind::HayCart, PropKind::Reeds}},
+            {"Road", {PropKind::Signpost, PropKind::WoodenBridge}},
+            {"Enemies", {EnemyKind::Scout, EnemyKind::Grunt}},
         };
 
         return Groups;
@@ -67,7 +71,8 @@ namespace SmallCaliber::Editor
     bool IsNatural(const ThingKind& kind) noexcept
     {
         return std::holds_alternative<PlantKind>(kind) || kind == ThingKind(PropKind::Boulder) ||
-               kind == ThingKind(PropKind::FlatBoulder) || kind == ThingKind(PropKind::Stump);
+               kind == ThingKind(PropKind::FlatBoulder) || kind == ThingKind(PropKind::Stump) ||
+               kind == ThingKind(PropKind::Reeds) || kind == ThingKind(PropKind::Mushrooms);
     }
 
     Level AddThing(const Level& level, const ThingKind& kind, const ItemPlace& place)

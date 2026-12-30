@@ -102,8 +102,8 @@ namespace SmallCaliber::Gameplay
         float muzzleDistance = 0.0f;
 
         // The end of the exhaust pipe: to the right, up and backwards from the middle of the tank on the ground. The model has
-        // no node for it.
-        glm::vec3 exhaust{-0.55f, 1.12f, 2.10f};
+        // no node for it, so whoever loads the model has to know it.
+        glm::vec3 exhaust{0.0f};
     };
 
     // Returns a message if the model is not a tank.

@@ -38,7 +38,7 @@ namespace SmallCaliber::Gameplay
     ],
     "player": {"place": [0, 35], "heading_degrees": 15.5},
     "enemies": [
-        {"kind": "Grunt", "place": [50, 20], "heading_degrees": 90},
+        {"kind": "Scout", "place": [50, 20], "heading_degrees": 90},
         {"kind": "Grunt", "place": [0, -30]}
     ],
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],

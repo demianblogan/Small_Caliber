@@ -68,9 +68,9 @@ sight of 18 m is a starting value.
 **Extra task.** A special crate with supplies is hidden in the forest. Who picks it up finds two bonuses
 *armor* in level 2 instead of one.
 
-**More things for variety** 💡, chosen from pictures before the models are made: a wooden cart, a water trough
-and a scarecrow for the pasture; reeds at the brook; a fallen trunk with moss, mushrooms and
-beehives in the forest; ammunition boxes, a table with a radio, a camouflage net and a wooden lookout for the camp.
+**More things for variety:** a cart with hay for the pasture; reeds at the brook; a fallen trunk with moss and
+mushrooms in the forest; boxes with shells, a table with a radio, a camouflage net and a wooden lookout for the camp.
+The crate with supplies lies beside its orange and white parachute.
 
 ### Level 2: the answer ✅
 

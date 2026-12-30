@@ -41,9 +41,22 @@ namespace SmallCaliber::Gameplay
                     return Breakage{.splinterColor = Straw, .splinterCount = 90, .flatShare = 0.32f};
                 case PropKind::RidgeTent:
                     return Breakage{.flatShare = 0.16f};
+                case PropKind::HayCart:
+                    return Breakage{.splinterColor = Straw, .splinterCount = 6, .flatShare = 0.35f}; // It has many parts
+                case PropKind::Reeds:
+                    return Breakage{.flatShare = 0.24f};
+                case PropKind::AmmoBoxes:
+                case PropKind::RadioTable:
+                case PropKind::Lookout:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 2};
+                case PropKind::CamouflageNet:
+                    return Breakage{.flatShare = 0.24f}; // Still above the grass
+                case PropKind::SupplyCrate:
+                    return Breakage{.flatShare = 0.30f};
                 case PropKind::Barrel:
                 case PropKind::BlueBarrel:
                 case PropKind::Campfire:
+                case PropKind::Mushrooms:
                     return Breakage{};
                 default:
                     return std::nullopt;
@@ -95,6 +108,9 @@ namespace SmallCaliber::Gameplay
         static constexpr std::array WoodenBridge{
             FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f)},
             FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f)}};
+        static constexpr std::array FallenTrunk{
+            FootprintPart{.middle = glm::vec2(0.1f, 0.0f), .size = glm::vec2(5.6f, 0.85f)},
+            FootprintPart{.middle = glm::vec2(-2.6f, 0.0f), .size = glm::vec2(0.4f, 1.5f)}}; // The roots
         static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
         static const std::array SandbagArc = []
         {
@@ -138,6 +154,8 @@ namespace SmallCaliber::Gameplay
                 return ArmyTent;
             case PropKind::WoodenBridge:
                 return WoodenBridge;
+            case PropKind::FallenTrunk:
+                return FallenTrunk;
             default:
                 return {};
         }
