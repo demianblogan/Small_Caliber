@@ -8,7 +8,7 @@ next*. It is reviewed after every release.
 - **The graphics engine is the heart of the project.** Visual work comes first,
   game rules follow it.
 - **Every version adds something to see.**
-- **Only the next versions are fixed.** 0.1 to 0.4 are agreed in detail. The order of the later
+- **Only the next versions are fixed.** 0.1 to 0.5 are agreed in detail. The order of the later
   ones is agreed, too, but their branches are planned when they start.
 - **Architecture grows with need.** No speculative systems, but refactoring is
   done as soon as a need appears.
@@ -25,8 +25,8 @@ next*. It is reviewed after every release.
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
-| 0.5     | First Battle  | 💭     | Shooting with its sounds, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; the bonuses armor and shield; victory and defeat: level 1 can be played; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; the sounds of the battle; the editor gets a better look and becomes easier to understand |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the screen with the results of a level, three stars |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
@@ -139,3 +139,49 @@ picture.
 
 **Done when:** level 1 can be driven through from edge to edge, both levels were made in
 the editor.
+
+## 0.5: First Battle 🔨
+
+**Goal:** level 1 can be played from its start to victory or defeat. Its map is ready since 0.4.
+
+| # | Branch                | Status | Steps                                                               |
+|---|-----------------------|--------|---------------------------------------------------------------------|
+| 1 | `feat/shots`          | 🔨     | The look of a shot, chosen on a page with variants; firing and the flight of the shell; the flash with its light, smoke, recoil; a blast that bends grass, bushes and trees; waves on brooks, rivers and fords, from shells and from tanks that drive through; hits on everything that stays whole and on everything that breaks; bales of hay that roll; barriers that only shells can break; trying bloom |
+| 2 | `perf/forest`         | ⏳     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
+| 3 | `feat/enemy-driving`  | ⏳     | The Scout stands still, patrols or drives to a goal, goes around obstacles and never gets stuck |
+| 4 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
+| 5 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
+| 6 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 7 | `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
+
+**Decided:**
+
+- **Bonuses wait for their levels in 0.6**: armor for level 2, the shield for level 5. The crate with supplies
+  of level 1 waits, too, because its reward belongs to level 2.
+- Barrels and other things explode when a level needs it.
+- **No health bars above enemies**: the tank itself shows its damage. The Scout has one stage (dents, soot, smoke, the
+  spare wheel is gone) and dies from the second hit. The Grunt has three stages. The tank of the player
+  shows its damage, too, and has a bar of its armor in the corner of the screen.
+- **A shell that hits nothing** flies 20 m, falls and explodes there: in the grass, on the ground or in the water. The range is
+  the same for the mouse and the gamepad.
+- The rate of fire and the speed and the range of the shell can be changed in the window **Player**.
+- **The look of a shot**: a shell with a tracer, a tongue of flame with two jets to the sides, a light haze, an explosion that throws up
+  earth.
+- **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing
+  splinters of steel and flakes of paint. Water splashes up, and its surface makes waves and becomes calm again.
+- **Barriers**, at first logs and the arc of sandbags, stop a tank. They catch shells and fall apart after the second hit,
+  then the way is free.
+- **A bale of hay rolls** when a tank hits it, loses straw and comes to rest. A shell tears it apart.
+
+**Starting values, to be tried in the game:**
+
+- The player reloads for 1 s and fires as long as the button is held; the aim shows the reloading. The Scout
+  fires every 3 s.
+- The shell can be seen in flight and has about 40 m/s.
+- Big trees, rocks and the large tent stop a shell. Small trees fall. It flies through bushes,
+  which lose leaves.
+- Enemies do not hurt each other: a shell ends at them.
+- Wrecks and burnt spots stay until the end of the level and block nobody.
+- Sounds are free ones with the license CC0, chosen by ear and listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+**Done when:** level 1 can be won and lost.
