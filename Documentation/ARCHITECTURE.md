@@ -708,6 +708,7 @@ what is near the picture has to be drawn.
 - `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
   trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
   stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
+- **Levels are made in the editor** (section 13) or by hand in a text editor, also in both at the same time.
 - **Two commands help to make a level** without driving through it:
   - `Build/windows-msvc/Tools/Release/LevelChecker.exe [name]` says what is wrong with a level, or with all of them: a tank
     that starts inside of something, an enemy that the player cannot reach, a tree in the water, a side without the tape
