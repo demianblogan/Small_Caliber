@@ -33,22 +33,9 @@ namespace SmallCaliber::Editor
         // In heights of the text.
         constexpr float LineWidth = 0.14f;
         constexpr float HandleSize = 0.45f;
-        constexpr float MouseReach = 0.6f; // So far from the ring the mouse still takes it
 
         // On the ring, along X and Z: at the lower right.
         constexpr glm::vec2 HandleDirection(0.7071f, 0.7071f);
-
-        float CalculateDistance(ImVec2 first, ImVec2 second)
-        {
-            return std::hypot(first.x - second.x, first.y - second.y);
-        }
-
-        bool IsMouseAt(const LevelPainter& painter, const glm::vec3& point)
-        {
-            const std::optional<ImVec2> place = painter.FindPlace(point);
-
-            return place.has_value() && CalculateDistance(*place, ImGui::GetIO().MousePos) < ImGui::GetFontSize() * MouseReach;
-        }
 
         bool IsMouseOnRing(const LevelPainter& painter, glm::vec2 middle, float radius, glm::vec2 mouseOnGround)
         {
@@ -59,7 +46,7 @@ namespace SmallCaliber::Editor
 
             const glm::vec2 nearest = middle + way / length * radius;
 
-            return IsMouseAt(painter, glm::vec3(nearest.x, 0.0f, nearest.y));
+            return painter.IsMouseAt(glm::vec3(nearest.x, 0.0f, nearest.y));
         }
 
         glm::vec3 FindHandle(glm::vec2 middle, float radius)
@@ -255,7 +242,7 @@ namespace SmallCaliber::Editor
         const Level& level = history.GetLevel();
         if (const std::optional<Ring> ring = FindRing(level, session); ring.has_value())
         {
-            if (IsAnyGrowing(level) && IsMouseAt(painter, FindHandle(ring->middle, ring->radius)))
+            if (IsAnyGrowing(level) && painter.IsMouseAt(FindHandle(ring->middle, ring->radius)))
             {
                 StartAction(Action::Growing, level);
                 return;

@@ -2,8 +2,11 @@
 
 #include "Core/Math/Angle.h"
 
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -60,6 +63,46 @@ namespace SmallCaliber::Editor
         const ImVec2 size = ImGui::GetIO().DisplaySize;
 
         return ImVec2((place.x / place.w + 1.0f) * 0.5f * size.x, (1.0f - place.y / place.w) * 0.5f * size.y);
+    }
+
+    bool LevelPainter::IsMouseAt(const glm::vec3& point) const
+    {
+        constexpr float Reach = 0.6f; // In heights of the text
+
+        const std::optional<ImVec2> place = FindPlace(point);
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+
+        return place.has_value() && std::hypot(place->x - mouse.x, place->y - mouse.y) < ImGui::GetFontSize() * Reach;
+    }
+
+    void LevelPainter::DrawLine(const glm::vec3& start, const glm::vec3& end, ImU32 color, float width) const
+    {
+        constexpr float PieceLength = 2.0f; // In meters
+
+        const int count = std::max(static_cast<int>(std::ceil(glm::distance(start, end) / PieceLength)), 1);
+        std::optional<ImVec2> previous = FindPlace(start);
+        for (int piece = 1; piece <= count; ++piece)
+        {
+            const std::optional<ImVec2> next =
+                FindPlace(glm::mix(start, end, static_cast<float>(piece) / static_cast<float>(count)));
+            if (previous.has_value() && next.has_value())
+                ImGui::GetBackgroundDrawList()->AddLine(*previous, *next, color, ImGui::GetFontSize() * width);
+            previous = next;
+        }
+    }
+
+    void LevelPainter::DrawDot(const glm::vec3& point, float radius, ImU32 color) const
+    {
+        constexpr float EdgeWidth = 0.1f; // In heights of the text
+
+        const std::optional<ImVec2> place = FindPlace(point);
+        if (!place.has_value())
+            return;
+
+        const float fontSize = ImGui::GetFontSize();
+        ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+        drawList->AddCircleFilled(*place, fontSize * (radius + EdgeWidth), IM_COL32_BLACK);
+        drawList->AddCircleFilled(*place, fontSize * radius, color);
     }
 
     void LevelPainter::DrawOutline(std::span<const glm::vec3> points, ImU32 color, float width) const

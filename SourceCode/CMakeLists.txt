@@ -66,6 +66,8 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Editor/BorderChanges.cpp
+    Editor/BorderChanges.h
     Editor/CatalogPictures.cpp
     Editor/CatalogPictures.h
     Editor/EditorCamera.cpp
@@ -88,6 +90,8 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelHistory.h
     Editor/LevelPainter.cpp
     Editor/LevelPainter.h
+    Editor/LevelTool.cpp
+    Editor/LevelTool.h
     Editor/LevelsWindow.cpp
     Editor/LevelsWindow.h
     Editor/PlaceTool.cpp
@@ -118,6 +122,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h
+    Gameplay/LevelBorder.cpp
+    Gameplay/LevelBorder.h
     Gameplay/LevelBuilding.cpp
     Gameplay/LevelBuilding.h
     Gameplay/LevelCatalog.cpp
@@ -320,6 +326,8 @@ add_library(SmallCaliberCore STATIC
     UI/GraphicsSettings.h
     UI/LevelsMenu.cpp
     UI/LevelsMenu.h
+    UI/LightControls.cpp
+    UI/LightControls.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp

@@ -1,0 +1,113 @@
+#pragma once
+
+#include "Editor/BorderChanges.h"
+#include "Editor/LevelHistory.h"
+#include "Editor/LevelPainter.h"
+#include "Gameplay/Level.h"
+#include "Gameplay/LevelCheck.h"
+#include "Gameplay/LevelItems.h"
+#include "Input/InputDevices.h"
+#include "Input/PressDetector.h"
+#include "Renderer/Camera.h"
+#include "Renderer/SceneLight.h"
+
+#include <glm/vec2.hpp>
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace SmallCaliber::Editor
+{
+    // Changes what belongs to the whole level: its title, its border, the places where tanks start, and its light. It also
+    // says what is wrong with the level.
+    class LevelTool
+    {
+    public:
+        // Nothing is chosen or held any more.
+        void Reset() noexcept;
+
+        // The level has become another one: what the check has found may be wrong now.
+        void ForgetProblems() noexcept;
+
+        // Called once per frame. Returns false if the designer wants to leave the tool.
+        [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
+                                  LevelHistory& history);
+
+        // True while a change is not in the history yet. Nothing else may touch the level then.
+        [[nodiscard]] bool IsChanging() const noexcept;
+
+        // The light while it is being changed, otherwise nothing.
+        [[nodiscard]] const std::optional<Renderer::SceneLight>& GetNewLight() const noexcept;
+
+        // Once after the designer has clicked on a problem: the camera should go there.
+        [[nodiscard]] std::optional<glm::vec2> TakeShownPlace() noexcept;
+
+        // The border, the tanks and the window with everything else.
+        void Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history);
+
+    private:
+        // What the left button does as long as it is held.
+        enum class Action
+        {
+            None,
+            MovingCorner,
+            MovingSide,
+            MovingTank,
+        };
+
+        void PressButton(const LevelPainter& painter, const Gameplay::Level& level);
+        void Move(const Gameplay::Level& level, bool isFree);
+        void Finish(LevelHistory& history);
+
+        // Puts the border into the history if a level can have it, and otherwise says why not.
+        void CommitBorder(LevelHistory& history, Border border);
+        void RemoveChosenCorner(LevelHistory& history);
+
+        // The border as it is shown: the changed one or the one of the level.
+        [[nodiscard]] const Border& GetBorder(const Gameplay::Level& level) const noexcept;
+
+        // What the mouse points at, or nothing.
+        [[nodiscard]] static std::optional<std::size_t> FindCorner(const LevelPainter& painter, const Border& border);
+        [[nodiscard]] std::optional<std::size_t> FindSide(const LevelPainter& painter, const Border& border) const;
+        [[nodiscard]] static std::optional<Gameplay::LevelItem> FindTank(const LevelPainter& painter,
+                                                                         const Gameplay::Level& level);
+
+        void DrawBorder(const LevelPainter& painter, const Gameplay::Level& level) const;
+        void DrawTanks(const LevelPainter& painter, const Gameplay::Level& level) const;
+        void DrawWindow(LevelHistory& history);
+        void DrawTitle(LevelHistory& history);
+        void DrawBorderNumbers(LevelHistory& history);
+        void DrawLight(LevelHistory& history);
+        void DrawProblems(const LevelHistory& history);
+
+        Action m_action = Action::None;
+        glm::vec2 m_mouseOnGround{0.0f};
+        glm::vec2 m_startOnGround{0.0f};
+        bool m_isMouseOverLevel = false;
+
+        // At most one of them. A side has the number of its first corner.
+        std::optional<std::size_t> m_chosenCorner;
+        std::optional<std::size_t> m_chosenSide;
+        std::optional<Gameplay::LevelItem> m_heldTank;
+
+        // Not in the history yet.
+        std::optional<Border> m_newBorder;
+        std::optional<glm::vec2> m_newTankPlace;
+        std::optional<Renderer::SceneLight> m_newLight;
+
+        static constexpr std::size_t MaxTitleLength = 64;
+        std::array<char, MaxTitleLength> m_title{};
+        bool m_isTitleTyped = false;
+
+        std::string m_mistake;                                         // Why the last change of the border was not made
+        std::optional<std::vector<Gameplay::LevelProblem>> m_problems; // Empty before the check
+        std::optional<std::size_t> m_shownProblem;
+        bool m_isCameraNeeded = false;
+
+        Input::PressDetector m_cancelPress;
+        Input::PressDetector m_deletePress;
+    };
+}

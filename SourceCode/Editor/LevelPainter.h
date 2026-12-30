@@ -36,6 +36,15 @@ namespace SmallCaliber::Editor
         // Where a point of the world is on the screen. Nothing if it is behind the camera.
         [[nodiscard]] std::optional<ImVec2> FindPlace(const glm::vec3& point) const;
 
+        // Near enough to take hold of what is there.
+        [[nodiscard]] bool IsMouseAt(const glm::vec3& point) const;
+
+        // Unlike an outline, a long line is still seen where it is not behind the camera.
+        void DrawLine(const glm::vec3& start, const glm::vec3& end, ImU32 color, float width) const;
+
+        // With a dark edge. The radius is in heights of the text.
+        void DrawDot(const glm::vec3& point, float radius, ImU32 color) const;
+
         // Closed. The width is in heights of the text. Is left out if a part of it is behind the camera.
         void DrawOutline(std::span<const glm::vec3> points, ImU32 color, float width) const;
 

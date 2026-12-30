@@ -277,37 +277,39 @@ namespace SmallCaliber::Gameplay
         }
 
         // Returns true if nothing is in the way of the tank. It may turn at once, so its corners need room, too.
-        bool CheckStart(const Start& start, const Surroundings& surroundings, std::vector<std::string>& problems)
+        bool CheckStart(const Start& start, const Surroundings& surroundings, std::vector<LevelProblem>& problems)
         {
             constexpr float CornerReach = 2.5f; // In meters, from the middle of a tank
 
             const std::size_t earlierCount = problems.size();
             if (!IsInside(start.place, surroundings.border))
-                problems.push_back(std::format("{} starts outside of the border", start.name));
+                problems.push_back(LevelProblem{std::format("{} starts outside of the border", start.name), start.place});
             else if (CalculateDistanceToLine(start.place, surroundings.border) < CornerReach)
-                problems.push_back(std::format("{} starts too near to the border", start.name));
+                problems.push_back(LevelProblem{std::format("{} starts too near to the border", start.name), start.place});
 
             if (std::ranges::any_of(
                     surroundings.deepWater, [&start](const std::vector<glm::vec2>& water)
                     { return IsInside(start.place, water) || CalculateDistanceToLine(start.place, water) < CornerReach; }))
-                problems.push_back(std::format("{} starts in deep water", start.name));
+                problems.push_back(LevelProblem{std::format("{} starts in deep water", start.name), start.place});
 
             for (const Obstacle& obstacle : surroundings.obstacles)
                 if (CalculateDistance(start.place, obstacle.shape) < CornerReach)
-                    problems.push_back(std::format("{} starts too near to the {} at {}", start.name, obstacle.name,
-                                                   Format(obstacle.shape.middle)));
+                    problems.push_back(LevelProblem{std::format("{} starts too near to the {} at {}", start.name,
+                                                                obstacle.name, Format(obstacle.shape.middle)),
+                                                    start.place});
 
             return problems.size() == earlierCount;
         }
 
-        void CheckWater(const Surroundings& surroundings, std::vector<std::string>& problems)
+        void CheckWater(const Surroundings& surroundings, std::vector<LevelProblem>& problems)
         {
             constexpr float WetDepth = 0.05f; // In meters
 
             const auto check = [&](std::string_view name, glm::vec2 place)
             {
                 if (surroundings.ground.ReadWaterDepth(place) > WetDepth)
-                    problems.push_back(std::format("The {} at {} stands in the water", name, Format(place)));
+                    problems.push_back(
+                        LevelProblem{std::format("The {} at {} stands in the water", name, Format(place)), place});
             };
             for (const PlantPlace& plant : surroundings.plants)
                 check(PlantNames[std::to_underlying(plant.kind)], glm::vec2(plant.x, plant.z));
@@ -318,7 +320,7 @@ namespace SmallCaliber::Gameplay
         }
 
         // One message for every side is enough.
-        void CheckOpenSides(const Level& level, const DrivingMap& map, std::vector<std::string>& problems)
+        void CheckOpenSides(const Level& level, const DrivingMap& map, std::vector<LevelProblem>& problems)
         {
             for (std::size_t index = 0; index < level.border.size(); ++index)
             {
@@ -334,16 +336,18 @@ namespace SmallCaliber::Gameplay
                     if (const glm::vec2 place = start + (end - start) * (way / length);
                         map.IsReached(place, DrivingMap::Reach + DrivingMap::CellSize))
                     {
-                        problems.push_back(std::format("The side of the border from {} to {} has no tape, but nothing closes "
-                                                       "the way to it at {}",
-                                                       Format(start), Format(end), Format(place)));
+                        problems.push_back(
+                            LevelProblem{std::format("The side of the border from {} to {} has no tape, but nothing closes "
+                                                     "the way to it at {}",
+                                                     Format(start), Format(end), Format(place)),
+                                         place});
                         break;
                     }
             }
         }
     }
 
-    std::vector<std::string> CheckLevel(const Level& level)
+    std::vector<LevelProblem> CheckLevel(const Level& level)
     {
         constexpr float TankLength = 5.0f; // In meters, with a little room
 
@@ -352,14 +356,15 @@ namespace SmallCaliber::Gameplay
         for (const EnemyPlace& enemy : level.enemies)
             starts.push_back(Start{std::format("The enemy at {}", Format(enemy.place)), enemy.place});
 
-        std::vector<std::string> problems;
+        std::vector<LevelProblem> problems;
         std::vector<bool> areFree;
         for (std::size_t index = 0; index < starts.size(); ++index)
         {
             areFree.push_back(CheckStart(starts[index], surroundings, problems));
             for (std::size_t other = 0; other < index; ++other)
                 if (glm::distance(starts[index].place, starts[other].place) < TankLength)
-                    problems.push_back(std::format("{} starts too near to another tank", starts[index].name));
+                    problems.push_back(LevelProblem{std::format("{} starts too near to another tank", starts[index].name),
+                                                    starts[index].place});
         }
 
         CheckWater(surroundings, problems);
@@ -372,7 +377,8 @@ namespace SmallCaliber::Gameplay
         map.DriveFrom(level.playerPlace);
         for (std::size_t index = 1; index < starts.size(); ++index)
             if (areFree[index] && !map.IsReached(starts[index].place, DrivingMap::CellSize))
-                problems.push_back(std::format("{} cannot be reached by the player", starts[index].name));
+                problems.push_back(
+                    LevelProblem{std::format("{} cannot be reached by the player", starts[index].name), starts[index].place});
         CheckOpenSides(level, map, problems);
 
         return problems;

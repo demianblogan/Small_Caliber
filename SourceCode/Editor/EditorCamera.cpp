@@ -51,6 +51,12 @@ namespace SmallCaliber::Editor
         m_goal.distance = distance;
     }
 
+    void EditorCamera::ShowPoint(const glm::vec3& point) noexcept
+    {
+        m_goal.target = LimitToLevel(point);
+        ShowGameView();
+    }
+
     void EditorCamera::ShowGameView() noexcept
     {
         m_goal.distance = World::CalculateViewDistance(m_settings);
@@ -93,12 +99,13 @@ namespace SmallCaliber::Editor
 
     EditorCamera::View EditorCamera::FindWholeLevel(float aspectRatio) const
     {
-        constexpr float Margin = 5.0f; // In meters, around the level
+        constexpr float Margin = 5.0f;     // In meters, around the level
+        constexpr float UpperEdge = 0.88f; // The bar of the editor hides what is above it
 
         // How far the picture reaches at a distance of one meter. The lower edge shows the least from side to side.
         const Renderer::Camera camera = World::CreateLevelView(m_settings, glm::vec3(0.0f), 1.0f, aspectRatio);
         const glm::vec3 lowerCorner = Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(1.0f, -1.0f), 0.0f);
-        const float reachUp = -Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(0.0f, 1.0f), 0.0f).z;
+        const float reachUp = -Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(0.0f, UpperEdge), 0.0f).z;
         const float reachDown = lowerCorner.z;
 
         const float distance = std::max((m_levelSize.depth + 2.0f * Margin) / (reachUp + reachDown),

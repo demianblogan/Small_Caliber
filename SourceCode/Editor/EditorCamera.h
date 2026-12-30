@@ -30,6 +30,9 @@ namespace SmallCaliber::Editor
         // Comes nearer with a positive number of steps. What is seen at the place stays there.
         void Zoom(float steps, glm::vec2 place, float aspectRatio);
 
+        // Goes to the point, as near as in the game.
+        void ShowPoint(const glm::vec3& point) noexcept;
+
         // As far away as in the game, or so far that the whole level is seen.
         void ShowGameView() noexcept;
         void ShowWholeLevel(float aspectRatio);

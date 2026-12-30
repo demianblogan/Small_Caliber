@@ -39,8 +39,10 @@ namespace SmallCaliber::Editor
     {
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
         m_history.Start(std::move(level));
+        m_levelTool.ForgetProblems();
         m_selectTool.Reset();
         m_placeTool.Stop();
+        m_levelTool.Reset();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -68,12 +70,12 @@ namespace SmallCaliber::Editor
         const bool isRedoPressed = m_redoPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Y)) && isControlHeld;
         const bool isFastViewPressed = m_fastViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number3));
 
-        if (isDrivePressed && IsOpen() && !m_selectTool.IsChanging() && !m_fileTool.IsAsking())
+        if (isDrivePressed && IsOpen() && !IsToolBusy() && !m_fileTool.IsAsking())
             SwitchTo(IsEditing() ? Mode::Driving : Mode::Editing);
         if (!IsEditing())
             return;
 
-        m_fileTool.Update(devices, seconds, m_history.GetLevel(), m_selectTool.IsChanging());
+        m_fileTool.Update(devices, seconds, m_history.GetLevel(), IsToolBusy());
         if (m_fileTool.IsAsking())
             return;
 
@@ -84,12 +86,12 @@ namespace SmallCaliber::Editor
         if (isFastViewPressed)
             m_isViewFast = !m_isViewFast;
         MoveCamera(devices, aspectRatio, seconds);
-        if (!m_selectTool.IsChanging() && (isRedoPressed || (isUndoPressed && isShiftHeld)))
+        if (!IsToolBusy() && (isRedoPressed || (isUndoPressed && isShiftHeld)))
         {
             Redo();
             return; // The level has to be built again before a tool looks at it
         }
-        if (!m_selectTool.IsChanging() && isUndoPressed)
+        if (!IsToolBusy() && isUndoPressed)
         {
             Undo();
             return;
@@ -103,6 +105,10 @@ namespace SmallCaliber::Editor
                 break;
             case Tool::Place:
                 if (!m_placeTool.Update(devices, camera, aspectRatio, m_history))
+                    SwitchTo(Tool::Select);
+                break;
+            case Tool::Level:
+                if (!m_levelTool.Update(devices, camera, aspectRatio, m_history))
                     SwitchTo(Tool::Select);
                 break;
         }
@@ -139,11 +145,13 @@ namespace SmallCaliber::Editor
             // What was selected may not be there any more.
             m_selectTool.Reset();
             m_placeTool.Stop();
+            m_levelTool.Reset();
             m_history.Add(std::move(*level), {}, {});
         }
         if (!m_history.TakeChange())
             return std::nullopt;
 
+        m_levelTool.ForgetProblems();
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(m_history.GetLevel()));
         m_fileTool.KeepChange(m_history.GetLevel());
 
@@ -181,6 +189,8 @@ namespace SmallCaliber::Editor
     {
         scene.camera = m_camera.GetCamera(aspectRatio);
         scene.marks.clear(); // The aim of the player
+        if (m_levelTool.GetNewLight().has_value())
+            scene.light = *m_levelTool.GetNewLight();
         if (m_arePicturesUsable)
             m_placeTool.AddPreview(m_history.GetLevel(), session, scene);
         if (!m_isViewFast)
@@ -203,6 +213,12 @@ namespace SmallCaliber::Editor
             DrawTools();
             if (m_tool == Tool::Select)
                 m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            else if (m_tool == Tool::Level)
+            {
+                m_levelTool.Draw(camera, aspectRatio, m_history);
+                if (const std::optional<glm::vec2> place = m_levelTool.TakeShownPlace(); place.has_value())
+                    m_camera.ShowPoint(glm::vec3(place->x, 0.0f, place->y));
+            }
             else if (m_arePicturesUsable)
                 m_placeTool.Draw(camera, aspectRatio, *m_catalogPictures);
             m_fileTool.Draw(catalog, m_history.GetLevel());
@@ -221,6 +237,7 @@ namespace SmallCaliber::Editor
         m_isRestartNeeded = true;
         m_heldPoint.reset();
         m_placeTool.Stop();
+        m_levelTool.Reset();
     }
 
     void LevelEditor::SwitchTo(Tool tool) noexcept
@@ -228,17 +245,20 @@ namespace SmallCaliber::Editor
         m_tool = tool;
         m_selectTool.Reset();
         m_placeTool.Stop();
+        m_levelTool.Reset();
     }
 
     void LevelEditor::Undo()
     {
         m_placeTool.Stop();
+        m_levelTool.Reset();
         m_selectTool.Undo(m_history);
     }
 
     void LevelEditor::Redo()
     {
         m_placeTool.Stop();
+        m_levelTool.Reset();
         m_selectTool.Redo(m_history);
     }
 
@@ -286,17 +306,17 @@ namespace SmallCaliber::Editor
             if (ImGui::Button("Close"))
                 Close();
             ImGui::SameLine();
-            ImGui::BeginDisabled(!m_history.CanUndo() || m_selectTool.IsChanging());
+            ImGui::BeginDisabled(!m_history.CanUndo() || IsToolBusy());
             if (ImGui::Button("Undo"))
                 Undo();
             ImGui::EndDisabled();
             ImGui::SameLine();
-            ImGui::BeginDisabled(!m_history.CanRedo() || m_selectTool.IsChanging());
+            ImGui::BeginDisabled(!m_history.CanRedo() || IsToolBusy());
             if (ImGui::Button("Redo"))
                 Redo();
             ImGui::EndDisabled();
             ImGui::SameLine();
-            m_fileTool.DrawInBar(m_history.GetLevel(), m_selectTool.IsChanging());
+            m_fileTool.DrawInBar(m_history.GetLevel(), IsToolBusy());
 
             // The other buttons stand at the right end.
             constexpr std::array Labels{"Fast", "Final", "Game Camera (1)", "Whole Level (2)", "Drive (F5)"};
@@ -337,14 +357,21 @@ namespace SmallCaliber::Editor
         ImGui::SetNextWindowPos(ImVec2(corner.x + distance, corner.y + distance));
         if (ImGui::Begin("Tools", nullptr, Flags))
         {
-            ImGui::BeginDisabled(m_selectTool.IsChanging());
+            ImGui::BeginDisabled(IsToolBusy());
             if (DrawChoice("Select ", m_tool == Tool::Select) && m_tool != Tool::Select)
                 SwitchTo(Tool::Select);
             if (DrawChoice("Objects", m_tool == Tool::Place) && m_tool != Tool::Place)
                 SwitchTo(Tool::Place);
+            if (DrawChoice("Level  ", m_tool == Tool::Level) && m_tool != Tool::Level)
+                SwitchTo(Tool::Level);
             ImGui::EndDisabled();
         }
         ImGui::End();
+    }
+
+    bool LevelEditor::IsToolBusy() const noexcept
+    {
+        return m_selectTool.IsChanging() || m_levelTool.IsChanging();
     }
 
     void LevelEditor::DrawPlayerView(const LevelPainter& painter, float aspectRatio) const

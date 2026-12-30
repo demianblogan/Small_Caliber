@@ -849,6 +849,17 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   and rocks of it (`TakeGrovesApart`), at the same places.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
   mouse is near it, and Shift turns it in steps of 15 degrees.
+- **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
+  tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
+  into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
+  on a side makes a new corner, Del removes one, and every side can have a tape or none.
+- **A border that a level file would refuse is never made.** The file and the editor ask the same
+  function, `FindBorderMistake`. While such a border is pulled it is red and says why.
+- **The light** has the same sliders as the developer console (`DrawLightControls`) and three starting
+  points: *Sunny Day*, *Evening* and *Night*. It is seen at once, but becomes a step of the history only when
+  the mouse lets go.
+- **Check Level** shows what `CheckLevel` finds. Every problem knows its place, and a click on it takes
+  the camera there. After the next change the list goes away, because it may be wrong by then.
 - **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.

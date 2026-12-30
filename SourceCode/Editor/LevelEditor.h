@@ -6,6 +6,7 @@
 #include "Editor/LevelDocument.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
+#include "Editor/LevelTool.h"
 #include "Editor/PlaceTool.h"
 #include "Editor/SelectTool.h"
 #include "Gameplay/GameSession.h"
@@ -87,6 +88,7 @@ namespace SmallCaliber::Editor
         {
             Select,
             Place,
+            Level,
         };
 
         void SwitchTo(Mode mode) noexcept;
@@ -95,6 +97,9 @@ namespace SmallCaliber::Editor
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(float aspectRatio);
         void DrawTools();
+
+        // A tool is in the middle of a change that is not in the history yet.
+        [[nodiscard]] bool IsToolBusy() const noexcept;
         void Undo();
         void Redo();
         void DrawPlayerView(const LevelPainter& painter, float aspectRatio) const;
@@ -106,6 +111,7 @@ namespace SmallCaliber::Editor
         Tool m_tool = Tool::Select;
         SelectTool m_selectTool;
         PlaceTool m_placeTool;
+        LevelTool m_levelTool;
         std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
         bool m_arePicturesUsable = false;                 // Also the models of the level are there
         FileTool m_fileTool;
