@@ -285,20 +285,21 @@ for it.
 
 The presets (`FSRPreset`) draw the scene smaller, and FSR stretches it over the picture. Then
 the camera looks at more places inside of the pixels (`CalculateJitterLength()`), and textures
-are read sharper. The shadow map and the cloud map keep their size. At 1920 × 1080 on Intel
-UHD Graphics:
+are read sharper. The shadow map and the cloud map keep their size. Level 1 at 1920 × 1080 on
+Intel UHD Graphics:
 
 | Anti-aliasing           | Scene       | Video card | Video memory |
 |-------------------------|-------------|------------|--------------|
-| TAA                     | 1920 × 1080 | 11.3 ms    | 177 MB       |
-| FSR Native AA           | 1920 × 1080 | 28.7 ms    | 337 MB       |
-| FSR Quality             | 1280 × 720  | 18.6 ms    | 226 MB       |
-| FSR Balanced            | 1129 × 635  | 16.8 ms    | 219 MB       |
-| FSR Performance         | 960 × 540   | 15.0 ms    | 209 MB       |
-| FSR Ultra Performance   | 640 × 360   | 12.9 ms    | 198 MB       |
+| None                    | 1920 × 1080 | 11.6 ms    | 281 MB       |
+| TAA                     | 1920 × 1080 | 16.2 ms    | 345 MB       |
+| FSR Native AA           | 1920 × 1080 | 36.3 ms    | 506 MB       |
+| FSR Quality             | 1280 × 720  | 24.6 ms    | 395 MB       |
+| FSR Balanced            | 1129 × 635  | 22.4 ms    | 387 MB       |
+| FSR Performance         | 960 × 540   | 20.4 ms    | 378 MB       |
+| FSR Ultra Performance   | 640 × 360   | 16.9 ms    | 366 MB       |
 
 FSR works for every pixel of the picture, whatever the scene shows, and that takes longer on
-this card than the whole simple scene of the test ground. So the TAA stays the default. FSR
+this card than the whole level without anti-aliasing. So the TAA stays the default. FSR
 pays off when the scene is expensive or the video card is strong.
 
 **DLSS** does it with a neural network of NVIDIA (`DLSSUpscaler`) and gets the same as FSR. It
@@ -612,9 +613,15 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 | 0.3.0   | The test ground, TAA               | 90  | 0.81 ms   | 11.1 ms    |
 | 0.3.0   | The same without anti-aliasing     | 118 | 0.74 ms   | 8.4 ms     |
 | 0.3.0   | The heavy scene, TAA               | 80  | 2.4 ms    | 12.4 ms    |
+| 0.4.0   | The test ground, TAA               | 63  | 1.3 ms    | 15.9 ms    |
+| 0.4.0   | The same without anti-aliasing     | 87  | 1.3 ms    | 11.4 ms    |
+| 0.4.0   | The heavy scene, TAA               | 66  | 3.8 ms    | 15.1 ms    |
+| 0.4.0   | Level 1, TAA                       | 62  | 2.8 ms    | 16.2 ms    |
+| 0.4.0   | Level 1 without anti-aliasing      | 86  | 2.2 ms    | 11.6 ms    |
 
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
-occlusion, HDR and the smoothing of the picture.
+occlusion, HDR and the smoothing of the picture. 0.4.0 added the living landscape: grass that
+covers the ground, plants that sway, water, tracks and particles.
 
 Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
@@ -641,6 +648,33 @@ video card with the TAA, in ms:
 Tried and left out, because it saved less than 0.3 ms: a rough map of the places where a
 shadow is possible, smaller formats of the textures, reading four pixels at once, and simpler
 trigonometry in the ambient occlusion.
+
+Before 0.4.0 the whole frame was made faster once more. The same landscape before and after,
+FPS and the time of the video card:
+
+| Anti-aliasing         | Level 1, before | After         | Test ground, before | After         |
+|-----------------------|-----------------|---------------|---------------------|---------------|
+| None                  | 70, 14.2 ms     | 86, 11.6 ms   | 69, 14.5 ms         | 87, 11.4 ms   |
+| TAA                   | 58, 17.3 ms     | 62, 16.2 ms   | 57, 17.6 ms         | 63, 15.9 ms   |
+| FSR Native AA         | 27, 37.3 ms     | 28, 36.3 ms   | 27, 37.5 ms         | 28, 35.9 ms   |
+| FSR Quality           | 39, 25.7 ms     | 41, 24.6 ms   | 39, 25.9 ms         | 41, 24.1 ms   |
+| FSR Balanced          | 43, 23.5 ms     | 45, 22.4 ms   | 42, 23.7 ms         | 45, 22.0 ms   |
+| FSR Performance       | 47, 21.5 ms     | 49, 20.4 ms   | 46, 21.7 ms         | 50, 19.9 ms   |
+| FSR Ultra Performance | 55, 18.1 ms     | 59, 16.9 ms   | 54, 18.4 ms         | 60, 16.5 ms   |
+
+- Without anti-aliasing nothing needs the motion of the pixels, so only their depth is drawn.
+  That is why this mode gained most.
+- The blades of the grass are calculated once in a frame and not in every pass.
+- A map of the highest points of the shadow map says where a shadow is possible at all.
+- The triangles of the models are sorted, and the passes that need only shapes read small
+  vertices. All modes need 12 MB less video memory.
+- The time of the TAA, of FSR and of the tone mapping is the same as before. The larger their
+  part of the frame is, the less the frame gains.
+- The pictures differ in single pixels and otherwise by rounding.
+
+Left out, because measurements showed that it saves almost nothing or looks worse: light with 16 bits, simpler
+models for things far away, ambient occlusion from a smaller depth or with fewer steps, and work
+in several threads.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display
