@@ -146,6 +146,7 @@ nothing of Direct3D, so tests can check it.
 |--------------|----------------------------|----------------------------------------------|
 | Grass        | A buffer                   | Where every blade that is seen stands and how the wind bends it |
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
+| Shadow tiles | Shadow tiles               | The highest point in every square of the shadow map |
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
@@ -189,6 +190,12 @@ to find this distance and then averages 20 places in a circle that grows with it
 circle is turned differently in every pixel, which leaves a fine grain at very soft edges
 without the TAA. The window **Graphics → Lighting** of the developer console switches the
 shadows off and changes their softness.
+
+Most of the ground lies in the open, and there the search would find nothing. So the pass "Shadow tiles" writes down the
+highest point of every square of 16 × 16 pixels of the shadow map, and one reading of four squares tells the scene that
+nothing is above a point. The result is exactly the same as with the search. Reading the whole shadow map for that takes as
+long as it saves, so the processor marks the squares where anything can be (`FindUsedShadowTiles()`), and the others stay
+empty. With a softness above about 130 % the circle becomes larger than half a square, and the scene always searches.
 
 What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics:
 
@@ -442,6 +449,9 @@ segments of 0.5 m, and each knows the stones near it. `Water.hlsl` paints waves,
 stream and lets the bed shine through. The patterns of foam drift with the same speed everywhere, because one that depends
 on the place would tear them more and more. Clouds are mirrored in the water: a soft pattern that drifts with the
 wind of their shadows, clear in a deep river and hardly seen in a brook. It is only painted, nothing is drawn twice.
+
+Only the pieces of a bed that are in the picture are drawn (`FindSeenPieces()`). When all of them were drawn, a frame of the
+test ground took about 1 ms longer.
 
 **Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
 them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and

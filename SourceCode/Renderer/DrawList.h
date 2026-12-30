@@ -75,6 +75,7 @@ namespace SmallCaliber::Renderer
     {
         std::vector<InstanceData> instances;
         std::vector<DrawBatch> batches;
+        std::vector<BoundingSphere> shadowSpheres; // Around every copy that the sun sees
 
         // Kept from one frame to the next, to find out how far everything has moved.
         NodePlaces places;

@@ -126,6 +126,7 @@ namespace SmallCaliber::Renderer
 
         drawList.instances.clear();
         drawList.batches.clear();
+        drawList.shadowSpheres.clear();
 
         std::swap(drawList.places, drawList.previousPlaces);
         drawList.places.transforms.clear();
@@ -179,6 +180,8 @@ namespace SmallCaliber::Renderer
                         const bool isSeenByCamera = cameraSpace.Contains(sphere);
                         if (!isSeenByCamera && !isSeenBySun)
                             continue;
+                        if (isSeenBySun)
+                            drawList.shadowSpheres.push_back(sphere);
 
                         const glm::mat4& previousWorld =
                             previousPlaces[object].has_value()

@@ -68,4 +68,18 @@ namespace SmallCaliber::Renderer
 
         EXPECT_EQ(FindGroundPieces(map, MapSize).bed.size(), 2);
     }
+
+    TEST(GroundPiecesTests, OnlyPiecesInThePictureAreSeen)
+    {
+        // Looks down and shows 10 m to every side.
+        const VisibleSpace space(glm::mat4(glm::vec4(0.1f, 0.0f, 0.0f, 0.0f), glm::vec4(0.0f, 0.0f, 1.0f, 0.0f),
+                                           glm::vec4(0.0f, 0.1f, 0.0f, 0.0f), glm::vec4(0.0f, 0.0f, 0.0f, 1.0f)));
+        const auto createPiece = [](float x)
+        { return GroundPiece{.lowest = {x, 0.0f}, .highest = {x + 2.0f, 2.0f}, .cellsPerSide = BedCellsPerSide}; };
+        const std::vector<GroundPiece> bed{createPiece(-30.0f), createPiece(-9.0f), createPiece(4.0f), createPiece(20.0f),
+                                           createPiece(9.0f)}; // The last one is cut by the edge
+
+        EXPECT_EQ(FindSeenPieces(bed, space), (std::vector<GroundPieceRange>{{1, 2}, {4, 1}}));
+        EXPECT_TRUE(FindSeenPieces({}, space).empty());
+    }
 }

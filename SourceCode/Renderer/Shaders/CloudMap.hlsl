@@ -16,8 +16,8 @@ struct SunConstants
     float texelSize;
     float depthRange;
 
-    // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
-    float softness;
+    // A place in the descriptor heap, see ShadowTiles.hlsl.
+    uint shadowTiles;
 
     // With the brightness.
     float3 color;
@@ -48,7 +48,10 @@ struct SkyConstants
 
     // 1 if the TAA puts several frames together, otherwise 0.
     uint areFramesMixed;
-    float3 unused4;
+
+    // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
+    float shadowSoftness;
+    float2 unused4;
 };
 
 ConstantBuffer<SunConstants> Sun : register(b2);

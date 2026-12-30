@@ -299,6 +299,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/SceneLight.cpp
     Renderer/SceneLight.h
     Renderer/ShaderConstants.h
+    Renderer/ShadowTiles.cpp
+    Renderer/ShadowTiles.h
     Renderer/SunView.cpp
     Renderer/SunView.h
     Renderer/SurfaceMark.h
@@ -414,6 +416,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Mesh.hlsl
     Renderer/Shaders/Motion.hlsl
     Renderer/Shaders/Puff.hlsl
+    Renderer/Shaders/ShadowTiles.hlsl
     Renderer/Shaders/SurfaceMark.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl

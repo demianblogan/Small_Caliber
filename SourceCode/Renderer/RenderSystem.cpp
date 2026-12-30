@@ -26,6 +26,7 @@
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
+#include "Renderer/ShadowTiles.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
 #include "Renderer/Texture.h"
@@ -71,6 +72,12 @@ namespace SmallCaliber::Renderer
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
 
+        // Every pixel of the small map tells the highest point of a square with that many pixels of the shadow map at a side,
+        // see ShadowTiles.hlsl. The same number is in Lighting.hlsli.
+        constexpr int ShadowTileSize = 16;
+        constexpr int ShadowTileCount = ShadowMapSize / ShadowTileSize;  // At a side
+        constexpr DXGI_FORMAT ShadowTilesFormat = DXGI_FORMAT_R16_UNORM; // Holds the numbers of the shadow map exactly
+
         // Of the shadows of clouds, which have no sharp edges: one pixel is about half a meter.
         constexpr int CloudMapSize = 128;
         constexpr DXGI_FORMAT CloudMapFormat = DXGI_FORMAT_R16_UNORM;
@@ -101,6 +108,7 @@ namespace SmallCaliber::Renderer
         enum class PipelineKind
         {
             Shadow,
+            ShadowTiles,
             CloudMap,
             MeshDepth,
             GroundDepth,
@@ -135,6 +143,7 @@ namespace SmallCaliber::Renderer
                     .inputLayout = Mesh::GetInputLayout(),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
+                GraphicsPipelineDescription{.shaderName = "ShadowTiles", .renderTargetFormat = ShadowTilesFormat},
                 GraphicsPipelineDescription{.shaderName = "CloudMap", .renderTargetFormat = CloudMapFormat},
                 // For half transparent meshes, too: first their depth, so that of each only the side next to the camera is
                 // seen.
@@ -268,6 +277,7 @@ namespace SmallCaliber::Renderer
 
             // Where the things of the frame are.
             UploadBuffer instances;
+            UploadBuffer usedShadowTiles;
             UploadBuffer marks;
             UploadBuffer surfaceMarks;
             UploadBuffer debris;
@@ -959,7 +969,6 @@ namespace SmallCaliber::Renderer
                 .mapWidth = sunView.width,
                 .texelSize = sunView.texelSize,
                 .depthRange = sunView.depthRange,
-                .softness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
                 .color = scene.light.sun.color * scene.light.sun.brightness,
             };
 
@@ -991,6 +1000,7 @@ namespace SmallCaliber::Renderer
 
             RenderPassDescription scenePass{.name = "Scene", .colorTarget = sceneColor, .depthTarget = sceneDepth};
             std::optional<GraphTexture> shadowMap;
+            std::optional<GraphTexture> shadowTiles;
             if (scene.lighting.areShadowsOn)
             {
                 shadowMap = renderGraph.AddTexture("Shadow map", {.size = {.width = ShadowMapSize, .height = ShadowMapSize},
@@ -999,6 +1009,19 @@ namespace SmallCaliber::Renderer
                 renderGraph.AddPass(
                     {.name = "Shadows", .depthTarget = shadowMap},
                     [&] { DrawShapes(PipelineKind::Shadow, CameraConstants{.viewProjection = sunView.viewProjection}); });
+
+                shadowTiles =
+                    renderGraph.AddTexture("Shadow tiles", {.size = {.width = ShadowTileCount, .height = ShadowTileCount},
+                                                            .format = ShadowTilesFormat});
+                scenePass.inputs.push_back(*shadowTiles);
+                renderGraph.AddPass(
+                    {.name = "Shadow tiles", .colorTarget = shadowTiles, .inputs = {*shadowMap}},
+                    [this, shadowMap]
+                    {
+                        GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].usedShadowTiles.GetAddress());
+                        DrawPicture(PipelineKind::ShadowTiles,
+                                    ShadowTilesConstants{.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap)});
+                    });
             }
 
             std::optional<GraphTexture> cloudMap;
@@ -1047,7 +1070,10 @@ namespace SmallCaliber::Renderer
                                 {
                                     SunConstants passConstants = sunConstants;
                                     if (shadowMap.has_value())
+                                    {
                                         passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
+                                        passConstants.shadowTiles = renderGraph.GetDescriptorIndex(*shadowTiles);
+                                    }
                                     if (cloudMap.has_value())
                                         passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
                                     const OcclusionConstants occlusionConstants{
@@ -1147,6 +1173,11 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.instances.Write(device, std::as_bytes(std::span(drawList.instances)));
                 !written.has_value())
                 return written;
+            const std::vector<std::uint32_t> usedShadowTiles =
+                FindUsedShadowTiles(drawList.shadowSpheres, sunView, ShadowTileCount);
+            if (const auto written = frame.usedShadowTiles.Write(device, std::as_bytes(std::span(usedShadowTiles)));
+                !written.has_value())
+                return written;
             if (const auto written = frame.marks.Write(device, std::as_bytes(std::span(scene.marks))); !written.has_value())
                 return written;
             if (const auto written = frame.surfaceMarks.Write(device, std::as_bytes(std::span(scene.surfaceMarks)));
@@ -1169,6 +1200,7 @@ namespace SmallCaliber::Renderer
                 .cloudShadowStrength = static_cast<float>(scene.light.clouds.shadowStrength) / 100.0f,
                 .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
                 .areFramesMixed = areFramesMixed ? 1u : 0u,
+                .shadowSoftness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
             };
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
@@ -1193,6 +1225,7 @@ namespace SmallCaliber::Renderer
                     !written.has_value())
                     return written;
 
+                ground->SelectPieces(viewProjection);
                 if (scene.isGrassVolumetric)
                     grass->SelectTiles(viewProjection);
                 else

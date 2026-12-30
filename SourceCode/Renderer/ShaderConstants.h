@@ -78,8 +78,8 @@ namespace SmallCaliber::Renderer
         float texelSize = 0.0f;
         float depthRange = 0.0f;
 
-        // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
-        float softness = 0.0f;
+        // A place in the descriptor heap, see ShadowTiles.hlsl. Needed only together with the shadow map.
+        std::uint32_t shadowTiles = 0;
 
         // With the brightness.
         glm::vec3 color{0.0f};
@@ -111,7 +111,10 @@ namespace SmallCaliber::Renderer
 
         // 1 if the TAA puts several frames together, otherwise 0.
         std::uint32_t areFramesMixed = 0;
-        float unused4[3] = {};
+
+        // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
+        float shadowSoftness = 0.0f;
+        float unused4[2] = {};
     };
 
     // Goes through a buffer like SkyConstants.
@@ -184,6 +187,12 @@ namespace SmallCaliber::Renderer
 
         // A place in the descriptor heap. Not needed where the video card compares the depth.
         std::uint32_t depthTexture = NoDepth;
+    };
+
+    struct ShadowTilesConstants
+    {
+        // A place in the descriptor heap.
+        std::uint32_t shadowMap = 0;
     };
 
     struct AmbientOcclusionConstants

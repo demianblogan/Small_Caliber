@@ -1,6 +1,9 @@
 #include "Renderer/GroundPieces.h"
 
+#include "Renderer/GroundData.h"
+
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -80,5 +83,28 @@ namespace SmallCaliber::Renderer
         }
 
         return pieces;
+    }
+
+    std::vector<GroundPieceRange> FindSeenPieces(std::span<const GroundPiece> bed, const VisibleSpace& space)
+    {
+        std::vector<GroundPieceRange> ranges;
+        for (std::uint32_t index = 0; index < bed.size(); ++index)
+        {
+            const GroundPiece& piece = bed[index];
+            const glm::vec2 middle = (piece.lowest + piece.highest) * 0.5f;
+            const BoundingSphere sphere{
+                .middle = {middle.x, 0.0f, middle.y},
+                .radius = glm::distance(piece.lowest, piece.highest) * 0.5f + MaxGroundDepth,
+            };
+            if (!space.Contains(sphere))
+                continue;
+
+            if (!ranges.empty() && ranges.back().first + ranges.back().count == index)
+                ++ranges.back().count;
+            else
+                ranges.push_back(GroundPieceRange{.first = index, .count = 1});
+        }
+
+        return ranges;
     }
 }

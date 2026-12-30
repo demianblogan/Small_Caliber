@@ -3,6 +3,7 @@
 #include "Renderer/DescriptorHeap.h"
 #include "Renderer/Device.h"
 #include "Renderer/GroundData.h"
+#include "Renderer/GroundPieces.h"
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/ShaderConstants.h"
 #include "Renderer/Texture.h"
@@ -14,6 +15,7 @@
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace SmallCaliber::Renderer
 {
@@ -34,7 +36,7 @@ namespace SmallCaliber::Renderer
             // The pieces of GroundPieces: first the flat ones.
             Microsoft::WRL::ComPtr<D3D12MA::Allocation> pieces;
             UINT flatCount = 0;
-            UINT bedCount = 0;
+            std::vector<GroundPiece> bed; // Also here, to find those that are seen
         };
 
         // The shape may be used after Finish() of the uploader.
@@ -54,6 +56,9 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
                                                    const WindState& previousWind, UINT trackTexture, bool isGrassVolumetric,
                                                    UINT waterNoiseTexture) const noexcept;
+
+        // Finds the pieces that the next drawings need. The matrix takes a point of the world to its place in the picture.
+        void SelectPieces(const glm::mat4& viewProjection);
 
         // The pipeline and the constants must be bound.
         void Draw(ID3D12GraphicsCommandList* commandList) const;
@@ -78,5 +83,6 @@ namespace SmallCaliber::Renderer
         Material m_sand;
         Texture m_spots;
         Shape m_shape;
+        std::vector<GroundPieceRange> m_seenBed;
     };
 }
