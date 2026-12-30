@@ -68,9 +68,9 @@ sight of 18 m is a starting value.
 **Extra task.** A special crate with supplies is hidden in the forest. Who picks it up finds two bonuses
 *armor* in level 2 instead of one.
 
-**More things for variety** 💡, chosen from pictures before the models are made: a wooden cart, a water trough
-and a scarecrow for the pasture; reeds at the brook; a fallen trunk with moss, mushrooms and
-beehives in the forest; ammunition boxes, a table with a radio, a camouflage net and a wooden lookout for the camp.
+**More things for variety:** a cart with hay for the pasture; reeds at the brook; a fallen trunk with moss and
+mushrooms in the forest; boxes with shells, a table with a radio, a camouflage net and a wooden lookout for the camp.
+The crate with supplies lies beside its orange and white parachute.
 
 ### Level 2: the answer ✅
 
@@ -110,6 +110,8 @@ prisoner is held there.
   place. The prisoner, a small figure, runs out and gets into the tank. Then the player has to leave the base.
 - **Outside of the base** a dirt road winds through the landscape to a bridge on each side. No straight road leads
   through the level.
+- **The island has a natural shape.** A river parts above the base, and its two arms wind around the island and
+  meet again below it, with beaches, reeds and woods along the banks. Only the base itself is square.
 - **The base is a square** of 90 × 90 m with stone walls, a tower at every corner and two at each gate. The
   walls cannot be destroyed, so the two gates are the only ways in and out. Inside, straight roads cross at
   right angles and divide it into nine blocks: a hangar in each corner, the prison in the middle, and stores,
@@ -136,7 +138,8 @@ prisoner is held there.
 the prison, the stores, the garage, the barracks and the fuel tanks, and besides them barbed wire,
 concrete barriers, containers, trucks, searchlights, a siren on a pole, a generator, a radio mast and a flag. The models are made in version 0.6.
 
-Version 0.4 makes a draft of the level by day with plain blocks for the buildings; the evening follows in 0.6.
+Version 0.4 has a draft of the level by day with plain blocks for the buildings, in the folder `ThePrisoner`. It is not
+part of the campaign yet. The evening follows in 0.6.
 
 ### Level 4: the way home ✅
 

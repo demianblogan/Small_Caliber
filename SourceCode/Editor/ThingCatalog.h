@@ -33,7 +33,7 @@ namespace SmallCaliber::Editor
     // Tanks and bridges have only one size. The size of fences and groves is no factor.
     [[nodiscard]] bool HasSizes(const ThingKind& kind) noexcept;
 
-    // Plants and rocks: no two of them should look the same.
+    // Plants, rocks and what else grows: no two of them should look the same.
     [[nodiscard]] bool IsNatural(const ThingKind& kind) noexcept;
 
     // Both return a level that its file can hold. A fence begins at the place and gets one section, a grove is

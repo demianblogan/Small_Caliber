@@ -300,6 +300,28 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(FindHeights().y, 0.4f);
     }
 
+    TEST_F(BreakablePropTests, ThingsOfACampFallDown)
+    {
+        for (const auto& [kind, height] : {std::pair{PropKind::CamouflageNet, 1.0f}, std::pair{PropKind::Lookout, 1.6f},
+                                           std::pair{PropKind::AmmoBoxes, 1.0f}, std::pair{PropKind::RadioTable, 1.0f}})
+        {
+            for (const Breakable::Piece& piece : Crush(kind, 8.0f).pieces)
+                EXPECT_TRUE(piece.isLoose) << PropNames[std::to_underlying(kind)];
+            EXPECT_LT(FindHeights().y, height) << PropNames[std::to_underlying(kind)];
+            m_registry.clear();
+        }
+    }
+
+    TEST_F(BreakablePropTests, OnlyTheMushroomsUnderTheTankFall)
+    {
+        // The hull reaches 1.2 m to the side.
+        const Breakable& mushrooms = Crush(PropKind::Mushrooms, 4.0f, 1.3f);
+        const auto count = std::ranges::count_if(mushrooms.pieces, &Breakable::Piece::isLoose);
+
+        EXPECT_GT(count, 0);
+        EXPECT_LT(count, std::ssize(mushrooms.pieces));
+    }
+
     TEST_F(BreakablePropTests, SignpostFallsWithItsBoards)
     {
         for (const Breakable::Piece& piece : Crush(PropKind::Signpost, 8.0f).pieces)

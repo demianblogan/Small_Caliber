@@ -41,17 +41,19 @@ namespace SmallCaliber::Gameplay
         bool hasTape = true;
     };
 
+    // From the weakest on, see Documentation/ENEMIES.md.
     enum class EnemyKind
     {
+        Scout,
         Grunt,
     };
 
-    // In the order of EnemyKind.
-    inline constexpr std::array<std::string_view, 1> EnemyNames{"Grunt"};
+    // In the order of EnemyKind: also the names of the files in Assets/Models.
+    inline constexpr std::array<std::string_view, 2> EnemyNames{"Scout", "Grunt"};
 
     struct EnemyPlace
     {
-        EnemyKind kind = EnemyKind::Grunt;
+        EnemyKind kind = EnemyKind::Scout;
         glm::vec2 place{0.0f};
         float headingInDegrees = 0.0f;
     };

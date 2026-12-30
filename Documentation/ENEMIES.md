@@ -9,7 +9,7 @@
 
 | # | Name       | What it is                  | Health | Drives | Turns  | Damage                         |
 |---|------------|-----------------------------|--------|--------|--------|--------------------------------|
-| 1 | **Scout**  | Small, light tank           | 20     | Normal | Normal | 10 per shell, every 3 s        |
+| 1 | **Scout**  | Light tank                  | 20     | Normal | Normal | 10 per shell, every 3 s        |
 | 2 | **Grunt**  | Ordinary tank               | 40     | Slow   | Normal | 20 per shell, every 3 s        |
 | 3 | **Boomer** | Kamikaze car                | 10     | Fast   | ?      | 50, once                       |
 | 4 | **Torch**  | Flamethrower tank           | 30     | Normal | Normal | About 10 per second            |
@@ -52,12 +52,12 @@ Most enemies look for the player in the same way, called **hunting** below:
 ## The enemies
 
 ### 1. Scout
-The weakest enemy and the first that is built, a little smaller than the tank of the player. Its drivers are
+The weakest enemy and the first that is built, as large as the tank of the player, with a round turret. Its drivers are
 recruits: it drives straight towards the player, stops at some distance and fires its single barrel. It does not
 try to avoid shells.
 
 ### 2. Grunt
-Fights like the Scout, but is stronger, a little larger than it and slower.
+Fights like the Scout, but is stronger, a little larger than it and slower. Its turret is square.
 
 ### 3. Boomer
 Hunts, but keeps no distance: once it notices the player, it tries to touch

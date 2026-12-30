@@ -54,13 +54,30 @@ namespace SmallCaliber::Gameplay
 
         // Leads across a river. A tank drives over it, and only the railings stop it.
         WoodenBridge,
+
+        // A pasture and the forest around it
+        HayCart,
+        Reeds, // Also in shallow water
+        FallenTrunk,
+        Mushrooms,
+
+        // More for a camp of soldiers
+        AmmoBoxes,
+        RadioTable,
+        CamouflageNet,
+        Lookout,
+
+        // Has come down for the player.
+        SupplyCrate,
     };
 
     // In the order of PropKind: the names of the files in Assets/Models.
-    inline constexpr std::array<std::string_view, 21> PropNames{
-        "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost", "LogPile",
-        "ThickLogs", "Stump",       "StumpWithAxe", "SandbagWall",   "SandbagArc",  "RidgeTent",       "ArmyTent",
-        "Crate",     "Barrel",      "BlueBarrel",   "Campfire",      "HayBale",     "Signpost",        "WoodenBridge"};
+    inline constexpr std::array<std::string_view, 30> PropNames{
+        "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost",
+        "LogPile",   "ThickLogs",   "Stump",        "StumpWithAxe",  "SandbagWall", "SandbagArc",
+        "RidgeTent", "ArmyTent",    "Crate",        "Barrel",        "BlueBarrel",  "Campfire",
+        "HayBale",   "Signpost",    "WoodenBridge", "HayCart",       "Reeds",       "FallenTrunk",
+        "Mushrooms", "AmmoBoxes",   "RadioTable",   "CamouflageNet", "Lookout",     "SupplyCrate"};
 
     // Found by the number of the kind.
     struct PropModels

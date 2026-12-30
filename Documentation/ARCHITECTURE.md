@@ -662,11 +662,11 @@ what is near the picture has to be drawn.
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
-- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires) are no obstacles.
+- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, carts, nets, a lookout) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
   corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
-  on its side and rolls; under a tank it becomes flat. Hay and tents collapse. The post of a fence falls only when the
+  on its side and rolls; under a tank it becomes flat. Hay, tents, nets and reeds collapse. The post of a fence falls only when the
   hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
@@ -685,7 +685,7 @@ what is near the picture has to be drawn.
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
-  "enemies": [{"kind": "Grunt", "place": [5, -30], "heading_degrees": 180}],
+  "enemies": [{"kind": "Scout", "place": [5, -30], "heading_degrees": 180}],
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -702,8 +702,7 @@ what is near the picture has to be drawn.
 - `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
   water that end behind the border go on over the edge of the map by themselves.
 - **`Assets/Levels/Campaign.json`** lists the levels in the order in which they are played, by the names of their
-  folders, and the game starts with the first one. Until level 1 is made this is the test ground. Every other folder is
-  a level for trying things out.
+  folders, and the game starts with the first one. Every other folder is a level for trying things out.
 - **The menu Levels** of the developer console starts any of them without a restart of the game, and **Reload** reads the
   file of the current one again. If the file has a mistake, the game goes on with the old level and the log opens with the line of
   the mistake. While the game runs from the project, it reads the levels there and not the copies next to the

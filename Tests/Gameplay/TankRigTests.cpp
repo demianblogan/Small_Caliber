@@ -1,3 +1,4 @@
+#include "Gameplay/Level.h"
 #include "Gameplay/TankRig.h"
 
 #include <glm/geometric.hpp>
@@ -8,6 +9,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
+#include <string>
+#include <string_view>
 
 namespace SmallCaliber::Gameplay
 {
@@ -172,6 +176,27 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(m_rig.muzzleHeight, 1.46f, 0.01f);
         EXPECT_NEAR(m_rig.muzzleDistance, 2.28f, 0.01f);
     }
+
+    class EnemyRigTests : public testing::TestWithParam<std::string_view>
+    {};
+
+    TEST_P(EnemyRigTests, TankHasEverythingThatMoves)
+    {
+        const auto model =
+            Renderer::LoadModel(std::filesystem::path(ASSETS_DIRECTORY) / "Models" / std::format("{}.glb", GetParam()));
+        ASSERT_TRUE(model.has_value()) << model.error();
+        const auto rig = CreateTankRig(*model);
+        ASSERT_TRUE(rig.has_value()) << rig.error();
+
+        EXPECT_GE(rig->wheels.size(), 12);
+        EXPECT_NEAR(rig->tracks[LeftSide].linkLength, 0.13f, 0.01f);
+        EXPECT_NEAR(rig->tracks[LeftSide].contact.middle.x, -rig->tracks[RightSide].contact.middle.x, 0.001f);
+        EXPECT_GT(rig->muzzleDistance, rig->hullSize.y * 0.3f);
+        EXPECT_GT(rig->muzzleHeight, 1.0f);
+    }
+
+    INSTANTIATE_TEST_SUITE_P(AllKinds, EnemyRigTests, testing::ValuesIn(EnemyNames),
+                             [](const testing::TestParamInfo<std::string_view>& name) { return std::string(name.param); });
 
     TEST(TrackMovementTests, SpeedsFollowFromTheWayOfTheTracks)
     {

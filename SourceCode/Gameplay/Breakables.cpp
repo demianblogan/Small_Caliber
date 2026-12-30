@@ -44,10 +44,12 @@ namespace SmallCaliber::Gameplay
         {
             using enum BreakablePart::Kind;
             static constexpr std::array Kinds{
-                std::pair{std::string_view("Post"), Separate}, std::pair{std::string_view("Stone"), Separate},
-                std::pair{std::string_view("Log"), Separate},  std::pair{std::string_view("Barrel"), Barrel},
-                std::pair{std::string_view("Hay"), Soft},      std::pair{std::string_view("Tent"), Soft},
-                std::pair{std::string_view("Ash"), Fixed},
+                std::pair{std::string_view("Post"), Separate},     std::pair{std::string_view("Stone"), Separate},
+                std::pair{std::string_view("Log"), Separate},      std::pair{std::string_view("Shaft"), Separate},
+                std::pair{std::string_view("Mushroom"), Separate}, std::pair{std::string_view("Barrel"), Barrel},
+                std::pair{std::string_view("Hay"), Soft},          std::pair{std::string_view("Tent"), Soft},
+                std::pair{std::string_view("Net"), Soft},          std::pair{std::string_view("Parachute"), Soft},
+                std::pair{std::string_view("Reeds"), Soft},        std::pair{std::string_view("Ash"), Fixed},
             };
 
             for (const auto& [beginning, kind] : Kinds)
@@ -326,8 +328,8 @@ namespace SmallCaliber::Gameplay
             const float width = 1.0f + WidthGrowth * fallen;
             const glm::vec2 lean = piece.fallDirection * (LeanShare * collapse);
 
-            // Around the point on the ground below its middle.
-            const glm::vec3 pivot(piece.state.position.x, 0.0f, piece.state.position.z);
+            // Around the point on the ground below its middle. Reeds may stand in the bed of a brook.
+            const glm::vec3 pivot(piece.state.position.x, transform[3].y, piece.state.position.z);
             glm::mat4 press(1.0f);
             press[0] = glm::vec4(width, 0.0f, 0.0f, 0.0f);
             press[1] = glm::vec4(lean.x, height, lean.y, 0.0f);

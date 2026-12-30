@@ -315,7 +315,7 @@ namespace SmallCaliber::Gameplay
                 check(PlantNames[std::to_underlying(plant.kind)], glm::vec2(plant.x, plant.z));
             for (const PropPlace& prop : surroundings.props)
                 if (prop.kind != PropKind::Boulder && prop.kind != PropKind::FlatBoulder &&
-                    prop.kind != PropKind::WoodenBridge)
+                    prop.kind != PropKind::WoodenBridge && prop.kind != PropKind::Reeds)
                     check(PropNames[std::to_underlying(prop.kind)], glm::vec2(prop.x, prop.z));
         }
 
