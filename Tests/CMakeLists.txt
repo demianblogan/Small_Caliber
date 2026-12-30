@@ -77,6 +77,7 @@ add_executable(SmallCaliberTests
     Renderer/GrassDataTests.cpp
     Renderer/GroundDataTests.cpp
     Renderer/GroundPiecesTests.cpp
+    Renderer/ImageComparisonTests.cpp
     Renderer/ImageDataTests.cpp
     Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp

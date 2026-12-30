@@ -529,14 +529,33 @@ tank drives the same way every time, so the modes can be compared. The folder
   FPS of the slowest hundredth of the frames, the longest frame, the time of the
   processor, of the video card and of every pass, and the memory in use. The
   memory of a mode includes what the ones before it have not given back.
-- Three pictures of every mode: while the tank drives, and two neighboring frames
-  after it has stopped. Where these two differ, the picture shakes or flickers.
+- Four pictures of every mode: at the start, while the tank drives, and two neighboring
+  frames after it has stopped. Where these two differ, the picture shakes or flickers.
 
 The report is written anew after every mode, so a mode that ends the game does
 not take the results of the others with it. The settings of the player are
 neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
 click from the folder of the game, adds the log and packs all into
 `Measurement.zip`.
+
+**Comparing two builds.** Whoever makes the game faster has to know that it looks as
+before:
+
+- `--measure --mode Off` measures only the modes whose names begin like that. With
+  `Off` it takes about ten seconds.
+- `--measure --level <name>` measures another level: the tank drives from its start to the
+  middle. The results go into the folder `MeasurementOf<name>`. The numbers of the versions
+  below always come from the test ground with its own route.
+- While the game is measured, every frame lasts exactly one tick for it, however long it
+  really took. Two runs of one build therefore draw the same frames, and their pictures
+  without anti-aliasing are equal in every pixel.
+- `Build/windows-msvc/Tools/Release/PictureComparer.exe <folder before> <folder after>
+  [folder for the differences]` compares the pictures with the same names: the largest and the
+  average difference, and how many pixels have changed. Where a picture of the differences is
+  black, nothing has.
+- The laptop becomes up to 15% slower when it is warm. So the build before and the one after are
+  measured right after each other, and a pass that nobody has changed shows whether both had the
+  same speed.
 
 The numbers of every version are kept here, so that the price of new things can be
 seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics

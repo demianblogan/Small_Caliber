@@ -261,6 +261,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/GroundData.h
     Renderer/GroundPieces.cpp
     Renderer/GroundPieces.h
+    Renderer/ImageComparison.cpp
+    Renderer/ImageComparison.h
     Renderer/ImageData.cpp
     Renderer/ImageData.h
     Renderer/Jitter.cpp

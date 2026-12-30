@@ -36,7 +36,9 @@ option(SMALL_CALIBER_PROFILER "Build with the profiler Tracy" OFF)
 # --- Targets -----------------------------------------------------------------
 add_subdirectory(Tools/AssetCompressor) # Before the game, which uses it for its assets
 add_subdirectory(SourceCode)
-add_subdirectory(Tools/LevelChecker) # After the game, whose code it uses
+# After the game, whose code they use.
+add_subdirectory(Tools/LevelChecker)
+add_subdirectory(Tools/PictureComparer)
 
 # --- Tests -------------------------------------------------------------------
 enable_testing()

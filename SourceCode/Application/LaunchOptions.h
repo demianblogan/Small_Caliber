@@ -26,6 +26,10 @@ namespace SmallCaliber
         // settings, so --settings cannot be given, too.
         bool isMeasuring = false;
 
+        // --mode <name>: measures only the modes whose names begin like that, for example Off or "FSR Quality". Empty if not
+        // given: then all of them. Only together with --measure.
+        std::string measuredMode;
+
         // --heavy-scene: the test ground with hundreds of things, see HeavyScene.h. Also together with --measure.
         bool isSceneHeavy = false;
     };

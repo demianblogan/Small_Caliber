@@ -31,13 +31,14 @@ namespace SmallCaliber
         }
     }
 
-    std::string CreateMeasurementReport(const MeasuredComputer& computer, const std::vector<MeasuredMode>& modes,
-                                        bool isFinished)
+    std::string CreateMeasurementReport(const MeasuredComputer& computer, std::string_view levelName,
+                                        const std::vector<MeasuredMode>& modes, bool isFinished)
     {
         std::string report =
             std::format("Small Caliber {} ({})\n", Core::GetGameVersionString(), Core::IsDebugBuild ? "Debug" : "Release");
         report += std::format("Video card: {}\n", computer.videoCard);
         report += std::format("Processor:  {}\n", computer.processor);
+        report += std::format("Level:      {}\n", levelName);
         report += std::format("Finished:   {}\n\n", isFinished ? "yes" : "no");
 
         report += "1% low: the FPS of the slowest hundredth of the frames. Longest, CPU and GPU in ms, memory in MB.\n\n";
