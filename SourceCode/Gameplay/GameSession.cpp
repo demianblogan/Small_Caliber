@@ -267,6 +267,13 @@ namespace SmallCaliber::Gameplay
         return all;
     }
 
+    std::expected<void, std::string> GameSession::RepaintGround(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                                const Renderer::ImageData* paint, glm::vec2 lowest,
+                                                                glm::vec2 highest)
+    {
+        return Gameplay::RepaintGround(level, paint, lowest, highest, m_ground, renderSystem);
+    }
+
     const World::GroundMap& GameSession::GetGround() const noexcept
     {
         return m_ground;

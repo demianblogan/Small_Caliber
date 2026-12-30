@@ -78,6 +78,10 @@ add_library(SmallCaliberCore STATIC
     Editor/EditorCamera.h
     Editor/FileTool.cpp
     Editor/FileTool.h
+    Editor/GroundStroke.cpp
+    Editor/GroundStroke.h
+    Editor/GroundTool.cpp
+    Editor/GroundTool.h
     Editor/GroveBrush.cpp
     Editor/GroveBrush.h
     Editor/GroveChanges.cpp

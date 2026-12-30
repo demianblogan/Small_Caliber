@@ -64,6 +64,12 @@ namespace SmallCaliber::Renderer
         // The same, but keeps the textures, which is much faster. There must be a ground already.
         [[nodiscard]] std::expected<void, std::string> SetGroundLayout(const GroundLayout& layout);
 
+        // Changes the earth and the sand of a part of the map, for a brush in every frame. The first pixel has to be a
+        // multiple of 64; the smallest mip levels, which nobody can see, stay as they are. The other image is the whole map
+        // with the change: the grass needs it.
+        [[nodiscard]] std::expected<void, std::string> UpdateGroundMap(const ImageData& part, glm::ivec2 firstPixel,
+                                                                       const ImageData& whole);
+
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
         [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,

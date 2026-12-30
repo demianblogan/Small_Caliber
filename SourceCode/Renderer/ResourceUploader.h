@@ -4,6 +4,8 @@
 #include "Renderer/Device.h"
 #include "Renderer/TextureData.h"
 
+#include <glm/vec2.hpp>
+
 #include <cstddef>
 #include <expected>
 #include <span>
@@ -30,16 +32,23 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> CreateTexture(
             const TextureData& data, DXGI_FORMAT format, std::string_view name);
 
+        // Replaces a rectangle of an RGBA texture that CreateTexture() has made, see Texture::Update(). The card must not use
+        // it.
+        [[nodiscard]] std::expected<void, std::string> UpdateTexture(ID3D12Resource* texture, const TextureData& part,
+                                                                     glm::ivec2 firstPixel);
+
         // Copies everything and waits for the end. The uploader cannot be used after that.
         [[nodiscard]] std::expected<void, std::string> Finish(CommandQueue& commandQueue);
 
     private:
-        ResourceUploader(D3D12MA::Allocator* allocator, Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator,
+        ResourceUploader(ID3D12Device* device, D3D12MA::Allocator* allocator,
+                         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator,
                          Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList) noexcept;
 
         [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<D3D12MA::Allocation>, std::string> AllocateBuffer(
             std::size_t size, D3D12_HEAP_TYPE heapType, D3D12_RESOURCE_STATES state) const;
 
+        ID3D12Device* m_device;
         D3D12MA::Allocator* m_allocator;
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> m_commandAllocator;
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> m_commandList;

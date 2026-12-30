@@ -10,6 +10,7 @@
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/vec2.hpp>
 
 #include <expected>
 #include <optional>
@@ -29,6 +30,17 @@ namespace SmallCaliber::Gameplay
     // What covers the ground. The props are those of the function above: water flows around the rocks and under the bridges.
     // The map is larger than the level, because the camera looks over the border.
     [[nodiscard]] World::GroundMap CreateGroundMap(const Level& level, std::span<const PropPlace> props);
+
+    // Everything of the level that covers the ground, in its order, on an empty map or a part of it. The paint may be another
+    // one than that of the level, or null.
+    void PaintGround(const Level& level, const Renderer::ImageData* paint, std::span<const PropPlace> props,
+                     World::GroundMap& map);
+
+    // Paints a rectangle of the ground again, with other paint than the one of the level, and brings it to the renderer. The
+    // map must be the one of this level. So a brush can be followed without building the whole level. The paint may be null.
+    [[nodiscard]] std::expected<void, std::string> RepaintGround(const Level& level, const Renderer::ImageData* paint,
+                                                                 glm::vec2 lowest, glm::vec2 highest, World::GroundMap& map,
+                                                                 Renderer::RenderSystem& renderSystem);
 
     // The models that a level has needed so far. The renderer keeps them, so the level can be built again without loading.
     struct LevelModels

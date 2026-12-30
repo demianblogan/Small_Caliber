@@ -65,6 +65,17 @@ namespace SmallCaliber::Renderer
         m_shape = std::move(shape);
     }
 
+    std::expected<void, std::string> Ground::UpdateMap(ResourceUploader& uploader, const TextureData& part,
+                                                       glm::ivec2 firstPixel)
+    {
+        return m_shape.map.Update(uploader, part, firstPixel);
+    }
+
+    glm::vec2 Ground::GetMapSize() const noexcept
+    {
+        return m_shape.mapSize;
+    }
+
     std::expected<Ground::Material, std::string> Ground::CreateMaterial(ID3D12Device* device, ResourceUploader& uploader,
                                                                         DescriptorHeap& descriptorHeap,
                                                                         const GroundMaterialData& data, std::string_view name)

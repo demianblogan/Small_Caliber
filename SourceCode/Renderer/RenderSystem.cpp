@@ -518,6 +518,28 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
+        std::expected<void, std::string> UpdateGroundMap(const ImageData& part, glm::ivec2 firstPixel, const ImageData& whole)
+        {
+            assert(ground.has_value() && grass.has_value());
+
+            // The frames in work still read the texture.
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+            if (const auto updated = ground->UpdateMap(*uploader, CreateTextureData(part, ColorSpace::Linear), firstPixel);
+                !updated.has_value())
+                return updated;
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return uploaded;
+
+            grass->FindTiles(whole, ground->GetMapSize());
+
+            return {};
+        }
+
         // Makes the chosen upscaler ready or releases the last one, and decides what the frame uses.
         std::expected<void, std::string> PrepareAntiAliasing(const Scene& scene)
         {
@@ -1366,6 +1388,12 @@ namespace SmallCaliber::Renderer
             return std::unexpected(m_state->ExplainFailure(set.error()));
 
         return {};
+    }
+
+    std::expected<void, std::string> RenderSystem::UpdateGroundMap(const ImageData& part, glm::ivec2 firstPixel,
+                                                                   const ImageData& whole)
+    {
+        return m_state->UpdateGroundMap(part, firstPixel, whole);
     }
 
     std::expected<void, std::string> RenderSystem::SetGroundLayout(const GroundLayout& layout)

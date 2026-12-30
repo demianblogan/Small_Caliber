@@ -273,11 +273,10 @@ namespace SmallCaliber::Gameplay
         return props;
     }
 
-    World::GroundMap CreateGroundMap(const Level& level, std::span<const PropPlace> props)
+    void PaintGround(const Level& level, const Renderer::ImageData* paint, std::span<const PropPlace> props,
+                     World::GroundMap& map)
     {
         const World::LevelSize size = CalculateLevelSize(level);
-        World::GroundMap map(glm::vec2(size.width, size.depth) + MapMargin * 2.0f);
-
         for (const GroundPatch& patch : level.patches)
         {
             // The map counts angles from X to Z, which is clockwise from above.
@@ -292,8 +291,8 @@ namespace SmallCaliber::Gameplay
                     break;
             }
         }
-        if (level.paintedGround != nullptr)
-            map.Paint(*level.paintedGround);
+        if (paint != nullptr)
+            map.Paint(*paint);
         for (const Road& road : level.roads)
             map.PaintRoad(ExtendOverEdge(road.points, size), road.width, road.hasGrassStrip);
         for (const Stream& stream : level.streams)
@@ -309,9 +308,30 @@ namespace SmallCaliber::Gameplay
         for (const PropPlace& prop : props)
             if (prop.kind == PropKind::WoodenBridge)
                 AddBridge(prop, map);
+    }
+
+    World::GroundMap CreateGroundMap(const Level& level, std::span<const PropPlace> props)
+    {
+        const World::LevelSize size = CalculateLevelSize(level);
+        World::GroundMap map(glm::vec2(size.width, size.depth) + MapMargin * 2.0f);
+        PaintGround(level, level.paintedGround.get(), props, map);
         AddWaterStones(props, map);
 
         return map;
+    }
+
+    std::expected<void, std::string> RepaintGround(const Level& level, const Renderer::ImageData* paint, glm::vec2 lowest,
+                                                   glm::vec2 highest, World::GroundMap& map,
+                                                   Renderer::RenderSystem& renderSystem)
+    {
+        std::optional<World::GroundMap> part = map.CreatePart(lowest, highest);
+        if (!part.has_value())
+            return {};
+
+        PaintGround(level, paint, level.props, *part);
+        map.Replace(*part);
+
+        return renderSystem.UpdateGroundMap(part->GetImage(), part->GetFirstPixel(), map.GetImage());
     }
 
     std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem, LevelModels& models)

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -64,7 +65,20 @@ namespace SmallCaliber::World
         // Leads over the water. Has to come after it. No grass is left under it, or its tips would come through the planks.
         void AddBridge(const Bridge& bridge);
 
-        // Lets the water flow around a round thing. Nothing happens if there is no water at the place.
+        // An empty map of the same ground that has only the pixels around a rectangle. After the same has been painted on it
+        // as on the whole map, it takes a fraction of the time to bring a change there. It cannot be read. Nothing if the
+        // rectangle lies outside of the map.
+        [[nodiscard]] std::optional<GroundMap> CreatePart(glm::vec2 lowest, glm::vec2 highest) const;
+
+        // Takes the earth and the sand of the part. The water has to be the same.
+        void Replace(const GroundMap& part);
+
+        // Where the image of a part begins in the one of the whole map. It is a multiple of PartStep.
+        [[nodiscard]] glm::ivec2 GetFirstPixel() const noexcept;
+
+        static constexpr int PartStep = 64;
+
+        // Lets the water flow around a round thing. Nothing happens if there is no water at the place, or on a part.
         void AddWaterStone(glm::vec2 place, float radius);
 
         // Red is the amount of earth, green the amount of sand, blue the depth, see Renderer::MaxGroundDepth. The first row
@@ -115,11 +129,17 @@ namespace SmallCaliber::World
             float hillsPerMeter = 0.0f;
         };
 
+        // The whole size is in pixels.
+        GroundMap(glm::vec2 size, glm::ivec2 wholeSize, glm::ivec2 firstPixel, glm::ivec2 pixelCount);
+
+        [[nodiscard]] bool IsPart() const noexcept;
+
         static constexpr Unevenness RoughEdge{.distance = 0.34f, .hillsPerMeter = 2.3f};
         static constexpr Unevenness WashedEdge{.distance = 0.24f, .hillsPerMeter = 0.8f}; // Water makes it round
 
         // Calls the function for every pixel of a rectangle with its place on the ground. The place is moved a little, back
-        // and forth, so that no edge is perfectly smooth.
+        // and forth, so that no edge is perfectly smooth. Several threads do it at once, so the function may write only what
+        // belongs to its pixel.
         void VisitPixels(glm::vec2 lowest, glm::vec2 highest, const Unevenness& unevenness,
                          const std::function<void(std::size_t pixel, glm::vec2 place)>& visit) const;
 
@@ -129,6 +149,8 @@ namespace SmallCaliber::World
         void Dig(std::span<const glm::vec2> points, float width, std::span<const glm::vec2> fords, const Bed& bed);
 
         glm::vec2 m_size;
+        glm::ivec2 m_wholeSize;     // In pixels. Of a part it is the size of the map that it belongs to
+        glm::ivec2 m_firstPixel{0}; // Of the image
         Renderer::ImageData m_image;
         std::vector<Renderer::WaterStream> m_streams;
         std::vector<std::size_t> m_deepStreams; // Their places in the other list

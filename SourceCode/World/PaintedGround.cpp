@@ -66,10 +66,12 @@ namespace SmallCaliber::World
         };
 
         // Between the middles of four pixels.
-        const glm::vec2 pixel = place * PaintPixelsPerMeter + glm::vec2(image.width, image.height) * 0.5f - 0.5f;
+        // The size comes last, so that a larger picture of the same gives exactly the
+        // same numbers.
+        const glm::vec2 pixel = place * PaintPixelsPerMeter - 0.5f;
         const glm::vec2 corner = glm::floor(pixel);
         const glm::vec2 share = pixel - corner;
-        const glm::ivec2 first(corner);
+        const glm::ivec2 first = glm::ivec2(corner) + glm::ivec2(image.width, image.height) / 2;
         const glm::vec3 color =
             glm::mix(glm::mix(readPixel(first.x, first.y), readPixel(first.x + 1, first.y), share.x),
                      glm::mix(readPixel(first.x, first.y + 1), readPixel(first.x + 1, first.y + 1), share.x), share.y);

@@ -863,6 +863,12 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   thing like any other, but `GetCurve` finds the bridges that lie on a stream. So they go along when its
   points are pulled, keep their angle to the water, and disappear together with it. The bridge has one length;
   a river of more than 10 m (`MaxBridgedWidth`) cannot get one.
+- **The brush for the ground** is `GroundTool`: meadow, earth or sand, round or square, with a soft edge. A
+  `GroundStroke` keeps for every pixel how much of the new paint lies there and takes the most of it, so the edge
+  stays soft when the way crosses itself. The ground follows the mouse in every frame:
+  `GroundMap::CreatePart` makes a map of only the changed pieces of 8 × 8 m, `PaintGround` lays all layers on
+  it, and `RenderSystem::UpdateGroundMap` copies them into the texture. This takes 10 to 20 ms, and the whole level is built
+  again only when the button is released. A part has exactly the pixels of the whole map, which a test checks.
 - **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
   tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click

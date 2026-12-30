@@ -22,6 +22,7 @@ add_executable(SmallCaliberTests
     Editor/BorderChangesTests.cpp
     Editor/CurveChangesTests.cpp
     Editor/EditorCameraTests.cpp
+    Editor/GroundStrokeTests.cpp
     Editor/GroveChangesTests.cpp
     Editor/LevelChangesTests.cpp
     Editor/LevelDocumentTests.cpp
