@@ -22,6 +22,18 @@ namespace SmallCaliber::Editor
         return glm::vec2(position.x / size.x * 2.0f - 1.0f, 1.0f - position.y / size.y * 2.0f);
     }
 
+    glm::vec2 FindMouseOnGround(const Renderer::Camera& camera, float aspectRatio)
+    {
+        const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
+
+        return glm::vec2(point.x, point.z);
+    }
+
+    glm::vec3 PutOnGround(glm::vec2 place)
+    {
+        return glm::vec3(place.x, 0.0f, place.y);
+    }
+
     std::vector<glm::vec3> CreateEllipse(glm::vec2 middle, glm::vec2 radii, float heading)
     {
         constexpr int PointCount = 64;

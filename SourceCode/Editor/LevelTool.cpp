@@ -35,11 +35,6 @@ namespace SmallCaliber::Editor
         constexpr float CornerSize = 0.4f;
         constexpr float TankSize = 0.5f;
 
-        glm::vec3 ConvertToPoint(glm::vec2 place)
-        {
-            return glm::vec3(place.x, 0.0f, place.y);
-        }
-
         struct LightPreset
         {
             const char* name;
@@ -120,10 +115,7 @@ namespace SmallCaliber::Editor
 
         m_isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         if (ImGui::IsMousePosValid())
-        {
-            const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
-            m_mouseOnGround = glm::vec2(point.x, point.z);
-        }
+            m_mouseOnGround = FindMouseOnGround(camera, aspectRatio);
 
         if (m_action != Action::None)
         {
@@ -292,7 +284,7 @@ namespace SmallCaliber::Editor
     std::optional<std::size_t> LevelTool::FindCorner(const LevelPainter& painter, const Border& border)
     {
         for (std::size_t corner = 0; corner < border.size(); ++corner)
-            if (painter.IsMouseAt(ConvertToPoint(border[corner].place)))
+            if (painter.IsMouseAt(PutOnGround(border[corner].place)))
                 return corner;
 
         return std::nullopt;
@@ -301,7 +293,7 @@ namespace SmallCaliber::Editor
     std::optional<std::size_t> LevelTool::FindSide(const LevelPainter& painter, const Border& border) const
     {
         for (std::size_t side = 0; side < border.size(); ++side)
-            if (painter.IsMouseAt(ConvertToPoint(FindPointOnSide(border, side, m_mouseOnGround))))
+            if (painter.IsMouseAt(PutOnGround(FindPointOnSide(border, side, m_mouseOnGround))))
                 return side;
 
         return std::nullopt;
@@ -312,7 +304,7 @@ namespace SmallCaliber::Editor
         for (const LevelItem& item : CollectItems(level))
         {
             const bool isTank = item.kind == LevelItem::Kind::Player || item.kind == LevelItem::Kind::Enemy;
-            if (isTank && painter.IsMouseAt(ConvertToPoint(Gameplay::GetItemPlace(level, item).place)))
+            if (isTank && painter.IsMouseAt(PutOnGround(Gameplay::GetItemPlace(level, item).place)))
                 return item;
         }
 
@@ -344,10 +336,10 @@ namespace SmallCaliber::Editor
         };
         for (std::size_t side = 0; side < border.size(); ++side)
             painter.DrawLine(
-                ConvertToPoint(border[side].place), ConvertToPoint(border[(side + 1) % border.size()].place),
+                PutOnGround(border[side].place), PutOnGround(border[(side + 1) % border.size()].place),
                 findColor(m_chosenSide == side, hoveredSide == side, border[side].hasTape ? TapeColor : OpenColor), LineWidth);
         for (std::size_t corner = 0; corner < border.size(); ++corner)
-            painter.DrawDot(ConvertToPoint(border[corner].place), CornerSize,
+            painter.DrawDot(PutOnGround(border[corner].place), CornerSize,
                             findColor(m_chosenCorner == corner, hoveredCorner == corner, TapeColor));
 
         if (mistake.has_value())
@@ -367,7 +359,7 @@ namespace SmallCaliber::Editor
                 continue;
 
             const bool isMoved = m_newTankPlace.has_value() && m_heldTank == item;
-            const glm::vec3 place = ConvertToPoint(isMoved ? *m_newTankPlace : Gameplay::GetItemPlace(level, item).place);
+            const glm::vec3 place = PutOnGround(isMoved ? *m_newTankPlace : Gameplay::GetItemPlace(level, item).place);
             painter.DrawDot(place, TankSize, isPlayer ? PlayerColor : EnemyColor);
             if (const std::optional<ImVec2> onScreen = painter.FindPlace(place); onScreen.has_value())
             {

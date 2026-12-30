@@ -23,15 +23,6 @@ namespace SmallCaliber::Editor
 
     namespace
     {
-        // To a centimeter: nobody sees less, and the file stays short.
-        glm::vec2 RoundPlace(glm::vec2 place)
-        {
-            constexpr float StepsPerMeter = 100.0f;
-
-            return glm::clamp(glm::round(place * StepsPerMeter) / StepsPerMeter, -Gameplay::MaxLevelReach,
-                              Gameplay::MaxLevelReach);
-        }
-
         // From 0 up to 360, to a tenth of a degree.
         float RoundHeading(float headingInDegrees)
         {
@@ -142,6 +133,14 @@ namespace SmallCaliber::Editor
                     break;
             }
         }
+    }
+
+    glm::vec2 RoundPlace(glm::vec2 place)
+    {
+        constexpr float StepsPerMeter = 100.0f;
+
+        return glm::clamp(glm::round(place * StepsPerMeter) / StepsPerMeter, -Gameplay::MaxLevelReach,
+                          Gameplay::MaxLevelReach);
     }
 
     std::vector<LevelItem> CollectItems(const Level& level)

@@ -1,5 +1,7 @@
 #include "Editor/BorderChanges.h"
 
+#include "Editor/LevelChanges.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
@@ -11,18 +13,6 @@
 namespace SmallCaliber::Editor
 {
     using Gameplay::BorderCorner;
-
-    namespace
-    {
-        // To a centimeter, and not out of the largest level.
-        glm::vec2 RoundPlace(glm::vec2 place)
-        {
-            constexpr float StepsPerMeter = 100.0f;
-
-            return glm::clamp(glm::round(place * StepsPerMeter) / StepsPerMeter, -Gameplay::MaxLevelReach,
-                              Gameplay::MaxLevelReach);
-        }
-    }
 
     glm::vec2 AlignCorner(std::span<const BorderCorner> border, std::size_t corner, glm::vec2 place, float reach)
     {

@@ -70,6 +70,10 @@ add_library(SmallCaliberCore STATIC
     Editor/BorderChanges.h
     Editor/CatalogPictures.cpp
     Editor/CatalogPictures.h
+    Editor/CurveChanges.cpp
+    Editor/CurveChanges.h
+    Editor/CurveTool.cpp
+    Editor/CurveTool.h
     Editor/EditorCamera.cpp
     Editor/EditorCamera.h
     Editor/FileTool.cpp

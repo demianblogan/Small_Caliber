@@ -51,9 +51,7 @@ namespace SmallCaliber::Editor
 
         glm::vec3 FindHandle(glm::vec2 middle, float radius)
         {
-            const glm::vec2 place = middle + HandleDirection * radius;
-
-            return glm::vec3(place.x, 0.0f, place.y);
+            return PutOnGround(middle + HandleDirection * radius);
         }
 
         // Counter-clockwise from above, 0 leads to the right.
@@ -80,10 +78,7 @@ namespace SmallCaliber::Editor
         const bool isShiftHeld = devices.keyboard.IsKeyHeld(Key::LeftShift) || devices.keyboard.IsKeyHeld(Key::RightShift);
         const LevelPainter painter(camera, aspectRatio);
         if (ImGui::IsMousePosValid())
-        {
-            const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
-            m_mouseOnGround = glm::vec2(point.x, point.z);
-        }
+            m_mouseOnGround = FindMouseOnGround(camera, aspectRatio);
 
         UseKeys(devices, history, session);
         if (m_action != Action::None)

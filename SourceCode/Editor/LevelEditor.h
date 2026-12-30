@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/CatalogPictures.h"
+#include "Editor/CurveTool.h"
 #include "Editor/EditorCamera.h"
 #include "Editor/FileTool.h"
 #include "Editor/LevelDocument.h"
@@ -88,6 +89,7 @@ namespace SmallCaliber::Editor
         {
             Select,
             Place,
+            Curve,
             Level,
         };
 
@@ -97,6 +99,9 @@ namespace SmallCaliber::Editor
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(float aspectRatio);
         void DrawTools();
+
+        // Whatever they hold is given up. The selection stays.
+        void StopTools() noexcept;
 
         // A tool is in the middle of a change that is not in the history yet.
         [[nodiscard]] bool IsToolBusy() const noexcept;
@@ -111,6 +116,7 @@ namespace SmallCaliber::Editor
         Tool m_tool = Tool::Select;
         SelectTool m_selectTool;
         PlaceTool m_placeTool;
+        CurveTool m_curveTool;
         LevelTool m_levelTool;
         std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
         bool m_arePicturesUsable = false;                 // Also the models of the level are there
