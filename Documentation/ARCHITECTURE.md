@@ -483,6 +483,18 @@ letters without a texture.
 resources in staging buffers, and the card copies them into its own memory
 together. A mesh is a vertex buffer and an index buffer.
 
+The video card remembers the last vertices that it has calculated, so triangles that share corners should follow each other.
+`SortMesh()` brings them into such an order while a model is loaded. The passes that need only the depth or the motion take
+the mesh from `CollectShape()`: it has only the positions, and corners that differ in the light or in the texture are one
+vertex there. The bridge has 33,500 vertices, but only 6,100 positions. Together this made a frame about 0.4 ms shorter, and
+the picture did not change in a single pixel: every triangle keeps the order of its corners, so its depth is the same in
+all passes.
+
+There are no simpler versions of the models for a larger distance. The camera is always equally high, so everything is seen
+from about the same distance. For the shadows, merging points closer than 2 cm would remove no triangles of trees and rocks
+and 5 to 30 % of the tested other models. Drawing only a quarter of all triangles, which ruins the shadows, saves 0.6 ms in
+their pass: too little for the risk.
+
 **Models** are read in two steps: `ModelData` is the content of the file in
 ordinary memory, which tests can check, and `Model` is the same on the video
 card. A model is a tree of named nodes that move by themselves (hull, turret,

@@ -46,7 +46,8 @@ namespace SmallCaliber::Renderer
         , m_normalTexture(std::move(normalTexture))
     {}
 
-    void Model::Draw(ID3D12GraphicsCommandList* commandList, const DrawBatch& batch, const InstanceRange& instances) const
+    void Model::Draw(ID3D12GraphicsCommandList* commandList, const DrawBatch& batch, const InstanceRange& instances,
+                     MeshDetail detail) const
     {
         const BatchConstants constants{
             .colorTexture = m_colorTexture.GetDescriptorIndex(),
@@ -55,6 +56,6 @@ namespace SmallCaliber::Renderer
             .firstInstance = instances.first,
         };
         GraphicsPipeline::SetConstants(commandList, constants);
-        m_meshes[batch.mesh].Draw(commandList, instances.count);
+        m_meshes[batch.mesh].Draw(commandList, detail, instances.count);
     }
 }

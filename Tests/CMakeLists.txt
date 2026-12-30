@@ -81,6 +81,7 @@ add_executable(SmallCaliberTests
     Renderer/ImageDataTests.cpp
     Renderer/JitterTests.cpp
     Renderer/MeshDataTests.cpp
+    Renderer/MeshOrderTests.cpp
     Renderer/ModelDataTests.cpp
     Renderer/PostEffectSettingsTests.cpp
     Renderer/SceneLightTests.cpp

@@ -140,7 +140,7 @@ namespace SmallCaliber::Renderer
             const std::array descriptions{
                 GraphicsPipelineDescription{
                     .shaderName = "Shadow",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
                     .depthFormat = RenderTexture::SmallDepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "ShadowTiles", .renderTargetFormat = ShadowTilesFormat},
@@ -149,14 +149,14 @@ namespace SmallCaliber::Renderer
                 // seen.
                 GraphicsPipelineDescription{
                     .shaderName = "Shadow",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{.shaderName = "GroundDepth", .depthFormat = RenderTexture::DepthFormat},
                 GraphicsPipelineDescription{.shaderName = "GrassDepth", .depthFormat = RenderTexture::DepthFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Motion",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::ShapeOnly),
                     .renderTargetFormat = MotionFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
@@ -180,7 +180,7 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{.shaderName = "AmbientOcclusionBlur", .renderTargetFormat = OcclusionFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::Full),
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
@@ -224,7 +224,7 @@ namespace SmallCaliber::Renderer
                 // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
-                    .inputLayout = Mesh::GetInputLayout(),
+                    .inputLayout = Mesh::GetInputLayout(MeshDetail::Full),
                     .isTransparent = true,
                     .isDepthKnown = true,
                     .renderTargetFormat = SceneFormat,
@@ -693,11 +693,11 @@ namespace SmallCaliber::Renderer
         }
 
         // The pipeline and the instances must be bound. The range tells whose picture it is.
-        void DrawBatches(InstanceRange DrawBatch::* range) const
+        void DrawBatches(InstanceRange DrawBatch::* range, MeshDetail detail) const
         {
             for (const DrawBatch& batch : drawList.batches)
                 if ((batch.*range).count > 0)
-                    models[batch.model].Draw(commandList.Get(), batch, batch.*range);
+                    models[batch.model].Draw(commandList.Get(), batch, batch.*range, detail);
         }
 
         // Without light.
@@ -707,7 +707,8 @@ namespace SmallCaliber::Renderer
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera);
+            DrawBatches(pipeline == PipelineKind::Shadow ? &DrawBatch::seenBySun : &DrawBatch::seenByCamera,
+                        MeshDetail::ShapeOnly);
         }
 
         // Both need the pipeline and the constants of the camera and of the light.
@@ -780,7 +781,7 @@ namespace SmallCaliber::Renderer
             bindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-            DrawBatches(&DrawBatch::seenByCamera);
+            DrawBatches(&DrawBatch::seenByCamera, MeshDetail::Full);
 
             if (ground.has_value())
             {
@@ -816,7 +817,8 @@ namespace SmallCaliber::Renderer
                 bindPipeline(pipeline);
                 GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
                 GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-                DrawBatches(&DrawBatch::transparent);
+                DrawBatches(&DrawBatch::transparent,
+                            pipeline == PipelineKind::TransparentMesh ? MeshDetail::Full : MeshDetail::ShapeOnly);
             }
         }
 

@@ -277,6 +277,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Mesh.h
     Renderer/MeshData.cpp
     Renderer/MeshData.h
+    Renderer/MeshOrder.cpp
+    Renderer/MeshOrder.h
     Renderer/Model.cpp
     Renderer/Model.h
     Renderer/ModelData.cpp

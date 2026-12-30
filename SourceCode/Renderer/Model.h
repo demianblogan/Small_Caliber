@@ -21,9 +21,10 @@ namespace SmallCaliber::Renderer
                                                                       DescriptorHeap& descriptorHeap, ModelData data,
                                                                       std::string_view name);
 
-        // Draws the given copies of the batch. The pipeline of the meshes, the descriptor heap and the buffer of instances
-        // must be bound.
-        void Draw(ID3D12GraphicsCommandList* commandList, const DrawBatch& batch, const InstanceRange& instances) const;
+        // Draws the given copies of the batch. A pipeline for meshes with this detail, the descriptor heap and the buffer of
+        // instances must be bound.
+        void Draw(ID3D12GraphicsCommandList* commandList, const DrawBatch& batch, const InstanceRange& instances,
+                  MeshDetail detail) const;
 
     private:
         Model(std::vector<Mesh> meshes, Texture colorTexture, Texture surfaceTexture, Texture normalTexture) noexcept;
