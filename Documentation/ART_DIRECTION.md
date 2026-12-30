@@ -47,8 +47,9 @@ The camera looks from above, never turns and is far from every object. So:
   at night, in fog and for color-blind players. Shape helps as well as color.
 - Every landscape has its own palette, made when the landscape is built.
 - Color grading finishes the mood of a level: the heat of the desert, the cold of
-  winter, an abandoned city. It waits for 0.4: only a finished level with real grass, trees
-  and water shows whether the colors are pleasant already.
+  winter, an abandoned city. The summer needs none: on the finished level 1 three kinds were compared with the
+  picture as it is. Two of them changed almost nothing, because the warm light of the sun does the same already, and a calmer
+  green made the meadow look faded. It comes with the first landscape that needs it.
 - Bright light is turned into the colors of the screen with the curve *ACES*. *Khronos
   PBR Neutral* and *AgX* were compared with it in the finished light: with Neutral grass
   is darker and turns olive, with AgX everything looks faded.
