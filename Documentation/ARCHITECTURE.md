@@ -702,8 +702,7 @@ what is near the picture has to be drawn.
 - `LevelBuilding` makes the ground, the obstacles and the objects of a level out of its description. Roads and
   water that end behind the border go on over the edge of the map by themselves.
 - **`Assets/Levels/Campaign.json`** lists the levels in the order in which they are played, by the names of their
-  folders, and the game starts with the first one. Until level 1 is made this is the test ground. Every other folder is
-  a level for trying things out.
+  folders, and the game starts with the first one. Every other folder is a level for trying things out.
 - **The menu Levels** of the developer console starts any of them without a restart of the game, and **Reload** reads the
   file of the current one again. If the file has a mistake, the game goes on with the old level and the log opens with the line of
   the mistake. While the game runs from the project, it reads the levels there and not the copies next to the

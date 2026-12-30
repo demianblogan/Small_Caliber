@@ -160,7 +160,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(ConvertToJSON(*level), *text);
     }
 
-    INSTANTIATE_TEST_SUITE_P(AllLevels, LevelsOfTheGameTests, testing::Values("TestGround", "Zigzag"),
+    INSTANTIATE_TEST_SUITE_P(AllLevels, LevelsOfTheGameTests, testing::Values("TestGround", "TheScouts", "Zigzag"),
                              [](const testing::TestParamInfo<std::string>& name) { return name.param; });
 
     class TestGroundTests : public testing::Test
