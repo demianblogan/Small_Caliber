@@ -66,6 +66,7 @@ namespace SmallCaliber::Platform
         {
             ImGuiStyle style;
             ImGui::StyleColorsDark(&style);
+            style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.5f); // The usual one is glaring
             MakeGreen(style);
             style.ScaleAllSizes(scale);
             style.FontSizeBase = FontSize;

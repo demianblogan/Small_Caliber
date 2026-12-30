@@ -66,6 +66,41 @@ add_library(SmallCaliberCore STATIC
     Core/Version.h
     ${GENERATED_DIR}/Core/Version.cpp
 
+    Editor/BorderChanges.cpp
+    Editor/BorderChanges.h
+    Editor/CatalogPictures.cpp
+    Editor/CatalogPictures.h
+    Editor/EditorCamera.cpp
+    Editor/EditorCamera.h
+    Editor/FileTool.cpp
+    Editor/FileTool.h
+    Editor/GroveBrush.cpp
+    Editor/GroveBrush.h
+    Editor/GroveChanges.cpp
+    Editor/GroveChanges.h
+    Editor/LevelChanges.cpp
+    Editor/LevelChanges.h
+    Editor/LevelDocument.cpp
+    Editor/LevelDocument.h
+    Editor/LevelEditor.cpp
+    Editor/LevelEditor.h
+    Editor/LevelFiles.cpp
+    Editor/LevelFiles.h
+    Editor/LevelHistory.cpp
+    Editor/LevelHistory.h
+    Editor/LevelPainter.cpp
+    Editor/LevelPainter.h
+    Editor/LevelTool.cpp
+    Editor/LevelTool.h
+    Editor/LevelsWindow.cpp
+    Editor/LevelsWindow.h
+    Editor/PlaceTool.cpp
+    Editor/PlaceTool.h
+    Editor/SelectTool.cpp
+    Editor/SelectTool.h
+    Editor/ThingCatalog.cpp
+    Editor/ThingCatalog.h
+
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
     Gameplay/AimSettings.h
@@ -87,6 +122,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h
+    Gameplay/LevelBorder.cpp
+    Gameplay/LevelBorder.h
     Gameplay/LevelBuilding.cpp
     Gameplay/LevelBuilding.h
     Gameplay/LevelCatalog.cpp
@@ -95,6 +132,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelCheck.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
+    Gameplay/LevelItems.cpp
+    Gameplay/LevelItems.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/PlantMotion.cpp
@@ -287,6 +326,8 @@ add_library(SmallCaliberCore STATIC
     UI/GraphicsSettings.h
     UI/LevelsMenu.cpp
     UI/LevelsMenu.h
+    UI/LightControls.cpp
+    UI/LightControls.h
     UI/LightingWindow.cpp
     UI/LightingWindow.h
     UI/LogWindow.cpp

@@ -20,6 +20,12 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--editor")
+            {
+                options.isEditorOpen = true;
+                continue;
+            }
+
             if (argument == L"--picture")
             {
                 options.isTakingPicture = true;
@@ -54,6 +60,9 @@ namespace SmallCaliber
 
         if (options.isMeasuring && options.isTakingPicture)
             return std::unexpected("The launch options --measure and --picture cannot be used together");
+
+        if (options.isEditorOpen && (options.isMeasuring || options.isTakingPicture))
+            return std::unexpected("The launch option --editor cannot be used together with --measure or --picture");
 
         if (options.isMeasuring && !options.settingsPath.empty())
             return std::unexpected("The launch options --measure and --settings cannot be used together");

@@ -25,11 +25,11 @@ namespace
     bool CheckOneLevel(const std::filesystem::path& directory, const std::string& name)
     {
         const std::expected<Gameplay::Level, std::string> level = Gameplay::LoadLevel(Gameplay::GetLevelPath(directory, name));
-        const std::vector<std::string> problems =
-            level.has_value() ? Gameplay::CheckLevel(*level) : std::vector{level.error()};
+        const std::vector<Gameplay::LevelProblem> problems =
+            level.has_value() ? Gameplay::CheckLevel(*level) : std::vector{Gameplay::LevelProblem{.message = level.error()}};
         std::println("{}: {}", name, problems.empty() ? "good" : std::to_string(problems.size()) + " to correct");
-        for (const std::string& problem : problems)
-            std::println("  {}", problem);
+        for (const Gameplay::LevelProblem& problem : problems)
+            std::println("  {}", problem.message);
 
         return problems.empty();
     }

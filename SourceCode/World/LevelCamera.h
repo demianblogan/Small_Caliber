@@ -30,6 +30,13 @@ namespace SmallCaliber::World
         float visibleBorder = 4.0f;
     };
 
+    // From the camera of the game to the point it looks at, in meters.
+    [[nodiscard]] float CalculateViewDistance(const ViewSettings& settings);
+
+    // Looks at a point of the ground in the direction of the game, from any distance. The aspect ratio is width / height.
+    [[nodiscard]] Renderer::Camera CreateLevelView(const ViewSettings& settings, const glm::vec3& target, float distance,
+                                                   float aspectRatio);
+
     // Looks straight down at the whole level, for a picture of it. Up in the picture is -Z.
     [[nodiscard]] Renderer::Camera CreateOverviewCamera(LevelSize levelSize, float aspectRatio);
 

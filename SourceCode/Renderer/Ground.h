@@ -25,6 +25,26 @@ namespace SmallCaliber::Renderer
         [[nodiscard]] static std::expected<Ground, std::string> Create(ID3D12Device* device, ResourceUploader& uploader,
                                                                        DescriptorHeap& descriptorHeap, const GroundData& data);
 
+        // The part of the ground that differs from level to level.
+        struct Shape
+        {
+            Texture map;
+            glm::vec2 mapSize;
+
+            // The pieces of GroundPieces: first the flat ones.
+            Microsoft::WRL::ComPtr<D3D12MA::Allocation> pieces;
+            UINT flatCount = 0;
+            UINT bedCount = 0;
+        };
+
+        // The shape may be used after Finish() of the uploader.
+        [[nodiscard]] static std::expected<Shape, std::string> CreateShape(ID3D12Device* device, ResourceUploader& uploader,
+                                                                           DescriptorHeap& descriptorHeap,
+                                                                           const GroundLayout& layout);
+
+        // The video card must not use the last one any more.
+        void SetShape(Shape shape) noexcept;
+
         // What the shaders need in a frame. The matrix takes a point of the world to its place in the previous picture.
         [[nodiscard]] GroundConstants GetConstants(const glm::mat4& previousViewProjection, const WindState& wind,
                                                    const WindState& previousWind, UINT trackTexture, bool isGrassVolumetric,
@@ -40,16 +60,7 @@ namespace SmallCaliber::Renderer
             Texture normals;
         };
 
-        // The buffer of the pieces of GroundPieces: first the flat ones.
-        struct Pieces
-        {
-            Microsoft::WRL::ComPtr<D3D12MA::Allocation> buffer;
-            UINT flatCount = 0;
-            UINT bedCount = 0;
-        };
-
-        Ground(Material meadow, Material dirt, Material sand, Texture spots, Texture map, glm::vec2 mapSize,
-               Pieces pieces) noexcept;
+        Ground(Material meadow, Material dirt, Material sand, Texture spots, Shape shape) noexcept;
 
         [[nodiscard]] static std::expected<Material, std::string> CreateMaterial(ID3D12Device* device,
                                                                                  ResourceUploader& uploader,
@@ -61,8 +72,6 @@ namespace SmallCaliber::Renderer
         Material m_dirt;
         Material m_sand;
         Texture m_spots;
-        Texture m_map;
-        glm::vec2 m_mapSize;
-        Pieces m_pieces;
+        Shape m_shape;
     };
 }

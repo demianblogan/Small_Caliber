@@ -29,13 +29,14 @@ namespace SmallCaliber::Gameplay
         return Traits[std::to_underlying(kind)];
     }
 
-    void AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,
-                   std::span<const PlantPlace> places)
+    std::vector<entt::entity> AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,
+                                        std::span<const PlantPlace> places)
     {
+        std::vector<entt::entity> plants;
         for (const PlantPlace& place : places)
         {
             const PlantTraits& traits = GetPlantTraits(place.kind);
-            const entt::entity plant = registry.create();
+            const entt::entity plant = plants.emplace_back(registry.create());
             registry.emplace<World::Placement>(plant, World::Placement{
                                                           .position = glm::vec3(place.x, 0.0f, place.z),
                                                           .heading = glm::radians(place.headingInDegrees),
@@ -56,5 +57,7 @@ namespace SmallCaliber::Gameplay
             if (traits.size == PlantSize::BigTree)
                 registry.emplace<World::Transparency>(plant, World::Transparency{.firstNode = 1});
         }
+
+        return plants;
     }
 }

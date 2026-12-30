@@ -14,6 +14,7 @@ namespace SmallCaliber
         EXPECT_TRUE(options->settingsPath.empty());
         EXPECT_FALSE(options->isMeasuring);
         EXPECT_FALSE(options->isTakingPicture);
+        EXPECT_FALSE(options->isEditorOpen);
         EXPECT_FALSE(options->isSceneHeavy);
         EXPECT_TRUE(options->levelName.empty());
     }
@@ -28,6 +29,20 @@ namespace SmallCaliber
         ASSERT_TRUE(options.has_value());
         EXPECT_TRUE(options->isTakingPicture);
         EXPECT_FALSE(ParseLaunchOptions(WithMeasuring).has_value());
+    }
+
+    TEST(LaunchOptionsTests, EditorCanBeOpened)
+    {
+        constexpr std::array Arguments{L"--editor", L"--level", L"Zigzag"};
+        constexpr std::array WithMeasuring{L"--editor", L"--measure"};
+        constexpr std::array WithPicture{L"--editor", L"--picture"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isEditorOpen);
+        EXPECT_FALSE(ParseLaunchOptions(WithMeasuring).has_value());
+        EXPECT_FALSE(ParseLaunchOptions(WithPicture).has_value());
     }
 
     TEST(LaunchOptionsTests, LevelCanBeChosen)

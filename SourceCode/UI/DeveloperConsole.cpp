@@ -7,6 +7,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace SmallCaliber::UI
 {
@@ -220,7 +221,7 @@ namespace SmallCaliber::UI
                                 const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                                 Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
                                 const Gameplay::LevelCatalog& levels, std::string_view currentLevel,
-                                Core::LogHistory& logHistory)
+                                std::optional<bool> isEditorOpen, Core::LogHistory& logHistory)
     {
         if (m_isVisible)
         {
@@ -242,6 +243,12 @@ namespace SmallCaliber::UI
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
                 ImGui::Separator();
+                if (isEditorOpen.has_value())
+                {
+                    if (ImGui::MenuItem("Editor", nullptr, *isEditorOpen))
+                        m_isEditorSwitched = true;
+                    ImGui::Separator();
+                }
                 ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
 
                 ImGui::EndMainMenuBar();
@@ -260,6 +267,11 @@ namespace SmallCaliber::UI
     std::optional<std::string> DeveloperConsole::TakeChosenLevel() noexcept
     {
         return m_levelsMenu.TakeChoice();
+    }
+
+    bool DeveloperConsole::TakeEditorSwitch() noexcept
+    {
+        return std::exchange(m_isEditorSwitched, false);
     }
 
     bool DeveloperConsole::IsChanging() const

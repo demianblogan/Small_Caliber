@@ -5,7 +5,9 @@
 #include "Core/Logging/LogHistory.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
+#include "Editor/LevelEditor.h"
 #include "Gameplay/GameSession.h"
+#include "Gameplay/Level.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Gameplay/TankBalance.h"
 #include "Input/Binding.h"
@@ -53,12 +55,17 @@ namespace SmallCaliber
             std::filesystem::path directory;
             Gameplay::LevelCatalog catalog;
             std::string current;
+            Gameplay::Level level; // The current one, as the editor has changed it
+
+            // For changes in the editor that are not saved yet. Empty if there is no folder for the settings either.
+            std::filesystem::path autosaveDirectory;
         };
 
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
-                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture);
+                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
+                    bool isEditorAvailable);
 
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
@@ -69,10 +76,16 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
 
-        // Plays the level that was chosen in the developer console. Its file is read anew, also if it is the same level. After
-        // a mistake in the file the game goes on as before, and the log says what is wrong. Has to come before anything of the
-        // frame is prepared, because the models of the last level are gone then.
+        // Plays the level that was chosen in the developer console or in the editor. Its file is read anew, also if it is the
+        // same level. After a mistake in the file the game goes on as before, and the log says what is wrong. Has to come
+        // before anything of the frame is prepared, because the models of the last level are gone then.
         [[nodiscard]] std::expected<void, std::string> StartChosenLevel(float aspectRatio);
+
+        // Shows the current level in the editor, at the place where the player is.
+        void OpenEditor(float aspectRatio);
+
+        // Opens and closes the editor, lets it read the keys and the mouse, and shows what it has changed.
+        [[nodiscard]] std::expected<void, std::string> UpdateEditor(Platform::WindowSize pictureSize, float seconds);
 
         // Finds levels that have been added while the game runs.
         void UpdateLevelCatalog();
@@ -89,7 +102,7 @@ namespace SmallCaliber
         void UpdatePointer();
 
         // Shows and hides the developer console and the log and draws everything that lies over the game.
-        void UpdateInterface(Platform::WindowSize pictureSize);
+        void UpdateInterface(Platform::WindowSize pictureSize, float aspectRatio);
 
         Core::LogHistory* m_logHistory = nullptr; // Never empty; a reference could not be moved
         UI::SettingsFile m_settingsFile;
@@ -119,6 +132,9 @@ namespace SmallCaliber
         Input::PressDetector m_consolePress;
         Input::Binding m_logWindowBinding{.primary = Input::Key::Grave};
         Input::PressDetector m_logWindowPress;
+
+        bool m_isEditorAvailable = false; // Only in the folder of the project
+        Editor::LevelEditor m_editor;
 
         std::optional<MeasuringRun> m_measuringRun; // Only with --measure
         bool m_isTakingPicture = false;             // Only with --picture

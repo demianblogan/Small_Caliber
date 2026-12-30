@@ -193,10 +193,10 @@ namespace SmallCaliber::Gameplay
 
         GroveContents contents;
         std::vector<TakenPlace> takenPlaces = CollectTakenPlaces(level, props);
-        for (const Grove& grove : level.groves)
+        for (std::size_t groveIndex = 0; groveIndex < level.groves.size(); ++groveIndex)
         {
             const std::size_t earlierCount = takenPlaces.size();
-            for (const GrownThing& thing : FillGrove(grove))
+            for (const GrownThing& thing : FillGrove(level.groves[groveIndex]))
             {
                 const bool isTaken =
                     std::ranges::any_of(std::span(takenPlaces).first(earlierCount), [&thing](const TakenPlace& taken)
@@ -207,11 +207,17 @@ namespace SmallCaliber::Gameplay
 
                 takenPlaces.push_back(TakenPlace{thing.place, thing.room});
                 if (const PlantKind* const plant = std::get_if<PlantKind>(&thing.kind); plant != nullptr)
+                {
                     contents.plants.push_back(
                         PlantPlace{*plant, thing.place.x, thing.place.y, thing.headingInDegrees, thing.scale});
+                    contents.grovesOfPlants.push_back(groveIndex);
+                }
                 else
+                {
                     contents.props.push_back(PropPlace{std::get<PropKind>(thing.kind), thing.place.x, thing.place.y,
                                                        thing.headingInDegrees, thing.scale});
+                    contents.grovesOfProps.push_back(groveIndex);
+                }
             }
         }
 

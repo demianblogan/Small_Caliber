@@ -5,11 +5,15 @@
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/Level.h"
+#include "Gameplay/LevelBuilding.h"
+#include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
+#include "Gameplay/TankRig.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
+#include "Renderer/ModelData.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "Renderer/SceneLight.h"
@@ -17,9 +21,13 @@
 #include "World/LevelCamera.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/vec3.hpp>
 
+#include <array>
 #include <expected>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -36,6 +44,11 @@ namespace SmallCaliber::Gameplay
         // Begins the level again, without loading anything.
         void Restart(float aspectRatio);
 
+        // Shows the level after it was changed. Everything stands as at the start then. Loads only what was not needed before,
+        // so it takes a fraction of the time of Create(). After an error the game cannot go on.
+        [[nodiscard]] std::expected<void, std::string> Rebuild(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                               float aspectRatio);
+
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
@@ -47,21 +60,59 @@ namespace SmallCaliber::Gameplay
         // The rectangle around the border.
         [[nodiscard]] World::LevelSize GetLevelSize() const noexcept;
 
+        // Sees what the player sees after the last tick.
+        [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
+
+        // For the editor of the levels, see the functions with the same names in LevelItems.h.
+        [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
+        [[nodiscard]] std::vector<std::array<glm::vec3, 4>> FindItemOutlines(const LevelItem& item) const;
+        void ShowItemAt(const LevelItem& item, const ItemPlace& builtPlace, const ItemPlace& shownPlace);
+
+        // For the editor, too. AddPreview() shows the plants, the props, the fences, the enemies and the blocks of a level,
+        // which do not belong to this one, on the ground, and returns a box around all of them. Groves have to be grown
+        // before. LoadAllModels() has to be called first; it does nothing the second time.
+        [[nodiscard]] std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem);
+        Renderer::Bounds AddPreview(const Level& things, const World::GroundMap& ground, Renderer::Scene& scene) const;
+        [[nodiscard]] const World::GroundMap& GetGround() const noexcept;
+
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
         // One step of the simulation.
         void FixedUpdate(float aspectRatio, float seconds);
 
+        // The same for a level that nobody plays: everything stands still, only the wind and the water go on.
+        void Rest(float seconds);
+
         // Describes the level for the renderer as it is between the last two ticks, see Core::FixedTimestep. The aim does not
         // wait for a tick: it is where the controls of this frame say.
         void UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor);
 
     private:
-        GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                    const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
-                    const World::LevelCamera& camera);
+        // Stay on the video card as long as the session.
+        struct Models
+        {
+            LevelModels level;
+            Renderer::ModelHandle tank;
+            TankRig tankRig;
+        };
 
+        // Everything that is made from the level alone.
+        struct Content
+        {
+            entt::registry registry;
+            Physics::PhysicsWorld physics;
+            World::GroundMap ground;
+        };
+
+        // The shown ground is the one of BuildLevel().
+        [[nodiscard]] static std::expected<Content, std::string> CreateContent(Renderer::RenderSystem& renderSystem,
+                                                                               const Level& level, Models& models,
+                                                                               const World::GroundMap* shownGround);
+
+        GameSession(Models models, Content content, const Level& level, float aspectRatio);
+
+        Models m_models;
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;

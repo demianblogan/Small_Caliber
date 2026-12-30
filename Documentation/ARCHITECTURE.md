@@ -708,6 +708,7 @@ what is near the picture has to be drawn.
 - `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
   trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
   stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
+- **Levels are made in the editor** (section 13) or by hand in a text editor, also in both at the same time.
 - **Two commands help to make a level** without driving through it:
   - `Build/windows-msvc/Tools/Release/LevelChecker.exe [name]` says what is wrong with a level, or with all of them: a tank
     that starts inside of something, an enemy that the player cannot reach, a tree in the water, a side without the tape
@@ -811,3 +812,67 @@ Gamepads            ↗              ↘ ReadGamepadControls ↗
   developer console and `Alt+Tab` set it free.
 - When the window loses focus or is minimized, everything held is released: a
   tank does not drive on by itself after `Alt+Tab`.
+
+## 13. Editor
+
+`Editor::LevelEditor` is a mode of the game and not a program of its own: the level is seen with
+the same renderer, and one key is enough to drive through it. It is only for us, so it exists only
+if the game runs from the folder of the project. It opens from the bar of the developer console,
+or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
+
+- **While the designer works, the level stands still** (`GameSession::Rest`): only the wind and the
+  water go on. **F5** puts the level back to its start and lets the designer drive; F5 again puts it
+  back once more, so everything that was broken is whole again.
+- **The camera** (`EditorCamera`) looks in the same direction as the one of the game. WASD and the
+  arrows move it, the middle or the right button of the mouse pulls the ground, the wheel zooms to
+  the point under the mouse. Key 1 goes back to the distance of the game, key 2 shows the whole
+  level. Farther away, a white frame shows what the player would see there.
+- **Two views**, key 3: *Fast* has flat grass, no shadows of the sun, no ambient occlusion
+  and no anti-aliasing; *Final* is the picture of the player with their settings. The settings
+  themselves do not change.
+- **An item** (`Gameplay::LevelItem`) is one thing that the designer has placed: a tree, but also a
+  whole fence or a whole grove. Every entity of the level knows its item (`ItemPart`), so the mouse
+  finds a grove by any of its trees.
+- **The level itself is changed, not the entities.** `LevelChanges` makes a new `Level` out of the
+  old one, `LevelHistory` keeps all of them for undo and redo, and `GameSession::Rebuild` builds
+  the level again: models and textures stay on the video card, the map of the ground is sent only
+  if it is different. That takes about 60 ms.
+- **The tools** are buttons at the left, and only one of them works at a time. `SelectTool` changes what
+  is there, `PlaceTool` adds new things: the designer chooses one in the catalog at the bottom, it
+  hangs at the mouse as it will look, and every click leaves one on the level. Plants and rocks
+  get a random direction and a random size, so that no two look the same.
+- **The catalog** (`ThingCatalog`) knows every plant, prop and enemy that can be placed. The game takes
+  its pictures itself when the tool is opened for the first time (`CatalogPictures`): one hidden
+  frame with all things side by side, so a new model needs no picture of its own.
+- **The tab Sets** places groves with a brush (`GroveBrush`): a click makes a round one, a stroke a long
+  one. The plants are seen before, grown on the real ground of the level by `GrowGroves`. Where nothing
+  would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
+  and rocks of it (`TakeGrovesApart`), at the same places.
+- **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
+  mouse is near it, and Shift turns it in steps of 15 degrees.
+- **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
+  tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
+  into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
+  on a side makes a new corner, Del removes one, and every side can have a tape or none.
+- **A border that a level file would refuse is never made.** The file and the editor ask the same
+  function, `FindBorderMistake`. While such a border is pulled it is red and says why.
+- **The light** has the same sliders as the developer console (`DrawLightControls`) and three starting
+  points: *Sunny Day*, *Evening* and *Night*. It is seen at once, but becomes a step of the history only when
+  the mouse lets go.
+- **Check Level** shows what `CheckLevel` finds. Every problem knows its place, and a click on it takes
+  the camera there. After the next change the list goes away, because it may be wrong by then.
+- **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
+  level is built again when the button is released. Then the water flows around a moved rock, and
+  groves make room.
+- **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
+  be committed at once. `LevelDocument` compares the level with its file as text: after undoing
+  everything there is nothing to save.
+- **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of
+  the player, and it goes away when the level is saved. If the game was closed before that, the
+  editor offers the changes the next time. It also asks before it leaves a level with changes.
+- **Another program may change the file** at the same time, a text editor or Git. The editor looks
+  once per second and asks which of both levels should stay.
+- **The window Levels** opens a level, orders the campaign, and makes, copies and renames levels.
+  `TestGround` keeps its name because the measurements need it. Levels are deleted only by hand.
+- The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
+  and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.

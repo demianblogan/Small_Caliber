@@ -6,7 +6,6 @@
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
-#include "Gameplay/LevelBuilding.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
@@ -14,7 +13,6 @@
 #include "Gameplay/Props.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
-#include "Gameplay/TankRig.h"
 #include "Gameplay/TankStance.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TrackEffects.h"
@@ -26,9 +24,16 @@
 #include "World/SceneObjects.h"
 
 #include <glm/common.hpp>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -102,12 +107,6 @@ namespace SmallCaliber::Gameplay
     std::expected<GameSession, std::string> GameSession::Create(Renderer::RenderSystem& renderSystem, const Level& level,
                                                                 float aspectRatio, bool areTanksCircling)
     {
-        entt::registry registry;
-        Physics::PhysicsWorld physics;
-        std::expected<World::GroundMap, std::string> ground = BuildLevel(level, registry, physics, renderSystem);
-        if (!ground.has_value())
-            return std::unexpected(ground.error());
-
         std::expected<Renderer::ModelData, std::string> tankData =
             Renderer::LoadModel(Platform::GetExecutableDirectory() / "Assets" / "Models" / "PlayerTank.glb");
         if (!tankData.has_value())
@@ -122,33 +121,156 @@ namespace SmallCaliber::Gameplay
         if (!tankModel.has_value())
             return std::unexpected(tankModel.error());
 
-        const entt::entity playerTank = CreateTank(registry, physics, *tankModel, *rig, PlayerColor,
-                                                   CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees));
-        registry.emplace<Player>(playerTank, Player{.number = 0});
-        for (const EnemyPlace& enemy : level.enemies)
-            CreateTank(registry, physics, *tankModel, *rig, OtherColor, CreateStartPlace(enemy.place, enemy.headingInDegrees));
+        Models models{.level = {}, .tank = *tankModel, .tankRig = std::move(*rig)};
+        std::expected<Content, std::string> content = CreateContent(renderSystem, level, models, nullptr);
+        if (!content.has_value())
+            return std::unexpected(content.error());
+
         if (areTanksCircling)
-            AddCirclingTanks(registry, physics, *tankModel, *rig);
+            AddCirclingTanks(content->registry, content->physics, models.tank, models.tankRig);
 
-        const World::LevelSize levelSize = CalculateLevelSize(level);
-        World::LevelCamera camera(World::ViewSettings{}, levelSize);
-        camera.Reset(FindMiddleOfPlayers(registry), aspectRatio);
-
-        return GameSession(std::move(registry), std::move(physics), std::move(*ground), level.light, level.border, levelSize,
-                           camera);
+        return GameSession(std::move(models), std::move(*content), level, aspectRatio);
     }
 
-    GameSession::GameSession(entt::registry registry, Physics::PhysicsWorld physics, World::GroundMap ground,
-                             const Renderer::SceneLight& light, std::vector<BorderCorner> border, World::LevelSize levelSize,
-                             const World::LevelCamera& camera)
-        : m_registry(std::move(registry))
-        , m_physics(std::move(physics))
-        , m_ground(std::move(ground))
-        , m_light(light)
-        , m_border(std::move(border))
-        , m_levelSize(levelSize)
-        , m_camera(camera)
-    {}
+    std::expected<GameSession::Content, std::string> GameSession::CreateContent(Renderer::RenderSystem& renderSystem,
+                                                                                const Level& level, Models& models,
+                                                                                const World::GroundMap* shownGround)
+    {
+        entt::registry registry;
+        Physics::PhysicsWorld physics;
+        std::expected<World::GroundMap, std::string> ground =
+            BuildLevel(level, registry, physics, renderSystem, models.level, shownGround);
+        if (!ground.has_value())
+            return std::unexpected(ground.error());
+
+        const auto addTank = [&](const LevelItem& item, const glm::vec3& color)
+        {
+            constexpr float Height = 1.6f; // Of the turret, only for the mouse of the editor
+
+            const ItemPlace place = GetItemPlace(level, item);
+            const entt::entity tank = CreateTank(registry, physics, models.tank, models.tankRig, color,
+                                                 CreateStartPlace(place.place, place.headingInDegrees));
+            const glm::vec2 halfSize = models.tankRig.hullSize * 0.5f;
+            registry.emplace<ItemPart>(tank, ItemPart{.item = item,
+                                                      .bounds = {.lowest = glm::vec3(-halfSize.x, 0.0f, -halfSize.y),
+                                                                 .highest = glm::vec3(halfSize.x, Height, halfSize.y)},
+                                                      .start = registry.get<World::Placement>(tank)});
+
+            return tank;
+        };
+        registry.emplace<Player>(addTank(LevelItem{LevelItem::Kind::Player}, PlayerColor), Player{.number = 0});
+        for (std::size_t index = 0; index < level.enemies.size(); ++index)
+            addTank(LevelItem{LevelItem::Kind::Enemy, index}, OtherColor);
+
+        return Content{.registry = std::move(registry), .physics = std::move(physics), .ground = std::move(*ground)};
+    }
+
+    GameSession::GameSession(Models models, Content content, const Level& level, float aspectRatio)
+        : m_models(std::move(models))
+        , m_registry(std::move(content.registry))
+        , m_physics(std::move(content.physics))
+        , m_ground(std::move(content.ground))
+        , m_light(level.light)
+        , m_border(level.border)
+        , m_levelSize(CalculateLevelSize(level))
+        , m_camera(World::ViewSettings{}, m_levelSize)
+    {
+        m_camera.Reset(FindMiddleOfPlayers(m_registry), aspectRatio);
+    }
+
+    std::expected<void, std::string> GameSession::Rebuild(Renderer::RenderSystem& renderSystem, const Level& level,
+                                                          float aspectRatio)
+    {
+        std::expected<Content, std::string> content = CreateContent(renderSystem, level, m_models, &m_ground);
+        if (!content.has_value())
+            return std::unexpected(content.error());
+
+        // The wind and the clouds go on from where they are.
+        const double previousTime = m_previousTime;
+        const double time = m_time;
+        *this = GameSession(std::move(m_models), std::move(*content), level, aspectRatio);
+        m_previousTime = previousTime;
+        m_time = time;
+
+        return {};
+    }
+
+    std::expected<void, std::string> GameSession::LoadAllModels(Renderer::RenderSystem& renderSystem)
+    {
+        return Gameplay::LoadAllModels(renderSystem, m_models.level);
+    }
+
+    Renderer::Bounds GameSession::AddPreview(const Level& things, const World::GroundMap& ground, Renderer::Scene& scene) const
+    {
+        constexpr std::uint32_t FirstId = 0xF0000000; // No entity has such a number
+        constexpr float TankHeight = 2.2f;
+
+        assert(m_models.level.block.has_value() && m_models.level.plants.has_value() && m_models.level.props.has_value());
+
+        Renderer::Bounds all{.lowest = glm::vec3(std::numeric_limits<float>::max()),
+                             .highest = glm::vec3(std::numeric_limits<float>::lowest())};
+        std::uint32_t id = FirstId;
+        const auto add = [&](Renderer::ModelHandle model, const glm::vec3& position, float headingInDegrees,
+                             const glm::vec3& scale, const glm::vec3& color, const Renderer::Bounds& bounds)
+        {
+            const glm::mat4 turned = glm::rotate(glm::translate(glm::mat4(1.0f), position), glm::radians(headingInDegrees),
+                                                 glm::vec3(0.0f, 1.0f, 0.0f));
+            const glm::mat4 transform = glm::scale(turned, scale);
+            scene.objects.push_back(
+                Renderer::SceneObject{.model = model, .id = id++, .transform = transform, .paintColor = color});
+            for (const float x : {bounds.lowest.x, bounds.highest.x})
+                for (const float y : {bounds.lowest.y, bounds.highest.y})
+                    for (const float z : {bounds.lowest.z, bounds.highest.z})
+                    {
+                        const auto corner = glm::vec3(transform * glm::vec4(x, y, z, 1.0f));
+                        all.lowest = glm::min(all.lowest, corner);
+                        all.highest = glm::max(all.highest, corner);
+                    }
+        };
+
+        for (const PlantPlace& plant : things.plants)
+        {
+            constexpr float Roundness = 0.75f; // A round crown does not reach the corners of a box
+
+            const PlantTraits& traits = GetPlantTraits(plant.kind);
+            const float reach = traits.crownRadius * Roundness;
+            add((*m_models.level.plants)[std::to_underlying(plant.kind)], glm::vec3(plant.x, 0.0f, plant.z),
+                plant.headingInDegrees, glm::vec3(plant.scale), glm::vec3(1.0f),
+                Renderer::Bounds{.lowest = glm::vec3(-reach, 0.0f, -reach),
+                                 .highest = glm::vec3(reach, traits.height, reach)});
+        }
+
+        std::vector<PropPlace> props = things.props;
+        for (const FenceRow& fence : things.fences)
+            AddFence(fence, props);
+        for (const PropPlace& prop : props)
+        {
+            const std::size_t kind = std::to_underlying(prop.kind);
+            const float height = prop.kind == PropKind::WoodenBridge ? 0.0f : ground.ReadHeight(glm::vec2(prop.x, prop.z));
+            add(m_models.level.props->handles[kind], glm::vec3(prop.x, height, prop.z), prop.headingInDegrees,
+                glm::vec3(prop.scale), glm::vec3(1.0f), m_models.level.props->bounds[kind]);
+        }
+
+        for (const EnemyPlace& enemy : things.enemies)
+        {
+            const glm::vec2 halfSize = m_models.tankRig.hullSize * 0.5f;
+            add(m_models.tank, glm::vec3(enemy.place.x, 0.0f, enemy.place.y), enemy.headingInDegrees, glm::vec3(1.0f),
+                OtherColor,
+                Renderer::Bounds{.lowest = glm::vec3(-halfSize.x, 0.0f, -m_models.tankRig.muzzleDistance),
+                                 .highest = glm::vec3(halfSize.x, TankHeight, halfSize.y)});
+        }
+
+        for (const Block& block : things.blocks)
+            add(*m_models.level.block, glm::vec3(block.x, block.size.y * 0.5f, block.z), block.headingInDegrees, block.size,
+                block.color, Renderer::Bounds{.lowest = glm::vec3(-0.5f), .highest = glm::vec3(0.5f)});
+
+        return all;
+    }
+
+    const World::GroundMap& GameSession::GetGround() const noexcept
+    {
+        return m_ground;
+    }
 
     void GameSession::Restart(float aspectRatio)
     {
@@ -206,6 +328,26 @@ namespace SmallCaliber::Gameplay
         return m_levelSize;
     }
 
+    Renderer::Camera GameSession::GetCamera(float aspectRatio) const
+    {
+        return m_camera.GetCamera(aspectRatio, 1.0f);
+    }
+
+    std::optional<LevelItem> GameSession::FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const
+    {
+        return Gameplay::FindItemOnRay(m_registry, origin, direction);
+    }
+
+    std::vector<std::array<glm::vec3, 4>> GameSession::FindItemOutlines(const LevelItem& item) const
+    {
+        return Gameplay::FindItemOutlines(m_registry, item);
+    }
+
+    void GameSession::ShowItemAt(const LevelItem& item, const ItemPlace& builtPlace, const ItemPlace& shownPlace)
+    {
+        Gameplay::ShowItemAt(m_registry, item, builtPlace, shownPlace);
+    }
+
     void GameSession::SetControls(const Input::TankControls& controls)
     {
         ApplyControls(m_registry, 0, controls);
@@ -244,6 +386,13 @@ namespace SmallCaliber::Gameplay
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
         TurnTurrets(m_registry, seconds);
+    }
+
+    void GameSession::Rest(float seconds)
+    {
+        m_previousTime = m_time;
+        m_time += double{seconds};
+        PutTanksOnGround(m_registry, m_ground); // One may stand in a brook
     }
 
     void GameSession::UpdateScene(Renderer::Scene& scene, float aspectRatio, float interpolationFactor)

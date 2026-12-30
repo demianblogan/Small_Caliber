@@ -16,6 +16,9 @@ namespace SmallCaliber
         // --level <name>: the level to play, the name of a folder in Assets/Levels. Empty if not given.
         std::string levelName;
 
+        // --editor: opens the editor of the levels at once. Only in the folder of the project, see LevelEditor.
+        bool isEditorOpen = false;
+
         // --picture: takes a picture of the whole level from above and closes, see LevelPicture. With the default settings.
         bool isTakingPicture = false;
 

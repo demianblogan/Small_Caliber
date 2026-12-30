@@ -27,6 +27,6 @@ namespace SmallCaliber::Renderer
         std::vector<GroundPiece> bed;
     };
 
-    // The map is the one of GroundData. Around it the ground goes on, flat and far larger than any picture at its edge.
+    // The map is the one of GroundLayout. Around it the ground goes on, flat and far larger than any picture at its edge.
     [[nodiscard]] GroundPieces FindGroundPieces(const TextureData& map, glm::vec2 mapSize);
 }

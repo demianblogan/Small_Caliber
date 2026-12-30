@@ -30,8 +30,8 @@ namespace SmallCaliber::Renderer
     [[nodiscard]] std::vector<std::uint16_t> CreateGrassIndices();
 
     // All tiles with a piece of meadow. A tile is named by its place in a row and in a column: the tile (0, 0) begins at the
-    // origin and goes on to +X and +Z. The map is the one of GroundData. Around it the meadow goes on as far as the camera can
-    // look over the edge.
+    // origin and goes on to +X and +Z. The map is the one of GroundLayout. Around it the meadow goes on as far as the camera
+    // can look over the edge.
     [[nodiscard]] std::vector<glm::ivec2> FindGrassTiles(const TextureData& map, glm::vec2 mapSize);
 
     // Replaces the content of the list by the tiles that can be seen. The matrix takes a point of the world to its place in

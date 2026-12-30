@@ -9,6 +9,7 @@
 #include <array>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -69,6 +70,7 @@ namespace SmallCaliber::Gameplay
     using PlantModels = std::array<Renderer::ModelHandle, PlantNames.size()>;
 
     // Trees become obstacles, small ones until a tank fells them. The plants get the component Plant, see PlantMotion.h.
-    void AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,
-                   std::span<const PlantPlace> places);
+    // Returns one entity for every place, in the same order.
+    std::vector<entt::entity> AddPlants(entt::registry& registry, Physics::PhysicsWorld& physics, const PlantModels& models,
+                                        std::span<const PlantPlace> places);
 }

@@ -4,6 +4,7 @@
 #include "Renderer/TextureData.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstddef>
 #include <expected>
@@ -38,6 +39,16 @@ namespace SmallCaliber::Renderer
         TextureData surfaceTexture;
         TextureData normalTexture;
     };
+
+    // A box along the axes, in meters.
+    struct Bounds
+    {
+        glm::vec3 lowest{0.0f};
+        glm::vec3 highest{0.0f};
+    };
+
+    // Of all parts of the model as they are in the file.
+    [[nodiscard]] Bounds CalculateBounds(const ModelData& model);
 
     // Reads the content of a .glb file that a script in Tools/Blender has made. The textures inside are either PNG pictures,
     // as in the repository, or compressed by Tools/AssetCompressor, as next to the game.

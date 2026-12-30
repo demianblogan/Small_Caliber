@@ -17,7 +17,7 @@ namespace SmallCaliber::Renderer
     {
     public:
         // The grass may be drawn after Finish() of the uploader.
-        [[nodiscard]] static std::expected<Grass, std::string> Create(ResourceUploader& uploader, const GroundData& ground);
+        [[nodiscard]] static std::expected<Grass, std::string> Create(ResourceUploader& uploader, const GroundLayout& ground);
 
         // Finds the tiles that this camera sees. The shaders need them as their instances.
         void SelectTiles(const glm::mat4& viewProjection);

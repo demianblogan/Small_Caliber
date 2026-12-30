@@ -3,6 +3,7 @@
 #include "Core/Time/Clock.h"
 #include "Platform/Window.h"
 #include "Renderer/GroundData.h"
+#include "Renderer/ImageData.h"
 #include "Renderer/ModelData.h"
 #include "Renderer/PassTime.h"
 #include "Renderer/Scene.h"
@@ -60,6 +61,9 @@ namespace SmallCaliber::Renderer
         // The ground is drawn in every frame from now on and replaces the last one. Waits until it is on the video card.
         [[nodiscard]] std::expected<void, std::string> SetGround(const GroundData& data);
 
+        // The same, but keeps the textures, which is much faster. There must be a ground already.
+        [[nodiscard]] std::expected<void, std::string> SetGroundLayout(const GroundLayout& layout);
+
         // Draws a frame of this size and shows it, stretched over the window. After an error the game cannot go on; the
         // message is for the player. Platform::DebugInterface::StartFrame() must have been called for this frame.
         [[nodiscard]] std::expected<void, std::string> DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
@@ -76,6 +80,13 @@ namespace SmallCaliber::Renderer
         // The next frame is written into a PNG file, with everything that lies over the game. That frame takes long. If it
         // fails, the log says why.
         void SavePictureOfNextFrame(std::filesystem::path path);
+
+        // Draws a frame that is never shown, without the interface, and waits for it. The alpha of the picture means nothing.
+        [[nodiscard]] std::expected<ImageData, std::string> TakePicture(const Scene& scene, Platform::WindowSize pictureSize);
+
+        // Keeps a picture on the video card for the interface, as long as the renderer lives. Returns the number that
+        // ImGui::Image() takes as an ImTextureID.
+        [[nodiscard]] std::expected<std::uint64_t, std::string> AddInterfacePicture(ImageData image, std::string_view name);
 
         // The name and the version of the driver, for people.
         [[nodiscard]] const std::string& GetVideoCardDescription() const noexcept;

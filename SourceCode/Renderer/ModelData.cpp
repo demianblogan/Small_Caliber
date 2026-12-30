@@ -5,10 +5,13 @@
 
 #define CGLTF_IMPLEMENTATION
 #include <cgltf.h>
+#include <glm/common.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/vec4.hpp>
 
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <tuple>
@@ -145,6 +148,28 @@ namespace SmallCaliber::Renderer
         }
 
         return model;
+    }
+
+    Bounds CalculateBounds(const ModelData& model)
+    {
+        Bounds bounds{.lowest = glm::vec3(std::numeric_limits<float>::max()),
+                      .highest = glm::vec3(std::numeric_limits<float>::lowest())};
+        std::vector<glm::mat4> transforms; // From the axes of every node to those of the model
+        for (const ModelNode& node : model.nodes)
+        {
+            transforms.push_back(node.parent.has_value() ? transforms[*node.parent] * node.transform : node.transform);
+            if (!node.mesh.has_value())
+                continue;
+
+            for (const Vertex& vertex : model.meshes[*node.mesh].vertices)
+            {
+                const glm::vec3 position(transforms.back() * glm::vec4(vertex.position, 1.0f));
+                bounds.lowest = glm::min(bounds.lowest, position);
+                bounds.highest = glm::max(bounds.highest, position);
+            }
+        }
+
+        return bounds;
     }
 
     std::expected<ModelData, std::string> LoadModel(const std::filesystem::path& path)

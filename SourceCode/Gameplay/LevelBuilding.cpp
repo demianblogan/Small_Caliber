@@ -1,6 +1,7 @@
 #include "Gameplay/LevelBuilding.h"
 
 #include "Gameplay/Groves.h"
+#include "Gameplay/LevelItems.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Plants.h"
 #include "Platform/ExecutableDirectory.h"
@@ -144,18 +145,20 @@ namespace SmallCaliber::Gameplay
             return model;
         }
 
-        std::expected<void, std::string> AddBlocks(std::span<const Block> blocks, entt::registry& registry,
-                                                   Physics::PhysicsWorld& physics, Renderer::RenderSystem& renderSystem)
+        void MarkItem(entt::registry& registry, entt::entity entity, const LevelItem& item, const Renderer::Bounds& bounds)
         {
-            if (blocks.empty())
-                return {};
+            registry.emplace<ItemPart>(
+                entity, ItemPart{.item = item, .bounds = bounds, .start = registry.get<World::Placement>(entity)});
+        }
 
-            const std::expected<Renderer::ModelHandle, std::string> model = renderSystem.AddModel(CreateBlockModel(), "Block");
-            if (!model.has_value())
-                return std::unexpected(model.error());
+        void AddBlocks(std::span<const Block> blocks, Renderer::ModelHandle model, entt::registry& registry,
+                       Physics::PhysicsWorld& physics)
+        {
+            constexpr Renderer::Bounds Cube{.lowest = glm::vec3(-0.5f), .highest = glm::vec3(0.5f)};
 
-            for (const Block& block : blocks)
+            for (std::size_t index = 0; index < blocks.size(); ++index)
             {
+                const Block& block = blocks[index];
                 const World::Placement placement{
                     .position = glm::vec3(block.x, block.size.y * 0.5f, block.z),
                     .heading = glm::radians(block.headingInDegrees),
@@ -163,13 +166,89 @@ namespace SmallCaliber::Gameplay
                 };
                 const entt::entity thing = registry.create();
                 registry.emplace<World::Placement>(thing, placement);
-                registry.emplace<World::Appearance>(thing, World::Appearance{.model = *model, .paintColor = block.color});
+                registry.emplace<World::Appearance>(thing, World::Appearance{.model = model, .paintColor = block.color});
+                MarkItem(registry, thing, LevelItem{LevelItem::Kind::Block, index}, Cube);
                 physics.AddObstacle(Physics::Box{.position = placement.position,
                                                  .size = glm::vec2(placement.scale.x, placement.scale.z),
                                                  .heading = placement.heading});
             }
+        }
 
-            return {};
+        // The crown and the trunk together. The corners of a box around the crown would reach far over it.
+        Renderer::Bounds CalculatePlantBounds(PlantKind kind)
+        {
+            constexpr float CrownShare = 0.8f;
+
+            const PlantTraits& traits = GetPlantTraits(kind);
+            const float reach = traits.crownRadius * CrownShare;
+
+            return Renderer::Bounds{.lowest = glm::vec3(-reach, 0.0f, -reach),
+                                    .highest = glm::vec3(reach, traits.height, reach)};
+        }
+
+        // Whose thing it is, in the order of CollectProps(). The small stones at the water belong to nobody.
+        std::vector<LevelItem> FindOwnersOfProps(const Level& level)
+        {
+            std::vector<LevelItem> owners;
+            for (std::size_t index = 0; index < level.props.size(); ++index)
+                owners.push_back(LevelItem{LevelItem::Kind::Prop, index});
+            for (std::size_t index = 0; index < level.fences.size(); ++index)
+                owners.insert(owners.end(), static_cast<std::size_t>(level.fences[index].sectionCount) + 1, // And a post
+                              LevelItem{LevelItem::Kind::Fence, index});
+
+            return owners;
+        }
+
+        // These three do nothing if the models are there already.
+        std::expected<void, std::string> LoadBlockModel(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.block.has_value())
+                return {};
+
+            return renderSystem.AddModel(CreateBlockModel(), "Block")
+                .transform([&models](Renderer::ModelHandle model) { models.block = model; });
+        }
+
+        std::expected<void, std::string> LoadPlantModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.plants.has_value())
+                return {};
+
+            return LoadModels(renderSystem, PlantNames)
+                .transform([&models](const PlantModels& plants) { models.plants = plants; });
+        }
+
+        std::expected<void, std::string> LoadPropModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+        {
+            if (models.props.has_value())
+                return {};
+
+            return LoadProps(renderSystem).transform([&models](PropModels props) { models.props = std::move(props); });
+        }
+
+        // Brings the ground to the renderer, or only what is different from the one that it shows already.
+        std::expected<void, std::string> ShowGround(const World::GroundMap& map, Renderer::RenderSystem& renderSystem,
+                                                    const World::GroundMap* shownGround)
+        {
+            if (shownGround != nullptr && map.LooksLike(*shownGround))
+                return {};
+
+            Renderer::GroundLayout layout{
+                .map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear),
+                .mapSize = map.GetSize(),
+                .streams = map.GetStreams(),
+            };
+            if (shownGround != nullptr)
+                return renderSystem.SetGroundLayout(layout);
+
+            std::expected<Renderer::GroundData, std::string> ground =
+                Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
+            if (!ground.has_value())
+                return std::unexpected(ground.error());
+
+            ground->layout = std::move(layout);
+
+            return renderSystem.SetGround(*ground);
         }
     }
 
@@ -233,32 +312,30 @@ namespace SmallCaliber::Gameplay
         return map;
     }
 
+    std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem, LevelModels& models)
+    {
+        return LoadBlockModel(renderSystem, models)
+            .and_then([&] { return LoadPlantModels(renderSystem, models); })
+            .and_then([&] { return LoadPropModels(renderSystem, models); });
+    }
+
     std::expected<World::GroundMap, std::string> BuildLevel(const Level& level, entt::registry& registry,
                                                             Physics::PhysicsWorld& physics,
-                                                            Renderer::RenderSystem& renderSystem)
+                                                            Renderer::RenderSystem& renderSystem, LevelModels& models,
+                                                            const World::GroundMap* shownGround)
     {
-        std::expected<Renderer::GroundData, std::string> ground =
-            Renderer::LoadGround(Platform::GetExecutableDirectory() / "Assets" / "Textures");
-        if (!ground.has_value())
-            return std::unexpected(ground.error());
-
         std::vector<PropPlace> propPlaces = CollectProps(level);
         World::GroundMap map = CreateGroundMap(level, propPlaces);
 
         // The groves need to know where roads and water are, and never change the ground themselves.
         const GroveContents groves = GrowGroves(level, propPlaces, map);
+        const std::size_t firstGroveProp = propPlaces.size();
         propPlaces.append_range(groves.props);
         std::vector<PlantPlace> plantPlaces = level.plants;
         plantPlaces.append_range(groves.plants);
 
-        ground->map = Renderer::CreateTextureData(map.GetImage(), Renderer::ColorSpace::Linear);
-        ground->mapSize = map.GetSize();
-        ground->streams = map.GetStreams();
-        if (const auto set = renderSystem.SetGround(*ground); !set.has_value())
-            return std::unexpected(set.error());
-
-        if (const auto added = AddBlocks(level.blocks, registry, physics, renderSystem); !added.has_value())
-            return std::unexpected(added.error());
+        if (const auto shown = ShowGround(map, renderSystem, shownGround); !shown.has_value())
+            return std::unexpected(shown.error());
 
         for (const std::vector<glm::vec2>& outline : map.CreateDeepWaterOutlines())
             physics.AddOutline(outline);
@@ -267,22 +344,42 @@ namespace SmallCaliber::Gameplay
             border.push_back(corner.place);
         physics.AddBorder(border);
 
+        if (!level.blocks.empty())
+        {
+            if (const auto loaded = LoadBlockModel(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
+            AddBlocks(level.blocks, *models.block, registry, physics);
+        }
+
         if (!plantPlaces.empty())
         {
-            const std::expected<PlantModels, std::string> plants = LoadModels(renderSystem, PlantNames);
-            if (!plants.has_value())
-                return std::unexpected(plants.error());
+            if (const auto loaded = LoadPlantModels(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
 
-            AddPlants(registry, physics, *plants, plantPlaces);
+            const std::vector<entt::entity> plants = AddPlants(registry, physics, *models.plants, plantPlaces);
+            for (std::size_t index = 0; index < plants.size(); ++index)
+            {
+                const LevelItem owner =
+                    index < level.plants.size()
+                        ? LevelItem{LevelItem::Kind::Plant, index}
+                        : LevelItem{LevelItem::Kind::Grove, groves.grovesOfPlants[index - level.plants.size()]};
+                MarkItem(registry, plants[index], owner, CalculatePlantBounds(plantPlaces[index].kind));
+            }
         }
 
         if (!propPlaces.empty())
         {
-            const std::expected<PropModels, std::string> props = LoadProps(renderSystem);
-            if (!props.has_value())
-                return std::unexpected(props.error());
+            if (const auto loaded = LoadPropModels(renderSystem, models); !loaded.has_value())
+                return std::unexpected(loaded.error());
 
-            AddProps(registry, physics, *props, propPlaces, map);
+            const std::vector<entt::entity> props = AddProps(registry, physics, *models.props, propPlaces, map);
+            const auto mark = [&](std::size_t index, const LevelItem& owner)
+            { MarkItem(registry, props[index], owner, models.props->bounds[std::to_underlying(propPlaces[index].kind)]); };
+            const std::vector<LevelItem> owners = FindOwnersOfProps(level);
+            for (std::size_t index = 0; index < owners.size(); ++index)
+                mark(index, owners[index]);
+            for (std::size_t index = 0; index < groves.props.size(); ++index)
+                mark(firstGroveProp + index, LevelItem{LevelItem::Kind::Grove, groves.grovesOfProps[index]});
         }
 
         return map;

@@ -2,6 +2,7 @@
 
 #include "Gameplay/Breakables.h"
 #include "Physics/PhysicsWorld.h"
+#include "Renderer/ModelData.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "World/GroundMap.h"
@@ -64,6 +65,7 @@ namespace SmallCaliber::Gameplay
     // Found by the number of the kind.
     struct PropModels
     {
+        std::array<Renderer::Bounds, PropNames.size()> bounds;
         std::array<Renderer::ModelHandle, PropNames.size()> handles;
         std::array<std::vector<BreakablePart>, PropNames.size()> breakableParts; // Empty for a thing that stays whole
     };
@@ -120,7 +122,7 @@ namespace SmallCaliber::Gameplay
     void AddBridge(const PropPlace& place, World::GroundMap& ground);
 
     // Things with a footprint become obstacles, light ones break. All of them stand on the ground, also in the bed of a brook,
-    // only a bridge begins at the height of the meadow.
-    void AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
-                  std::span<const PropPlace> places, const World::GroundMap& ground);
+    // only a bridge begins at the height of the meadow. Returns one entity for every place, in the same order.
+    std::vector<entt::entity> AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
+                                       std::span<const PropPlace> places, const World::GroundMap& ground);
 }

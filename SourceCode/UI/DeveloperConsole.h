@@ -30,12 +30,16 @@ namespace SmallCaliber::UI
         [[nodiscard]] bool IsVisible() const noexcept;
 
         // Changes the settings, the light and the balance when something is chosen. The light of the level is the one to go
-        // back to. Called between Platform::DebugInterface::StartFrame() and the drawing of the frame.
+        // back to. Whether the editor is open is empty if there is no editor. Called between
+        // Platform::DebugInterface::StartFrame() and the drawing of the frame.
         void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
                   const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                   const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, const Gameplay::LevelCatalog& levels,
-                  std::string_view currentLevel, Core::LogHistory& logHistory);
+                  std::string_view currentLevel, std::optional<bool> isEditorOpen, Core::LogHistory& logHistory);
+
+        // True once after the editor of the levels was chosen in the bar: it opens or closes.
+        [[nodiscard]] bool TakeEditorSwitch() noexcept;
 
         // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
         [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
@@ -45,6 +49,7 @@ namespace SmallCaliber::UI
 
     private:
         bool m_isVisible = false;
+        bool m_isEditorSwitched = false;
         LevelsMenu m_levelsMenu;
         LightingWindow m_lightingWindow;
         PostEffectsWindow m_postEffectsWindow;

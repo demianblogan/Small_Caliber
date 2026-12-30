@@ -17,6 +17,18 @@ namespace SmallCaliber::Gameplay
     // No level reaches farther from the origin than that along X and Z, in meters.
     constexpr float MaxLevelReach = 250.0f;
 
+    // The limits of what a level may hold. Sizes are in meters.
+    constexpr float MinThingScale = 0.05f; // Of plants and props
+    constexpr float MaxThingScale = 10.0f;
+    constexpr float MinEllipseRadius = 0.5f; // Of groves and patches of the ground
+    constexpr float MaxEllipseRadius = 250.0f;
+    constexpr float MinBlockSize = 0.1f;
+    constexpr float MaxBlockSize = 100.0f;
+    constexpr int MaxFenceSectionCount = 250;
+    constexpr int MinGroveDensity = 10;
+    constexpr int MaxGroveDensity = 200;
+    constexpr int MaxGroveSeed = 9999;
+
     // A corner of the area where tanks can drive. The next corner of the list is connected with it, the last one with the
     // first.
     struct BorderCorner

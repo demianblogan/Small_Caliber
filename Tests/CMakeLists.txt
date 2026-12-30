@@ -19,6 +19,14 @@ add_executable(SmallCaliberTests
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameTimerTests.cpp
     Core/VersionTests.cpp
+    Editor/BorderChangesTests.cpp
+    Editor/EditorCameraTests.cpp
+    Editor/GroveChangesTests.cpp
+    Editor/LevelChangesTests.cpp
+    Editor/LevelDocumentTests.cpp
+    Editor/LevelFilesTests.cpp
+    Editor/LevelHistoryTests.cpp
+    Editor/ThingCatalogTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
@@ -31,6 +39,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelCatalogTests.cpp
     Gameplay/LevelCheckTests.cpp
     Gameplay/LevelFileTests.cpp
+    Gameplay/LevelItemsTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp
     Gameplay/PropsTests.cpp

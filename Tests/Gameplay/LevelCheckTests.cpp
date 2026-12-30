@@ -29,8 +29,8 @@ namespace SmallCaliber::Gameplay
         std::string Check(const Level& level)
         {
             std::string text;
-            for (const std::string& problem : CheckLevel(level))
-                text += problem + '\n';
+            for (const LevelProblem& problem : CheckLevel(level))
+                text += problem.message + '\n';
 
             return text;
         }
@@ -63,6 +63,17 @@ namespace SmallCaliber::Gameplay
 
         level.enemies.front().place = glm::vec2(2.0f, 20.0f);
         EXPECT_TRUE(Contains(Check(level), "another tank"));
+    }
+
+    TEST(LevelCheckTests, ProblemKnowsItsPlace)
+    {
+        Level level = CreateGoodLevel();
+        level.enemies.front().place = glm::vec2(0.0f, -40.0f);
+
+        const std::vector<LevelProblem> problems = CheckLevel(level);
+
+        ASSERT_FALSE(problems.empty());
+        EXPECT_EQ(problems.front().place, glm::vec2(0.0f, -40.0f));
     }
 
     TEST(LevelCheckTests, RiverNeedsABridge)

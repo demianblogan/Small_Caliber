@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <format>
 #include <system_error>
 #include <utility>
@@ -69,6 +70,16 @@ namespace SmallCaliber::Gameplay
         std::ranges::sort(catalog.otherLevels);
 
         return catalog;
+    }
+
+    std::expected<void, std::string> SaveCampaign(const std::filesystem::path& directory,
+                                                  const std::vector<std::string>& campaign)
+    {
+        assert(!campaign.empty());
+
+        constexpr int Indent = 4;
+
+        return Core::WriteTextFile(directory / "Campaign.json", JSON{{"levels", campaign}}.dump(Indent) + '\n');
     }
 
     std::filesystem::path GetLevelPath(const std::filesystem::path& directory, std::string_view name)

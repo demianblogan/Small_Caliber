@@ -27,6 +27,7 @@
 #include "Renderer/ResourceUploader.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
+#include "Renderer/Texture.h"
 #include "Renderer/TrackMap.h"
 #include "Renderer/UploadBuffer.h"
 #include "Renderer/Water.h"
@@ -37,6 +38,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -302,10 +304,13 @@ namespace SmallCaliber::Renderer
         std::uint32_t frameNumber = 0;
         FrameStatistics statistics;
         std::vector<PassTime> passTimes;
+        ImageData hiddenPicture;           // Only during TakePicture()
         std::filesystem::path picturePath; // Where to save the next frame, usually empty
+        bool isFrameHidden = false;        // Only during TakePicture()
 
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
+        std::vector<Texture> interfacePictures;
         std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
         std::vector<ModelParts> modelParts; // One for each of the models
         std::optional<Ground> ground;       // Empty until the game has chosen one
@@ -416,6 +421,46 @@ namespace SmallCaliber::Renderer
             return {};
         }
 
+        // What grows and flows on the ground.
+        struct GroundCover
+        {
+            Grass grass;
+            std::optional<Water> water;
+            TrackMap trackMap;
+        };
+
+        std::expected<GroundCover, std::string> CreateGroundCover(ResourceUploader& uploader, const GroundLayout& layout)
+        {
+            std::expected<Grass, std::string> createdGrass = Grass::Create(uploader, layout);
+            if (!createdGrass.has_value())
+                return std::unexpected(createdGrass.error());
+
+            std::optional<Water> createdWater;
+            if (!layout.streams.empty())
+            {
+                std::expected<Water, std::string> result =
+                    Water::Create(device.GetDevice(), uploader, descriptorHeap, layout.streams);
+                if (!result.has_value())
+                    return std::unexpected(result.error());
+
+                createdWater = std::move(*result);
+            }
+
+            std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, layout.mapSize);
+            if (!createdTrackMap.has_value())
+                return std::unexpected(createdTrackMap.error());
+
+            return GroundCover{
+                .grass = std::move(*createdGrass), .water = std::move(createdWater), .trackMap = std::move(*createdTrackMap)};
+        }
+
+        void SetGroundCover(GroundCover cover)
+        {
+            trackMap = std::move(cover.trackMap);
+            grass = std::move(cover.grass);
+            water = std::move(cover.water);
+        }
+
         std::expected<void, std::string> SetGround(const GroundData& data)
         {
             // The frames in work still use the old one.
@@ -430,32 +475,45 @@ namespace SmallCaliber::Renderer
             if (!created.has_value())
                 return std::unexpected(created.error());
 
-            std::expected<Grass, std::string> createdGrass = Grass::Create(*uploader, data);
-            if (!createdGrass.has_value())
-                return std::unexpected(createdGrass.error());
-
-            std::optional<Water> createdWater;
-            if (!data.streams.empty())
-            {
-                std::expected<Water, std::string> result =
-                    Water::Create(device.GetDevice(), *uploader, descriptorHeap, data.streams);
-                if (!result.has_value())
-                    return std::unexpected(result.error());
-
-                createdWater = std::move(*result);
-            }
-
-            std::expected<TrackMap, std::string> createdTrackMap = TrackMap::Create(device, descriptorHeap, data.mapSize);
-            if (!createdTrackMap.has_value())
-                return std::unexpected(createdTrackMap.error());
+            std::expected<GroundCover, std::string> cover = CreateGroundCover(*uploader, data.layout);
+            if (!cover.has_value())
+                return std::unexpected(cover.error());
 
             if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
                 return uploaded;
 
-            trackMap = std::move(*createdTrackMap);
             ground = std::move(*created);
-            grass = std::move(*createdGrass);
-            water = std::move(createdWater);
+            SetGroundCover(std::move(*cover));
+
+            return {};
+        }
+
+        std::expected<void, std::string> SetGroundLayout(const GroundLayout& layout)
+        {
+            assert(ground.has_value());
+
+            // The frames in work still use the old one.
+            if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
+                return waited;
+
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            std::expected<Ground::Shape, std::string> shape =
+                Ground::CreateShape(device.GetDevice(), *uploader, descriptorHeap, layout);
+            if (!shape.has_value())
+                return std::unexpected(shape.error());
+
+            std::expected<GroundCover, std::string> cover = CreateGroundCover(*uploader, layout);
+            if (!cover.has_value())
+                return std::unexpected(cover.error());
+
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return uploaded;
+
+            ground->SetShape(std::move(*shape));
+            SetGroundCover(std::move(*cover));
 
             return {};
         }
@@ -968,13 +1026,14 @@ namespace SmallCaliber::Renderer
                 });
 
             // The marks and the interface go over the finished picture and need no depth.
-            renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
-                                [&]
-                                {
-                                    DrawRectangles(PipelineKind::Mark, frames[frameIndex].marks, scene.marks.size(),
-                                                   steadyCamera);
-                                    debugInterface->Draw(commandList.Get());
-                                });
+            if (!isFrameHidden)
+                renderGraph.AddPass({.name = "Interface", .colorTarget = picture},
+                                    [&]
+                                    {
+                                        DrawRectangles(PipelineKind::Mark, frames[frameIndex].marks, scene.marks.size(),
+                                                       steadyCamera);
+                                        debugInterface->Draw(commandList.Get());
+                                    });
 
             return renderGraph.Execute(device, descriptorHeap, commandList.Get(), timer, frameIndex);
         }
@@ -1103,7 +1162,7 @@ namespace SmallCaliber::Renderer
             timer.Stop(commandList.Get(), frameIndex);
 
             std::optional<std::expected<PictureCapture, std::string>> capture;
-            if (!picturePath.empty())
+            if (isFrameHidden || !picturePath.empty())
                 capture = PictureCapture::Record(device, commandList.Get(), swapChain.GetBackBuffer());
 
             if (const auto closed = CheckResult("Close of the command list", commandList->Close()); !closed.has_value())
@@ -1111,7 +1170,9 @@ namespace SmallCaliber::Renderer
 
             commandQueue.Execute(commandList.Get());
 
+            // A hidden frame stays in the back buffer, and the next one is drawn over it.
             const TimePoint presentStart = Clock::now();
+            if (!isFrameHidden)
             {
                 PROFILE_ZONE("Present");
                 if (const auto presented = swapChain.Present(isVSyncOn); !presented.has_value())
@@ -1136,6 +1197,19 @@ namespace SmallCaliber::Renderer
             if (const auto waited = commandQueue.WaitForIdle(); !waited.has_value())
                 return waited;
 
+            if (isFrameHidden)
+            {
+                if (!capture->has_value())
+                    return std::unexpected(capture->error());
+
+                std::expected<ImageData, std::string> image = (*capture)->Read();
+                if (!image.has_value())
+                    return std::unexpected(image.error());
+
+                hiddenPicture = std::move(*image);
+                return {};
+            }
+
             const std::filesystem::path path = std::exchange(picturePath, {});
             const std::expected<void, std::string> saved =
                 capture->has_value() ? SavePicture(**capture, path) : std::unexpected(capture->error());
@@ -1143,6 +1217,41 @@ namespace SmallCaliber::Renderer
                 Log::Write(LogCategory::Renderer, LogLevel::Error, "The picture was not saved: {}", saved.error());
 
             return {};
+        }
+
+        std::expected<ImageData, std::string> TakePicture(const Scene& scene, Platform::WindowSize pictureSize)
+        {
+            if (const auto set = SetPictureSize(pictureSize); !set.has_value())
+                return std::unexpected(set.error());
+
+            isFrameHidden = true;
+            const std::expected<void, std::string> drawn = DrawFrame(scene, false);
+            isFrameHidden = false;
+            if (!drawn.has_value())
+                return std::unexpected(drawn.error());
+
+            return std::exchange(hiddenPicture, {});
+        }
+
+        std::expected<std::uint64_t, std::string> AddInterfacePicture(ImageData image, std::string_view name)
+        {
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            // The interface writes colors into the picture as they are stored, so they must not be converted.
+            std::expected<Texture, std::string> texture =
+                Texture::Create(device.GetDevice(), *uploader, descriptorHeap,
+                                CreateTextureData(std::move(image), ColorSpace::Linear), ColorSpace::Linear, name);
+            if (!texture.has_value())
+                return std::unexpected(texture.error());
+
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return std::unexpected(uploaded.error());
+
+            interfacePictures.push_back(std::move(*texture));
+
+            return descriptorHeap.GetGPUHandle(interfacePictures.back().GetDescriptorIndex()).ptr;
         }
 
         static std::expected<void, std::string> SavePicture(const PictureCapture& capture, const std::filesystem::path& path)
@@ -1259,6 +1368,15 @@ namespace SmallCaliber::Renderer
         return {};
     }
 
+    std::expected<void, std::string> RenderSystem::SetGroundLayout(const GroundLayout& layout)
+    {
+        const std::expected<void, std::string> set = m_state->SetGroundLayout(layout);
+        if (!set.has_value())
+            return std::unexpected(m_state->ExplainFailure(set.error()));
+
+        return {};
+    }
+
     std::expected<void, std::string> RenderSystem::DrawFrame(const Scene& scene, Platform::WindowSize pictureSize,
                                                              bool isVSyncOn)
     {
@@ -1294,6 +1412,24 @@ namespace SmallCaliber::Renderer
     const std::vector<PassTime>& RenderSystem::GetPassTimes() const noexcept
     {
         return m_state->passTimes;
+    }
+
+    std::expected<ImageData, std::string> RenderSystem::TakePicture(const Scene& scene, Platform::WindowSize pictureSize)
+    {
+        std::expected<ImageData, std::string> picture = m_state->TakePicture(scene, pictureSize);
+        if (!picture.has_value())
+            return std::unexpected(m_state->ExplainFailure(picture.error()));
+
+        return picture;
+    }
+
+    std::expected<std::uint64_t, std::string> RenderSystem::AddInterfacePicture(ImageData image, std::string_view name)
+    {
+        const std::expected<std::uint64_t, std::string> added = m_state->AddInterfacePicture(std::move(image), name);
+        if (!added.has_value())
+            return std::unexpected(m_state->ExplainFailure(added.error()));
+
+        return added;
     }
 
     void RenderSystem::SavePictureOfNextFrame(std::filesystem::path path)

@@ -422,6 +422,11 @@ namespace SmallCaliber::World
         return m_streams;
     }
 
+    bool GroundMap::LooksLike(const GroundMap& other) const
+    {
+        return m_size == other.m_size && m_image.pixels == other.m_image.pixels && m_streams == other.m_streams;
+    }
+
     std::vector<std::vector<glm::vec2>> GroundMap::CreateDeepWaterOutlines() const
     {
         // From the edge of the water. So the front of a tank reaches over it, but its tracks stay almost dry.

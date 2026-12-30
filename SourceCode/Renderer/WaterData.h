@@ -19,6 +19,8 @@ namespace SmallCaliber::Renderer
         glm::vec2 across{0.0f}; // The direction to the bank on the right side of the current
         float distance = 0.0f;  // From the first point along the brook
         float ford = 0.0f;      // 1 in the middle of a ford, where the water is clearer and calmer
+
+        [[nodiscard]] bool operator==(const WaterPoint&) const = default;
     };
 
     // Something round that stands in the water. The current goes around it.
@@ -26,6 +28,8 @@ namespace SmallCaliber::Renderer
     {
         glm::vec2 place{0.0f};
         float radius = 0.0f;
+
+        [[nodiscard]] bool operator==(const WaterStone&) const = default;
     };
 
     // Water that flows from its first point to its last one.
@@ -35,6 +39,8 @@ namespace SmallCaliber::Renderer
         std::vector<WaterStone> stones;
         float halfWidth = 0.0f; // Away from the fords
         float speed = 0.0f;     // In the middle, in meters per second
+
+        [[nodiscard]] bool operator==(const WaterStream&) const = default;
     };
 
     // The streams in the form that Water.hlsl reads.
