@@ -1,6 +1,7 @@
 #include "Core/Files/TextFile.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelFile.h"
+#include "World/PaintedGround.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -9,7 +10,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -96,6 +99,23 @@ namespace SmallCaliber::Gameplay
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(12.0f, 12.0f)).sand, 1.0f);
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(-12.0f, 12.0f)).dirt, 1.0f);
         EXPECT_GT(map.ReadWaterDepth(glm::vec2(10.0f, 0.0f)), 0.2f);
+    }
+
+    TEST(LevelBuildingTests, PaintLiesOverThePatchesAndUnderTheRoads)
+    {
+        Level level = CreateLevelWithBrook();
+        level.streams.clear();
+        level.roads = {Road{.points = {{0.0f, -26.0f}, {0.0f, 26.0f}}, .hasGrassStrip = false}};
+        level.patches = {GroundPatch{.kind = PatchKind::Sand, .place = {10.0f, 0.0f}, .radii = {5.0f, 5.0f}}};
+        Renderer::ImageData meadow{.width = 160, .height = 160};
+        for (int pixel = 0; pixel < meadow.width * meadow.height; ++pixel)
+            meadow.pixels.append_range(std::array{std::byte{0}, std::byte{0}, std::byte{255}, std::byte{255}});
+        level.paintedGround = World::CreatePaintedGround(meadow);
+
+        const World::GroundMap map = CreateGroundMap(level, {});
+
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(10.0f, 0.0f)).sand, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f, 0.0f)).dirt, 1.0f);
     }
 
     TEST(LevelBuildingTests, RoadsThatLeaveTheLevelReachTheEdgeOfTheMap)

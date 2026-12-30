@@ -1,4 +1,7 @@
+#include "Core/Files/BinaryFile.h"
+#include "Core/Files/TextFile.h"
 #include "Gameplay/LevelFile.h"
+#include "Renderer/ImageData.h"
 
 #include <gtest/gtest.h>
 
@@ -195,5 +198,25 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(ConvertToJSON(*loaded), WholeLevel);
         ASSERT_FALSE(missing.has_value());
         EXPECT_NE(missing.error().find("Missing.json"), std::string::npos);
+    }
+
+    TEST(LevelFileTests, BrokenPictureOfTheGroundIsReported)
+    {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "SmallCaliberPaintedLevelTests";
+        const auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+        ASSERT_TRUE(SaveLevel(folder / "Level.json", *level).has_value());
+
+        ASSERT_TRUE(Core::WriteTextFile(folder / "LevelGround.png", "no picture").has_value());
+        const auto broken = LoadLevel(folder / "Level.json");
+        const Renderer::ImageData odd{.width = 3, .height = 2, .pixels = std::vector<std::byte>(24)};
+        ASSERT_TRUE(Core::WriteBinaryFile(folder / "LevelGround.png", *Renderer::EncodeImage(odd)).has_value());
+        const auto uneven = LoadLevel(folder / "Level.json");
+        std::filesystem::remove_all(folder);
+
+        ASSERT_FALSE(broken.has_value());
+        EXPECT_NE(broken.error().find("LevelGround.png"), std::string::npos);
+        ASSERT_FALSE(uneven.has_value());
+        EXPECT_NE(uneven.error().find("even"), std::string::npos);
     }
 }

@@ -1,6 +1,7 @@
 #include "World/GroundMap.h"
 
 #include "Renderer/GroundData.h"
+#include "World/PaintedGround.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -187,6 +188,8 @@ namespace SmallCaliber::World
             const float distance = distances[pixel];
             std::byte& earth = m_image.pixels[pixel * BytesPerPixel + Red];
             float share = 1.0f - glm::smoothstep(width * 0.5f - Softness, width * 0.5f + Softness, distance);
+            std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
+            sand = StoreShare(ReadShare(sand) * (1.0f - share));
             share = std::max(share, ReadShare(earth)); // Roads may cross
             if (hasGrassStrip)
                 share *= 1.0f - StripStrength * (1.0f - glm::smoothstep(StripWidth * 0.5f - StripSoftness,
@@ -223,6 +226,22 @@ namespace SmallCaliber::World
 
                         std::byte& share = m_image.pixels[pixel * BytesPerPixel + channel];
                         share = StoreShare(std::max(ReadShare(share), 1.0f - glm::smoothstep(-Softness, Softness, distance)));
+                    });
+    }
+
+    void GroundMap::Paint(const Renderer::ImageData& paint)
+    {
+        const glm::vec2 reach = glm::vec2(paint.width, paint.height) * (0.5f / PaintPixelsPerMeter) +
+                                1.0f / PaintPixelsPerMeter + RoughEdge.distance;
+        VisitPixels(-reach, reach, RoughEdge,
+                    [&](std::size_t pixel, glm::vec2 place)
+                    {
+                        const PaintShares painted = ReadPaint(paint, place);
+                        const float rest = std::max(1.0f - painted.dirt - painted.sand - painted.meadow, 0.0f);
+                        std::byte& earth = m_image.pixels[pixel * BytesPerPixel + Red];
+                        std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
+                        earth = StoreShare(ReadShare(earth) * rest + painted.dirt);
+                        sand = StoreShare(ReadShare(sand) * rest + painted.sand);
                     });
     }
 

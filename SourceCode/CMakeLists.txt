@@ -351,6 +351,8 @@ add_library(SmallCaliberCore STATIC
     World/GroundMap.h
     World/LevelCamera.cpp
     World/LevelCamera.h
+    World/PaintedGround.cpp
+    World/PaintedGround.h
     World/SceneObjects.cpp
     World/SceneObjects.h
 )

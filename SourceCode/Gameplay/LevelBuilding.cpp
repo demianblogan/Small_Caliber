@@ -292,6 +292,8 @@ namespace SmallCaliber::Gameplay
                     break;
             }
         }
+        if (level.paintedGround != nullptr)
+            map.Paint(*level.paintedGround);
         for (const Road& road : level.roads)
             map.PaintRoad(ExtendOverEdge(road.points, size), road.width, road.hasGrassStrip);
         for (const Stream& stream : level.streams)

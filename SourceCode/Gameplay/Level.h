@@ -3,6 +3,7 @@
 #include "Gameplay/Plants.h"
 #include "Gameplay/Props.h"
 #include "Renderer/SceneLight.h"
+#include "World/PaintedGround.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -146,6 +147,7 @@ namespace SmallCaliber::Gameplay
 
         std::vector<Road> roads;
         std::vector<GroundPatch> patches;
+        World::PaintedGround paintedGround; // Over the patches and under the roads. Has a file of its own
         std::vector<Stream> streams;
 
         std::vector<Grove> groves;

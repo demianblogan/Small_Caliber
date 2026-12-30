@@ -43,12 +43,15 @@ namespace SmallCaliber::World
         explicit GroundMap(glm::vec2 size);
 
         // A road of earth along a smooth curve through all the points, at least two. Between the wheel tracks of a wide road
-        // grass is left.
+        // grass is left. Sand that is there already goes away.
         void PaintRoad(std::span<const glm::vec2> points, float width, bool hasGrassStrip);
 
         // Bare earth and sand in the shape of an ellipse. The heading is in radians, clockwise from above.
         void PaintDirt(glm::vec2 center, glm::vec2 radii, float heading);
         void PaintSand(glm::vec2 center, glm::vec2 radii, float heading);
+
+        // What was painted by hand, see PaintedGround.h. It covers the earth and the sand that are there already.
+        void Paint(const Renderer::ImageData& paint);
 
         // A brook along a smooth curve through all the points, at least two; the water flows from the first to the last one.
         // It is so shallow that a tank can cross it everywhere. Both banks are bare earth. At a ford it is a little wider, and

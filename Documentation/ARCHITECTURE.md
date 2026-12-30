@@ -678,6 +678,10 @@ what is near the picture has to be drawn.
 - **A level** is a JSON file with its light, border, roads, water, objects and enemies
   (`Level`, `LevelFile`). Things stand anywhere and not on a grid. The file is made to be written by hand as well
   as by the editor: every object has one line, and what is as usual (no rotation, the ordinary size) is left out.
+- **Painted ground** (`World::PaintedGround`) is a picture beside the level, `LevelGround.png`, with 4 pixels per
+  meter and its middle at the origin. Red is earth, green is sand, blue is meadow, and where it is black, nothing is
+  painted. The game lays the patches of the file first, then this picture, then roads, then water. Black edges are cut
+  off, and a level without paint has no picture. The example shows a part of `Level.json`:
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
@@ -874,8 +878,9 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.
 - **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
-  be committed at once. `LevelDocument` compares the level with its file as text: after undoing
-  everything there is nothing to save.
+  be committed at once. `LevelDocument` compares the text of the level and its painted ground with the
+  files: after undoing everything there is nothing to save. All states of the history share one picture until
+  it is changed, and only then it is written again.
 - **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of
   the player, and it goes away when the level is saved. If the game was closed before that, the
   editor offers the changes the next time. It also asks before it leaves a level with changes.
