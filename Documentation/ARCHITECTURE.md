@@ -232,6 +232,12 @@ What the video card needs for a frame at 1600 × 900 on Intel UHD Graphics, with
 | 2 planes, 4 steps (used)            | 5.0 ms     |
 | 3 planes, 5 steps                   | 5.6 ms     |
 
+Almost half of this pass is the reading of the depth. Tried and left out:
+
+- Reading the steps from a map of distances with half the size: making the map takes as long as it saves.
+- Formulas without most of the sines and cosines: no difference.
+- 3 steps instead of 4: 0.2 ms, but the shade becomes worse.
+
 **Only what is seen is drawn.** `BuildDrawList()` puts a ball around every mesh and leaves out
 what is outside of the picture. The sun has a picture of its own, the shadow map, so a thing
 beside the screen still throws its shadow into it. The copies of a mesh stand in the order
