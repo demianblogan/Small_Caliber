@@ -48,6 +48,17 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(marks.front().position.z, -2.0f);
     }
 
+    TEST(AimMarksTests, LineGoesDownToAnAimOnTheGround)
+    {
+        const std::vector<Renderer::Mark> marks =
+            CreateMarks(glm::vec3(0.0f, 0.0f, -14.0f), 0.0f, AimSettings{.line = BarrelLine::Solid});
+        const Renderer::Mark& line = marks.at(0);
+
+        EXPECT_LT(line.up.y, 0.0f);
+        EXPECT_NEAR(glm::length(line.up), 1.0f, 1e-4f);
+        EXPECT_GT((line.position + line.up * line.halfHeight).y, 0.0f);
+    }
+
     TEST(AimMarksTests, NoLineToAnAimAtTheBarrel)
     {
         EXPECT_EQ(CreateMarks({0.0f, Height, -2.5f}, 0.0f).size(), CrossMarkCount);

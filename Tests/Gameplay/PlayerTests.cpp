@@ -6,6 +6,7 @@
 
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
 #include <optional>
@@ -54,62 +55,111 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(FindMiddleOfPlayers(registry), glm::vec3(1.0f, 0.0f, 4.0f));
     }
 
-    TEST(PlayerTests, MouseAimsAtAPlaceOfThePicture)
+    class PlayerAimTests : public testing::Test
     {
-        entt::registry registry;
-        const entt::entity tank = AddPlayer(registry, 0, glm::vec3(5.0f, 0.0f, 0.0f));
-        ApplyControls(registry, 0, Input::TankControls{.aimPlace = glm::vec2(0.0f)});
+    protected:
+        // The mouse is in the middle of the picture, and the camera looks at this place.
+        void LookAt(const glm::vec3& target)
+        {
+            m_camera = Renderer::Camera{.position = target + glm::vec3(0.0f, 60.0f, 35.0f), .target = target};
+            ApplyControls(m_registry, 0, Input::TankControls{.aimPlace = glm::vec2(0.0f)});
+        }
 
-        // The camera looks at this point, so it is in the middle of the picture.
-        const Renderer::Camera camera{.position = glm::vec3(0.0f, 30.0f, 20.0f), .target = glm::vec3(0.0f, 1.5f, -3.0f)};
-        AimTurrets(registry, camera, 1.5f);
+        void MoveStick(const glm::vec2& stick)
+        {
+            ApplyControls(m_registry, 0, Input::TankControls{.aimDirection = stick});
+        }
 
-        const std::optional<glm::vec3> point = registry.get<TankTurret>(tank).aimPoint;
+        [[nodiscard]] PlayerAim Find() const
+        {
+            return FindAim(m_registry, m_physics, m_tank, m_camera, 1.5f, 1.0f);
+        }
+
+        void AddEnemy(const glm::vec3& position)
+        {
+            const entt::entity enemy = m_registry.create();
+            m_registry.emplace<TankDrive>(enemy);
+            m_registry.emplace<Physics::BodyHandle>(
+                enemy, m_physics.AddMovingBox(Physics::Box{.position = position, .size = glm::vec2(4.0f)}));
+        }
+
+        entt::registry m_registry;
+        Physics::PhysicsWorld m_physics;
+        entt::entity m_tank = AddPlayer(m_registry, 0, glm::vec3(0.0f));
+        Renderer::Camera m_camera{.position = glm::vec3(0.0f, 90.0f, 1.0f)};
+    };
+
+    TEST_F(PlayerAimTests, MouseAimsAtThePlaceOnTheGround)
+    {
+        const glm::vec3 place(6.0f, 0.0f, -8.0f);
+        LookAt(place);
+        AimTurrets(m_registry, m_physics, m_camera, 1.5f);
+
+        const std::optional<glm::vec3> point = m_registry.get<TankTurret>(m_tank).aimPoint;
         ASSERT_TRUE(point.has_value());
-        EXPECT_NEAR(glm::distance(*point, camera.target), 0.0f, 1e-3f);
+        EXPECT_NEAR(glm::distance(*point, place), 0.0f, 1e-3f);
+        EXPECT_NEAR(m_registry.get<TankGun>(m_tank).shellWay.value_or(0.0f), 10.0f, 1e-3f);
     }
 
-    TEST(PlayerTests, StickAimsFromTheTank)
+    TEST_F(PlayerAimTests, MouseCannotAimTooNearOrTooFar)
     {
-        entt::registry registry;
-        const glm::vec3 position(5.0f, 0.0f, 7.0f);
-        const entt::entity tank = AddPlayer(registry, 0, position);
-        const auto findWay = [&]
-        {
-            const glm::vec3 point = FindAimPoint(registry, tank, Renderer::Camera{}, 1.5f, 1.0f);
-            EXPECT_NEAR(point.y, 1.5f, 1e-4f);
+        LookAt(glm::vec3(1.0f, 0.0f, 0.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(4.0f, 0.0f, 0.0f)), 0.0f, 1e-3f);
 
-            return glm::vec2(point.x - position.x, point.z - position.z);
-        };
+        LookAt(glm::vec3(0.0f, 0.0f, 30.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(0.0f, 0.0f, 20.0f)), 0.0f, 1e-3f);
 
+        // The barrel looks up on the screen.
+        LookAt(glm::vec3(0.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(0.0f, 0.0f, -4.0f)), 0.0f, 1e-3f);
+    }
+
+    TEST_F(PlayerAimTests, MouseOnAThingAimsAtTheHeightOfTheBarrel)
+    {
+        m_physics.AddObstacle(Physics::Box{.position = glm::vec3(10.0f, 0.0f, 0.0f), .size = glm::vec2(1.0f)});
+        LookAt(glm::vec3(10.0f, 0.0f, 0.0f));
+
+        EXPECT_NEAR(Find().point.y, 1.5f, 1e-4f);
+    }
+
+    TEST_F(PlayerAimTests, AimGoesOnToATankShortlyBehindIt)
+    {
+        AddEnemy(glm::vec3(12.0f, 0.0f, 0.0f)); // Its side is 10 m away
+
+        LookAt(glm::vec3(9.0f, 0.0f, 0.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(10.0f, 1.5f, 0.0f)), 0.0f, 0.05f);
+        EXPECT_GT(Find().shellWay, 11.0f);
+
+        LookAt(glm::vec3(7.0f, 0.0f, 0.0f));
+        EXPECT_NEAR(Find().shellWay, 7.0f, 1e-3f);
+
+        LookAt(glm::vec3(9.0f, 0.0f, 4.0f)); // Past the tank
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(9.0f, 0.0f, 4.0f)), 0.0f, 1e-3f);
+    }
+
+    TEST_F(PlayerAimTests, StickAlwaysAimsAsFarAsPossible)
+    {
         // Up on the screen is -Z. How far the stick is moved does not matter.
-        ApplyControls(registry, 0, Input::TankControls{.aimDirection = glm::vec2(0.0f, 0.2f)});
-        const glm::vec2 wayUp = findWay();
-        EXPECT_NEAR(wayUp.x, 0.0f, 1e-4f);
-        EXPECT_LT(wayUp.y, -1.0f);
+        MoveStick(glm::vec2(0.0f, 0.2f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(0.0f, 0.0f, -20.0f)), 0.0f, 1e-3f);
+
+        MoveStick(glm::vec2(1.0f, 0.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(20.0f, 0.0f, 0.0f)), 0.0f, 1e-3f);
 
         // The stick is let go.
-        ApplyControls(registry, 0, Input::TankControls{});
-        EXPECT_EQ(findWay(), wayUp);
-
-        ApplyControls(registry, 0, Input::TankControls{.aimDirection = glm::vec2(1.0f, 0.0f)});
-        EXPECT_NEAR(findWay().x, glm::length(wayUp), 1e-4f);
+        MoveStick(glm::vec2(0.0f));
+        EXPECT_NEAR(glm::distance(Find().point, glm::vec3(20.0f, 0.0f, 0.0f)), 0.0f, 1e-3f);
     }
 
-    TEST(PlayerTests, NearCameraBringsTheAimOfTheStickAlong)
+    TEST_F(PlayerAimTests, AimOfTheStickStaysInThePicture)
     {
-        entt::registry registry;
-        const entt::entity tank = AddPlayer(registry, 0, glm::vec3(0.0f));
-        const auto findDistance = [&](float height)
-        {
-            const Renderer::Camera camera{.position = glm::vec3(0.0f, height, 0.0f), .target = glm::vec3(0.0f)};
+        m_camera.position = glm::vec3(0.0f, 30.0f, 1.0f);
+        MoveStick(glm::vec2(0.0f, 1.0f));
 
-            return -FindAimPoint(registry, tank, camera, 1.5f, 1.0f).z;
-        };
-
-        EXPECT_FLOAT_EQ(findDistance(80.0f), 10.0f);
-        EXPECT_FLOAT_EQ(findDistance(40.0f), 10.0f);
-        EXPECT_FLOAT_EQ(findDistance(20.0f), 5.0f);
+        const PlayerAim aim = Find();
+        const glm::vec4 place = Renderer::CalculateViewProjection(m_camera, 1.5f) * glm::vec4(aim.point, 1.0f);
+        EXPECT_NEAR(place.y / place.w, 0.92f, 1e-3f);
+        EXPECT_LT(aim.shellWay, 10.0f);
     }
 
     TEST(PlayerTests, AimStaysAtTheBarrelWhenTheGamepadTakesOver)

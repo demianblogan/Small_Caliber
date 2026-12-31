@@ -546,7 +546,7 @@ namespace SmallCaliber::Gameplay
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
-        AimTurrets(m_registry, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
+        AimTurrets(m_registry, m_physics, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
         LookAround(m_registry, seconds, m_enemyRandom);
         TurnTurrets(m_registry, seconds);
 
@@ -621,8 +621,8 @@ namespace SmallCaliber::Gameplay
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
         {
-            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, steadyCamera, aspectRatio, interpolationFactor);
-            AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings,
+            const PlayerAim aim = FindAim(m_registry, m_physics, tank, steadyCamera, aspectRatio, interpolationFactor);
+            AddAimMarks(aim.point, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings,
                         CalculateReloading(m_registry, tank), scene.camera, scene.marks);
         }
     }

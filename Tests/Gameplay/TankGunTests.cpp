@@ -9,6 +9,8 @@
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
+#include <vector>
+
 namespace SmallCaliber::Gameplay
 {
     namespace
@@ -96,6 +98,19 @@ namespace SmallCaliber::Gameplay
         RunTicks(1);
 
         EXPECT_NEAR(glm::distance(FindShell(), glm::vec3(-MuzzleDistance, MuzzleHeight, 0.0f)), 0.0f, 1e-3f);
+    }
+
+    TEST_F(TankGunTests, ShellReachesTheGroundWhereItIsAimedAt)
+    {
+        m_registry.get<TankGun>(m_tank).shellWay = 9.0f;
+        RunTicks(1);
+
+        std::vector<ShellHit> hits;
+        for (int tick = 0; tick < 30 && hits.empty(); ++tick)
+            hits = m_shells.Update(m_physics, Tick);
+
+        ASSERT_EQ(hits.size(), 1);
+        EXPECT_NEAR(glm::distance(hits.at(0).position, glm::vec3(0.0f, 0.0f, -9.0f)), 0.0f, 1e-3f);
     }
 
     TEST_F(TankGunTests, ShellDoesNotStartBehindAWallInTheBarrel)

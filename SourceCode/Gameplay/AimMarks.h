@@ -24,7 +24,7 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] glm::vec3 GetColor(AimColor color);
 
     // Adds the aim of a player: a figure at the point under the mouse and a line that shows where the barrel points now and
-    // ends as far away as the aim. While the turret turns, the line comes closer to the figure.
+    // ends as far away as the aim, at the same height. While the turret turns, the line comes closer to the figure.
     //
     // The reloading is 1 right after a shot and 0 when the gun is loaded: the figure jumps apart, turns pale and closes again.
     // The line is gone for a moment, so that it does not cross the flash.
