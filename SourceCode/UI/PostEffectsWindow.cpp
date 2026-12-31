@@ -68,8 +68,9 @@ namespace SmallCaliber::UI
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.
-            // The vignette is switched in the menu and stays as it is.
-            const Renderer::PostEffectSettings defaults{.isVignetteOn = settings.isVignetteOn};
+            // The others are chosen in the menu and stay as they are.
+            const Renderer::PostEffectSettings defaults{.isVignetteOn = settings.isVignetteOn,
+                                                        .isBloomOn = settings.isBloomOn};
             ImGui::BeginDisabled(settings == defaults);
             if (ImGui::Button("Reset to Defaults"))
                 settings = defaults;

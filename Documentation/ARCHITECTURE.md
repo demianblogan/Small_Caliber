@@ -155,6 +155,7 @@ nothing of Direct3D, so tests can check it.
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
 | FSR or DLSS  | Upscaled scene             | The same with the library of AMD or NVIDIA, in place of the TAA; stretches a smaller scene |
 | Tape         | Upscaled scene             | Only with FSR and DLSS: the tape over the finished scene |
+| Bloom light, and its two blurs | Bloom   | Fire alone, once more and small, with its light spread around it |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -366,6 +367,12 @@ used: it would only show the steps at the edges more clearly. DLSS has a strengt
 could be measured. The aim and the interface are drawn later, so neither changes them. In the menu
 **Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
 slider in the window that opens there.
+
+**Bloom.** Usually everything that is brighter than some limit glows, but then white flowers and the sun
+on the water would do it, too. Here the `Glow`s are drawn once more, alone, into a picture with only 270 rows, and
+compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
+light, and the tone mapping adds 15 % of it. The number of rows is always the same, so the haze is equally wide on
+every screen. **Graphics → Post Effects → Bloom** switches it off.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

@@ -42,7 +42,8 @@ namespace SmallCaliber::Renderer
         constexpr UINT MaxDrawValueCount =
             std::max({ValueCount<BatchConstants>, ValueCount<TapeConstants>, ValueCount<ShadowTilesConstants>,
                       ValueCount<AmbientOcclusionConstants>, ValueCount<AmbientOcclusionBlurConstants>,
-                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<ToneMappingConstants>});
+                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<GlowConstants>, ValueCount<BloomBlurConstants>,
+                      ValueCount<ToneMappingConstants>});
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -265,6 +266,16 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const TrackMapConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const GlowConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const BloomBlurConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

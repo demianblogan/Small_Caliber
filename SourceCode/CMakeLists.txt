@@ -431,6 +431,7 @@ endif()
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
+    Renderer/Shaders/BloomBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Debris.hlsl
     Renderer/Shaders/Glow.hlsl

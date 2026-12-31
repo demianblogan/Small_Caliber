@@ -33,11 +33,18 @@ namespace SmallCaliber::Renderer
         // Whether the corners of the picture are darker, see VignetteStrength.
         bool isVignetteOn = true;
 
+        // Whether fire has a haze of light around it: flashes, explosions, sparks and the trace of a shell. Nothing else has
+        // one, no matter how bright it is.
+        bool isBloomOn = true;
+
         bool operator==(const PostEffectSettings&) const = default;
     };
 
     // The part of their light that the corners of the picture lose.
     inline constexpr float VignetteStrength = 0.9f;
+
+    // The part of the spread light that is added to the picture. With 0.40 the middle of an explosion was only a bright spot.
+    inline constexpr float BloomStrength = 0.15f;
 
     // Without anti-aliasing the picture is sharp enough, and sharpening would only show the steps at the edges more clearly.
     // So the chosen value is kept, but not used: 0.

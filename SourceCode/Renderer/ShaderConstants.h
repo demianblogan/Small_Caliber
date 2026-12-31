@@ -261,8 +261,30 @@ namespace SmallCaliber::Renderer
         std::uint32_t historyTexture = NoHistory;
     };
 
+    struct GlowConstants
+    {
+        static constexpr std::uint32_t NoDepth = 0xFFFFFFFF;
+
+        // From pixels of the target to pixels of the depth texture.
+        glm::vec2 depthScale{1.0f};
+
+        // A place in the descriptor heap, or NoDepth where the video card compares the depth.
+        std::uint32_t depthTexture = NoDepth;
+    };
+
+    struct BloomBlurConstants
+    {
+        // To the next pixel along the axis of the pass, in pixels.
+        glm::ivec2 direction{1, 0};
+
+        // A place in the descriptor heap. The texture is as large as the target of the pass.
+        std::uint32_t lightTexture = 0;
+    };
+
     struct ToneMappingConstants
     {
+        static constexpr std::uint32_t NoBloom = 0xFFFFFFFF;
+
         // A place in the descriptor heap. The texture is as large as the picture.
         std::uint32_t sceneTexture = 0;
 
@@ -272,5 +294,9 @@ namespace SmallCaliber::Renderer
         // From 0 to 1, see PostEffectSettings.
         float sharpness = 0.0f;
         float vignette = 0.0f;
+
+        // A place in the descriptor heap, or NoBloom, and which part of this light is added.
+        std::uint32_t bloomTexture = NoBloom;
+        float bloom = 0.0f;
     };
 }

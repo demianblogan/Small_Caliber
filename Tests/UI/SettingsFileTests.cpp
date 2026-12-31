@@ -32,7 +32,8 @@ namespace SmallCaliber::UI
             .postEffects = {.toneCurve = Renderer::ToneCurve::AgX,
                             .sharpness = 80,
                             .sharpnessWithDLSS = 30,
-                            .isVignetteOn = false},
+                            .isVignetteOn = false,
+                            .isBloomOn = false},
             .gameplay =
                 {
                     .aim =
@@ -152,10 +153,13 @@ namespace SmallCaliber::UI
 
     TEST(SettingsFileTests, WrongStrengthOfAnEffectIsDefault)
     {
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 101, "is_vignette_on": 5}})"), Settings{});
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 101, "is_vignette_on": 5, "is_bloom_on": "yes"}})"),
+                  Settings{});
 
-        const Settings limits{.postEffects = {.sharpness = 0, .isVignetteOn = false}};
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 0, "is_vignette_on": false}})"), limits);
+        const Settings limits{.postEffects = {.sharpness = 0, .isVignetteOn = false, .isBloomOn = false}};
+        EXPECT_EQ(
+            ParseSettings(R"({"post_effects": {"sharpness_percent": 0, "is_vignette_on": false, "is_bloom_on": false}})"),
+            limits);
     }
 
     TEST(SettingsFileTests, WrongDeadZonesAreDefault)

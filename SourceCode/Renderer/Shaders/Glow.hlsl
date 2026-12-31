@@ -23,6 +23,19 @@ struct Glow
     float unused;
 };
 
+// The same struct is in ShaderConstants.h.
+struct GlowConstants
+{
+    static const uint NoDepth = 0xFFFFFFFF;
+
+    // From pixels of the target to pixels of the depth texture.
+    float2 depthScale;
+
+    // A place in the descriptor heap, or NoDepth where the video card compares the depth.
+    uint depthTexture;
+};
+
+ConstantBuffer<GlowConstants> Constants : register(b0);
 StructuredBuffer<Glow> Glows : register(t0);
 
 struct PixelInput
@@ -82,10 +95,28 @@ float4 CalculateFire(PixelInput input)
     return float4(color, 1.0) * coverage;
 }
 
+// Whether something is in front of it. Depth is reversed: nearer means greater.
+bool IsHidden(float4 position)
+{
+    if (Constants.depthTexture == GlowConstants::NoDepth)
+        return false;
+
+    const Texture2D<float> depthTexture = ResourceDescriptorHeap[Constants.depthTexture];
+
+    return depthTexture.Load(int3(position.xy * Constants.depthScale, 0)) > position.z;
+}
+
 // The color is added to the picture. The alpha says how much of what is behind it disappears in the light.
 PixelOutput PixelMain(PixelInput input)
 {
     PixelOutput output;
+    if (IsHidden(input.position))
+    {
+        output.color = 0.0;
+
+        return output;
+    }
+
     if (input.kind == FireKind)
     {
         output.color = CalculateFire(input) * input.color.a;

@@ -132,6 +132,8 @@ namespace SmallCaliber::Renderer
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
+            BloomLight,
+            BloomBlur,
             ToneMapping,
             Mark,
             TrackPrint,
@@ -248,6 +250,9 @@ namespace SmallCaliber::Renderer
                 // The same after FSR or DLSS. The depth is not a target there: it may have another size.
                 GraphicsPipelineDescription{.shaderName = "Tape", .isTransparent = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
+                // Without a depth of its own: the target is much smaller than the scene.
+                GraphicsPipelineDescription{.shaderName = "Glow", .isGlowing = true, .renderTargetFormat = SceneFormat},
+                GraphicsPipelineDescription{.shaderName = "BloomBlur", .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
@@ -837,6 +842,7 @@ namespace SmallCaliber::Renderer
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
             bindPipeline(PipelineKind::Glow);
+            GraphicsPipeline::SetConstants(commandList.Get(), GlowConstants{});
             DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
 
             // Last, over everything that is seen through them.
@@ -939,6 +945,52 @@ namespace SmallCaliber::Renderer
                                 });
 
             return result;
+        }
+
+        // Draws everything that burns once more, alone and small, and spreads its light. So nothing else can glow: neither
+        // flowers nor the sun on the water.
+        GraphTexture AddBloomPasses(const Scene& scene, const CameraConstants& steadyCamera, float aspectRatio,
+                                    GraphTexture sceneDepth)
+        {
+            // Always as many rows: the haze is equally wide on every screen, and the next step hides the pixels.
+            constexpr int Height = 270;
+            const RenderTextureDescription description{
+                .size = {.width = static_cast<int>(std::lround(Height * aspectRatio)), .height = Height},
+                .format = SceneFormat,
+            };
+            const GraphTexture light = renderGraph.AddTexture("Bloom light", description);
+            const GraphTexture halfSpread = renderGraph.AddTexture("Half spread bloom", description);
+            const GraphTexture bloom = renderGraph.AddTexture("Bloom", description);
+
+            const glm::vec2 depthScale(static_cast<float>(sceneSize.width) / static_cast<float>(description.size.width),
+                                       static_cast<float>(sceneSize.height) / static_cast<float>(description.size.height));
+            renderGraph.AddPass(
+                {.name = "Bloom light", .colorTarget = light, .inputs = {sceneDepth}},
+                [=, this, &scene]
+                {
+                    BindPipeline(PipelineKind::BloomLight);
+                    GraphicsPipeline::SetConstants(
+                        commandList.Get(),
+                        GlowConstants{.depthScale = depthScale, .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth)});
+                    DrawRectangles(PipelineKind::BloomLight, frames[frameIndex].glows, scene.glows.size(), steadyCamera);
+                });
+
+            const auto addBlur =
+                [&](std::string_view name, GraphTexture source, GraphTexture target, const glm::ivec2& direction)
+            {
+                renderGraph.AddPass({.name = std::string(name), .colorTarget = target, .inputs = {source}},
+                                    [=, this]
+                                    {
+                                        DrawPicture(
+                                            PipelineKind::BloomBlur,
+                                            BloomBlurConstants{.direction = direction,
+                                                               .lightTexture = renderGraph.GetDescriptorIndex(source)});
+                                    });
+            };
+            addBlur("Bloom to the sides", light, halfSpread, glm::ivec2(1, 0));
+            addBlur("Bloom up and down", halfSpread, bloom, glm::ivec2(0, 1));
+
+            return bloom;
         }
 
         // Finds how much of the sky every pixel sees. The passes work in half the size of the scene: the result is soft
@@ -1134,8 +1186,16 @@ namespace SmallCaliber::Renderer
             else if (IsUpscalerUsed())
                 finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, *motion, sceneDepth, size);
 
+            RenderPassDescription tonePass{.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}};
+            std::optional<GraphTexture> bloom;
+            if (scene.postEffects.isBloomOn)
+            {
+                bloom = AddBloomPasses(scene, steadyCamera, aspectRatio, sceneDepth);
+                tonePass.inputs.push_back(*bloom);
+            }
+
             renderGraph.AddPass(
-                {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
+                std::move(tonePass),
                 [&]
                 {
                     DrawPicture(
@@ -1145,6 +1205,9 @@ namespace SmallCaliber::Renderer
                             .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
                             .sharpness = static_cast<float>(GetUsedSharpness(scene.postEffects, antiAliasing)) / 100.0f,
                             .vignette = scene.postEffects.isVignetteOn ? VignetteStrength : 0.0f,
+                            .bloomTexture =
+                                bloom.has_value() ? renderGraph.GetDescriptorIndex(*bloom) : ToneMappingConstants::NoBloom,
+                            .bloom = BloomStrength,
                         });
                 });
 

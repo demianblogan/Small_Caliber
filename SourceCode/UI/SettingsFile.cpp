@@ -163,6 +163,7 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "sharpness_percent", 0, 100, settings.sharpness);
             ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
             ReadFlag(object, "is_vignette_on", settings.isVignetteOn);
+            ReadFlag(object, "is_bloom_on", settings.isBloomOn);
         }
 
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
@@ -255,6 +256,7 @@ namespace SmallCaliber::UI
                  {"sharpness_percent", settings.postEffects.sharpness},
                  {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
                  {"is_vignette_on", settings.postEffects.isVignetteOn},
+                 {"is_bloom_on", settings.postEffects.isBloomOn},
              }},
             {"gameplay",
              {

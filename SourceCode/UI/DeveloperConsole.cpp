@@ -195,6 +195,7 @@ namespace SmallCaliber::UI
                 return;
 
             ImGui::MenuItem("Vignette", nullptr, &settings.isVignetteOn);
+            ImGui::MenuItem("Bloom", nullptr, &settings.isBloomOn);
             if (ImGui::MenuItem("Tone Curve and Sharpening", nullptr, window.IsVisible()))
                 window.Toggle();
 
