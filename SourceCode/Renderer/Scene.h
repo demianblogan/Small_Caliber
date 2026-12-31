@@ -110,6 +110,7 @@ namespace SmallCaliber::Renderer
         AntiAliasing antiAliasing = AntiAliasing::TAA;
         FSRPreset FSRQuality = FSRPreset::Quality;
         DLSSPreset DLSSQuality = DLSSPreset::Quality;
+        DLSSModel DLSSNetwork = DLSSModel::Convolutional;
         PostEffectSettings postEffects;
     };
 }

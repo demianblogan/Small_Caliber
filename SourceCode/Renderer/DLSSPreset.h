@@ -28,4 +28,14 @@ namespace SmallCaliber::Renderer
 
         return Percents[static_cast<std::size_t>(preset)];
     }
+
+    // The neural network inside of DLSS.
+    enum class DLSSModel
+    {
+        Convolutional, // The older kind: faster
+        Transformer,   // The newer kind: finer details, but slow on the first generations of GeForce RTX
+    };
+
+    // In the order of the values.
+    inline constexpr std::array<std::string_view, 2> DLSSModelNames{"convolutional", "transformer"};
 }

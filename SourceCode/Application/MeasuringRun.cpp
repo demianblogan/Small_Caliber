@@ -67,15 +67,19 @@ namespace SmallCaliber
             });
         }
 
-        for (std::size_t index = 0; index < Renderer::DLSSPresetNames.size(); ++index)
-        {
-            const auto preset = static_cast<Renderer::DLSSPreset>(index);
-            steps.push_back(MeasuringStep{
-                .name = std::format("DLSS {} ({}%)", Renderer::DLSSPresetNames[index], Renderer::GetScenePercent(preset)),
-                .antiAliasing = Renderer::AntiAliasing::DLSS,
-                .DLSSQuality = preset,
-            });
-        }
+        for (const Renderer::DLSSModel model : {Renderer::DLSSModel::Convolutional, Renderer::DLSSModel::Transformer})
+            for (std::size_t index = 0; index < Renderer::DLSSPresetNames.size(); ++index)
+            {
+                const auto preset = static_cast<Renderer::DLSSPreset>(index);
+                steps.push_back(MeasuringStep{
+                    .name =
+                        std::format("DLSS {} ({}%), {}", Renderer::DLSSPresetNames[index], Renderer::GetScenePercent(preset),
+                                    Renderer::DLSSModelNames[static_cast<std::size_t>(model)]),
+                    .antiAliasing = Renderer::AntiAliasing::DLSS,
+                    .DLSSQuality = preset,
+                    .DLSSNetwork = model,
+                });
+            }
 
         return steps;
     }

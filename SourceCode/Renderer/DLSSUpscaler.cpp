@@ -36,21 +36,29 @@ namespace SmallCaliber::Renderer
         {
             NVSDK_NGX_PerfQuality_Value quality;
             const char* modelParameter;
+
+            // F was made for the largest and the smallest scene, E for those between them. NVIDIA calls both deprecated: a
+            // later version of DLSS may not have them anymore, and then takes a model of its own choice.
+            NVSDK_NGX_DLSS_Hint_Render_Preset convolutionalModel;
         };
 
         // In the order of the presets.
         constexpr std::array<PresetNames, DLSSPresetNames.size()> NamesOfPresets{
-            PresetNames{NVSDK_NGX_PerfQuality_Value_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA},
-            PresetNames{NVSDK_NGX_PerfQuality_Value_MaxQuality, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality},
-            PresetNames{NVSDK_NGX_PerfQuality_Value_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced},
-            PresetNames{NVSDK_NGX_PerfQuality_Value_MaxPerf, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance},
+            PresetNames{NVSDK_NGX_PerfQuality_Value_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA,
+                        NVSDK_NGX_DLSS_Hint_Render_Preset_F},
+            PresetNames{NVSDK_NGX_PerfQuality_Value_MaxQuality, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality,
+                        NVSDK_NGX_DLSS_Hint_Render_Preset_E},
+            PresetNames{NVSDK_NGX_PerfQuality_Value_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced,
+                        NVSDK_NGX_DLSS_Hint_Render_Preset_E},
+            PresetNames{NVSDK_NGX_PerfQuality_Value_MaxPerf, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance,
+                        NVSDK_NGX_DLSS_Hint_Render_Preset_E},
             PresetNames{NVSDK_NGX_PerfQuality_Value_UltraPerformance,
-                        NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance},
+                        NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance, NVSDK_NGX_DLSS_Hint_Render_Preset_F},
         };
 
-        // The neural network inside of DLSS. NVIDIA recommends the newer M and L for the two smallest presets, but on a
-        // GeForce RTX 3060 they make them slower than Quality with K.
-        constexpr NVSDK_NGX_DLSS_Hint_Render_Preset Model = NVSDK_NGX_DLSS_Hint_Render_Preset_K;
+        // NVIDIA recommends the newer M and L for the two smallest presets, but on a GeForce RTX 3060 they make them slower
+        // than Quality with K.
+        constexpr NVSDK_NGX_DLSS_Hint_Render_Preset TransformerModel = NVSDK_NGX_DLSS_Hint_Render_Preset_K;
 
         // The folder with the files of the player. Its name is often the name of a person.
         std::string FindHomeDirectory()
@@ -304,13 +312,15 @@ namespace SmallCaliber::Renderer
 
     DLSSUpscaler::~DLSSUpscaler() = default;
 
-    std::expected<Platform::WindowSize, std::string> DLSSUpscaler::SetPreset(DLSSPreset preset,
+    std::expected<Platform::WindowSize, std::string> DLSSUpscaler::SetPreset(DLSSPreset preset, DLSSModel model,
                                                                              Platform::WindowSize pictureSize)
     {
         m_state->ReleaseFeature();
 
         const PresetNames& names = NamesOfPresets[static_cast<std::size_t>(preset)];
-        m_state->parameters->Set(names.modelParameter, static_cast<unsigned int>(Model));
+        m_state->parameters->Set(
+            names.modelParameter,
+            static_cast<unsigned int>(model == DLSSModel::Transformer ? TransformerModel : names.convolutionalModel));
 
         // Only the best size is used. The range is for games that change the size all the time, and the sharpness is not
         // supported anymore.
@@ -333,8 +343,8 @@ namespace SmallCaliber::Renderer
         m_state->preset = preset;
         m_state->pictureSize = pictureSize;
         m_state->sceneSize = Platform::WindowSize{.width = static_cast<int>(width), .height = static_cast<int>(height)};
-        Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS {}: from {} x {} to {} x {}", presetName, width, height,
-                   pictureSize.width, pictureSize.height);
+        Log::Write(LogCategory::Renderer, LogLevel::Info, "DLSS {} with the {} model: from {} x {} to {} x {}", presetName,
+                   DLSSModelNames[static_cast<std::size_t>(model)], width, height, pictureSize.width, pictureSize.height);
 
         return m_state->sceneSize;
     }

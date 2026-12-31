@@ -299,6 +299,7 @@ namespace SmallCaliber::Renderer
             Platform::WindowSize pictureSize;
             FSRPreset FSRQuality = FSRPreset::NativeAA;
             DLSSPreset DLSSQuality = DLSSPreset::DLAA;
+            DLSSModel DLSSNetwork = DLSSModel::Convolutional;
 
             bool operator==(const UpscalerChoice&) const = default;
         };
@@ -571,7 +572,10 @@ namespace SmallCaliber::Renderer
             if (antiAliasing == AntiAliasing::FSR)
                 choice = UpscalerChoice{.kind = AntiAliasing::FSR, .pictureSize = size, .FSRQuality = scene.FSRQuality};
             else if (antiAliasing == AntiAliasing::DLSS)
-                choice = UpscalerChoice{.kind = AntiAliasing::DLSS, .pictureSize = size, .DLSSQuality = scene.DLSSQuality};
+                choice = UpscalerChoice{.kind = AntiAliasing::DLSS,
+                                        .pictureSize = size,
+                                        .DLSSQuality = scene.DLSSQuality,
+                                        .DLSSNetwork = scene.DLSSNetwork};
 
             if (choice != upscalerChoice)
             {
@@ -633,7 +637,7 @@ namespace SmallCaliber::Renderer
                 dlssUpscaler = std::move(*created);
             }
 
-            return dlssUpscaler->SetPreset(choice.DLSSQuality, choice.pictureSize);
+            return dlssUpscaler->SetPreset(choice.DLSSQuality, choice.DLSSNetwork, choice.pictureSize);
         }
 
         [[nodiscard]] bool IsUpscalerUsed() const noexcept

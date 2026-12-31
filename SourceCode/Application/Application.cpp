@@ -420,6 +420,7 @@ namespace SmallCaliber
         m_settings.graphics.antiAliasing = step.antiAliasing;
         m_settings.graphics.FSRQuality = step.FSRQuality;
         m_settings.graphics.DLSSQuality = step.DLSSQuality;
+        m_scene.DLSSNetwork = step.DLSSNetwork;
 
         if (m_measuringRun->TakeStepStart())
         {

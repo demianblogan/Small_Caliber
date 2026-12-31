@@ -310,9 +310,13 @@ At the start the driver is asked whether the video card has DLSS. If not, the lo
 the menu item is gray. If DLSS cannot be started later, the TAA takes its place as with FSR. How
 large the scene is for a preset is decided by DLSS itself.
 
-DLSS has several models. The game uses K for every preset. NVIDIA recommends the newer M for
-Performance and L for Ultra Performance, but on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440)
-they are so slow that these presets lose to Quality:
+DLSS has several models. The game uses the older, convolutional ones (`DLSSModel`): F for DLAA and Ultra
+Performance, E for the presets between them. The newer transformer K is slower than FSR on a GeForce RTX 3060, and
+the simple shapes of the game should not need it. That is not measured yet: `--measure` tries every preset with
+both kinds. NVIDIA calls E and F deprecated, so a newer version of DLSS may lose them.
+
+These numbers are from the transformer K, on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440). NVIDIA recommends the
+newer M for Performance and L for Ultra Performance, but there they are so slow that these presets lose to Quality:
 
 | Anti-aliasing                    | FPS | Video card |
 |----------------------------------|-----|------------|
