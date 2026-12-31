@@ -77,14 +77,16 @@ namespace SmallCaliber
 
         std::filesystem::path GetMeasurementFolder(const LaunchOptions& options, const std::string& levelName)
         {
+            std::u8string name = u8"Measurement";
             if (options.isSceneHeavy)
-                return "MeasurementOfHeavyScene";
+                name += u8"OfHeavyScene";
+            else if (levelName != Gameplay::TestLevelName)
+                name += u8"Of" + std::u8string(levelName.begin(), levelName.end()); // UTF-8 and not the code page of Windows
 
-            if (levelName == Gameplay::TestLevelName)
-                return "Measurement";
+            if (options.isShooting)
+                name += u8"WithShots";
 
-            // UTF-8 and not the code page of Windows
-            return u8"MeasurementOf" + std::u8string(levelName.begin(), levelName.end());
+            return name;
         }
 
         // So long the picture of a level becomes smooth and the plants begin to sway.
@@ -157,7 +159,8 @@ namespace SmallCaliber
                 MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
                                  .processor = Platform::GetProcessorName()},
                 MeasuredLevel{.name = levelName,
-                              .wayToMiddle = isTestLevel ? std::nullopt : std::optional(FindWayToMiddle(level->playerPlace))},
+                              .wayToMiddle = isTestLevel ? std::nullopt : std::optional(FindWayToMiddle(level->playerPlace)),
+                              .isShooting = options.isShooting},
                 std::move(*steps));
         }
 

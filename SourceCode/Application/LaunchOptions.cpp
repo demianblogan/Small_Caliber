@@ -38,6 +38,12 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--shooting")
+            {
+                options.isShooting = true;
+                continue;
+            }
+
             if (argument == L"--level")
             {
                 ++index;
@@ -73,6 +79,9 @@ namespace SmallCaliber
 
         if (!options.measuredMode.empty() && !options.isMeasuring)
             return std::unexpected("The launch option --mode works only together with --measure");
+
+        if (options.isShooting && !options.isMeasuring)
+            return std::unexpected("The launch option --shooting works only together with --measure");
 
         if (options.isEditorOpen && (options.isMeasuring || options.isTakingPicture))
             return std::unexpected("The launch option --editor cannot be used together with --measure or --picture");

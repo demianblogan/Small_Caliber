@@ -146,7 +146,7 @@ the editor.
 
 | # | Branch                | Status | Steps                                                               |
 |---|-----------------------|--------|---------------------------------------------------------------------|
-| 1 | `feat/shots`          | 🔨     | The look of a shot, chosen on a page with variants; firing and the flight of the shell; the flash with its light, smoke, recoil; a blast that bends grass, bushes and trees; waves on brooks, rivers and fords, from shells and from tanks that drive through; hits on everything that stays whole and on everything that breaks; bales of hay that roll; barriers that only shells can break; trying bloom |
+| 1 | `feat/shots`          | ✅     | The look of a shot, chosen on a page with variants; firing and the flight of the shell; the flash with its light, smoke, recoil; a blast that bends grass, bushes and trees; waves on brooks, rivers and fords, from shells and from tanks that drive through; hits on everything that stays whole and on everything that breaks; bales of hay that roll; barriers that only shells can break; trying bloom |
 | 2 | `perf/forest`         | ✅     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
 | 3 | `feat/camera-zoom`    | ✅     | The player looks closer with the mouse wheel or the right stick |
 | 4 | `feat/enemy-driving`  | ⏳     | The Scout stands still, patrols or drives to a goal, goes around obstacles and never gets stuck |
@@ -170,7 +170,7 @@ the editor.
   earth.
 - **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing
   splinters of steel and flakes of paint. Water splashes up, and its surface makes waves and becomes calm again.
-- **Barriers**, at first logs and the arc of sandbags, stop a tank. They catch shells and fall apart after the second hit,
+- **Barriers**, at first logs and sandbags, stop a tank. They catch shells and fall apart after the second hit,
   then the way is free.
 - **A bale of hay rolls** when a tank hits it, loses straw and comes to rest. A shell tears it apart.
 

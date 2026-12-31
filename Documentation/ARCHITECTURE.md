@@ -635,6 +635,8 @@ before:
 - `--measure --level <name>` measures another level: the tank drives from its start to the
   middle. The results go into the folder `MeasurementOf<name>`. The numbers of the versions
   below always come from the test ground with its own route.
+- `--measure --shooting` lets the tank fire as fast as it can, for the speed in a battle: flashes,
+  smoke, explosions, broken things and bloom. The name of the folder ends with `WithShots`.
 - While the game is measured, every frame lasts exactly one tick for it, however long it
   really took. Two runs of one build therefore draw the same frames, and their pictures
   without anti-aliasing are equal in every pixel.

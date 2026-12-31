@@ -20,7 +20,7 @@ namespace SmallCaliber
         std::string processor;
     };
 
-    // Where the tank drives.
+    // Where the tank drives and whether it fires.
     struct MeasuredLevel
     {
         std::string name;
@@ -28,6 +28,8 @@ namespace SmallCaliber
         // From the start of the player to the middle of the level, as TankControls::moveDirection. Empty for the route of the
         // test ground, which stays the same in all versions.
         std::optional<glm::vec2> wayToMiddle;
+
+        bool isShooting = false; // The tank fires from the start until it stops
     };
 
     struct MeasuredMode
