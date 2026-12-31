@@ -21,6 +21,7 @@
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankStance.h"
+#include "Gameplay/TankTraffic.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TrackEffects.h"
 #include "Gameplay/TrackPrints.h"
@@ -366,7 +367,7 @@ namespace SmallCaliber::Gameplay
 
         for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
             look = LookingAround{};
-        m_registry.clear<WayDriving>();
+        m_registry.clear<WayDriving, BridgeClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
 
@@ -511,7 +512,7 @@ namespace SmallCaliber::Gameplay
         World::RememberPlacements(m_registry);
         SteerCirclingTanks(m_registry, m_time);
         FollowRoutes(m_registry, seconds);
-        SteerAlongWays(m_registry, m_drivingMap, seconds);
+        SteerAlongWays(m_registry, m_drivingMap, m_ground.GetBridges(), seconds);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);

@@ -64,6 +64,7 @@ namespace SmallCaliber::Gameplay
     void FollowRoutes(entt::registry& registry, float seconds)
     {
         constexpr float PassingDistance = 2.5f; // In meters: here the tank begins to turn to the next point
+        constexpr float LongestWait = 8.0f;     // In seconds, behind a tank that does not leave
         constexpr float ShortestPause = 1.0f;   // In seconds. If no point can be reached, the search does not run all the time
 
         for (const auto [tank, route, placement] : registry.view<RouteDriving, const World::Placement>().each())
@@ -73,11 +74,13 @@ namespace SmallCaliber::Gameplay
                 continue;
 
             const glm::vec2 place(placement.position.x, placement.position.z);
-            const bool isDriving = registry.all_of<WayDriving>(tank);
+            const WayDriving* driving = registry.try_get<const WayDriving>(tank);
+            const bool isDriving = driving != nullptr;
             const bool isAtStart = !isDriving && route.goal == 0 && !route.isGoingBack;
             const bool isPassing =
                 isDriving && IsPassingGoal(route) && glm::distance(place, route.points[route.goal]) < PassingDistance;
-            const bool hasStopped = !isDriving && route.timeSinceOrder >= ShortestPause;
+            const bool hasGivenUp = isDriving && route.isEndless && driving->waitedTime > LongestWait;
+            const bool hasStopped = hasGivenUp || (!isDriving && route.timeSinceOrder >= ShortestPause);
             if (!isAtStart && !isPassing && !hasStopped)
                 continue;
 

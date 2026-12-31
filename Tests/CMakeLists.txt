@@ -64,6 +64,7 @@ add_executable(SmallCaliberTests
     Gameplay/TankGunTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankStanceTests.cpp
+    Gameplay/TankTrafficTests.cpp
     Gameplay/TankTurretTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp

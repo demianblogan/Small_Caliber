@@ -31,7 +31,7 @@ namespace SmallCaliber::Gameplay
     void ResetRoute(RouteDriving& route);
 
     // Tells every tank with a route the next point when it is at the last one. The tank does not stop at the points between,
-    // it only does where it has to turn back or stays. A point that cannot be reached is left out as soon as the tank is as
-    // near to it as possible. Called before SteerAlongWays().
+    // it only does where it has to turn back or stays. A patrol does not wait long for a tank that stands in its way. A point
+    // that cannot be reached is left out as soon as the tank is as near to it as possible. Called before SteerAlongWays().
     void FollowRoutes(entt::registry& registry, float seconds);
 }

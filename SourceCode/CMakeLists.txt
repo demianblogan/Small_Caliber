@@ -201,6 +201,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankRig.h
     Gameplay/TankStance.cpp
     Gameplay/TankStance.h
+    Gameplay/TankTraffic.cpp
+    Gameplay/TankTraffic.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
     Gameplay/TrackEffects.cpp

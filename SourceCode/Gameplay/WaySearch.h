@@ -28,4 +28,7 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] float CalculateLineCost(const DrivingMap& map, glm::vec2 from, glm::vec2 to);
 
     [[nodiscard]] float CalculateLength(const Way& way);
+
+    // The point after so many meters of the way, or its end. The way must not be empty.
+    [[nodiscard]] glm::vec2 FindPoint(const Way& way, float length);
 }

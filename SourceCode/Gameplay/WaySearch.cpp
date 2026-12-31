@@ -251,4 +251,18 @@ namespace SmallCaliber::Gameplay
 
         return length;
     }
+
+    glm::vec2 FindPoint(const Way& way, float length)
+    {
+        for (std::size_t index = 1; index < way.points.size(); ++index)
+        {
+            const float pieceLength = glm::distance(way.points[index - 1], way.points[index]);
+            if (length < pieceLength)
+                return glm::mix(way.points[index - 1], way.points[index], length / pieceLength);
+
+            length -= pieceLength;
+        }
+
+        return way.points.back();
+    }
 }

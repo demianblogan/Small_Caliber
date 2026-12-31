@@ -35,6 +35,9 @@ namespace SmallCaliber::World
         float highHeight = 0.54f;
     };
 
+    // From the middle of the bridge: X along it, Y across.
+    [[nodiscard]] glm::vec2 FindPlaceOnBridge(const Bridge& bridge, glm::vec2 place);
+
     // Says what covers the ground at every place of a level: at first a meadow everywhere, then roads and sand are painted on
     // it and brooks are dug into it. The map is a rectangle around the origin; what lies at its edge goes on behind it. All
     // lengths are in meters.
@@ -97,6 +100,7 @@ namespace SmallCaliber::World
         [[nodiscard]] float ReadDrivingHeight(glm::vec2 place) const;
 
         [[nodiscard]] bool IsOnBridge(glm::vec2 place) const;
+        [[nodiscard]] const std::vector<Bridge>& GetBridges() const noexcept;
 
         // How deep the water is, 0 on dry ground and on a bridge.
         [[nodiscard]] float ReadWaterDepth(glm::vec2 place) const;

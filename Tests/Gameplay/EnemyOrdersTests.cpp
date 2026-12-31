@@ -39,7 +39,7 @@ namespace SmallCaliber::Gameplay
             for (float time = 0.0f; time < seconds; time += TickSeconds)
             {
                 FollowRoutes(m_registry, TickSeconds);
-                SteerAlongWays(m_registry, m_map, TickSeconds);
+                SteerAlongWays(m_registry, m_map, {}, TickSeconds);
                 DriveTanks(m_registry, m_physics, TickSeconds);
                 m_physics.Step(TickSeconds);
                 MoveTanks(m_registry, m_physics, TickSeconds);

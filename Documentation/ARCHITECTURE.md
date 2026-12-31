@@ -801,6 +801,12 @@ what is near the picture has to be drawn.
   of the corners, but only as far as the ground between them is open. It turns its front to the way before it starts, and
   brakes in time. It searches again at most once per second, when the map has changed or it was pushed off its way,
   and only one tank searches in a tick.
+- **Tanks among each other** (`TankTraffic`): the search goes around tanks that stand. For those that move, `ChooseCourse`
+  tries out some directions and speeds in every tick, looks 2.5 seconds ahead and takes the one that is most like the way
+  but touches nobody. Tanks that meet both turn to the right, and enemies always give way to the player. A bridge belongs
+  to one tank at a time (`BridgeClaim`); the others wait beside the road, 11 m before it. If a tank stands on the only
+  way, an enemy waits in front of it; a patrol turns to its next point after 8 seconds. Who does not get ahead for 2
+  seconds drives back a little and searches again.
 - **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
   route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
   the tank finds the way there itself. At the points between it does not stop.
