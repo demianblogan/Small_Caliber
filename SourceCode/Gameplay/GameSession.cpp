@@ -3,6 +3,9 @@
 #include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
 #include "Gameplay/Breakables.h"
+#include "Gameplay/DrivingObstacle.h"
+#include "Gameplay/Enemy.h"
+#include "Gameplay/EnemyOrders.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
@@ -18,10 +21,12 @@
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankStance.h"
+#include "Gameplay/TankTraffic.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TrackEffects.h"
 #include "Gameplay/TrackPrints.h"
 #include "Gameplay/WaterEffects.h"
+#include "Gameplay/WayDriving.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
@@ -31,6 +36,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
@@ -198,10 +204,27 @@ namespace SmallCaliber::Gameplay
         };
         registry.emplace<Player>(addTank(LevelItem{LevelItem::Kind::Player}, models.player, PlayerColor), Player{.number = 0});
         for (std::size_t index = 0; index < level.enemies.size(); ++index)
-            addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(level.enemies[index].kind)],
-                    OtherColor);
+        {
+            const EnemyKind kind = level.enemies[index].kind;
+            const entt::entity enemy =
+                addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(kind)], OtherColor);
+            registry.emplace<Enemy>(enemy, Enemy{.kind = kind});
+            registry.emplace<LookingAround>(enemy);
+            if (level.enemies[index].order != EnemyOrder::Stand)
+                registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
+        }
 
-        return Content{.registry = std::move(registry), .physics = std::move(physics), .ground = std::move(*ground)};
+        std::vector<glm::vec2> border;
+        for (const BorderCorner& corner : level.border)
+            border.push_back(corner.place);
+        DrivingMap drivingMap(border, ground->CreateDeepWaterOutlines());
+        drivingMap.AddShallowWater(*ground);
+        UpdateDrivingMap(registry, drivingMap);
+
+        return Content{.registry = std::move(registry),
+                       .physics = std::move(physics),
+                       .ground = std::move(*ground),
+                       .drivingMap = std::move(drivingMap)};
     }
 
     GameSession::GameSession(Models models, Content content, const Level& level, float aspectRatio)
@@ -209,6 +232,7 @@ namespace SmallCaliber::Gameplay
         , m_registry(std::move(content.registry))
         , m_physics(std::move(content.physics))
         , m_ground(std::move(content.ground))
+        , m_drivingMap(std::move(content.drivingMap))
         , m_light(level.light)
         , m_border(level.border)
         , m_levelSize(CalculateLevelSize(level))
@@ -227,9 +251,11 @@ namespace SmallCaliber::Gameplay
         // The wind and the clouds go on from where they are.
         const double previousTime = m_previousTime;
         const double time = m_time;
+        const std::uint32_t buildNumber = m_buildNumber + 1;
         *this = GameSession(std::move(m_models), std::move(*content), level, aspectRatio);
         m_previousTime = previousTime;
         m_time = time;
+        m_buildNumber = buildNumber;
 
         return {};
     }
@@ -339,8 +365,15 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<World::Stance>(tank);
         }
 
+        for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
+            look = LookingAround{};
+        m_registry.clear<WayDriving, PassageClaim>();
+        for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
+            ResetRoute(route);
+
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
+        UpdateDrivingMap(m_registry, m_drivingMap);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -358,6 +391,7 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetBalance(const TankBalance& balance)
     {
         SetPlayerHandling(m_registry, balance.player);
+        SetEnemyHandling(m_registry, balance.enemies);
     }
 
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
@@ -383,6 +417,54 @@ namespace SmallCaliber::Gameplay
     World::LevelSize GameSession::GetLevelSize() const noexcept
     {
         return m_levelSize;
+    }
+
+    std::uint32_t GameSession::GetBuildNumber() const noexcept
+    {
+        return m_buildNumber;
+    }
+
+    const DrivingMap& GameSession::GetDrivingMap() const noexcept
+    {
+        return m_drivingMap;
+    }
+
+    glm::vec2 GameSession::GetPlayerPlace() const
+    {
+        const glm::vec3 middle = FindMiddleOfPlayers(m_registry);
+
+        return glm::vec2(middle.x, middle.z);
+    }
+
+    std::vector<GameSession::EnemyDriving> GameSession::GetEnemyDriving() const
+    {
+        std::vector<EnemyDriving> enemies;
+        for (const auto [tank, enemy, placement] : m_registry.view<const Enemy, const World::Placement>().each())
+        {
+            EnemyDriving& result = enemies.emplace_back();
+            result.place = glm::vec2(placement.position.x, placement.position.z);
+            if (const WayDriving* driving = m_registry.try_get<const WayDriving>(tank); driving != nullptr)
+            {
+                result.way = CollectRest(driving->way, driving->passedLength);
+                result.way.insert(result.way.begin(), result.place);
+                result.isGoalReachable = driving->isSearchNeeded || driving->way.isComplete;
+            }
+        }
+
+        return enemies;
+    }
+
+    void GameSession::SendEnemy(std::size_t number, glm::vec2 goal)
+    {
+        std::size_t passed = 0;
+        for (const auto [tank, enemy, placement] : m_registry.view<const Enemy, const World::Placement>().each())
+            if (passed++ == number)
+            {
+                m_registry.emplace_or_replace<WayDriving>(tank, WayDriving{.goal = goal});
+                if (RouteDriving* route = m_registry.try_get<RouteDriving>(tank); route != nullptr)
+                    route->isFinished = true;
+                return;
+            }
     }
 
     Renderer::Camera GameSession::GetCamera(float aspectRatio) const
@@ -429,6 +511,8 @@ namespace SmallCaliber::Gameplay
 
         World::RememberPlacements(m_registry);
         SteerCirclingTanks(m_registry, m_time);
+        FollowRoutes(m_registry, seconds);
+        SteerAlongWays(m_registry, m_drivingMap, m_ground.GetBridges(), seconds);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);
@@ -450,11 +534,20 @@ namespace SmallCaliber::Gameplay
         BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
 
+        // Things break rarely, and nobody minds if a tank learns of it a little later.
+        constexpr int TicksBetweenMapUpdates = 15;
+        if (--m_ticksToMapUpdate <= 0)
+        {
+            UpdateDrivingMap(m_registry, m_drivingMap);
+            m_ticksToMapUpdate = TicksBetweenMapUpdates;
+        }
+
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
+        LookAround(m_registry, seconds, m_enemyRandom);
         TurnTurrets(m_registry, seconds);
 
         // The shells first: a new one starts at the end of the barrel.

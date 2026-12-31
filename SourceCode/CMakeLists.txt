@@ -74,6 +74,8 @@ add_library(SmallCaliberCore STATIC
     Editor/CurveChanges.h
     Editor/CurveTool.cpp
     Editor/CurveTool.h
+    Editor/DrivingView.cpp
+    Editor/DrivingView.h
     Editor/EditorCamera.cpp
     Editor/EditorCamera.h
     Editor/FileTool.cpp
@@ -104,6 +106,10 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelsWindow.h
     Editor/PlaceTool.cpp
     Editor/PlaceTool.h
+    Editor/RouteChanges.cpp
+    Editor/RouteChanges.h
+    Editor/RouteTool.cpp
+    Editor/RouteTool.h
     Editor/SelectTool.cpp
     Editor/SelectTool.h
     Editor/ThingCatalog.cpp
@@ -116,7 +122,15 @@ add_library(SmallCaliberCore STATIC
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
     Gameplay/Breakables.h
+    Gameplay/DrivingMap.cpp
+    Gameplay/DrivingMap.h
+    Gameplay/DrivingObstacle.cpp
+    Gameplay/DrivingObstacle.h
     Gameplay/Emitter.h
+    Gameplay/Enemy.cpp
+    Gameplay/Enemy.h
+    Gameplay/EnemyOrders.cpp
+    Gameplay/EnemyOrders.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp
@@ -127,6 +141,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/FlyingShells.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/GroundShapes.cpp
+    Gameplay/GroundShapes.h
     Gameplay/Groves.cpp
     Gameplay/Groves.h
     Gameplay/HeavyScene.cpp
@@ -185,6 +201,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankRig.h
     Gameplay/TankStance.cpp
     Gameplay/TankStance.h
+    Gameplay/TankTraffic.cpp
+    Gameplay/TankTraffic.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
     Gameplay/TrackEffects.cpp
@@ -197,6 +215,10 @@ add_library(SmallCaliberCore STATIC
     Gameplay/WaterEffects.h
     Gameplay/WaterMotion.cpp
     Gameplay/WaterMotion.h
+    Gameplay/WayDriving.cpp
+    Gameplay/WayDriving.h
+    Gameplay/WaySearch.cpp
+    Gameplay/WaySearch.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -361,6 +383,7 @@ add_library(SmallCaliberCore STATIC
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
+    UI/DrivingViewSettings.h
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
@@ -375,8 +398,8 @@ add_library(SmallCaliberCore STATIC
     UI/LogWindow.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
-    UI/PlayerWindow.cpp
-    UI/PlayerWindow.h
+    UI/TanksWindow.cpp
+    UI/TanksWindow.h
     UI/PostEffectsWindow.cpp
     UI/PostEffectsWindow.h
     UI/Settings.h

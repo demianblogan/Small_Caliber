@@ -13,5 +13,37 @@
         "roll_sway_percent": 100.0,
         "sway_frequency": 1.5,
         "sway_damping_percent": 45.0
+    },
+    "enemies": {
+        "Scout": {
+            "max_speed": 6.0,
+            "reverse_speed": 4.0,
+            "acceleration": 10.0,
+            "braking": 18.0,
+            "turn_speed_degrees": 130.0,
+            "turret_turn_speed_degrees": 150.0,
+            "reload_seconds": 3.0,
+            "shell_speed": 40.0,
+            "shell_range": 20.0,
+            "pitch_sway_percent": 100.0,
+            "roll_sway_percent": 100.0,
+            "sway_frequency": 1.5,
+            "sway_damping_percent": 45.0
+        },
+        "Grunt": {
+            "max_speed": 4.5,
+            "reverse_speed": 3.0,
+            "acceleration": 8.0,
+            "braking": 16.0,
+            "turn_speed_degrees": 100.0,
+            "turret_turn_speed_degrees": 110.0,
+            "reload_seconds": 3.0,
+            "shell_speed": 40.0,
+            "shell_range": 20.0,
+            "pitch_sway_percent": 100.0,
+            "roll_sway_percent": 100.0,
+            "sway_frequency": 1.5,
+            "sway_damping_percent": 45.0
+        }
     }
 }

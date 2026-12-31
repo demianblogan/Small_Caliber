@@ -786,6 +786,34 @@ what is near the picture has to be drawn.
   a direction and does not know whether a player or an enemy gives it. The hull
   drives only where it points and slows down while it turns. A direction behind
   the tank makes it drive backwards at once, without turning around.
+  A tank without an order to move holds its place, and no other one can push it away.
+- **Enemies** (`Enemy`) are the same tanks as that of the player, with numbers for every kind; only the orders come
+  from the game. A crew without a task has the component `LookingAround`: its turret rests, turns calmly to
+  another side and rests again.
+- **Where tanks can drive** is known by the `DrivingMap`: the level in squares of 50 cm. Each says whether the middle of a
+  tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
+  `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
+  think of the map. The check of a level uses the same map, so both always agree.
+- **The way of a tank** (`FindWay`) is searched with the algorithm A*. A meter through a brook, beside a rock or through a
+  fence counts as more than one, so a tank drives around a fence if the detour is shorter than about 11 m, and crushes it
+  otherwise. Straight lines then replace the stairs of the squares.
+- **Driving along a way** (`WayDriving`): a tank always drives to a point up to 3.5 m ahead on its way, which makes arcs
+  of the corners, but only as far as the ground between them is open. It turns its front to the way before it starts, and
+  brakes in time. It searches again at most once per second, when the map has changed or it was pushed off its way,
+  and only one tank searches in a tick.
+- **Tanks among each other** (`TankTraffic`): the search goes around tanks that stand. For those that move, `ChooseCourse`
+  tries out some directions and speeds in every tick, looks 2.5 seconds ahead and takes the one that is most like the way
+  but touches nobody. Tanks that meet both turn to the right, and enemies always give way to the player. Nobody
+  drives into a gate, a lane or onto a bridge while others come out of it: a tank needs a `PassageClaim` for every place on its
+  way that is too narrow for two. On a bridge there is only one tank at a time. The others wait beside the way, 11 m before
+  it, and who waits longest is next. If a tank stands on the only way, an enemy waits in front of it; a patrol turns to its
+  next point after 8 seconds. Who does not get ahead for 2 seconds drives back, or forward if that does not help, and searches
+  again.
+- **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
+  route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
+  the tank finds the way there itself. At the points between it does not stop.
+- **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
+  *Send Enemies*, a right click on an enemy chooses it, and one on the ground sends it there.
 - **Aiming.** The point under the mouse is looked for at the height of the barrel
   and not on the ground: a shell flies at this height, so it hits what is seen
   under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it
@@ -877,7 +905,10 @@ what is near the picture has to be drawn.
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
-  "enemies": [{"kind": "Scout", "place": [5, -30], "heading_degrees": 180}],
+  "enemies": [
+      {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
+      {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
+  ],
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -885,7 +916,8 @@ what is near the picture has to be drawn.
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
-  closes the way. A level with a mistake is not loaded, and the message names the line.
+  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. A
+  level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
   same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall
@@ -919,8 +951,8 @@ what is near the picture has to be drawn.
   in a special mode. The settings of the player stay as they are.
 - `SmallCaliber.exe --measure` uses no file, see *Measuring on another computer*.
 - **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
-  window **Player** of the developer console changes `Tanks.json` while the game
-  runs. *Save* writes to the copy next to the game and, if the game runs from
+  window **Tanks** of the developer console changes `Tanks.json` while the game
+  runs, with a tab for the player and for every kind of enemy. *Save* writes to the copy next to the game and, if the game runs from
   the build folder, also to the project; *Reset* goes back to what was saved
   last.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.
@@ -1043,6 +1075,10 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   one. The plants are seen before, grown on the real ground of the level by `GrowGroves`. Where nothing
   would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
   and rocks of it (`TakeGrovesApart`), at the same places.
+- **The order of an enemy** is chosen in the window of the selected tank (`RouteTool`, a part of `SelectTool`): *Stand*,
+  *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
+  Points are pulled with the mouse, a double click on the line makes a new one, and Del removes one. The line is the real way of
+  the tank, searched by `FindWay`; a point that it cannot reach is red, and the check of the level reports it, too.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
   mouse is near it, and Shift turns it in steps of 15 degrees.
 - **Roads, brooks and rivers** belong to `CurveTool`. For it all three are the same (`Curve`): points with a

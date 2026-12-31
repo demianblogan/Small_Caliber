@@ -134,6 +134,13 @@ namespace SmallCaliber::Gameplay
             object["kind"] = EnemyNames[static_cast<std::size_t>(enemy.kind)];
             object["place"] = ConvertPoint(enemy.place);
             WriteUnlessUsual(object, "heading_degrees", enemy.headingInDegrees, 0.0f);
+            if (enemy.order != EnemyOrder::Stand)
+            {
+                object["order"] = EnemyOrderNames[static_cast<std::size_t>(enemy.order)];
+                object["route"] = ConvertPoints(enemy.route);
+                if (enemy.isRouteClosed)
+                    object["is_route_closed"] = true;
+            }
 
             return object;
         }
@@ -578,13 +585,33 @@ namespace SmallCaliber::Gameplay
 
         EnemyPlace ReadEnemy(LevelReader& reader, const JSON& object)
         {
-            reader.CheckKeys(object, {"kind", "place", "heading_degrees"});
+            reader.CheckKeys(object, {"kind", "place", "heading_degrees", "order", "route", "is_route_closed"});
 
-            return EnemyPlace{
+            EnemyPlace enemy{
                 .kind = reader.ReadKind<EnemyKind>(object, EnemyNames),
                 .place = reader.ReadPoint(object, "place", PlaceRange),
                 .headingInDegrees = reader.ReadNumberOr(object, "heading_degrees", AngleRange, 0.0f),
+                .isRouteClosed = reader.ReadFlagOr(object, "is_route_closed", false),
             };
+            if (reader.Find(object, "order") != nullptr)
+            {
+                const std::string name = reader.ReadText(object, "order");
+                const std::optional<std::size_t> order = LevelReader::FindName(name, EnemyOrderNames);
+                if (!order.has_value())
+                    reader.Report(object, std::format("there is no order \"{}\"", name));
+                enemy.order = static_cast<EnemyOrder>(order.value_or(0));
+            }
+            reader.ReadList(object, "route", [&](const JSON& item)
+                            { enemy.route.push_back(reader.ConvertToPoint(item, "route", PlaceRange)); });
+
+            if (enemy.order == EnemyOrder::Stand && !enemy.route.empty())
+                reader.Report(object, "a tank with a \"route\" needs the \"order\" Patrol or DriveTo");
+            if (enemy.order != EnemyOrder::Stand && enemy.route.empty())
+                reader.Report(object, "this order needs a \"route\" with at least one point");
+            if (enemy.order != EnemyOrder::Patrol && enemy.isRouteClosed)
+                reader.Report(object, "only the route of a patrol can be closed");
+
+            return enemy;
         }
 
         Road ReadRoad(LevelReader& reader, const JSON& object)

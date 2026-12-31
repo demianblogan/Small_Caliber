@@ -25,6 +25,17 @@
         {"place": [-14, 46]}
     ],
     "player": {"place": [-27, 38]},
+    "enemies": [
+        {
+            "kind": "Scout",
+            "place": [-33, 20],
+            "heading_degrees": 270,
+            "order": "Patrol",
+            "route": [[-20, 20], [-19, 8], [-33, 6]],
+            "is_route_closed": true
+        },
+        {"kind": "Scout", "place": [23, 1], "order": "Patrol", "route": [[27, -12], [24, -29], [10, -35]]}
+    ],
     "roads": [
         {
             "width": 4.4,

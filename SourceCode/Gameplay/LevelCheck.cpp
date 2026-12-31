@@ -1,5 +1,7 @@
 #include "Gameplay/LevelCheck.h"
 
+#include "Gameplay/DrivingMap.h"
+#include "Gameplay/GroundShapes.h"
 #include "Gameplay/Groves.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/Plants.h"
@@ -14,9 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <format>
-#include <span>
 #include <string_view>
 #include <utility>
 
@@ -28,60 +28,10 @@ namespace SmallCaliber::Gameplay
         struct Obstacle
         {
             std::string_view name;
-            FootprintPart shape;       // In the world
-            bool canBeCleared = false; // A tank fells it or shoots it to pieces
+            FootprintPart shape;      // In the world
+            bool canBeFelled = false; // By every tank that drives against it
+            bool isBarrier = false;   // The player shoots it to pieces, but an enemy does not
         };
-
-        // A closed line through the points.
-        using Outline = std::span<const glm::vec2>;
-
-        float CalculateDistance(glm::vec2 place, const FootprintPart& shape)
-        {
-            const glm::vec2 way = place - shape.middle;
-            if (shape.radius > 0.0f)
-                return std::max(glm::length(way) - shape.radius, 0.0f);
-
-            // Counter-clockwise from above, and Z grows downwards.
-            const glm::vec2 right(std::cos(shape.heading), -std::sin(shape.heading));
-            const glm::vec2 down(-right.y, right.x);
-            const glm::vec2 turned(glm::dot(way, right), glm::dot(way, down));
-
-            return glm::length(glm::max(glm::abs(turned) - shape.size * 0.5f, glm::vec2(0.0f)));
-        }
-
-        float CalculateDistance(glm::vec2 place, glm::vec2 start, glm::vec2 end)
-        {
-            const glm::vec2 side = end - start;
-            const float length = glm::dot(side, side);
-            const float way = length > 0.0f ? std::clamp(glm::dot(place - start, side) / length, 0.0f, 1.0f) : 0.0f;
-
-            return glm::distance(place, start + side * way);
-        }
-
-        float CalculateDistanceToLine(glm::vec2 place, Outline outline)
-        {
-            float shortest = 2.0f * MaxLevelReach;
-            for (std::size_t index = 0; index < outline.size(); ++index)
-                shortest = std::min(shortest, CalculateDistance(place, outline[index], outline[(index + 1) % outline.size()]));
-
-            return shortest;
-        }
-
-        // Counts how often a line to the right crosses the outline.
-        bool IsInside(glm::vec2 place, Outline outline)
-        {
-            bool isInside = false;
-            for (std::size_t index = 0; index < outline.size(); ++index)
-            {
-                const glm::vec2 start = outline[index];
-                const glm::vec2 end = outline[(index + 1) % outline.size()];
-                if ((start.y > place.y) != (end.y > place.y) &&
-                    place.x < start.x + (end.x - start.x) * (place.y - start.y) / (end.y - start.y))
-                    isInside = !isInside;
-            }
-
-            return isInside;
-        }
 
         // Everything of a level that the check needs.
         struct Surroundings
@@ -112,13 +62,12 @@ namespace SmallCaliber::Gameplay
                     surroundings.obstacles.push_back(Obstacle{
                         .name = PlantNames[std::to_underlying(plant.kind)],
                         .shape = {.middle = glm::vec2(plant.x, plant.z), .radius = traits.trunkRadius * plant.scale},
-                        .canBeCleared = traits.size == PlantSize::SmallTree,
+                        .canBeFelled = traits.size == PlantSize::SmallTree,
                     });
             for (const PropPlace& prop : surroundings.props)
                 for (const FootprintPart& part : PlaceFootprint(prop))
-                    surroundings.obstacles.push_back(Obstacle{.name = PropNames[std::to_underlying(prop.kind)],
-                                                              .shape = part,
-                                                              .canBeCleared = IsBarrier(prop.kind)});
+                    surroundings.obstacles.push_back(Obstacle{
+                        .name = PropNames[std::to_underlying(prop.kind)], .shape = part, .isBarrier = IsBarrier(prop.kind)});
             for (const Block& block : level.blocks)
                 surroundings.obstacles.push_back(Obstacle{.name = "Block",
                                                           .shape = {.middle = glm::vec2(block.x, block.z),
@@ -128,52 +77,36 @@ namespace SmallCaliber::Gameplay
             return surroundings;
         }
 
-        // Where the middle of a tank can be: the level in small squares.
-        class DrivingMap
+        // The DrivingMap of a level that nobody has changed yet. Only the player can clear the barriers.
+        DrivingMap CreateDrivingMap(const Surroundings& surroundings, bool areBarriersClosed)
+        {
+            DrivingMap map(surroundings.border, surroundings.deepWater);
+            for (const Obstacle& obstacle : surroundings.obstacles)
+                if (!obstacle.canBeFelled && (!obstacle.isBarrier || areBarriersClosed))
+                    map.Add(Hindrance::Closed, obstacle.shape);
+
+            return map;
+        }
+
+        // Everything that a tank reaches from a place.
+        class ReachedCells
         {
         public:
-            explicit DrivingMap(const Surroundings& surroundings)
-            {
-                glm::vec2 highest = surroundings.border.front();
-                m_lowest = highest;
-                for (const glm::vec2 corner : surroundings.border)
-                {
-                    m_lowest = glm::min(m_lowest, corner);
-                    highest = glm::max(highest, corner);
-                }
-                m_count = glm::ivec2(glm::ceil((highest - m_lowest) / CellSize));
-                m_cells.resize(static_cast<std::size_t>(m_count.x) * static_cast<std::size_t>(m_count.y), Cell::Free);
-
-                for (int row = 0; row < m_count.y; ++row)
-                    for (int column = 0; column < m_count.x; ++column)
-                    {
-                        const glm::ivec2 cell(column, row);
-                        if (const glm::vec2 place = GetPlace(cell);
-                            !IsInside(place, surroundings.border) ||
-                            CalculateDistanceToLine(place, surroundings.border) < Reach)
-                            Get(cell) = Cell::Closed;
-                    }
-                for (const std::vector<glm::vec2>& water : surroundings.deepWater)
-                    CloseWater(water);
-                for (const Obstacle& obstacle : surroundings.obstacles)
-                    if (!obstacle.canBeCleared)
-                        CloseObstacle(obstacle.shape);
-            }
-
-            // Marks everything that a tank reaches from the place.
-            void DriveFrom(glm::vec2 place)
+            ReachedCells(const DrivingMap& map, glm::vec2 start)
+                : m_map(map)
+                , m_areReached(static_cast<std::size_t>(map.GetCellCount().x) * static_cast<std::size_t>(map.GetCellCount().y))
             {
                 std::vector<glm::ivec2> open;
                 const auto visit = [&](glm::ivec2 cell)
                 {
-                    if (IsOnMap(cell) && Get(cell) == Cell::Free)
+                    if (m_map.IsOnMap(cell) && !m_map.IsClosed(cell) && !m_areReached[GetIndex(cell)])
                     {
-                        Get(cell) = Cell::Reached;
+                        m_areReached[GetIndex(cell)] = true;
                         open.push_back(cell);
                     }
                 };
 
-                visit(FindCell(place));
+                visit(m_map.FindCell(start));
                 while (!open.empty())
                 {
                     const glm::ivec2 cell = open.back();
@@ -183,86 +116,30 @@ namespace SmallCaliber::Gameplay
                 }
             }
 
-            [[nodiscard]] bool IsReached(glm::vec2 place, float tolerance) const
+            [[nodiscard]] bool Contains(glm::vec2 place, float tolerance) const
             {
-                const auto cells = static_cast<int>(std::ceil(tolerance / CellSize));
+                const auto cells = static_cast<int>(std::ceil(tolerance / DrivingMap::CellSize));
                 for (int row = -cells; row <= cells; ++row)
                     for (int column = -cells; column <= cells; ++column)
                     {
-                        const glm::ivec2 cell = FindCell(place) + glm::ivec2(column, row);
-                        if (IsOnMap(cell) && Get(cell) == Cell::Reached && glm::distance(GetPlace(cell), place) <= tolerance)
+                        const glm::ivec2 cell = m_map.FindCell(place) + glm::ivec2(column, row);
+                        if (m_map.IsOnMap(cell) && m_areReached[GetIndex(cell)] &&
+                            glm::distance(m_map.GetPlace(cell), place) <= tolerance)
                             return true;
                     }
 
                 return false;
             }
 
-            static constexpr float CellSize = 0.5f; // In meters
-            static constexpr float Reach = 1.35f;   // Half the width of a tank and a little room at its sides
-
         private:
-            enum class Cell : std::uint8_t
+            [[nodiscard]] std::size_t GetIndex(glm::ivec2 cell) const
             {
-                Free,
-                Closed,
-                Reached,
-            };
-
-            [[nodiscard]] glm::ivec2 FindCell(glm::vec2 place) const
-            {
-                return glm::ivec2(glm::floor((place - m_lowest) / CellSize));
+                return static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(m_map.GetCellCount().x) +
+                       static_cast<std::size_t>(cell.x);
             }
 
-            [[nodiscard]] glm::vec2 GetPlace(glm::ivec2 cell) const
-            {
-                return m_lowest + (glm::vec2(cell) + 0.5f) * CellSize;
-            }
-
-            [[nodiscard]] bool IsOnMap(glm::ivec2 cell) const
-            {
-                return cell.x >= 0 && cell.y >= 0 && cell.x < m_count.x && cell.y < m_count.y;
-            }
-
-            [[nodiscard]] auto& Get(this auto& self, glm::ivec2 cell)
-            {
-                return self.m_cells[static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(self.m_count.x) +
-                                    static_cast<std::size_t>(cell.x)];
-            }
-
-            template <typename IsClosed>
-            void CloseCells(glm::vec2 lowest, glm::vec2 highest, const IsClosed& isClosed)
-            {
-                const glm::ivec2 first = glm::max(FindCell(lowest), glm::ivec2(0));
-                const glm::ivec2 last = glm::min(FindCell(highest), m_count - 1);
-                for (int row = first.y; row <= last.y; ++row)
-                    for (int column = first.x; column <= last.x; ++column)
-                        if (const glm::ivec2 cell(column, row); Get(cell) == Cell::Free && isClosed(GetPlace(cell)))
-                            Get(cell) = Cell::Closed;
-            }
-
-            void CloseWater(Outline water)
-            {
-                glm::vec2 lowest = water.front();
-                glm::vec2 highest = water.front();
-                for (const glm::vec2 point : water)
-                {
-                    lowest = glm::min(lowest, point);
-                    highest = glm::max(highest, point);
-                }
-                CloseCells(lowest - Reach, highest + Reach, [water](glm::vec2 place)
-                           { return IsInside(place, water) || CalculateDistanceToLine(place, water) < Reach; });
-            }
-
-            void CloseObstacle(const FootprintPart& shape)
-            {
-                const float radius = std::max(shape.radius, glm::length(shape.size) * 0.5f) + Reach;
-                CloseCells(shape.middle - radius, shape.middle + radius,
-                           [&shape](glm::vec2 place) { return CalculateDistance(place, shape) < Reach; });
-            }
-
-            glm::vec2 m_lowest{0.0f};
-            glm::ivec2 m_count{0};
-            std::vector<Cell> m_cells;
+            const DrivingMap& m_map;
+            std::vector<bool> m_areReached;
         };
 
         // A place where a tank starts.
@@ -321,7 +198,7 @@ namespace SmallCaliber::Gameplay
         }
 
         // One message for every side is enough.
-        void CheckOpenSides(const Level& level, const DrivingMap& map, std::vector<LevelProblem>& problems)
+        void CheckOpenSides(const Level& level, const ReachedCells& reached, std::vector<LevelProblem>& problems)
         {
             for (std::size_t index = 0; index < level.border.size(); ++index)
             {
@@ -335,7 +212,7 @@ namespace SmallCaliber::Gameplay
                 // At a corner the tape of the next side is seen.
                 for (float way = DrivingMap::Reach; way < length - DrivingMap::Reach; way += DrivingMap::CellSize)
                     if (const glm::vec2 place = start + (end - start) * (way / length);
-                        map.IsReached(place, DrivingMap::Reach + DrivingMap::CellSize))
+                        reached.Contains(place, DrivingMap::Reach + DrivingMap::CellSize))
                     {
                         problems.push_back(
                             LevelProblem{std::format("The side of the border from {} to {} has no tape, but nothing closes "
@@ -344,6 +221,24 @@ namespace SmallCaliber::Gameplay
                                          place});
                         break;
                     }
+            }
+        }
+
+        // From the place of the tank: a route goes through all of its points.
+        void CheckRoutes(const Level& level, const DrivingMap& map, std::vector<LevelProblem>& problems)
+        {
+            for (const EnemyPlace& enemy : level.enemies)
+            {
+                if (enemy.route.empty())
+                    continue;
+
+                const ReachedCells reached(map, enemy.place);
+                for (const glm::vec2 point : enemy.route)
+                    if (!reached.Contains(point, DrivingMap::CellSize))
+                        problems.push_back(
+                            LevelProblem{std::format("The enemy at {} cannot drive to the point {} of its route",
+                                                     Format(enemy.place), Format(point)),
+                                         point});
             }
         }
     }
@@ -374,13 +269,14 @@ namespace SmallCaliber::Gameplay
         if (!areFree.front())
             return problems;
 
-        DrivingMap map(surroundings);
-        map.DriveFrom(level.playerPlace);
+        const DrivingMap map = CreateDrivingMap(surroundings, false);
+        const ReachedCells reached(map, level.playerPlace);
         for (std::size_t index = 1; index < starts.size(); ++index)
-            if (areFree[index] && !map.IsReached(starts[index].place, DrivingMap::CellSize))
+            if (areFree[index] && !reached.Contains(starts[index].place, DrivingMap::CellSize))
                 problems.push_back(
                     LevelProblem{std::format("{} cannot be reached by the player", starts[index].name), starts[index].place});
-        CheckOpenSides(level, map, problems);
+        CheckOpenSides(level, reached, problems);
+        CheckRoutes(level, CreateDrivingMap(surroundings, true), problems);
 
         return problems;
     }

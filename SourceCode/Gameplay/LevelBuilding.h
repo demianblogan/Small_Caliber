@@ -54,8 +54,8 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] std::expected<void, std::string> LoadAllModels(Renderer::RenderSystem& renderSystem, LevelModels& models);
 
     // Fills the registry and the physics with everything of the level except the tanks, and brings the ground and the missing
-    // models to the renderer. Everything that the designer has placed gets the component ItemPart. Returns what covers the
-    // ground.
+    // models to the renderer. Everything that the designer has placed gets the component ItemPart, and what is in the way of
+    // tanks a DrivingObstacle. Returns what covers the ground.
     //
     // If a level is changed and built again, the ground that the renderer shows already saves loading the same textures. It
     // is a null pointer otherwise.

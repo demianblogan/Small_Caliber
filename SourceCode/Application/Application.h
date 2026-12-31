@@ -5,6 +5,7 @@
 #include "Core/Logging/LogHistory.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
+#include "Editor/DrivingView.h"
 #include "Editor/LevelEditor.h"
 #include "Gameplay/GameSession.h"
 #include "Gameplay/Level.h"
@@ -140,6 +141,7 @@ namespace SmallCaliber
 
         bool m_isEditorAvailable = false; // Only in the folder of the project
         Editor::LevelEditor m_editor;
+        Editor::DrivingView m_drivingView;
 
         std::optional<MeasuringRun> m_measuringRun; // Only with --measure
         bool m_isTakingPicture = false;             // Only with --picture

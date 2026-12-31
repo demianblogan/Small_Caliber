@@ -3,6 +3,7 @@
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
+#include "Gameplay/DrivingMap.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
@@ -28,6 +29,8 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -68,6 +71,29 @@ namespace SmallCaliber::Gameplay
 
         // Sees what the player sees after the last tick.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
+
+        // Another one after every Rebuild().
+        [[nodiscard]] std::uint32_t GetBuildNumber() const noexcept;
+
+        // Where tanks can drive, a quarter of a second old at most.
+        [[nodiscard]] const DrivingMap& GetDrivingMap() const noexcept;
+
+        // The middle between the players, X and Z.
+        [[nodiscard]] glm::vec2 GetPlayerPlace() const;
+
+        // The enemies always have the same order.
+        struct EnemyDriving
+        {
+            glm::vec2 place{0.0f};      // X and Z
+            std::vector<glm::vec2> way; // From the place to the goal, empty if the tank does not drive
+            bool isGoalReachable = true;
+        };
+
+        [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
+
+        // Lets an enemy drive to a place and stay there, until the level begins again. The number is the one in
+        // GetEnemyDriving().
+        void SendEnemy(std::size_t number, glm::vec2 goal);
 
         // For the editor of the levels, see the functions with the same names in LevelItems.h.
         [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
@@ -126,6 +152,7 @@ namespace SmallCaliber::Gameplay
             entt::registry registry;
             Physics::PhysicsWorld physics;
             World::GroundMap ground;
+            DrivingMap drivingMap;
         };
 
         // The name of the file without ".glb". The exhaust is where TankRig has it.
@@ -143,6 +170,9 @@ namespace SmallCaliber::Gameplay
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
+        DrivingMap m_drivingMap;
+        std::uint32_t m_buildNumber = 0;
+        int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
         World::LevelSize m_levelSize;
@@ -169,5 +199,7 @@ namespace SmallCaliber::Gameplay
         FlyingDebris m_debris;
         SurfaceMarks m_surfaceMarks;
         Core::RandomGenerator m_effectRandom;
+
+        Core::RandomGenerator m_enemyRandom; // A generator of its own, so that effects do not change what the enemies do
     };
 }

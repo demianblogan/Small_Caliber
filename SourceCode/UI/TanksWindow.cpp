@@ -1,4 +1,4 @@
-#include "UI/PlayerWindow.h"
+#include "UI/TanksWindow.h"
 
 #include <imgui.h>
 
@@ -51,19 +51,28 @@ namespace SmallCaliber::UI
             }
             ImGui::PopItemWidth();
         }
+
+        void DrawTab(const char* name, Gameplay::TankHandling& handling)
+        {
+            if (!ImGui::BeginTabItem(name))
+                return;
+
+            DrawSliders(handling);
+            ImGui::EndTabItem();
+        }
     }
 
-    void PlayerWindow::Toggle() noexcept
+    void TanksWindow::Toggle() noexcept
     {
         m_isVisible = !m_isVisible;
     }
 
-    bool PlayerWindow::IsVisible() const noexcept
+    bool TanksWindow::IsVisible() const noexcept
     {
         return m_isVisible;
     }
 
-    void PlayerWindow::Draw(Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& file)
+    void TanksWindow::Draw(Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& file)
     {
         if (!m_isVisible)
             return;
@@ -72,9 +81,15 @@ namespace SmallCaliber::UI
         const float fontSize = ImGui::GetFontSize();
         ImGui::SetNextWindowPos(ImVec2(fontSize, fontSize * 3.0f), ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin("Player", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (ImGui::Begin("Tanks", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
-            DrawSliders(balance.player);
+            if (ImGui::BeginTabBar("Kinds"))
+            {
+                DrawTab("Player", balance.player);
+                for (std::size_t kind = 0; kind < Gameplay::EnemyNames.size(); ++kind)
+                    DrawTab(Gameplay::EnemyNames[kind].data(), balance.enemies[kind]);
+                ImGui::EndTabBar();
+            }
             ImGui::Separator();
 
             // Gray while there is nothing to save.

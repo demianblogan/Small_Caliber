@@ -101,15 +101,6 @@ namespace SmallCaliber::World
         }
 
         // In the axes of the bridge: along it and across it.
-        glm::vec2 FindPlaceOnBridge(const Bridge& bridge, glm::vec2 place)
-        {
-            const glm::vec2 way = place - bridge.place;
-            const float cosine = std::cos(bridge.heading);
-            const float sine = std::sin(bridge.heading);
-
-            return glm::vec2(way.x * cosine - way.y * sine, way.x * sine + way.y * cosine);
-        }
-
         bool IsOnBridge(const Bridge& bridge, glm::vec2 place)
         {
             const glm::vec2 way = glm::abs(FindPlaceOnBridge(bridge, place));
@@ -131,6 +122,15 @@ namespace SmallCaliber::World
         {
             return static_cast<std::byte>(std::lround(glm::clamp(share, 0.0f, 1.0f) * 255.0f));
         }
+    }
+
+    glm::vec2 FindPlaceOnBridge(const Bridge& bridge, glm::vec2 place)
+    {
+        const glm::vec2 way = place - bridge.place;
+        const float cosine = std::cos(bridge.heading);
+        const float sine = std::sin(bridge.heading);
+
+        return glm::vec2(way.x * cosine - way.y * sine, way.x * sine + way.y * cosine);
     }
 
     std::optional<GroundMap> GroundMap::CreatePart(glm::vec2 lowest, glm::vec2 highest) const
@@ -465,6 +465,11 @@ namespace SmallCaliber::World
     bool GroundMap::IsOnBridge(glm::vec2 place) const
     {
         return std::ranges::any_of(m_bridges, [&place](const Bridge& bridge) { return World::IsOnBridge(bridge, place); });
+    }
+
+    const std::vector<Bridge>& GroundMap::GetBridges() const noexcept
+    {
+        return m_bridges;
     }
 
     float GroundMap::ReadWaterDepth(glm::vec2 place) const

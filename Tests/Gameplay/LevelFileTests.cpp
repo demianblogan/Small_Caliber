@@ -39,7 +39,7 @@ namespace SmallCaliber::Gameplay
     "player": {"place": [0, 35], "heading_degrees": 15.5},
     "enemies": [
         {"kind": "Scout", "place": [50, 20], "heading_degrees": 90},
-        {"kind": "Grunt", "place": [0, -30]}
+        {"kind": "Grunt", "place": [0, -30], "order": "Patrol", "route": [[10, -30], [10, -20]], "is_route_closed": true}
     ],
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
     "patches": [{"kind": "Dirt", "place": [5, 5], "radii": [6, 4]}],
@@ -97,7 +97,11 @@ namespace SmallCaliber::Gameplay
         EXPECT_TRUE(level->border[0].hasTape);
         EXPECT_FALSE(level->border[1].hasTape);
         EXPECT_EQ(level->playerPlace, glm::vec2(0.0f, 35.0f));
-        EXPECT_EQ(level->enemies.size(), 2u);
+        ASSERT_EQ(level->enemies.size(), 2u);
+        EXPECT_EQ(level->enemies[0].order, EnemyOrder::Stand);
+        EXPECT_EQ(level->enemies[1].order, EnemyOrder::Patrol);
+        EXPECT_EQ(level->enemies[1].route, (std::vector<glm::vec2>{{10.0f, -30.0f}, {10.0f, -20.0f}}));
+        EXPECT_TRUE(level->enemies[1].isRouteClosed);
         ASSERT_EQ(level->roads.size(), 1u);
         EXPECT_EQ(level->roads[0].points[1], glm::vec2(2.5f, 0.0f));
         ASSERT_EQ(level->patches.size(), 1u);
@@ -158,6 +162,14 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(GetError(Change("\"Brook\"", "\"River\"")).find("bridge"), std::string::npos);
         EXPECT_NE(GetError(Change("\"RailFence\"", "\"Crate\"")).find("PicketFence"), std::string::npos);
         EXPECT_NE(GetError(Change("\"title\": \"The Scouts\",", "")).find("\"title\" is missing"), std::string::npos);
+    }
+
+    TEST(LevelFileTests, OrderAndRouteHaveToFit)
+    {
+        EXPECT_NE(GetError(Change("\"Patrol\"", "\"Sleep\"")).find("Sleep"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"order\": \"Patrol\", ", "")).find("needs the \"order\""), std::string::npos);
+        EXPECT_NE(GetError(Change("[[10, -30], [10, -20]]", "[]")).find("at least one point"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"Patrol\"", "\"DriveTo\"")).find("only the route of a patrol"), std::string::npos);
     }
 
     TEST(LevelFileTests, TextThatIsNotALevelIsReported)

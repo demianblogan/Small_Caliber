@@ -2,6 +2,7 @@
 
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
+#include "Editor/RouteTool.h"
 #include "Gameplay/GameSession.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelItems.h"
@@ -13,6 +14,7 @@
 #include <glm/vec3.hpp>
 #include <imgui.h>
 
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -76,7 +78,10 @@ namespace SmallCaliber::Editor
         // Nothing if nothing is selected.
         [[nodiscard]] std::optional<Ring> FindRing(const Gameplay::Level& level, const Gameplay::GameSession& session) const;
 
-        void UseKeys(const Input::InputDevices& devices, LevelHistory& history, Gameplay::GameSession& session);
+        // The number of the enemy if nothing else is selected.
+        [[nodiscard]] std::optional<std::size_t> FindOnlyEnemy() const;
+
+        void UseKeys(const Input::InputDevices& devices, bool areTaken, LevelHistory& history, Gameplay::GameSession& session);
         void PressButton(const LevelPainter& painter, bool isAdding, const LevelHistory& history,
                          const Gameplay::GameSession& session);
         void Continue(bool isShiftHeld, const LevelHistory& history, Gameplay::GameSession& session);
@@ -98,10 +103,11 @@ namespace SmallCaliber::Editor
         void DrawWindow(LevelHistory& history, Gameplay::GameSession& session);
 
         // Fields for the numbers of the only selected thing. Returns true if the level was changed.
-        [[nodiscard]] bool DrawNumbers(Gameplay::Level& level) const;
+        [[nodiscard]] bool DrawNumbers(Gameplay::Level& level);
 
         Selection m_selection;
         std::optional<Gameplay::LevelItem> m_hovered;
+        RouteTool m_routeTool;
 
         Action m_action = Action::None;
         bool m_isTurningByKey = false;

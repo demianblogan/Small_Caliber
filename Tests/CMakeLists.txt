@@ -28,10 +28,14 @@ add_executable(SmallCaliberTests
     Editor/LevelDocumentTests.cpp
     Editor/LevelFilesTests.cpp
     Editor/LevelHistoryTests.cpp
+    Editor/RouteChangesTests.cpp
     Editor/ThingCatalogTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
+    Gameplay/DrivingMapTests.cpp
+    Gameplay/EnemyOrdersTests.cpp
+    Gameplay/EnemyTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
     Gameplay/FlyingGlowsTests.cpp
@@ -60,12 +64,15 @@ add_executable(SmallCaliberTests
     Gameplay/TankGunTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankStanceTests.cpp
+    Gameplay/TankTrafficTests.cpp
     Gameplay/TankTurretTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp
     Gameplay/TumblingPieceTests.cpp
     Gameplay/WaterEffectsTests.cpp
     Gameplay/WaterMotionTests.cpp
+    Gameplay/WayDrivingTests.cpp
+    Gameplay/WaySearchTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp
     Input/KeyboardTests.cpp

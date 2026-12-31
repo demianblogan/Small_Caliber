@@ -202,6 +202,17 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
+        void DrawDrivingMenu(DrivingViewSettings& settings)
+        {
+            if (!ImGui::BeginMenu("Driving"))
+                return;
+
+            ImGui::MenuItem("Show Map", nullptr, &settings.isMapVisible);
+            ImGui::MenuItem("Show Way to Mouse", nullptr, &settings.isWayVisible);
+            ImGui::MenuItem("Send Enemies", "Right Click", &settings.isSending);
+            ImGui::EndMenu();
+        }
+
         void DrawGraphicsMenu(GraphicsSettings& settings, Renderer::PostEffectSettings& postEffects,
                               const Renderer::AntiAliasingSupport& support, LightingWindow& lightingWindow,
                               PostEffectsWindow& postEffectsWindow)
@@ -251,8 +262,10 @@ namespace SmallCaliber::UI
                 if (ImGui::MenuItem("Controls", nullptr, m_controlsWindow.IsVisible()))
                     m_controlsWindow.Toggle();
                 ImGui::Separator();
-                if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
-                    m_playerWindow.Toggle();
+                if (ImGui::MenuItem("Tanks", nullptr, m_tanksWindow.IsVisible()))
+                    m_tanksWindow.Toggle();
+                ImGui::Separator();
+                DrawDrivingMenu(m_drivingView);
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
                 ImGui::Separator();
@@ -271,7 +284,7 @@ namespace SmallCaliber::UI
             m_postEffectsWindow.Draw(settings.postEffects, settings.graphics.antiAliasing);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
-            m_playerWindow.Draw(balance, balanceFile);
+            m_tanksWindow.Draw(balance, balanceFile);
         }
 
         m_logWindow.Draw(settings.logWindow, logHistory);
@@ -285,6 +298,11 @@ namespace SmallCaliber::UI
     bool DeveloperConsole::TakeEditorSwitch() noexcept
     {
         return std::exchange(m_isEditorSwitched, false);
+    }
+
+    const DrivingViewSettings& DeveloperConsole::GetDrivingView() const noexcept
+    {
+        return m_drivingView;
     }
 
     bool DeveloperConsole::IsChanging() const

@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 namespace SmallCaliber::Gameplay
@@ -32,8 +33,12 @@ namespace SmallCaliber::Gameplay
             return object;
         }
 
-        TankHandling ParseHandling(const JSON& object)
+        // The owner is a tank in the messages.
+        TankHandling ParseHandling(const JSON& parent, std::string_view owner)
         {
+            const auto child = parent.find(owner);
+            const JSON object = child != parent.end() && child->is_object() ? *child : JSON::object();
+
             TankHandling handling;
             for (const HandlingProperty& property : HandlingProperties)
             {
@@ -44,7 +49,7 @@ namespace SmallCaliber::Gameplay
                     handling.*property.value = static_cast<float>(value) * property.unit;
                 else
                     Log::Write(LogCategory::Gameplay, LogLevel::Warning,
-                               "The balance has no good value of \"{}\", the default is used", property.key);
+                               "The balance of \"{}\" has no good value of \"{}\", the default is used", owner, property.key);
             }
 
             return handling;
@@ -55,6 +60,8 @@ namespace SmallCaliber::Gameplay
     {
         JSON root;
         root["player"] = ConvertHandling(balance.player);
+        for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
+            root["enemies"][std::string(EnemyNames[kind])] = ConvertHandling(balance.enemies[kind]);
 
         constexpr int Indent = 4;
 
@@ -68,10 +75,13 @@ namespace SmallCaliber::Gameplay
         if (!root.is_object())
             return std::unexpected("The balance of the tanks is not valid JSON");
 
-        const auto player = root.find("player");
-        const bool hasPlayer = player != root.end() && player->is_object();
+        TankBalance balance{.player = ParseHandling(root, "player"), .enemies = {}};
+        const auto found = root.find("enemies");
+        const JSON enemies = found != root.end() && found->is_object() ? *found : JSON::object();
+        for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
+            balance.enemies[kind] = ParseHandling(enemies, EnemyNames[kind]);
 
-        return TankBalance{.player = ParseHandling(hasPlayer ? *player : JSON::object())};
+        return balance;
     }
 
     TankBalanceFile::TankBalanceFile(std::filesystem::path gamePath, std::filesystem::path projectPath)

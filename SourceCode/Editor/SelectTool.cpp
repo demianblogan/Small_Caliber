@@ -68,6 +68,7 @@ namespace SmallCaliber::Editor
         m_action = Action::None;
         m_isTurningByKey = false;
         m_changedLevel.reset();
+        m_routeTool.Reset();
     }
 
     void SelectTool::Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
@@ -80,7 +81,16 @@ namespace SmallCaliber::Editor
         if (ImGui::IsMousePosValid())
             m_mouseOnGround = FindMouseOnGround(camera, aspectRatio);
 
-        UseKeys(devices, history, session);
+        const std::optional<std::size_t> enemy = FindOnlyEnemy();
+        const bool isRouteBusy = m_action == Action::None && !m_changedLevel.has_value() &&
+                                 m_routeTool.Update(devices, painter, m_mouseOnGround, enemy, history);
+        UseKeys(devices, isRouteBusy, history, session);
+        if (isRouteBusy)
+        {
+            m_hovered.reset();
+            return;
+        }
+
         if (m_action != Action::None)
         {
             const bool isHeld =
@@ -105,7 +115,7 @@ namespace SmallCaliber::Editor
 
     bool SelectTool::IsChanging() const noexcept
     {
-        return m_action != Action::None || m_changedLevel.has_value();
+        return m_action != Action::None || m_changedLevel.has_value() || m_routeTool.IsChanging();
     }
 
     void SelectTool::Undo(LevelHistory& history)
@@ -123,12 +133,16 @@ namespace SmallCaliber::Editor
     void SelectTool::Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history,
                           Gameplay::GameSession& session)
     {
-        DrawMarks(LevelPainter(camera, aspectRatio), history, session);
+        const LevelPainter painter(camera, aspectRatio);
+        DrawMarks(painter, history, session);
+        m_routeTool.Draw(painter, GetShownLevel(history), session);
         if (!m_selection.empty())
             DrawWindow(history, session);
 
+        const char* const routeHint = m_routeTool.GetHint();
         LevelPainter::DrawHint(
-            m_selection.empty()
+            routeHint != nullptr ? routeHint
+            : m_selection.empty()
                 ? "Click: select   Drag: select with a frame   Shift: add   Right button: move the view   Wheel: zoom"
                 : "Drag: move   R or the ring: turn, with Shift by 15 degrees   Ctrl+D: copy   Del: delete   Ctrl+Z: undo");
     }
@@ -136,6 +150,14 @@ namespace SmallCaliber::Editor
     const Level& SelectTool::GetShownLevel(const LevelHistory& history) const
     {
         return m_changedLevel.has_value() ? *m_changedLevel : history.GetLevel();
+    }
+
+    std::optional<std::size_t> SelectTool::FindOnlyEnemy() const
+    {
+        if (m_selection.size() != 1 || m_selection.front().kind != LevelItem::Kind::Enemy)
+            return std::nullopt;
+
+        return m_selection.front().index;
     }
 
     bool SelectTool::IsSelected(const LevelItem& item) const
@@ -199,7 +221,8 @@ namespace SmallCaliber::Editor
         return ring;
     }
 
-    void SelectTool::UseKeys(const Input::InputDevices& devices, LevelHistory& history, Gameplay::GameSession& session)
+    void SelectTool::UseKeys(const Input::InputDevices& devices, bool areTaken, LevelHistory& history,
+                             Gameplay::GameSession& session)
     {
         using Input::Key;
 
@@ -211,6 +234,8 @@ namespace SmallCaliber::Editor
         const bool isCancelPressed = m_cancelPress.Update(isHeld(Key::Escape));
         const bool isTurnPressed = m_turnPress.Update(isHeld(Key::R)) && !isControlHeld;
 
+        if (areTaken)
+            return;
         if (IsChanging())
         {
             if (isCancelPressed && m_action != Action::None)
@@ -454,7 +479,7 @@ namespace SmallCaliber::Editor
                 const std::string_view name = GetItemName(level, m_selection.front());
                 ImGui::TextUnformatted(name.data(), name.data() + name.size());
                 // The mouse on the level may change the same numbers at this moment.
-                ImGui::BeginDisabled(m_action != Action::None);
+                ImGui::BeginDisabled(m_action != Action::None || m_routeTool.IsChanging());
                 if (DrawNumbers(level))
                     Show(std::move(level), history, session);
                 ImGui::EndDisabled();
@@ -485,7 +510,7 @@ namespace SmallCaliber::Editor
             Commit(history);
     }
 
-    bool SelectTool::DrawNumbers(Level& level) const
+    bool SelectTool::DrawNumbers(Level& level)
     {
         const LevelItem& item = m_selection.front();
         ItemPlace place = Gameplay::GetItemPlace(level, item);
@@ -527,7 +552,8 @@ namespace SmallCaliber::Editor
         else if (item.kind == LevelItem::Kind::Block)
             isSizeChanged = ImGui::DragFloat3("Size", &level.blocks[item.index].size.x, 0.05f, Gameplay::MinBlockSize,
                                               Gameplay::MaxBlockSize, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
+        const bool isOrderChanged = item.kind == LevelItem::Kind::Enemy && m_routeTool.DrawFields(level.enemies[item.index]);
 
-        return isPlaceChanged || isSizeChanged;
+        return isPlaceChanged || isSizeChanged || isOrderChanged;
     }
 }
