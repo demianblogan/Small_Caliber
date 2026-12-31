@@ -420,6 +420,7 @@ target_link_libraries(SmallCaliberCore
         ${DLSS_LINK_LIBRARY}
 )
 small_caliber_set_compiler_options(SmallCaliberCore)
+small_caliber_precompile_headers(SmallCaliberCore)
 
 if(SMALL_CALIBER_PROFILER)
     find_package(Tracy CONFIG REQUIRED)
