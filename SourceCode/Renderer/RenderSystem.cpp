@@ -299,6 +299,7 @@ namespace SmallCaliber::Renderer
             Platform::WindowSize pictureSize;
             FSRPreset FSRQuality = FSRPreset::NativeAA;
             DLSSPreset DLSSQuality = DLSSPreset::DLAA;
+            DLSSModel DLSSNetwork = DLSSModel::Convolutional;
 
             bool operator==(const UpscalerChoice&) const = default;
         };
@@ -571,7 +572,10 @@ namespace SmallCaliber::Renderer
             if (antiAliasing == AntiAliasing::FSR)
                 choice = UpscalerChoice{.kind = AntiAliasing::FSR, .pictureSize = size, .FSRQuality = scene.FSRQuality};
             else if (antiAliasing == AntiAliasing::DLSS)
-                choice = UpscalerChoice{.kind = AntiAliasing::DLSS, .pictureSize = size, .DLSSQuality = scene.DLSSQuality};
+                choice = UpscalerChoice{.kind = AntiAliasing::DLSS,
+                                        .pictureSize = size,
+                                        .DLSSQuality = scene.DLSSQuality,
+                                        .DLSSNetwork = scene.DLSSNetwork};
 
             if (choice != upscalerChoice)
             {
@@ -633,7 +637,7 @@ namespace SmallCaliber::Renderer
                 dlssUpscaler = std::move(*created);
             }
 
-            return dlssUpscaler->SetPreset(choice.DLSSQuality, choice.pictureSize);
+            return dlssUpscaler->SetPreset(choice.DLSSQuality, choice.DLSSNetwork, choice.pictureSize);
         }
 
         [[nodiscard]] bool IsUpscalerUsed() const noexcept
@@ -1163,10 +1167,12 @@ namespace SmallCaliber::Renderer
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
             const glm::mat4 viewProjection = CalculateViewProjection(scene.camera, aspectRatio);
-            sunView = CalculateSunView(scene.camera, aspectRatio, CalculateDirectionToSun(scene.light.sun), ShadowMapSize);
+            const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
+            sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
             const DrawListViews views{
                 .camera = viewProjection,
                 .sun = scene.lighting.areShadowsOn ? std::optional(sunView.viewProjection) : std::nullopt,
+                .directionToSun = directionToSun,
             };
             // The draw list replaces the camera of the last frame by the new one.
             const glm::mat4 previousViewProjection = drawList.previousCamera.value_or(viewProjection);

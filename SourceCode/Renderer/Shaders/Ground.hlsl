@@ -227,6 +227,7 @@ PixelOutput PixelMain(PixelInput input)
     surface.color *= 1.0 - 0.45 * wetness; // Wet earth is dark and shines a little
     surface.roughness = lerp(0.95, 0.65, wetness);
     surface.metalness = 0.0;
+    surface.isLeaf = false;
 
     // Between the blades it is darker, between stones only a little.
     surface.skyVisibility = 1.0 - (1.0 - smoothstep(0.0, 0.75, height)) * lerp(0.21, 0.75, shares.x);

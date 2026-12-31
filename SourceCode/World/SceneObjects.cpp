@@ -86,6 +86,8 @@ namespace SmallCaliber::World
                 .opacity = transparency.opacity,
                 .firstTransparentNode = transparency.firstNode,
                 .windBend = appearance.windBend,
+                .leafShift = appearance.leafShift,
+                .firstLeafNode = appearance.firstLeafNode,
                 .windShare = appearance.windShare,
                 .firstNodeTransform = firstNodeTransform,
             });

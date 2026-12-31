@@ -223,9 +223,12 @@ float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, 
     return visibility / filterPointCount;
 }
 
-// The TAA puts the points of several frames together, so a frame needs fewer.
-float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel)
+// The TAA puts the points of several frames together, so a frame needs fewer. Between leaves nobody sees the grain of a few
+// points, and in a forest almost every pixel has to search.
+float CalculateSunVisibility(float3 worldPosition, float3 normal, float2 pixel, bool isLeaf)
 {
+    [branch] if (isLeaf) return CalculateSunVisibility(worldPosition, normal, pixel, 4, 6);
+
     if (Sky.areFramesMixed != 0)
         return CalculateSunVisibility(worldPosition, normal, pixel, 6, 8);
 
@@ -310,6 +313,8 @@ struct Surface
     // Which part of the light reaches the point past the small shapes of the surface itself, from 0 to 1.
     float skyVisibility;
     float sunVisibility;
+
+    bool isLeaf; // Also a needle or the bark of a tree
 };
 
 // The light that comes from the surface to the camera. The place is SV_Position.
@@ -330,7 +335,7 @@ float3 CalculateLight(Surface surface, float4 place)
     const float3 sunFresnel = reflectance + (1.0 - reflectance) * pow(1.0 - saturate(dot(toView, halfway)), 5.0);
     const float3 sunReflection =
         CalculateReflection(normalToLight, normalToView, saturate(dot(normal, halfway)), roughness, sunFresnel);
-    const float sunVisibility = CalculateSunVisibility(surface.position, surface.shapeNormal, place.xy) *
+    const float sunVisibility = CalculateSunVisibility(surface.position, surface.shapeNormal, place.xy, surface.isLeaf) *
                                 ReadCloudVisibility(surface.position) * surface.sunVisibility;
     const float3 sunLight =
         ((1.0 - sunFresnel) * diffuseColor / Pi + sunReflection) * Sun.color * (normalToLight * sunVisibility);

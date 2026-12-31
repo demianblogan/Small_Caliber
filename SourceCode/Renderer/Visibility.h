@@ -34,6 +34,9 @@ namespace SmallCaliber::Renderer
         // Can be true for a ball that is a little outside, next to a corner. It is never false for one that is seen.
         [[nodiscard]] bool Contains(const BoundingSphere& sphere) const;
 
+        // Whether the shadow of the ball can be seen: on the ground or on anything in between. The direction points up.
+        [[nodiscard]] bool ContainsShadow(const BoundingSphere& sphere, const glm::vec3& directionToSun) const;
+
     private:
         // The distance from a side is dot(xyz, point) + w, positive on the inner side.
         std::array<glm::vec4, 4> m_sides;

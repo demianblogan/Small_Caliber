@@ -28,9 +28,10 @@ namespace SmallCaliber
         Renderer::AntiAliasing antiAliasing = Renderer::AntiAliasing::Off;
         Renderer::FSRPreset FSRQuality = Renderer::FSRPreset::NativeAA;
         Renderer::DLSSPreset DLSSQuality = Renderer::DLSSPreset::DLAA;
+        Renderer::DLSSModel DLSSNetwork = Renderer::DLSSModel::Convolutional;
     };
 
-    // Every kind of anti-aliasing with all its presets.
+    // Every kind of anti-aliasing with all its presets, DLSS with both models.
     [[nodiscard]] std::vector<MeasuringStep> CreateMeasuringSteps();
 
     // Only the steps whose names begin with the text. Returns a message with all names if there is none.

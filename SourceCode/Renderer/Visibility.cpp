@@ -5,6 +5,7 @@
 #include <glm/matrix.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <limits>
 
@@ -62,5 +63,22 @@ namespace SmallCaliber::Renderer
 
         return std::ranges::all_of(m_sides, [&](const glm::vec4& side)
                                    { return glm::dot(side, glm::vec4(sphere.middle, 1.0f)) >= -sphere.radius - Reserve; });
+    }
+
+    bool VisibleSpace::ContainsShadow(const BoundingSphere& sphere, const glm::vec3& directionToSun) const
+    {
+        // Soft shadows are a little wider than the thing. In meters, the same as the margin of the shadow map in SunView.cpp.
+        constexpr float Reserve = 1.0f;
+
+        assert(directionToSun.y > 0.0f);
+
+        // The ball flies away from the sun until it is below the ground.
+        const float way = std::max(sphere.middle.y + sphere.radius, 0.0f) / directionToSun.y;
+        const glm::vec4 start(sphere.middle, 1.0f);
+        const glm::vec4 end(sphere.middle - directionToSun * way, 1.0f);
+
+        return std::ranges::all_of(
+            m_sides, [&](const glm::vec4& side)
+            { return std::max(glm::dot(side, start), glm::dot(side, end)) >= -sphere.radius - Reserve; });
     }
 }

@@ -240,7 +240,8 @@ Almost half of this pass is the reading of the depth. Tried and left out:
 
 **Only what is seen is drawn.** `BuildDrawList()` puts a ball around every mesh and leaves out
 what is outside of the picture. The sun has a picture of its own, the shadow map, so a thing
-beside the screen still throws its shadow into it. The copies of a mesh stand in the order
+beside the screen still throws its shadow into it. If its shadow falls beside the picture, too, it
+is left out (`VisibleSpace::ContainsShadow()`). The copies of a mesh stand in the order
 "only the sun, both, only the camera", so each of the two draws one piece of the list.
 
 The processor needs about 2.2 ms for a frame of level 1 with its 760 objects on the laptop, a sixth of what the video card needs.
@@ -309,9 +310,13 @@ At the start the driver is asked whether the video card has DLSS. If not, the lo
 the menu item is gray. If DLSS cannot be started later, the TAA takes its place as with FSR. How
 large the scene is for a preset is decided by DLSS itself.
 
-DLSS has several models. The game uses K for every preset. NVIDIA recommends the newer M for
-Performance and L for Ultra Performance, but on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440)
-they are so slow that these presets lose to Quality:
+DLSS has several models. The game uses the older, convolutional ones (`DLSSModel`): F for DLAA and Ultra
+Performance, E for the presets between them. The newer transformer K is slower than FSR on a GeForce RTX 3060, and
+the simple shapes of the game should not need it. That is not measured yet: `--measure` tries every preset with
+both kinds. NVIDIA calls E and F deprecated, so a newer version of DLSS may lose them.
+
+These numbers are from the transformer K, on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440). NVIDIA recommends the
+newer M for Performance and L for Ultra Performance, but there they are so slow that these presets lose to Quality:
 
 | Anti-aliasing                    | FPS | Video card |
 |----------------------------------|-----|------------|
@@ -416,8 +421,11 @@ The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at
 do not visibly repeat, and every blade trembles by itself. The compute shader works out the wind of
 the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 
-Trees and bushes bend in the same gusts (`MeshShape.hlsli`), the more, the higher a point is above the ground:
-`SceneObject::windBend` says how much. Their branches also tremble a little, and their shadows move with them.
+Trees and bushes move in the same gusts (`MeshShape.hlsli`), but feel only the large spots of their texture:
+the fine ones change the strength of the wind several times in a second, which suits grass and makes a tree
+jerk. The trunk of a big tree stands still. A small tree and a bush bend, the more, the higher a point is
+above the ground: `SceneObject::windBend` says how much. The parts of a crown swing slowly, each in a rhythm
+of its own, and the leaves tremble (`SceneObject::leafShift`). The shadows move with them.
 
 A mesh with an `opacity` below 1 is left out of the pass for depth and motion, so everything behind it is drawn. It comes
 after the rest of the scene: first its depth, then its colors, and so only its side next to the camera is seen. The sun
@@ -504,6 +512,14 @@ There are no simpler versions of the models for a larger distance. The camera is
 from about the same distance. For the shadows, merging points closer than 2 cm would remove no triangles of trees and rocks
 and 5 to 30 % of the tested other models. Drawing only a quarter of all triangles, which ruins the shadows, saves 0.6 ms in
 their pass: too little for the risk.
+
+**Woods** are the most expensive places, because leaves have many small triangles and almost every pixel lies in a soft
+shadow. A crown is therefore made of few large leaves, which lie like tiles on lumps of nearly the same color, and
+`MakePlants.py` leaves out all triangles that never show: it looks at every crown from all sides from which the camera and
+the sun can see it, at birches and spruces also as they lie on the ground. A tree has 1,000 to 3,100 triangles. In the pixel
+shader plants read no normal and surface textures, because all of them have the same rough surface, and their shadows take 10
+points instead of 32 (14 with the TAA): between leaves nobody sees the grain. In the camp of level 1, on the laptop at 1920 x
+1080 without anti-aliasing, a frame needs 13.2 ms instead of the 23.4 of the version 0.4.0.
 
 **Models** are read in two steps: `ModelData` is the content of the file in
 ordinary memory, which tests can check, and `Model` is the same on the video

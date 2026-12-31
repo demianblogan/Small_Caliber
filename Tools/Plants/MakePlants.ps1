@@ -1,4 +1,4 @@
-# Makes the models of trees and bushes again: Assets/Models/Oak.glb and so on. It takes a few seconds.
+# Makes the models of trees and bushes again: Assets/Models/Oak.glb and so on. It takes about half a minute.
 #
 #   powershell -ExecutionPolicy Bypass -File Tools/Plants/MakePlants.ps1 [-Python <path of python.exe>]
 #

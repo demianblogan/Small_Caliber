@@ -1,6 +1,7 @@
 #include "Renderer/DrawList.h"
 
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
 namespace SmallCaliber::Renderer
@@ -107,21 +108,29 @@ namespace SmallCaliber::Renderer
 
     TEST(DrawListTests, WhatNobodySeesIsLeftOut)
     {
-        // Seen by the sun, by nobody, by both, by the camera because it throws no shadow, and by the sun again.
-        const Scene scene{.objects = {SceneObject{.model = {1}, .transform = Move(20.0f)},
+        // The sun stands to the right, so only what is high and to the right throws its shadow into the picture.
+        const auto lift = [](float x) { return glm::translate(glm::mat4(1.0f), glm::vec3(x, 15.0f, 0.0f)); };
+
+        // Seen by the sun, by nobody, by both, by the camera because it throws no shadow, by the sun again, and by nobody
+        // because the shadows fall beside the picture.
+        const Scene scene{.objects = {SceneObject{.model = {1}, .transform = lift(20.0f)},
                                       SceneObject{.model = {1}, .transform = Move(50.0f)},
                                       SceneObject{.model = {1}, .transform = Move(5.0f)},
                                       SceneObject{.model = {1}, .transform = Move(6.0f), .isThrowingShadow = false},
-                                      SceneObject{.model = {1}, .transform = Move(-20.0f)}}};
+                                      SceneObject{.model = {1}, .transform = lift(22.0f)},
+                                      SceneObject{.model = {1}, .transform = lift(-20.0f)},
+                                      SceneObject{.model = {1}, .transform = Move(20.0f)}}};
+        const DrawListViews views{
+            .camera = ShowUpTo(10.0f), .sun = ShowUpTo(30.0f), .directionToSun = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f))};
         DrawList drawList;
-        BuildDrawList(scene, Models, DrawListViews{.camera = ShowUpTo(10.0f), .sun = ShowUpTo(30.0f)}, drawList);
+        BuildDrawList(scene, Models, views, drawList);
 
         ASSERT_EQ(drawList.batches.size(), 1);
         ASSERT_EQ(drawList.instances.size(), 4);
         const DrawBatch& batch = drawList.batches[0];
         ASSERT_EQ(batch.seenBySun.count, 3);
         EXPECT_FLOAT_EQ(GetX(drawList, batch.seenBySun.first), 20.0f);
-        EXPECT_FLOAT_EQ(GetX(drawList, batch.seenBySun.first + 1), -20.0f);
+        EXPECT_FLOAT_EQ(GetX(drawList, batch.seenBySun.first + 1), 22.0f);
         EXPECT_FLOAT_EQ(GetX(drawList, batch.seenBySun.first + 2), 5.0f);
         ASSERT_EQ(batch.seenByCamera.count, 2);
         EXPECT_FLOAT_EQ(GetX(drawList, batch.seenByCamera.first), 5.0f);
@@ -253,6 +262,20 @@ namespace SmallCaliber::Renderer
         BuildDrawList(Scene{.objects = {SceneObject{.model = {1}, .transform = place, .windBend = 0.1f}}}, Models, views,
                       drawList);
         EXPECT_EQ(drawList.batches.size(), 1);
+    }
+
+    TEST(DrawListTests, OnlyTheCrownHasMovingLeaves)
+    {
+        // The hull is the trunk, the wheels are the crown.
+        const Scene scene{.objects = {SceneObject{.model = {0}, .windBend = 0.01f, .leafShift = 0.1f, .firstLeafNode = 1}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, SeeAll, drawList);
+
+        ASSERT_EQ(drawList.instances.size(), 3);
+        EXPECT_FLOAT_EQ(drawList.instances[0].leafShift, 0.0f);
+        EXPECT_FLOAT_EQ(drawList.instances[1].leafShift, 0.1f);
+        EXPECT_FLOAT_EQ(drawList.instances[2].leafShift, 0.1f);
+        EXPECT_FLOAT_EQ(drawList.instances[0].windBend, 0.01f);
     }
 
     TEST(DrawListTests, ObjectsAreFoundAgainInAnotherOrder)

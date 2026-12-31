@@ -20,6 +20,7 @@ struct PixelInput
     float2 texCoord : TEXCOORD;
     nointerpolation float3 paintColor : PAINT_COLOR;
     nointerpolation float opacity : OPACITY;
+    nointerpolation bool isPlant : IS_PLANT;
 };
 
 struct PixelOutput
@@ -41,6 +42,7 @@ PixelInput VertexMain(VertexInput input)
     output.texCoord = input.texCoord;
     output.paintColor = instance.paintColor;
     output.opacity = instance.opacity;
+    output.isPlant = instance.windBend > 0.0 || instance.leafShift > 0.0;
 
     return output;
 }
@@ -64,21 +66,34 @@ float3 CalculateNormal(PixelInput input)
 PixelOutput PixelMain(PixelInput input)
 {
     const Texture2D<float4> colorTexture = ResourceDescriptorHeap[Batch.colorTexture];
-    const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Batch.surfaceTexture];
 
     // The color texture holds everything that is not paint, its alpha is the amount of paint.
     const float4 color = colorTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias);
-    const float3 properties = surfaceTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).rgb;
 
     Surface surface;
     surface.position = input.worldPosition;
     surface.color = color.rgb + color.a * input.paintColor;
-    surface.normal = CalculateNormal(input);
     surface.shapeNormal = normalize(input.worldNormal);
-    surface.roughness = properties.g;
-    surface.metalness = properties.b;
-    surface.skyVisibility = properties.r;
     surface.sunVisibility = 1.0;
+    surface.isLeaf = input.isPlant;
+
+    // All plants have the same surface without dents, see Tools/Models/PaletteModel.py, so the textures need not be read.
+    [branch] if (input.isPlant)
+    {
+        surface.normal = surface.shapeNormal;
+        surface.roughness = 0.843;
+        surface.metalness = 0.0;
+        surface.skyVisibility = 1.0;
+    }
+    else
+    {
+        const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Batch.surfaceTexture];
+        const float3 properties = surfaceTexture.SampleBias(SurfaceSampler, input.texCoord, Camera.textureBias).rgb;
+        surface.normal = CalculateNormal(input);
+        surface.roughness = properties.g;
+        surface.metalness = properties.b;
+        surface.skyVisibility = properties.r;
+    }
 
     PixelOutput output;
     output.color = float4(CalculateLight(surface, input.position), input.opacity);

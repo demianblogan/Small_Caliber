@@ -79,7 +79,7 @@ namespace SmallCaliber
         EXPECT_TRUE(report->contains("Finished:   no"));
     }
 
-    TEST_F(MeasuringRunTests, EveryPresetOfDLSSIsMeasured)
+    TEST_F(MeasuringRunTests, EveryPresetOfDLSSIsMeasuredWithBothModels)
     {
         std::vector<std::string> names;
         for (const MeasuringStep& step : CreateMeasuringSteps())
@@ -87,8 +87,16 @@ namespace SmallCaliber
                 names.push_back(step.name);
 
         const std::vector<std::string> expected{
-            "DLSS DLAA (100%)",       "DLSS Quality (67%)",           "DLSS Balanced (58%)",
-            "DLSS Performance (50%)", "DLSS Ultra Performance (33%)",
+            "DLSS DLAA (100%), convolutional",
+            "DLSS Quality (67%), convolutional",
+            "DLSS Balanced (58%), convolutional",
+            "DLSS Performance (50%), convolutional",
+            "DLSS Ultra Performance (33%), convolutional",
+            "DLSS DLAA (100%), transformer",
+            "DLSS Quality (67%), transformer",
+            "DLSS Balanced (58%), transformer",
+            "DLSS Performance (50%), transformer",
+            "DLSS Ultra Performance (33%), transformer",
         };
         EXPECT_EQ(names, expected);
     }
@@ -105,7 +113,7 @@ namespace SmallCaliber
         ASSERT_EQ(off->size(), 1u);
         EXPECT_EQ(off->front().antiAliasing, Renderer::AntiAliasing::Off);
         ASSERT_TRUE(upscaled.has_value());
-        EXPECT_EQ(upscaled->size(), 5u);
+        EXPECT_EQ(upscaled->size(), 10u);
         EXPECT_FALSE(ChooseMeasuringSteps(CreateMeasuringSteps(), "off").has_value());
     }
 

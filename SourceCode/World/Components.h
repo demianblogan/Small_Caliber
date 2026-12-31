@@ -73,6 +73,8 @@ namespace SmallCaliber::World
         glm::vec3 paintColor{1.0f}; // In linear numbers
         bool isThrowingShadow = true;
         float windBend = 0.0f; // See Renderer::SceneObject
+        float leafShift = 0.0f;
+        std::size_t firstLeafNode = 0;
         float windShare = 1.0f;
     };
 }

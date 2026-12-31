@@ -57,8 +57,12 @@ namespace SmallCaliber::Renderer
         // a rod that is fixed in the ground. 0 for everything that is stiff.
         float windBend = 0.0f;
 
-        // How much of that is left, from 0 to 1, together with the trembling of the branches: a plant that lies on the ground
-        // does not move any more.
+        // How far a strong gust moves the leaves, in meters: every part of a crown swings in its own rhythm. Only for the
+        // nodes from this one on, the ones before are the trunk.
+        float leafShift = 0.0f;
+        std::size_t firstLeafNode = 0;
+
+        // How much of both is left, from 0 to 1: a plant that lies on the ground does not move any more.
         float windShare = 1.0f;
 
         // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
@@ -106,6 +110,7 @@ namespace SmallCaliber::Renderer
         AntiAliasing antiAliasing = AntiAliasing::TAA;
         FSRPreset FSRQuality = FSRPreset::Quality;
         DLSSPreset DLSSQuality = DLSSPreset::Quality;
+        DLSSModel DLSSNetwork = DLSSModel::Convolutional;
         PostEffectSettings postEffects;
     };
 }

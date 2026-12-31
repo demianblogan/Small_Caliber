@@ -30,7 +30,8 @@ namespace SmallCaliber::Renderer
 
         // See SceneObject.
         float windShare = 1.0f;
-        float unused[2] = {}; // The size stays a multiple of 16 bytes, which video cards read faster
+        float leafShift = 0.0f; // 0 for a trunk
+        float unused = 0.0f;    // The size stays a multiple of 16 bytes, which video cards read faster
     };
 
     // The same for all copies that are drawn together.

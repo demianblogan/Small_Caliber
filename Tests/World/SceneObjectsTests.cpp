@@ -98,12 +98,13 @@ namespace SmallCaliber::World
         EXPECT_EQ(std::ranges::count(scene.objects, std::nullopt, &Renderer::SceneObject::firstNodeTransform), 1);
     }
 
-    TEST(SceneObjectsTests, TransparencyIsPassedOn)
+    TEST(SceneObjectsTests, TransparencyAndWindArePassedOn)
     {
         entt::registry registry;
         const entt::entity thing = registry.create();
         registry.emplace<Placement>(thing);
-        registry.emplace<Appearance>(thing, Appearance{.windBend = 0.2f, .windShare = 0.5f});
+        registry.emplace<Appearance>(thing,
+                                     Appearance{.windBend = 0.2f, .leafShift = 0.1f, .firstLeafNode = 1, .windShare = 0.5f});
         registry.emplace<Transparency>(thing, Transparency{.opacity = 0.3f, .firstNode = 1});
 
         Renderer::Scene scene;
@@ -113,6 +114,8 @@ namespace SmallCaliber::World
         EXPECT_FLOAT_EQ(scene.objects[0].opacity, 0.3f);
         EXPECT_EQ(scene.objects[0].firstTransparentNode, 1);
         EXPECT_FLOAT_EQ(scene.objects[0].windBend, 0.2f);
+        EXPECT_FLOAT_EQ(scene.objects[0].leafShift, 0.1f);
+        EXPECT_EQ(scene.objects[0].firstLeafNode, 1);
         EXPECT_FLOAT_EQ(scene.objects[0].windShare, 0.5f);
     }
 
