@@ -75,6 +75,7 @@ namespace SmallCaliber::World
         float windBend = 0.0f; // See Renderer::SceneObject
         float leafShift = 0.0f;
         std::size_t firstLeafNode = 0;
+        float blastBend = 0.0f;
         float windShare = 1.0f;
     };
 }

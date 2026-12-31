@@ -3,6 +3,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <array>
 #include <cstddef>
@@ -33,7 +34,7 @@ namespace SmallCaliber::Renderer
         // See SceneObject.
         float windShare = 1.0f;
         float leafShift = 0.0f; // 0 for a trunk
-        float unused = 0.0f;    // The size stays a multiple of 16 bytes, which video cards read faster
+        float blastBend = 0.0f; // See SceneObject
     };
 
     // The same for all copies that are drawn together.
@@ -93,6 +94,9 @@ namespace SmallCaliber::Renderer
 
     // So many lamps light a picture at once. More would make every pixel slower.
     inline constexpr std::size_t MaxLampCount = 4;
+
+    // The same for the rings of explosions and shots, see ShockWave.
+    inline constexpr std::size_t MaxBlastCount = 4;
 
     // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
     //
@@ -171,7 +175,18 @@ namespace SmallCaliber::Renderer
 
         // A place in the descriptor heap, see Water. Not used if there is no water.
         std::uint32_t waterNoiseTexture = 0;
-        float unused = 0.0f; // Up to a multiple of 16 bytes
+
+        // Of the rings below.
+        std::uint32_t blastCount = 0;
+
+        // The waves on the water, see WaterSurface: a place in the descriptor heap, where the picture is between the last two
+        // ticks, and the first cell of the net.
+        std::uint32_t waterSurfaceTexture = 0;
+        float interpolationFactor = 1.0f;
+        glm::ivec2 firstWaterCell{0};
+
+        // X and Z of the middle, the time of the wind at which it began, and the power.
+        std::array<glm::vec4, MaxBlastCount> blasts;
     };
 
     // For drawing into the map of the tracks.

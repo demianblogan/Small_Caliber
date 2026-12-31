@@ -9,6 +9,7 @@
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -71,6 +72,34 @@ namespace SmallCaliber::Gameplay
     constexpr glm::vec2 Up(0.0f, 1.0f);
     constexpr glm::vec2 Down(0.0f, -1.0f);
     constexpr glm::vec2 Stop(0.0f, 0.0f);
+
+    TEST_F(PlantMotionTests, BlastPushesPlantsAwayWhenItsRingReachesThem)
+    {
+        for (const PlantKind kind : {PlantKind::Oak, PlantKind::Hazel})
+        {
+            m_registry.clear<Plant>();
+            const entt::entity entity = AddPlant(kind);
+            ShockWaves waves;
+            waves.Add(glm::vec2(0.0f, -PlantDistance + 3.0f), 1.0f);
+
+            float farthest = 0.0f;
+            for (int tick = 0; tick < 240; ++tick)
+            {
+                waves.Update(TickTime);
+                PushPlants(m_registry, waves.GetBlasts(), m_ground, m_random, m_debris);
+                MovePlants(m_registry, m_physics, m_ground, TickTime, m_random, m_debris);
+                const PlantShape& shape = m_registry.get<Plant>(entity).shape;
+                farthest = std::min(farthest, shape.lean.y + shape.sway.y);
+                if (tick == 2)
+                    EXPECT_EQ(farthest, 0.0f); // The ring is still on its way
+            }
+
+            EXPECT_LT(farthest, -0.02f); // To -Z, away from the blast
+            const PlantShape& shape = m_registry.get<Plant>(entity).shape;
+            EXPECT_NEAR(glm::length(shape.lean + shape.sway), 0.0f, 0.01f);
+            EXPECT_EQ(shape.crush, 0.0f);
+        }
+    }
 
     TEST_F(PlantMotionTests, BigTreeStopsTheTankAndTrembles)
     {

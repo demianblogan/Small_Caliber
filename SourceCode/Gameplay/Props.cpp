@@ -242,8 +242,15 @@ namespace SmallCaliber::Gameplay
                                                          .heading = glm::radians(place.headingInDegrees),
                                                          .scale = glm::vec3(place.scale),
                                                      });
-            registry.emplace<World::Appearance>(prop,
-                                                World::Appearance{.model = models.handles[std::to_underlying(place.kind)]});
+            World::Appearance appearance{.model = models.handles[std::to_underlying(place.kind)]};
+            if (place.kind == PropKind::Reeds)
+            {
+                // Long stalks that are fixed in the ground: the top of a cattail is 2 m high.
+                appearance.windBend = 0.08f;
+                appearance.blastBend = 0.18f;
+                appearance.leafShift = 0.03f;
+            }
+            registry.emplace<World::Appearance>(prop, appearance);
 
             AddObstacles(physics, place);
             if (const std::optional<Breakage> breakage = GetBreakage(place.kind))

@@ -1,5 +1,7 @@
 // What all shaders know about the ground.
 
+static const uint MaxBlastCount = 4;
+
 // The same struct is in ShaderConstants.h.
 struct GroundConstants
 {
@@ -35,7 +37,18 @@ struct GroundConstants
 
     // A place in the descriptor heap, see Water.h.
     uint waterNoiseTexture;
-    float unused;
+
+    // Of the rings below.
+    uint blastCount;
+
+    // The waves on the water, see WaterNet.hlsli: a place in the descriptor heap, where the picture is between the last two
+    // ticks, and the first cell of the net.
+    uint waterSurfaceTexture;
+    float interpolationFactor;
+    int2 firstWaterCell;
+
+    // X and Z of the middle, the time at which it began, and the power. See ShockWave.hlsli.
+    float4 blasts[MaxBlastCount];
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);

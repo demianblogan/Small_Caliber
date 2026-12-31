@@ -452,6 +452,11 @@ namespace SmallCaliber::Gameplay
             const glm::mat4 transform = CreateTransform(placement);
             const glm::mat4 toModel = glm::inverse(transform);
             pose.nodeTransforms.clear();
+
+            // Reeds that lie on the ground feel no wind.
+            if (World::Appearance* appearance = registry.try_get<World::Appearance>(entity); appearance != nullptr)
+                appearance->windShare = 1.0f - thing.pieces.front().state.collapse;
+
             for (const Breakable::Piece& piece : thing.pieces)
                 if (!piece.isLoose)
                     pose.nodeTransforms.push_back(piece.part.transform);
@@ -470,6 +475,8 @@ namespace SmallCaliber::Gameplay
             for (Breakable::Piece& piece : thing.pieces)
                 piece = Breakable::Piece{.part = piece.part};
             registry.remove<World::Pose>(entity);
+            if (World::Appearance* appearance = registry.try_get<World::Appearance>(entity); appearance != nullptr)
+                appearance->windShare = 1.0f;
         }
     }
 }

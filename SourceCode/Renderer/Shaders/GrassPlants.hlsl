@@ -7,6 +7,7 @@
 
 #include "GrassPlant.hlsli"
 #include "GroundShape.hlsli"
+#include "ShockWave.hlsli"
 #include "Wind.hlsli"
 
 SamplerState SpotSampler : register(s0);  // Repeats the texture
@@ -131,7 +132,7 @@ Plant CreatePlant(uint number, int2 tile)
     return plant;
 }
 
-// How far the wind bends the plant at a moment, added to its lean. The arguments come from Wind.h.
+// How far the wind and the blasts bend the plant at a moment, added to its lean. The arguments come from Wind.h.
 float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float time)
 {
     static const float Strength = 0.40;
@@ -140,8 +141,9 @@ float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float ti
     const float gust = CalculateGust(spotTexture, SpotSampler, plant.root, largeGusts, smallGusts);
     const float trembling = sin(time * (1.6 + 1.2 * plant.random.x) + plant.moreRandom.y * 6.2831853);
 
-    return (WindDirection * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength *
-           (1.0 - 0.95 * plant.pressed);
+    const float2 wind = (WindDirection * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength;
+
+    return (wind + CalculateBlast(plant.root, time)) * (1.0 - 0.95 * plant.pressed);
 }
 
 float3 CalculateBladeColor(Plant plant)

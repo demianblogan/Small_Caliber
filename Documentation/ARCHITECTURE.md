@@ -144,6 +144,7 @@ nothing of Direct3D, so tests can check it.
 
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
+| Water surface | A texture                 | Lets the waves of shots and tanks run on      |
 | Grass        | A buffer                   | Where every blade that is seen stands and how the wind bends it |
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
 | Shadow tiles | Shadow tiles               | The highest point in every square of the shadow map |
@@ -476,10 +477,18 @@ stream and lets the bed shine through. The patterns of foam drift with the same 
 on the place would tear them more and more. Clouds are mirrored in the water: a soft pattern that drifts with the
 wind of their shadows, clear in a deep river and hardly seen in a brook. It is only painted, nothing is drawn twice.
 
+**Waves of shots and tanks** are calculated and not painted. `WaterSurface` keeps a net of heights over what the camera sees,
+832 x 512 cells of 8 cm, and a compute shader (`WaterSurface.hlsl`) calculates it once per tick: every cell is pulled by its
+neighbors. So waves cross each other, come back from the banks, become slower in shallow water and join to a wedge behind a
+fast tank, without a rule for any of that. The net moves with the camera in whole cells, and a cell of the world always stays
+at the same texel, so nothing has to be copied. `Water.hlsl` draws the state between the last two ticks: the slope makes light
+and shadow and shakes the patterns, steep places foam. The surface itself stays flat, because from above nobody sees its
+height. Ten seconds after the last push the net rests and costs nothing.
+
 Only the pieces of a bed that are in the picture are drawn (`FindSeenPieces()`). When all of them were drawn, a frame of the
 test ground took about 1 ms longer.
 
-**Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
+**Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam and wet earth. `SurfaceMarks` moves
 them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and
 spray (`Puff`): a splash when a tank drives in, foam behind its tracks, drops from the hull and wet prints
 when it has come out. The shader reads the map, so foam ends at the bank and wet prints at the water.
@@ -799,6 +808,13 @@ what is near the picture has to be drawn.
   `FireGuns` returns the shots of the tick, and `AddMuzzleBlast` makes of each what is seen: flames, sparks, a lamp for a
   tenth of a second, a haze of smoke and a kick for the springs of the hull (`HullSway`). The barrel slides back in the
   model only (`CalculateBarrelShift`); shells always start at the place of the resting barrel.
+- **Shock waves.** `ShockWaves` holds the rings of blasts that run over the ground. They only move what is seen: the shaders
+  bend grass, leaves and reeds with them (`ShockWave.hlsli`), and `PushPlants` gives trees and bushes a push when the ring
+  reaches them. The renderer gets a time of beginning instead of an age, so the same list serves this picture and the last
+  one, which the motion vectors need. At most 4 blasts are shown, the newest first.
+- **What pushes the water.** `WaterMotion` collects the pushes of every tick for `WaterSurface`: a track lifts the water
+  in front of the hull and leaves a hollow behind it, and a shot presses many small dents under the end of the barrel. Nothing
+  comes back to the game.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

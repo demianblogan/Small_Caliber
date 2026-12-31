@@ -22,8 +22,9 @@ namespace SmallCaliber::Gameplay
 
         void Fire()
         {
-            AddMuzzleBlast(m_registry, Shot{.tank = m_tank, .muzzle = glm::vec3(0.0f, 1.5f, -3.0f)}, m_random, m_glows,
-                           m_puffs);
+            m_waterMotion.StartTick();
+            AddMuzzleBlast(m_registry, Shot{.tank = m_tank, .muzzle = glm::vec3(0.0f, 1.5f, -3.0f)}, m_ground, m_random,
+                           m_glows, m_puffs, m_waves, m_waterMotion);
         }
 
         entt::registry m_registry;
@@ -31,6 +32,9 @@ namespace SmallCaliber::Gameplay
         Core::RandomGenerator m_random;
         FlyingGlows m_glows;
         PuffCloud m_puffs;
+        ShockWaves m_waves;
+        WaterMotion m_waterMotion;
+        World::GroundMap m_ground{glm::vec2(64.0f)};
     };
 
     TEST_F(MuzzleBlastTests, ShotGivesFireLightAndSmoke)
@@ -43,6 +47,8 @@ namespace SmallCaliber::Gameplay
         ASSERT_EQ(scene.lamps.size(), 1);
         EXPECT_LT(scene.lamps[0].position.z, -3.0f); // Before the barrel
         EXPECT_GT(m_puffs.GetCount(), 0);
+        EXPECT_EQ(m_waves.GetBlasts().size(), 1);
+        EXPECT_TRUE(m_waterMotion.GetPushes().empty()); // No water is near
 
         // The flash is short, only sparks are left.
         m_glows.Update(0.2f);

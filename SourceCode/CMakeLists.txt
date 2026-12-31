@@ -162,6 +162,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/PuffCloud.h
     Gameplay/RollingBarrel.cpp
     Gameplay/RollingBarrel.h
+    Gameplay/ShockWaves.cpp
+    Gameplay/ShockWaves.h
     Gameplay/StartPlace.h
     Gameplay/SurfaceMarks.cpp
     Gameplay/SurfaceMarks.h
@@ -187,6 +189,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TumblingPiece.h
     Gameplay/WaterEffects.cpp
     Gameplay/WaterEffects.h
+    Gameplay/WaterMotion.cpp
+    Gameplay/WaterMotion.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -337,6 +341,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/Water.h
     Renderer/WaterData.cpp
     Renderer/WaterData.h
+    Renderer/WaterPush.h
+    Renderer/WaterSurface.cpp
+    Renderer/WaterSurface.h
     Renderer/Wind.cpp
     Renderer/Wind.h
 
@@ -443,6 +450,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/Shadow.hlsl
     COMPUTE
         Renderer/Shaders/GrassPlants.hlsl
+        Renderer/Shaders/WaterSurface.hlsl
     SHARED
         Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli
@@ -451,6 +459,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/Lighting.hlsli
         Renderer/Shaders/MeshShape.hlsli
         Renderer/Shaders/Particle.hlsli
+        Renderer/Shaders/ShockWave.hlsli
+        Renderer/Shaders/WaterNet.hlsli
         Renderer/Shaders/Wind.hlsli
 )
 

@@ -10,9 +10,11 @@
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
+#include "Gameplay/ShockWaves.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/WaterMotion.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/ModelData.h"
@@ -157,6 +159,8 @@ namespace SmallCaliber::Gameplay
 
         FlyingShells m_shells;
         FlyingGlows m_glows;
+        ShockWaves m_shockWaves;
+        WaterMotion m_waterMotion;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

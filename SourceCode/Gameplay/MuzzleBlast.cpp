@@ -4,10 +4,12 @@
 #include "Gameplay/HullSway.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankTurret.h"
+#include "Gameplay/TrackEffects.h"
 #include "World/Components.h"
 
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cmath>
@@ -119,10 +121,65 @@ namespace SmallCaliber::Gameplay
                 });
             }
         }
+
+        // The wave presses on the ground below the end of the barrel and drives its dust apart.
+        void AddDust(glm::vec2 place, const World::GroundMap& ground, Core::RandomGenerator& random, PuffCloud& puffs)
+        {
+            constexpr float MaxCount = 11.0f;
+
+            if (ground.ReadWaterDepth(place) > 0.0f || ground.IsOnBridge(place))
+                return;
+
+            const DustKind dust = GetDust(ground.Read(place));
+            for (int count = static_cast<int>(std::lround(MaxCount * dust.amount)); count > 0; --count)
+            {
+                const float angle = random.Generate(0.0f, glm::radians(360.0f));
+                const glm::vec3 direction(std::cos(angle), 0.0f, std::sin(angle));
+                const float size = random.Generate(0.8f, 1.2f);
+                puffs.Add(FlyingPuff{
+                    .position = glm::vec3(place.x, 0.15f, place.y) + direction * 0.4f,
+                    .velocity = direction * random.Generate(1.5f, 3.4f) + glm::vec3(0.0f, 0.4f, 0.0f),
+                    .startRadius = 0.22f * size,
+                    .endRadius = 0.80f * size,
+                    .lifeTime = 0.9f * random.Generate(0.75f, 1.25f),
+                    .color = dust.color * random.Generate(0.88f, 1.12f),
+                    .opacity = 0.45f,
+                    .seed = random.Generate(0.0f, 1.0f),
+                });
+            }
+        }
+
+        // The gases press many small dents into the water before the barrel, so that no single clean ring comes out of it.
+        void RuffleWater(const Shot& shot, const World::GroundMap& ground, Core::RandomGenerator& random,
+                         WaterMotion& waterMotion)
+        {
+            constexpr int DentCount = 16;
+            constexpr float Length = 3.6f; // Of the ruffled place, in meters
+            constexpr float WidthShare = 0.32f;
+            constexpr float Speed = 5.0f; // In meters per second
+
+            const glm::vec2 way(shot.direction.x, shot.direction.z);
+            const glm::vec2 side(-way.y, way.x);
+            for (int index = 0; index < DentCount; ++index)
+            {
+                const float share = (static_cast<float>(index) + random.Generate(0.0f, 1.0f)) / DentCount;
+                const float distance = Length * share;
+                const glm::vec2 place = glm::vec2(shot.muzzle.x, shot.muzzle.z) + way * distance +
+                                        side * (random.Generate(-1.0f, 1.0f) * (0.2f + distance * WidthShare));
+                if (ground.ReadWaterDepth(place) <= 0.0f || ground.IsOnBridge(place))
+                    continue;
+
+                waterMotion.Add({.place = place,
+                                 .radius = random.Generate(0.18f, 0.38f),
+                                 .speed = -Speed * (1.0f - 0.7f * share) * random.Generate(0.5f, 1.0f),
+                                 .balance = 1.0f});
+            }
+        }
     }
 
-    void AddMuzzleBlast(entt::registry& registry, const Shot& shot, Core::RandomGenerator& random, FlyingGlows& glows,
-                        PuffCloud& puffs)
+    void AddMuzzleBlast(entt::registry& registry, const Shot& shot, const World::GroundMap& ground,
+                        Core::RandomGenerator& random, FlyingGlows& glows, PuffCloud& puffs, ShockWaves& waves,
+                        WaterMotion& waterMotion)
     {
         constexpr float KickSpeed = 0.75f; // Of the hull, in radians per second
         constexpr glm::vec3 LampColor = 15.0f * glm::vec3(1.0f, 0.56f, 0.22f);
@@ -137,6 +194,13 @@ namespace SmallCaliber::Gameplay
         glows.AddLamp(
             FadingLamp{.lamp = {.position = shot.muzzle + shot.direction * 0.9f, .color = LampColor}, .lifeTime = 0.12f});
         AddSmoke(shot, side, random, puffs);
+
+        constexpr float WavePower = 0.75f;
+        const glm::vec3 waveMiddle = shot.muzzle + shot.direction * 0.8f;
+        const glm::vec2 place(waveMiddle.x, waveMiddle.z);
+        waves.Add(place, WavePower);
+        AddDust(place, ground, random, puffs);
+        RuffleWater(shot, ground, random, waterMotion);
 
         // The side of the hull above which the gun has fired rises.
         const float turretTurn = Core::CalculateTurn(heading, registry.get<TankTurret>(shot.tank).heading);

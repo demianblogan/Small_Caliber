@@ -344,6 +344,8 @@ namespace SmallCaliber::Gameplay
         m_areTracksErased = true;
         m_shells.Clear();
         m_glows.Clear();
+        m_shockWaves.Clear();
+        m_waterMotion.Clear();
         m_puffs.Clear();
         m_debris.Clear();
         m_surfaceMarks.Clear();
@@ -429,8 +431,11 @@ namespace SmallCaliber::Gameplay
         m_debris.Update(seconds);
         m_debris.Sink(m_ground);
         m_surfaceMarks.Update(seconds);
-        AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks);
+        m_shockWaves.Update(seconds);
+        m_waterMotion.StartTick();
+        AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks, m_waterMotion);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
+        PushPlants(m_registry, m_shockWaves.GetBlasts(), m_ground, m_effectRandom, m_debris);
         for (const TreeBlow& blow : MovePlants(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris))
             if (m_registry.all_of<Player>(blow.tank))
                 m_camera.Push(blow.lostVelocity);
@@ -448,7 +453,7 @@ namespace SmallCaliber::Gameplay
         m_shells.Update(m_physics, seconds);
         m_glows.Update(seconds);
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
-            AddMuzzleBlast(m_registry, shot, m_effectRandom, m_glows, m_puffs);
+            AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
     }
 
     void GameSession::Rest(float seconds)
@@ -471,6 +476,9 @@ namespace SmallCaliber::Gameplay
         scene.glows.clear();
         m_shells.Collect(m_models.shell, interpolationFactor, scene);
         m_glows.Collect(interpolationFactor, scene);
+        m_shockWaves.Collect(interpolationFactor, scene);
+        m_waterMotion.Take(scene);
+        scene.interpolationFactor = interpolationFactor;
 
         std::vector<glm::vec3> playerPositions;
         for (const entt::entity tank : m_registry.view<const Player>())

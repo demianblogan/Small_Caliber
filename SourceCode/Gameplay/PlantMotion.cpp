@@ -251,6 +251,16 @@ namespace SmallCaliber::Gameplay
             }
         }
 
+        // On its way back after a blast.
+        void SwayBush(Plant& plant, float seconds)
+        {
+            constexpr float Frequency = 13.0f; // In radians per second
+            constexpr float Damping = 0.22f;
+
+            plant.leanSpeed -= (plant.shape.sway * Frequency + plant.leanSpeed * 2.0f * Damping) * (Frequency * seconds);
+            plant.shape.sway += plant.leanSpeed * seconds;
+        }
+
         // Turns the vertical axis towards the lean, which has to be in the axes of the model.
         glm::mat4 CreateLean(const glm::vec2& lean)
         {
@@ -308,11 +318,47 @@ namespace SmallCaliber::Gameplay
                 }
                 case PlantSize::Bush:
                     CrushBush(plant, view, hulls, ground, random, debris);
+                    SwayBush(plant, seconds);
                     break;
             }
         }
 
         return blows;
+    }
+
+    void PushPlants(entt::registry& registry, std::span<const RunningBlast> blasts, const World::GroundMap& ground,
+                    Core::RandomGenerator& random, FlyingDebris& debris)
+    {
+        // In radians per second, for a blast with the power 1 right next to the plant.
+        constexpr float BigTreePush = 0.9f;
+        constexpr float SmallTreePush = 1.8f;
+        constexpr float BushPush = 7.0f;
+
+        constexpr float MinPower = 0.1f;
+        constexpr float LeafCount = 4.0f;
+
+        for (const RunningBlast& blast : blasts)
+            for (const auto [entity, plant, placement] :
+                 registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
+            {
+                const glm::vec2 position(placement.position.x, placement.position.z);
+                const glm::vec2 way = position - blast.place;
+                const float distance = glm::length(way);
+                const bool isReached = distance >= blast.previousFront && distance < blast.front;
+                const float power = CalculateBlastPower(blast, distance);
+                if (!isReached || power < MinPower || plant.isFelled)
+                    continue;
+
+                const PlantTraits& traits = GetPlantTraits(plant.kind);
+                float push = traits.size == PlantSize::BigTree ? BigTreePush : SmallTreePush;
+                if (traits.size == PlantSize::Bush)
+                    push = BushPush * (1.0f - plant.shape.crush); // A flat one lies still
+                plant.leanSpeed += way / std::max(distance, 0.1f) * (push * power);
+
+                const float scale = placement.scale.y;
+                DropLeaves(traits, scale, position, traits.crownHeight * scale, static_cast<int>(LeafCount * power), ground,
+                           random, debris);
+            }
     }
 
     void FadeCrowns(entt::registry& registry, const glm::vec3& cameraPosition, float seconds)
@@ -360,7 +406,8 @@ namespace SmallCaliber::Gameplay
              registry.view<const Plant, const World::Placement, World::Appearance, World::Pose>(entt::exclude<World::Hidden>)
                  .each())
         {
-            const glm::vec2 worldLean = glm::mix(plant.previousShape.lean, plant.shape.lean, interpolationFactor);
+            const glm::vec2 worldLean = glm::mix(plant.previousShape.lean + plant.previousShape.sway,
+                                                 plant.shape.lean + plant.shape.sway, interpolationFactor);
             const float crush = glm::mix(plant.previousShape.crush, plant.shape.crush, interpolationFactor);
             const float sink = glm::mix(plant.previousShape.sink, plant.shape.sink, interpolationFactor);
 

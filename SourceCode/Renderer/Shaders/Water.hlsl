@@ -5,6 +5,7 @@
 
 #include "GroundShape.hlsli"
 #include "Lighting.hlsli"
+#include "WaterNet.hlsli"
 
 SamplerState MapSampler : register(s2); // Goes on with the edge behind it
 
@@ -196,6 +197,48 @@ float CalculateMirroredCloud(float3 worldPosition, float2 waveSlope)
     return smoothstep(0.55, 0.67, density);
 }
 
+// The waves of shots and tanks at a place of the ground.
+struct RunningWaves
+{
+    float height; // In meters
+    float2 slope; // How steep it grows to +X and to +Z
+    float foam;
+};
+
+float2 ReadRunningWaves(int2 cell)
+{
+    const Texture2D<float4> surfaceTexture = ResourceDescriptorHeap[Ground.waterSurfaceTexture];
+    const float3 water = surfaceTexture.Load(int3(FindWaterTexel(cell), 0)).xyz;
+
+    return float2(lerp(water.y, water.x, Ground.interpolationFactor), water.z);
+}
+
+// Goes smoothly through 16 cells, or their corners would be seen in the light. The weights and how they grow are those of a
+// cubic curve.
+RunningWaves CalculateRunningWaves(float2 ground)
+{
+    RunningWaves waves = (RunningWaves)0;
+    const float2 place = ground / WaterCellSize - 0.5;
+    const int2 cell = int2(floor(place));
+    if (any(cell - 1 < Ground.firstWaterCell) || any(cell + 2 >= Ground.firstWaterCell + WaterCellCount))
+        return waves;
+
+    const float2 t = place - floor(place);
+    const float2 rest = 1.0 - t;
+    const float2 weights[4] = {rest * rest * rest / 6.0, (4.0 - 6.0 * t * t + 3.0 * t * t * t) / 6.0,
+                               (4.0 - 6.0 * rest * rest + 3.0 * rest * rest * rest) / 6.0, t * t * t / 6.0};
+    const float2 growths[4] = {-0.5 * rest * rest, -2.0 * t + 1.5 * t * t, 2.0 * rest - 1.5 * rest * rest, 0.5 * t * t};
+    [unroll] for (int y = 0; y < 4; ++y)[unroll] for (int x = 0; x < 4; ++x)
+    {
+        const float2 water = ReadRunningWaves(cell + int2(x - 1, y - 1));
+        waves.height += water.x * weights[x].x * weights[y].y;
+        waves.slope += water.x * float2(growths[x].x * weights[y].y, weights[x].x * growths[y].y) / WaterCellSize;
+        waves.foam += water.y * weights[x].x * weights[y].y;
+    }
+
+    return waves;
+}
+
 PixelOutput PixelMain(PixelInput input)
 {
     static const float3 ShallowColor = float3(0.13, 0.56, 0.52);
@@ -225,10 +268,12 @@ PixelOutput PixelMain(PixelInput input)
     static const float Step = 0.05; // In meters
     static const float WaveHeight = 0.20;
     const float carried = CalculateCarriedWaves(place, current);
+    const RunningWaves running = CalculateRunningWaves(ground);
     const float2 waveSlope = float2(CalculateCarriedWaves(place + float2(Step, 0.0), current) - carried,
                                     CalculateCarriedWaves(place + float2(0.0, Step), current) - carried) /
-                             Step * WaveHeight;
-    const float height = carried + stones.swell * 0.16;
+                                 Step * WaveHeight +
+                             running.slope * 0.7;
+    const float height = carried + stones.swell * 0.16 + running.height * 1.6;
 
     float3 color =
         lerp(ShallowColor, DeepColor, smoothstep(0.10, 0.95, deep)) * (0.82 + 0.42 * smoothstep(0.35, 0.70, height));
@@ -246,18 +291,26 @@ PixelOutput PixelMain(PixelInput input)
     color = lerp(color, CloudColor, cloud * lerp(0.07, 0.23, abyss));
 
     // The strips are hollow, so they look like drawn lines.
-    const float streaks = CalculateCarriedStreaks(place, current) * (1.0 - 0.35 * stones.calm);
+    const float streaks = CalculateCarriedStreaks(place + running.slope * 0.25, current) * (1.0 - 0.35 * stones.calm) -
+                          0.12 * smoothstep(0.03, 0.12, abs(running.height) + 0.4 * running.foam); // Waves tear them
     const float lines = smoothstep(0.665, 0.69, streaks) * (1.0 - smoothstep(0.72, 0.76, streaks) * 0.55);
 
     // At the bank the water comes and goes, with a second thin line before it.
     const float lap = 0.13 + 0.05 * sin(Ground.time * 1.5 + place.x * 1.3) +
-                      0.10 * CalculateNoise(float2(place.x * 2.0 - Ground.time * 0.3, 2.0));
+                      0.10 * CalculateNoise(float2(place.x * 2.0 - Ground.time * 0.3, 2.0)) +
+                      clamp(running.height * 1.5, -0.10, 0.30);
     const float secondLine = abs(toBank - lap - 0.16 - 0.05 * sin(Ground.time * 1.1 + place.x * 2.1));
     const float shore = (1.0 - smoothstep(lap - 0.03, lap, toBank)) + 0.55 * (1.0 - smoothstep(0.02, 0.05, secondLine));
 
     const float stoneFoam = smoothstep(0.22, 0.55, stones.foam) * (0.62 + 0.38 * smoothstep(0.5, 0.9, stones.foam));
-    const float white = saturate(max(max(lines * 0.6, shore * 0.85), stoneFoam));
+    const float torn = CalculateNoise(ground * 5.0 + running.slope * 0.6) * 0.6 + CalculateNoise(ground * 13.0) * 0.4;
+    const float runningFoam = smoothstep(1.0 - running.foam, 1.25 - running.foam, torn + 0.15) * 0.8;
+    const float white = saturate(max(max(lines * 0.6, shore * 0.85), max(stoneFoam, runningFoam)));
     color = lerp(color, FoamColor, white);
+
+    // The side of a wave that looks to the sun is lighter, the other one is darker.
+    static const float SlopeContrast = 2.2;
+    color *= clamp(1.0 - dot(running.slope, Sun.directionToSun.xz) * SlopeContrast, 0.55, 1.6);
 
     // The colors are those of the finished picture on a sunny day, so the light only makes them darker in the shadow.
     static const float LightShare = 0.62;

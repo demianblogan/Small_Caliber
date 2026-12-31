@@ -18,31 +18,9 @@ namespace SmallCaliber::Gameplay
     namespace
     {
         // What one kind of ground gives.
-        struct DustKind
-        {
-            float amount = 0.0f; // 1 for the ground with the most dust
-            float opacity = 0.0f;
-            glm::vec3 color{0.0f}; // In linear numbers
-        };
-
         constexpr DustKind SandDust{.amount = 1.0f, .opacity = 0.88f, .color = {0.62f, 0.47f, 0.26f}};
         constexpr DustKind DirtDust{.amount = 0.8f, .opacity = 0.88f, .color = {0.40f, 0.27f, 0.17f}};
         constexpr DustKind MeadowDust{.amount = 0.1f, .opacity = 0.53f, .color = {0.30f, 0.25f, 0.15f}};
-
-        // At the edge of a road the kinds go over into each other, like the ground itself.
-        DustKind MixDust(const World::GroundShares& ground)
-        {
-            const float sand = ground.sand * SandDust.amount;
-            const float dirt = ground.dirt * DirtDust.amount;
-            const float meadow = (1.0f - ground.sand - ground.dirt) * MeadowDust.amount;
-            const float sum = sand + dirt + meadow;
-
-            return DustKind{
-                .amount = sum,
-                .opacity = (SandDust.opacity * sand + DirtDust.opacity * dirt + MeadowDust.opacity * meadow) / sum,
-                .color = (SandDust.color * sand + DirtDust.color * dirt + MeadowDust.color * meadow) / sum,
-            };
-        }
 
         // The color of the clods, in linear numbers.
         constexpr glm::vec3 SandClodColor(0.460f, 0.330f, 0.170f);
@@ -156,6 +134,20 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    DustKind GetDust(const World::GroundShares& ground)
+    {
+        const float sand = ground.sand * SandDust.amount;
+        const float dirt = ground.dirt * DirtDust.amount;
+        const float meadow = (1.0f - ground.sand - ground.dirt) * MeadowDust.amount;
+        const float sum = sand + dirt + meadow;
+
+        return DustKind{
+            .amount = sum,
+            .opacity = (SandDust.opacity * sand + DirtDust.opacity * dirt + MeadowDust.opacity * meadow) / sum,
+            .color = (SandDust.color * sand + DirtDust.color * dirt + MeadowDust.color * meadow) / sum,
+        };
+    }
+
     void AddTrackEffects(entt::registry& registry, const World::GroundMap& ground, float seconds,
                          Core::RandomGenerator& random, PuffCloud& puffs, FlyingDebris& debris)
     {
@@ -210,7 +202,7 @@ namespace SmallCaliber::Gameplay
                 const WaterEffects* water = registry.try_get<WaterEffects>(entity);
                 const float dryness = water != nullptr ? 1.0f - GetWetness(water->tracks[side]) : 1.0f;
 
-                const DustKind dust = MixDust(shares);
+                const DustKind dust = GetDust(shares);
                 const float puffStrength = std::pow(speedShare, PuffSpeedPower) + effects.strain * PuffStrainShare;
                 const float puffRate = PuffsPerSecond * dust.amount * puffStrength * dryness;
                 for (int count = effects.puffs[side].Release(puffRate, seconds); count > 0; --count)

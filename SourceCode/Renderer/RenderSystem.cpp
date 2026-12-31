@@ -33,6 +33,7 @@
 #include "Renderer/TrackMap.h"
 #include "Renderer/UploadBuffer.h"
 #include "Renderer/Water.h"
+#include "Renderer/WaterSurface.h"
 #include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
@@ -270,6 +271,19 @@ namespace SmallCaliber::Renderer
             return pipelines;
         }
 
+        // Fills the list of the shader and returns how many there are.
+        std::uint32_t WriteShockWaves(std::span<const ShockWave> waves, float time, std::span<glm::vec4> rows)
+        {
+            const std::size_t count = std::min(waves.size(), rows.size());
+            for (std::size_t index = 0; index < count; ++index)
+            {
+                const ShockWave& wave = waves[index];
+                rows[index] = glm::vec4(wave.place, time - wave.age, wave.power);
+            }
+
+            return static_cast<std::uint32_t>(count);
+        }
+
         // Rounded up, so that the last row and column are covered, too.
         Platform::WindowSize CalculateHalfSize(Platform::WindowSize size)
         {
@@ -295,6 +309,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer ground;
             UploadBuffer grassTiles;
             UploadBuffer trackPrints;
+            UploadBuffer waterPushes;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -338,14 +353,15 @@ namespace SmallCaliber::Renderer
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
         std::vector<Texture> interfacePictures;
-        std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
-        std::vector<ModelParts> modelParts; // One for each of the models
-        std::optional<Ground> ground;       // Empty until the game has chosen one
-        std::optional<Grass> grass;         // Belongs to the ground
-        std::optional<Water> water;         // The same, empty if there is none
-        std::optional<TrackMap> trackMap;   // The same
-        std::optional<WindState> lastWind;  // Of the last frame, empty before the first one
-        DrawList drawList;                  // Kept between frames: it remembers where everything was
+        std::vector<Model> models;                // ModelHandle is an index in this list and in the next one
+        std::vector<ModelParts> modelParts;       // One for each of the models
+        std::optional<Ground> ground;             // Empty until the game has chosen one
+        std::optional<Grass> grass;               // Belongs to the ground
+        std::optional<Water> water;               // The same, empty if there is none
+        std::optional<TrackMap> trackMap;         // The same
+        std::optional<WaterSurface> waterSurface; // For all levels, empty only at first
+        std::optional<WindState> lastWind;        // Of the last frame, empty before the first one
+        DrawList drawList;                        // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
         SunView sunView; // Of the frame in work
@@ -487,6 +503,7 @@ namespace SmallCaliber::Renderer
             trackMap = std::move(cover.trackMap);
             grass = std::move(cover.grass);
             water = std::move(cover.water);
+            waterSurface->Erase();
         }
 
         std::expected<void, std::string> SetGround(const GroundData& data)
@@ -1004,6 +1021,15 @@ namespace SmallCaliber::Renderer
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
 
+            if (water.has_value())
+                renderGraph.AddPass({.name = "Water surface"},
+                                    [this]
+                                    {
+                                        const Frame& frame = frames[frameIndex];
+                                        waterSurface->Calculate(commandList.Get(), frame.waterPushes.GetAddress(),
+                                                                frame.ground.GetAddress());
+                                    });
+
             const auto grassTileCount = grass.has_value() ? static_cast<std::uint32_t>(grass->GetSeenTiles().size()) : 0;
             if (grassTileCount > 0)
                 renderGraph.AddPass({.name = "Grass"},
@@ -1236,6 +1262,17 @@ namespace SmallCaliber::Renderer
                 groundConstants =
                     ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
                                          scene.isGrassVolumetric, water.has_value() ? water->GetNoiseTexture() : 0);
+                groundConstants.blastCount = WriteShockWaves(scene.blasts, wind.time, groundConstants.blasts);
+                if (water.has_value())
+                {
+                    if (scene.isWaterErased)
+                        waterSurface->Erase();
+                    waterSurface->Prepare(glm::vec2(scene.camera.target.x, scene.camera.target.z), scene.newWaterTickCount,
+                                          scene.newWaterPushes);
+                    groundConstants.waterSurfaceTexture = waterSurface->GetDescriptorIndex();
+                    groundConstants.interpolationFactor = scene.interpolationFactor;
+                    groundConstants.firstWaterCell = waterSurface->GetFirstCell();
+                }
                 lastWind = wind;
             }
             if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
@@ -1245,6 +1282,10 @@ namespace SmallCaliber::Renderer
             if (ground.has_value())
             {
                 if (const auto written = frame.trackPrints.Write(device, std::as_bytes(std::span(scene.newTrackPrints)));
+                    !written.has_value())
+                    return written;
+
+                if (const auto written = frame.waterPushes.Write(device, std::as_bytes(std::span(scene.newWaterPushes)));
                     !written.has_value())
                     return written;
 
@@ -1438,6 +1479,12 @@ namespace SmallCaliber::Renderer
                                              std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
+
+        std::expected<WaterSurface, std::string> waterSurface = WaterSurface::Create(state->device, state->descriptorHeap);
+        if (!waterSurface.has_value())
+            return std::unexpected(waterSurface.error());
+
+        state->waterSurface = std::move(*waterSurface);
 
         std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
             DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,
