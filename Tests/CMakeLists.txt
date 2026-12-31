@@ -124,6 +124,7 @@ target_compile_definitions(SmallCaliberTests PRIVATE
 )
 add_dependencies(SmallCaliberTests SmallCaliberAssets)
 small_caliber_set_compiler_options(SmallCaliberTests)
+small_caliber_precompile_headers(SmallCaliberTests <gtest/gtest.h>)
 
 # Registers every TEST(...) as a test of CTest and of Test Explorer. PRE_TEST lists them when the tests are run and not
 # after every build. Listing starts the executable, which can take longer than the default 5 s on a CI machine.

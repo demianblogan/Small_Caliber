@@ -22,6 +22,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Binaries)
 
 # --- Project-wide settings ---------------------------------------------------
 include(CMake/CompilerOptions.cmake)
+include(CMake/PrecompiledHeaders.cmake)
 include(CMake/Shaders.cmake)
 include(CMake/FSR.cmake)
 include(CMake/DLSS.cmake)

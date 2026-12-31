@@ -48,8 +48,9 @@ jobs:
       - name: Set up vcpkg
         uses: ./.github/actions/SetUpVcpkg
 
+      # Precompiled headers would hide that a file does not include what it uses.
       - name: Configure
-        run: cmake --preset windows-msvc
+        run: cmake --preset windows-msvc -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
 
       - name: Build
         run: cmake --build --preset ${{ matrix.configuration }}
