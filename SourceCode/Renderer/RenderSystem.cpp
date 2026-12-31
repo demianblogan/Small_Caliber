@@ -33,6 +33,7 @@
 #include "Renderer/TrackMap.h"
 #include "Renderer/UploadBuffer.h"
 #include "Renderer/Water.h"
+#include "Renderer/WaterSurface.h"
 #include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
@@ -126,10 +127,13 @@ namespace SmallCaliber::Renderer
             SurfaceMark,
             Debris,
             Puff,
+            Glow,
             TransparentMesh,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
+            BloomLight,
+            BloomBlur,
             ToneMapping,
             Mark,
             TrackPrint,
@@ -221,6 +225,12 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                GraphicsPipelineDescription{
+                    .shaderName = "Glow",
+                    .isGlowing = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
                 // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
@@ -240,6 +250,9 @@ namespace SmallCaliber::Renderer
                 // The same after FSR or DLSS. The depth is not a target there: it may have another size.
                 GraphicsPipelineDescription{.shaderName = "Tape", .isTransparent = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
+                // Without a depth of its own: the target is much smaller than the scene.
+                GraphicsPipelineDescription{.shaderName = "Glow", .isGlowing = true, .renderTargetFormat = SceneFormat},
+                GraphicsPipelineDescription{.shaderName = "BloomBlur", .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
                 GraphicsPipelineDescription{
                     .shaderName = "Mark", .isTransparent = true, .renderTargetFormat = SwapChain::Format},
@@ -263,6 +276,19 @@ namespace SmallCaliber::Renderer
             return pipelines;
         }
 
+        // Fills the list of the shader and returns how many there are.
+        std::uint32_t WriteShockWaves(std::span<const ShockWave> waves, float time, std::span<glm::vec4> rows)
+        {
+            const std::size_t count = std::min(waves.size(), rows.size());
+            for (std::size_t index = 0; index < count; ++index)
+            {
+                const ShockWave& wave = waves[index];
+                rows[index] = glm::vec4(wave.place, time - wave.age, wave.power);
+            }
+
+            return static_cast<std::uint32_t>(count);
+        }
+
         // Rounded up, so that the last row and column are covered, too.
         Platform::WindowSize CalculateHalfSize(Platform::WindowSize size)
         {
@@ -282,11 +308,13 @@ namespace SmallCaliber::Renderer
             UploadBuffer surfaceMarks;
             UploadBuffer debris;
             UploadBuffer puffs;
+            UploadBuffer glows;
             UploadBuffer tape;
             UploadBuffer sky;
             UploadBuffer ground;
             UploadBuffer grassTiles;
             UploadBuffer trackPrints;
+            UploadBuffer waterPushes;
 
             // The card is done with the frame when the fence reaches this value.
             std::uint64_t fenceValue = 0;
@@ -330,14 +358,15 @@ namespace SmallCaliber::Renderer
         // Created last, because they keep the address of the descriptor heap.
         std::unique_ptr<DebugInterfaceRenderer> debugInterface;
         std::vector<Texture> interfacePictures;
-        std::vector<Model> models;          // ModelHandle is an index in this list and in the next one
-        std::vector<ModelParts> modelParts; // One for each of the models
-        std::optional<Ground> ground;       // Empty until the game has chosen one
-        std::optional<Grass> grass;         // Belongs to the ground
-        std::optional<Water> water;         // The same, empty if there is none
-        std::optional<TrackMap> trackMap;   // The same
-        std::optional<WindState> lastWind;  // Of the last frame, empty before the first one
-        DrawList drawList;                  // Kept between frames: it remembers where everything was
+        std::vector<Model> models;                // ModelHandle is an index in this list and in the next one
+        std::vector<ModelParts> modelParts;       // One for each of the models
+        std::optional<Ground> ground;             // Empty until the game has chosen one
+        std::optional<Grass> grass;               // Belongs to the ground
+        std::optional<Water> water;               // The same, empty if there is none
+        std::optional<TrackMap> trackMap;         // The same
+        std::optional<WaterSurface> waterSurface; // For all levels, empty only at first
+        std::optional<WindState> lastWind;        // Of the last frame, empty before the first one
+        DrawList drawList;                        // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
         SunView sunView; // Of the frame in work
@@ -479,6 +508,7 @@ namespace SmallCaliber::Renderer
             trackMap = std::move(cover.trackMap);
             grass = std::move(cover.grass);
             water = std::move(cover.water);
+            waterSurface->Erase();
         }
 
         std::expected<void, std::string> SetGround(const GroundData& data)
@@ -811,6 +841,9 @@ namespace SmallCaliber::Renderer
             DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
+            bindPipeline(PipelineKind::Glow);
+            GraphicsPipeline::SetConstants(commandList.Get(), GlowConstants{});
+            DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
 
             // Last, over everything that is seen through them.
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
@@ -914,6 +947,52 @@ namespace SmallCaliber::Renderer
             return result;
         }
 
+        // Draws everything that burns once more, alone and small, and spreads its light. So nothing else can glow: neither
+        // flowers nor the sun on the water.
+        GraphTexture AddBloomPasses(const Scene& scene, const CameraConstants& steadyCamera, float aspectRatio,
+                                    GraphTexture sceneDepth)
+        {
+            // Always as many rows: the haze is equally wide on every screen, and the next step hides the pixels.
+            constexpr int Height = 270;
+            const RenderTextureDescription description{
+                .size = {.width = static_cast<int>(std::lround(Height * aspectRatio)), .height = Height},
+                .format = SceneFormat,
+            };
+            const GraphTexture light = renderGraph.AddTexture("Bloom light", description);
+            const GraphTexture halfSpread = renderGraph.AddTexture("Half spread bloom", description);
+            const GraphTexture bloom = renderGraph.AddTexture("Bloom", description);
+
+            const glm::vec2 depthScale(static_cast<float>(sceneSize.width) / static_cast<float>(description.size.width),
+                                       static_cast<float>(sceneSize.height) / static_cast<float>(description.size.height));
+            renderGraph.AddPass(
+                {.name = "Bloom light", .colorTarget = light, .inputs = {sceneDepth}},
+                [=, this, &scene]
+                {
+                    BindPipeline(PipelineKind::BloomLight);
+                    GraphicsPipeline::SetConstants(
+                        commandList.Get(),
+                        GlowConstants{.depthScale = depthScale, .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth)});
+                    DrawRectangles(PipelineKind::BloomLight, frames[frameIndex].glows, scene.glows.size(), steadyCamera);
+                });
+
+            const auto addBlur =
+                [&](std::string_view name, GraphTexture source, GraphTexture target, const glm::ivec2& direction)
+            {
+                renderGraph.AddPass({.name = std::string(name), .colorTarget = target, .inputs = {source}},
+                                    [=, this]
+                                    {
+                                        DrawPicture(
+                                            PipelineKind::BloomBlur,
+                                            BloomBlurConstants{.direction = direction,
+                                                               .lightTexture = renderGraph.GetDescriptorIndex(source)});
+                                    });
+            };
+            addBlur("Bloom to the sides", light, halfSpread, glm::ivec2(1, 0));
+            addBlur("Bloom up and down", halfSpread, bloom, glm::ivec2(0, 1));
+
+            return bloom;
+        }
+
         // Finds how much of the sky every pixel sees. The passes work in half the size of the scene: the result is soft
         // anyway.
         GraphTexture AddOcclusionPasses(const Scene& scene, float aspectRatio, GraphTexture sceneDepth,
@@ -993,6 +1072,15 @@ namespace SmallCaliber::Renderer
                 renderGraph.AddTexture("Scene depth", {.size = sceneSize, .format = RenderTexture::DepthFormat});
             const GraphTexture picture =
                 renderGraph.AddBackBuffer(swapChain.GetBackBuffer(), swapChain.GetRenderTarget(), size);
+
+            if (water.has_value())
+                renderGraph.AddPass({.name = "Water surface"},
+                                    [this]
+                                    {
+                                        const Frame& frame = frames[frameIndex];
+                                        waterSurface->Calculate(commandList.Get(), frame.waterPushes.GetAddress(),
+                                                                frame.ground.GetAddress());
+                                    });
 
             const auto grassTileCount = grass.has_value() ? static_cast<std::uint32_t>(grass->GetSeenTiles().size()) : 0;
             if (grassTileCount > 0)
@@ -1098,8 +1186,16 @@ namespace SmallCaliber::Renderer
             else if (IsUpscalerUsed())
                 finishedScene = AddUpscalerPasses(scene, jitter, steadyCamera, sceneColor, *motion, sceneDepth, size);
 
+            RenderPassDescription tonePass{.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}};
+            std::optional<GraphTexture> bloom;
+            if (scene.postEffects.isBloomOn)
+            {
+                bloom = AddBloomPasses(scene, steadyCamera, aspectRatio, sceneDepth);
+                tonePass.inputs.push_back(*bloom);
+            }
+
             renderGraph.AddPass(
-                {.name = "Tone mapping", .colorTarget = picture, .inputs = {finishedScene}},
+                std::move(tonePass),
                 [&]
                 {
                     DrawPicture(
@@ -1108,7 +1204,10 @@ namespace SmallCaliber::Renderer
                             .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
                             .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
                             .sharpness = static_cast<float>(GetUsedSharpness(scene.postEffects, antiAliasing)) / 100.0f,
-                            .vignette = static_cast<float>(scene.postEffects.vignette) / 100.0f,
+                            .vignette = scene.postEffects.isVignetteOn ? VignetteStrength : 0.0f,
+                            .bloomTexture =
+                                bloom.has_value() ? renderGraph.GetDescriptorIndex(*bloom) : ToneMappingConstants::NoBloom,
+                            .bloom = BloomStrength,
                         });
                 });
 
@@ -1195,12 +1294,14 @@ namespace SmallCaliber::Renderer
                 return written;
             if (const auto written = frame.puffs.Write(device, std::as_bytes(std::span(scene.puffs))); !written.has_value())
                 return written;
+            if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(scene.glows))); !written.has_value())
+                return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
                 return written;
 
             const SkyLight& sky = scene.light.sky;
             const bool areFramesMixed = antiAliasing != AntiAliasing::Off;
-            const SkyConstants skyConstants{
+            SkyConstants skyConstants{
                 .zenithColor = sky.zenithColor * sky.brightness,
                 .horizonColor = sky.horizonColor * sky.brightness,
                 .groundColor = sky.groundColor * sky.brightness,
@@ -1209,7 +1310,10 @@ namespace SmallCaliber::Renderer
                 .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
                 .areFramesMixed = areFramesMixed ? 1u : 0u,
                 .shadowSoftness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                .lampCount = static_cast<std::uint32_t>(std::min(scene.lamps.size(), MaxLampCount)),
             };
+            for (std::size_t index = 0; index < skyConstants.lampCount; ++index)
+                skyConstants.lamps[index] = {.position = scene.lamps[index].position, .color = scene.lamps[index].color};
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 
@@ -1221,6 +1325,17 @@ namespace SmallCaliber::Renderer
                 groundConstants =
                     ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
                                          scene.isGrassVolumetric, water.has_value() ? water->GetNoiseTexture() : 0);
+                groundConstants.blastCount = WriteShockWaves(scene.blasts, wind.time, groundConstants.blasts);
+                if (water.has_value())
+                {
+                    if (scene.isWaterErased)
+                        waterSurface->Erase();
+                    waterSurface->Prepare(glm::vec2(scene.camera.target.x, scene.camera.target.z), scene.newWaterTickCount,
+                                          scene.newWaterPushes);
+                    groundConstants.waterSurfaceTexture = waterSurface->GetDescriptorIndex();
+                    groundConstants.interpolationFactor = scene.interpolationFactor;
+                    groundConstants.firstWaterCell = waterSurface->GetFirstCell();
+                }
                 lastWind = wind;
             }
             if (const auto written = frame.ground.Write(device, std::as_bytes(std::span(&groundConstants, 1)));
@@ -1230,6 +1345,10 @@ namespace SmallCaliber::Renderer
             if (ground.has_value())
             {
                 if (const auto written = frame.trackPrints.Write(device, std::as_bytes(std::span(scene.newTrackPrints)));
+                    !written.has_value())
+                    return written;
+
+                if (const auto written = frame.waterPushes.Write(device, std::as_bytes(std::span(scene.newWaterPushes)));
                     !written.has_value())
                     return written;
 
@@ -1423,6 +1542,12 @@ namespace SmallCaliber::Renderer
                                              std::move(*timer));
         if (const auto created = state->CreateCommandLists(); !created.has_value())
             return std::unexpected(created.error());
+
+        std::expected<WaterSurface, std::string> waterSurface = WaterSurface::Create(state->device, state->descriptorHeap);
+        if (!waterSurface.has_value())
+            return std::unexpected(waterSurface.error());
+
+        state->waterSurface = std::move(*waterSurface);
 
         std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
             DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,

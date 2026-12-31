@@ -138,6 +138,20 @@ namespace SmallCaliber
         EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
     }
 
+    TEST_F(MeasuringRunTests, TankFiresOnlyIfItShouldAndUntilItStops)
+    {
+        const MeasuringRun peaceful(m_directory, m_computer, m_level, {MeasuringStep{.name = "Off"}});
+        MeasuringRun shooting(m_directory, m_computer, MeasuredLevel{.name = "Test level", .isShooting = true},
+                              {MeasuringStep{.name = "Off"}});
+
+        EXPECT_FALSE(peaceful.GetControls().isFiring);
+        EXPECT_TRUE(shooting.GetControls().isFiring);
+
+        for (int tick = 0; tick < MeasuringRun::WarmUpTicks + MeasuringRun::MeasuredTicks; ++tick)
+            shooting.FinishTick();
+        EXPECT_FALSE(shooting.GetControls().isFiring);
+    }
+
     TEST_F(MeasuringRunTests, TankDrivesOnlyWhileItIsMeasured)
     {
         MeasuringRun run(m_directory, m_computer, m_level, {MeasuringStep{.name = "TAA"}});

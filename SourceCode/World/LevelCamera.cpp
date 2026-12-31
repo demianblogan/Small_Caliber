@@ -33,6 +33,9 @@ namespace SmallCaliber::World
             return std::min(2.0f * std::atan(halfTangent), MaxVerticalFieldOfView);
         }
 
+        // Of the spring that brings the camera back after a kick, in radians per second. It does not swing.
+        constexpr float KickFrequency = 15.0f;
+
         // Keeps a coordinate between two limits. If they have changed places, there is no room to move: then the middle.
         float LimitCoordinate(float value, float low, float high)
         {
@@ -108,6 +111,7 @@ namespace SmallCaliber::World
         m_target = LimitToLevel(point, aspectRatio);
         m_previousTarget = m_target;
         m_push = m_previousThrow = m_throw = m_throwSpeed = glm::vec3(0.0f);
+        m_previousKick = m_kick = m_kickSpeed = glm::vec3(0.0f);
     }
 
     void LevelCamera::Update(const glm::vec3& point, float aspectRatio, float seconds)
@@ -130,6 +134,13 @@ namespace SmallCaliber::World
         m_previousThrow = m_throw;
         m_throwSpeed += ((m_push - m_throw) * Frequency - m_throwSpeed * 2.0f) * (Frequency * seconds);
         m_throw += m_throwSpeed * seconds;
+
+        m_previousKick = m_kick;
+        // The exact movement of such a spring: this one is too fast for small steps.
+        const float fading = std::exp(-KickFrequency * seconds);
+        const glm::vec3 push = m_kickSpeed + m_kick * KickFrequency;
+        m_kick = (m_kick + push * seconds) * fading;
+        m_kickSpeed = (m_kickSpeed - push * (KickFrequency * seconds)) * fading;
     }
 
     void LevelCamera::Push(const glm::vec3& lostVelocity)
@@ -142,9 +153,29 @@ namespace SmallCaliber::World
             m_push *= MaxPush / length;
     }
 
+    void LevelCamera::Kick(const glm::vec3& direction)
+    {
+        constexpr float Reach = 0.0055f;        // Of the width that is seen: about 10 pixels of a Full HD picture
+        constexpr float EulerNumber = 2.71828f; // The spring lets a push get as far as its speed / (frequency * e)
+
+        m_kickSpeed += direction * (Reach * KickFrequency * EulerNumber);
+    }
+
     Renderer::Camera LevelCamera::GetCamera(float aspectRatio, float interpolationFactor) const
     {
-        const glm::vec3 target = glm::mix(m_previousTarget + m_previousThrow, m_target + m_throw, interpolationFactor);
+        const float width = glm::mix(m_previousWidth, m_width, interpolationFactor);
+
+        return CreateView(glm::mix(m_previousKick, m_kick, interpolationFactor) * width, aspectRatio, interpolationFactor);
+    }
+
+    Renderer::Camera LevelCamera::GetSteadyCamera(float aspectRatio, float interpolationFactor) const
+    {
+        return CreateView(glm::vec3(0.0f), aspectRatio, interpolationFactor);
+    }
+
+    Renderer::Camera LevelCamera::CreateView(const glm::vec3& shift, float aspectRatio, float interpolationFactor) const
+    {
+        const glm::vec3 target = glm::mix(m_previousTarget + m_previousThrow, m_target + m_throw, interpolationFactor) + shift;
         const ViewSettings settings = GetSettingsWithWidth(glm::mix(m_previousWidth, m_width, interpolationFactor));
 
         return CreateLevelView(settings, target, CalculateViewDistance(settings), aspectRatio);

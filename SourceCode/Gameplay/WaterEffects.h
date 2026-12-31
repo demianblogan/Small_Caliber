@@ -6,6 +6,7 @@
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/WaterMotion.h"
 #include "World/GroundMap.h"
 
 #include <entt/entity/registry.hpp>
@@ -31,7 +32,6 @@ namespace SmallCaliber::Gameplay
         };
 
         std::array<Track, SideCount> tracks;
-        Emitter waves;
         Emitter hullFoam;
         Emitter drips;
         float wetness = 0.0f; // 1 in the water, 0 when nothing runs off the hull any more
@@ -41,8 +41,10 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] float GetWetness(const WaterEffects::Track& track) noexcept;
 
     // Called after PutTanksOnGround(). A tank that drives into water splashes, the more, the faster it is. In the water it
-    // pushes a wave in front of it, throws up drops and leaves foam, which the current carries away; when it stands, the water
-    // runs up against it. When it has come out, water runs off its hull, and its tracks leave wet prints that dry.
+    // pushes the surface up in front of it and leaves a hollow behind it, throws up drops and leaves foam, which the current
+    // carries away; when it stands, the water runs up against it. When it has come out, water runs off its hull, and its
+    // tracks leave wet prints that dry.
     void AddWaterEffects(entt::registry& registry, const World::GroundMap& ground, float seconds,
-                         Core::RandomGenerator& random, PuffCloud& puffs, FlyingDebris& debris, SurfaceMarks& marks);
+                         Core::RandomGenerator& random, PuffCloud& puffs, FlyingDebris& debris, SurfaceMarks& marks,
+                         WaterMotion& waterMotion);
 }

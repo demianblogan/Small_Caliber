@@ -85,7 +85,8 @@ namespace SmallCaliber::Editor
         scene.light = CreateLight();
         scene.isGrassVolumetric = false;
         scene.antiAliasing = Renderer::AntiAliasing::Off; // The pictures are shown much smaller than they are
-        scene.postEffects.vignette = 0;
+        scene.postEffects.isVignetteOn = false;
+        scene.postEffects.isBloomOn = false; // Nothing burns there
 
         // An empty meadow, because the level may have water just where the things would stand.
         const Gameplay::Level meadow = CreateNewLevel("Meadow");

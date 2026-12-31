@@ -1,4 +1,4 @@
-// Draws what lies flat on the water and on the ground for a while: patches of foam, waves and wet earth.
+// Draws what lies flat on the water and on the ground for a while: patches of foam and wet earth.
 
 #include "GroundShape.hlsli"
 #include "Lighting.hlsli"
@@ -8,8 +8,7 @@ SamplerState MapSampler : register(s2); // Goes on with the edge behind it
 
 // The same numbers are in SurfaceMark.h.
 static const uint FoamKind = 0;
-static const uint WaveKind = 1;
-static const uint WetGroundKind = 2;
+static const uint WetGroundKind = 1;
 
 // The same struct is in SurfaceMark.h.
 struct SurfaceMark
@@ -32,6 +31,7 @@ struct PixelInput
     float2 place : PLACE;   // On the mark, from -1 to 1
     float2 ground : GROUND; // X and Z in the world
     float sunVisibility : SUN_VISIBILITY;
+    float3 lampLight : LAMP_LIGHT;
     nointerpolation float2 halfSize : HALF_SIZE;
     nointerpolation float opacity : OPACITY;
     nointerpolation float seed : SEED;
@@ -64,6 +64,7 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
     output.place = place;
     output.ground = ground;
     output.sunVisibility = CalculateParticleSunVisibility(worldPosition);
+    output.lampLight = CalculateLampLight(worldPosition, float3(0.0, 1.0, 0.0));
     output.halfSize = mark.halfSize;
     output.opacity = mark.opacity;
     output.seed = mark.seed;
@@ -91,23 +92,6 @@ float CalculateFoam(PixelInput input)
     return smoothstep(0.0, 0.07, level) * (1.0 - smoothstep(0.75, 1.0, input.age));
 }
 
-float CalculateWave(PixelInput input)
-{
-    static const float LineWidth = 0.055; // In meters
-
-    const float radius = length(input.place);
-    const float2 direction = input.place / max(radius, 0.001);
-    const float unevenness = CalculateHills(float2(input.seed * 61.0, input.seed * 173.0) + direction * 1.7).x;
-    const float distance = abs(radius - 0.86 - 0.10 * (unevenness - 0.5)) * input.halfSize.x;
-
-    // Not closed, and thinner when it gets older.
-    const float gaps = CalculateHills(float2(input.seed * 97.0, input.seed * 31.0) + direction * 2.6).x;
-    const float width = LineWidth * (1.0 - 0.6 * input.age);
-
-    return (1.0 - smoothstep(width * 0.5, width, distance)) * smoothstep(0.30, 0.50, gaps + 0.25 * (1.0 - input.age)) *
-           (1.0 - input.age) * 0.75;
-}
-
 float CalculateWetness(PixelInput input)
 {
     const float lumps = CalculateLumps(input.ground, 0.0); // The same for all marks, so they become one strip
@@ -132,14 +116,14 @@ PixelOutput PixelMain(PixelInput input)
     const float waterShare = smoothstep(-0.005, 0.02, waterDepth);
 
     const float3 up = float3(0.0, 1.0, 0.0);
-    const float3 light = Sun.color * (Sun.directionToSun.y / Pi * input.sunVisibility) + CalculateSky(up, 1.0);
+    const float3 light =
+        Sun.color * (Sun.directionToSun.y / Pi * input.sunVisibility) + CalculateSky(up, 1.0) + input.lampLight;
 
     PixelOutput output;
     if (input.kind == WetGroundKind)
         output.color = float4(WetColor * light, CalculateWetness(input) * WetStrength * (1.0 - waterShare));
     else
-        output.color = float4(FoamColor * light * LightShare,
-                              (input.kind == WaveKind ? CalculateWave(input) : CalculateFoam(input)) * waterShare);
+        output.color = float4(FoamColor * light * LightShare, CalculateFoam(input) * waterShare);
     output.color.a *= input.opacity;
 
     return output;

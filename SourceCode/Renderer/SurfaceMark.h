@@ -15,7 +15,6 @@ namespace SmallCaliber::Renderer
         enum class Kind : std::uint32_t
         {
             Foam,      // A white patch on the water
-            Wave,      // A ring that runs over the water
             WetGround, // Dark earth that dries. Not seen in the water
         };
 

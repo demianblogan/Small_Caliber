@@ -15,6 +15,17 @@ namespace SmallCaliber::Physics
     {
         // Box2D gives everything else the first bit.
         constexpr std::uint64_t MovingCategory = 2;
+        constexpr std::uint64_t LowCategory = 4;
+        constexpr std::uint64_t TargetCategory = 8;
+
+        b2ShapeDef CreateObstacleDefinition(ObstacleHeight height)
+        {
+            b2ShapeDef definition = b2DefaultShapeDef();
+            if (height == ObstacleHeight::Low)
+                definition.filter.categoryBits = LowCategory;
+
+            return definition;
+        }
 
         // Box2D has Y instead of -Z. Seen from above, its angles then grow counter-clockwise, too.
         b2Vec2 ToBox2D(const glm::vec3& vector)
@@ -70,6 +81,7 @@ namespace SmallCaliber::Physics
             definition.points = line.data();
             definition.pointCount = static_cast<int>(line.size());
             definition.isLoop = true;
+            definition.filter.categoryBits = LowCategory;
             b2CreateChain(AddBody(world, Box{}, b2_staticBody), &definition);
         }
     }
@@ -100,20 +112,34 @@ namespace SmallCaliber::Physics
             b2DestroyWorld(b2LoadWorldId(m_world));
     }
 
-    void PhysicsWorld::AddObstacle(const Box& box)
+    BodyHandle PhysicsWorld::AddObstacle(const Box& box, ObstacleHeight height)
     {
         const b2BodyId body = AddBody(m_world, box, b2_staticBody);
-        const b2ShapeDef definition = b2DefaultShapeDef();
+        const b2ShapeDef definition = CreateObstacleDefinition(height);
         const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
         b2CreatePolygonShape(body, &definition, &shape);
+
+        return BodyHandle{b2StoreBodyId(body)};
     }
 
-    BodyHandle PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius)
+    BodyHandle PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height)
     {
         const b2BodyId body = AddBody(m_world, Box{.position = position}, b2_staticBody);
-        const b2ShapeDef definition = b2DefaultShapeDef();
+        const b2ShapeDef definition = CreateObstacleDefinition(height);
         const b2Circle shape{.center = b2Vec2{0.0f, 0.0f}, .radius = radius};
         b2CreateCircleShape(body, &definition, &shape);
+
+        return BodyHandle{b2StoreBodyId(body)};
+    }
+
+    BodyHandle PhysicsWorld::AddTarget(const Box& box)
+    {
+        const b2BodyId body = AddBody(m_world, box, b2_staticBody);
+        b2ShapeDef definition = b2DefaultShapeDef();
+        definition.filter.categoryBits = TargetCategory;
+        definition.filter.maskBits = b2DefaultQueryFilter().categoryBits; // So only rays find it
+        const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
+        b2CreatePolygonShape(body, &definition, &shape);
 
         return BodyHandle{b2StoreBodyId(body)};
     }
@@ -201,11 +227,40 @@ namespace SmallCaliber::Physics
     std::optional<glm::vec3> PhysicsWorld::FindObstacle(const glm::vec3& from, const glm::vec3& to) const
     {
         b2QueryFilter filter = b2DefaultQueryFilter();
-        filter.maskBits = ~MovingCategory;
+        filter.maskBits = ~(MovingCategory | TargetCategory);
         const b2RayResult result = b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter);
         if (!result.hit)
             return std::nullopt;
 
         return FromBox2D(result.normal);
+    }
+
+    std::optional<Hit> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const
+    {
+        struct Search
+        {
+            std::uint64_t ignoredBody = 0;
+            std::optional<Hit> nearest;
+        };
+
+        // The answer tells Box2D how to go on: -1 leaves the shape out, a share of the way looks only for nearer ones.
+        const auto examine = [](b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float share, void* context)
+        {
+            Search& search = *static_cast<Search*>(context);
+            const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
+            if (body == search.ignoredBody)
+                return -1.0f;
+
+            search.nearest = Hit{.position = FromBox2D(point), .side = FromBox2D(normal), .body = BodyHandle{body}};
+
+            return share;
+        };
+
+        Search search{.ignoredBody = ignored.value, .nearest = std::nullopt};
+        b2QueryFilter filter = b2DefaultQueryFilter();
+        filter.maskBits = ~LowCategory;
+        b2World_CastRay(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter, examine, &search);
+
+        return search.nearest;
     }
 }

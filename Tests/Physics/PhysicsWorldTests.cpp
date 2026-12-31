@@ -145,6 +145,38 @@ namespace SmallCaliber::Physics
         EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), glm::vec3(8.0f, 0.0f, 0.0f)).has_value());
     }
 
+    TEST(PhysicsWorldTests, ShellHitsTheNearestThingButNotTheOneThatFiredIt)
+    {
+        PhysicsWorld physics;
+        const BodyHandle shooter = physics.AddMovingBox(Box{});
+        const BodyHandle target = physics.AddMovingBox(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)});
+        physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -9.0f)});
+
+        const std::optional<Hit> hit = physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), shooter);
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_NEAR(hit->position.z, -4.5f, Tolerance);
+        EXPECT_NEAR(hit->side.z, 1.0f, Tolerance); // Back to the shooter
+        EXPECT_EQ(hit->body, target);
+
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -3.0f), shooter).has_value()); // Too short
+    }
+
+    TEST(PhysicsWorldTests, ShellFliesOverLowObstaclesWaterAndTheBorder)
+    {
+        PhysicsWorld physics;
+        physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -3.0f)}, ObstacleHeight::Low);
+        static_cast<void>(physics.AddRoundObstacle(glm::vec3(0.0f, 0.0f, -6.0f), 0.5f, ObstacleHeight::Low));
+        physics.AddOutline(std::vector<glm::vec2>{{-4.0f, -8.0f}, {4.0f, -8.0f}, {4.0f, -10.0f}, {-4.0f, -10.0f}});
+        physics.AddBorder(std::vector<glm::vec2>{{-12.0f, -12.0f}, {12.0f, -12.0f}, {12.0f, 12.0f}, {-12.0f, 12.0f}});
+
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), BodyHandle{}).has_value());
+
+        // Tanks do not get over them.
+        const BodyHandle tank = physics.AddMovingBox(Box{});
+        Move(physics, tank, glm::vec3(0.0f, 0.0f, -8.0f), 0.0f);
+        EXPECT_NEAR(physics.GetState(tank).position.z, -2.0f, 0.05f);
+    }
+
     TEST(PhysicsWorldTests, WorldCanBeMovedToAnotherObject)
     {
         PhysicsWorld first;
@@ -175,5 +207,28 @@ namespace SmallCaliber::Physics
 
             std::ranges::reverse(points);
         }
+    }
+
+    TEST(PhysicsWorldTests, OnlyShellsMeetATarget)
+    {
+        PhysicsWorld physics;
+        const BodyHandle target = physics.AddTarget(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)});
+        const BodyHandle box = physics.AddMovingBox(Box{});
+        const glm::vec3 end(0.0f, 0.0f, -10.0f);
+
+        const std::optional<Hit> hit = physics.FindHit(glm::vec3(0.0f), end, box);
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_EQ(hit->body, target);
+        EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), end).has_value());
+
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            physics.SetMovement(box, end, 0.0f);
+            physics.Step(1.0f / 60.0f);
+        }
+        EXPECT_NEAR(physics.GetState(box).position.z, -10.0f, 0.01f);
+
+        physics.SetObstacleActive(target, false);
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), end, box).has_value());
     }
 }

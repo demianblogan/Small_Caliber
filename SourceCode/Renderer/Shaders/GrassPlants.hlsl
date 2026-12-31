@@ -7,6 +7,7 @@
 
 #include "GrassPlant.hlsli"
 #include "GroundShape.hlsli"
+#include "ShockWave.hlsli"
 #include "Wind.hlsli"
 
 SamplerState SpotSampler : register(s0);  // Repeats the texture
@@ -33,6 +34,7 @@ struct Plant
     float size;        // 1 in the middle of the meadow, less at its edge
     float2 lean;       // How far the tip leans to +X and +Z without wind, for a height of 1
     float pressed;     // 1 where a track has pressed it down
+    float burn;        // 1 where an explosion has burnt it
     float2 side;       // The direction of its width on the ground
     float4 random;     // From 0 to 1
     float4 moreRandom; // From 0 to 1
@@ -85,6 +87,17 @@ void PressPlant(inout Plant plant)
     }
 }
 
+// Near an explosion most blades are gone, and of the others short black ones are left.
+void BurnPlant(inout Plant plant)
+{
+    plant.burn = ReadBurn(PlaceSampler, plant.root);
+    if (plant.burn > (plant.isFlower ? 0.1 : 0.35 + 0.60 * plant.moreRandom.x))
+        plant.isThere = false;
+
+    plant.height *= 1.0 - 0.55 * plant.burn;
+    plant.size *= 1.0 - 0.25 * plant.burn;
+}
+
 // The number counts through the whole tile.
 Plant CreatePlant(uint number, int2 tile)
 {
@@ -127,11 +140,12 @@ Plant CreatePlant(uint number, int2 tile)
     }
 
     PressPlant(plant);
+    BurnPlant(plant);
 
     return plant;
 }
 
-// How far the wind bends the plant at a moment, added to its lean. The arguments come from Wind.h.
+// How far the wind and the blasts bend the plant at a moment, added to its lean. The arguments come from Wind.h.
 float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float time)
 {
     static const float Strength = 0.40;
@@ -140,8 +154,9 @@ float2 CalculateSway(Plant plant, float2 largeGusts, float2 smallGusts, float ti
     const float gust = CalculateGust(spotTexture, SpotSampler, plant.root, largeGusts, smallGusts);
     const float trembling = sin(time * (1.6 + 1.2 * plant.random.x) + plant.moreRandom.y * 6.2831853);
 
-    return (WindDirection * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength *
-           (1.0 - 0.95 * plant.pressed);
+    const float2 wind = (WindDirection * (0.12 + 1.05 * gust) + plant.side * (trembling * (0.06 + 0.16 * gust))) * Strength;
+
+    return (wind + CalculateBlast(plant.root, time)) * (1.0 - 0.95 * plant.pressed);
 }
 
 float3 CalculateBladeColor(Plant plant)
@@ -155,7 +170,9 @@ float3 CalculateBladeColor(Plant plant)
     const float3 color = tone > 0.62 ? Lime : tone > 0.22 ? Green : Deep;
 
     // Pressed blades have lost some of their freshness.
-    return color * lerp(1.0, 0.60, plant.pressed);
+    static const float3 SootColor = float3(0.020, 0.017, 0.012);
+
+    return lerp(color * lerp(1.0, 0.60, plant.pressed), SootColor, smoothstep(0.0, 0.7, plant.burn));
 }
 
 float3 GetPetalColor(Plant plant)

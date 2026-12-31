@@ -95,6 +95,18 @@ namespace SmallCaliber
         EXPECT_TRUE(options->isSceneHeavy);
     }
 
+    TEST(LaunchOptionsTests, ShootingCanBeMeasured)
+    {
+        constexpr std::array Arguments{L"--measure", L"--shooting"};
+        constexpr std::array WithoutMeasuring{L"--shooting"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isShooting);
+        EXPECT_FALSE(ParseLaunchOptions(WithoutMeasuring).has_value());
+    }
+
     TEST(LaunchOptionsTests, SettingsFileMayHaveSpacesAndAnyLetters)
     {
         constexpr std::array Arguments{L"--settings", L"C:/My \u0422\u0430\u043D\u043A/Test.json"};

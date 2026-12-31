@@ -7,12 +7,16 @@
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
 #include "Gameplay/ModelLoading.h"
+#include "Gameplay/MuzzleBlast.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/Props.h"
+#include "Gameplay/ShellImpact.h"
+#include "Gameplay/Solid.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/TankGun.h"
 #include "Gameplay/TankStance.h"
 #include "Gameplay/TankTurret.h"
 #include "Gameplay/TrackEffects.h"
@@ -65,12 +69,14 @@ namespace SmallCaliber::Gameplay
                 tank, World::PreviousPlacement{.position = start.position, .heading = start.heading});
             registry.emplace<World::Appearance>(tank, World::Appearance{.model = model, .paintColor = color});
             registry.emplace<World::Pose>(tank);
-            registry.emplace<Physics::BodyHandle>(
-                tank, physics.AddMovingBox(
-                          Physics::Box{.position = start.position, .size = rig.hullSize, .heading = start.heading}));
+            const Physics::BodyHandle body =
+                physics.AddMovingBox(Physics::Box{.position = start.position, .size = rig.hullSize, .heading = start.heading});
+            registry.emplace<Physics::BodyHandle>(tank, body);
+            registry.emplace<Solid>(tank, Solid{.material = Material::Metal, .bodies = {body}});
             registry.emplace<TankRig>(tank, rig);
             registry.emplace<TankTracks>(tank);
             registry.emplace<TankDrive>(tank);
+            registry.emplace<TankGun>(tank);
             registry.emplace<TrackEffects>(tank);
             registry.emplace<WaterEffects>(tank);
             registry.emplace<ExhaustSmoke>(tank);
@@ -139,7 +145,12 @@ namespace SmallCaliber::Gameplay
         if (!player.has_value())
             return std::unexpected(player.error());
 
-        Models models{.level = {}, .player = std::move(*player), .enemies = {}};
+        constexpr std::array<std::string_view, 1> ShellName{"Shell"};
+        const auto shell = LoadModels(renderSystem, ShellName);
+        if (!shell.has_value())
+            return std::unexpected(shell.error());
+
+        Models models{.level = {}, .player = std::move(*player), .enemies = {}, .shell = shell->front()};
         for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
         {
             std::expected<TankModel, std::string> enemy = LoadTank(renderSystem, EnemyNames[kind], EnemyExhausts[kind]);
@@ -320,6 +331,7 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<TankTurret>(tank, TankTurret{.heading = start.heading, .previousHeading = start.heading});
             drive = TankDrive{.handling = drive.handling};
             tracks = TankTracks{.distanceFromMiddle = tracks.distanceFromMiddle};
+            m_registry.replace<TankGun>(tank);
             m_registry.replace<TrackEffects>(tank);
             m_registry.replace<WaterEffects>(tank);
             m_registry.replace<ExhaustSmoke>(tank);
@@ -328,11 +340,15 @@ namespace SmallCaliber::Gameplay
         }
 
         ResetPlants(m_registry, m_physics);
-        ResetBreakables(m_registry);
+        ResetBreakables(m_registry, m_physics);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
         m_areTracksErased = true;
+        m_shells.Clear();
+        m_glows.Clear();
+        m_shockWaves.Clear();
+        m_waterMotion.Clear();
         m_puffs.Clear();
         m_debris.Clear();
         m_surfaceMarks.Clear();
@@ -347,6 +363,11 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
     {
         m_aimSettings = settings;
+    }
+
+    void GameSession::SetCameraShake(bool isOn) noexcept
+    {
+        m_isCameraShakeOn = isOn;
     }
 
     void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
@@ -416,12 +437,15 @@ namespace SmallCaliber::Gameplay
         SwayHulls(m_registry, seconds);
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
-        m_debris.Sink(m_ground);
+        m_waterMotion.StartTick();
+        m_debris.Sink(m_ground, m_waterMotion);
         m_surfaceMarks.Update(seconds);
-        AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks);
+        m_shockWaves.Update(seconds);
+        AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks, m_waterMotion);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
+        PushPlants(m_registry, m_shockWaves.GetBlasts(), m_ground, m_effectRandom, m_debris);
         for (const TreeBlow& blow : MovePlants(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris))
-            if (m_registry.all_of<Player>(blow.tank))
+            if (m_isCameraShakeOn && m_registry.all_of<Player>(blow.tank))
                 m_camera.Push(blow.lostVelocity);
         BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
@@ -430,8 +454,33 @@ namespace SmallCaliber::Gameplay
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
-        AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
+        AimTurrets(m_registry, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
         TurnTurrets(m_registry, seconds);
+
+        // The shells first: a new one starts at the end of the barrel.
+        const std::vector<ShellHit> hits = m_shells.Update(m_physics, seconds);
+        m_glows.Update(seconds);
+        ImpactEffects impactEffects{.random = m_effectRandom,
+                                    .glows = m_glows,
+                                    .puffs = m_puffs,
+                                    .debris = m_debris,
+                                    .marks = m_surfaceMarks,
+                                    .waves = m_shockWaves,
+                                    .waterMotion = m_waterMotion,
+                                    .prints = m_newTrackPrints};
+        for (const ShellHit& hit : hits)
+        {
+            AddShellImpact(m_registry, hit, m_ground, impactEffects);
+            HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
+            FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
+        }
+        BrushPlants(m_registry, m_shells.GetWays(), m_ground, m_effectRandom, m_debris);
+        for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
+        {
+            AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
+            if (m_isCameraShakeOn && m_registry.all_of<Player>(shot.tank))
+                m_camera.Kick(-shot.direction);
+        }
     }
 
     void GameSession::Rest(float seconds)
@@ -451,6 +500,12 @@ namespace SmallCaliber::Gameplay
         PosePlants(m_registry, interpolationFactor);
         PoseBreakables(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
+        scene.glows.clear();
+        m_shells.Collect(m_models.shell, interpolationFactor, scene);
+        m_glows.Collect(interpolationFactor, scene);
+        m_shockWaves.Collect(interpolationFactor, scene);
+        m_waterMotion.Take(scene);
+        scene.interpolationFactor = interpolationFactor;
 
         std::vector<glm::vec3> playerPositions;
         for (const entt::entity tank : m_registry.view<const Player>())
@@ -468,11 +523,14 @@ namespace SmallCaliber::Gameplay
         scene.tape.clear();
         AddBorderTape(m_border, playerPositions, m_tapeVisibility, scene.time, scene.tape);
 
+        // The aim stays on its target while the camera is pushed.
+        const Renderer::Camera steadyCamera = m_camera.GetSteadyCamera(aspectRatio, interpolationFactor);
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
         {
-            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, scene.camera, aspectRatio, interpolationFactor);
-            AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings, scene.camera, scene.marks);
+            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, steadyCamera, aspectRatio, interpolationFactor);
+            AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings,
+                        CalculateReloading(m_registry, tank), scene.camera, scene.marks);
         }
     }
 }

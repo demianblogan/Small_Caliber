@@ -189,8 +189,22 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawGraphicsMenu(GraphicsSettings& settings, const Renderer::AntiAliasingSupport& support,
-                              LightingWindow& lightingWindow, PostEffectsWindow& postEffectsWindow)
+        void DrawPostEffectsMenu(Renderer::PostEffectSettings& settings, PostEffectsWindow& window)
+        {
+            if (!ImGui::BeginMenu("Post Effects"))
+                return;
+
+            ImGui::MenuItem("Vignette", nullptr, &settings.isVignetteOn);
+            ImGui::MenuItem("Bloom", nullptr, &settings.isBloomOn);
+            if (ImGui::MenuItem("Tone Curve and Sharpening", nullptr, window.IsVisible()))
+                window.Toggle();
+
+            ImGui::EndMenu();
+        }
+
+        void DrawGraphicsMenu(GraphicsSettings& settings, Renderer::PostEffectSettings& postEffects,
+                              const Renderer::AntiAliasingSupport& support, LightingWindow& lightingWindow,
+                              PostEffectsWindow& postEffectsWindow)
         {
             if (!ImGui::BeginMenu("Graphics"))
                 return;
@@ -198,8 +212,7 @@ namespace SmallCaliber::UI
             DrawAntiAliasingMenu(settings, support);
             if (ImGui::MenuItem("Lighting", nullptr, lightingWindow.IsVisible()))
                 lightingWindow.Toggle();
-            if (ImGui::MenuItem("Post Effects", nullptr, postEffectsWindow.IsVisible()))
-                postEffectsWindow.Toggle();
+            DrawPostEffectsMenu(postEffects, postEffectsWindow);
             ImGui::MenuItem("Volumetric Grass", nullptr, &settings.isGrassVolumetric);
 
             ImGui::EndMenu();
@@ -230,7 +243,7 @@ namespace SmallCaliber::UI
                 // In a menu bar a separator is a vertical line.
                 DrawDisplayMenu(settings.display, resolutions);
                 ImGui::Separator();
-                DrawGraphicsMenu(settings.graphics, support, m_lightingWindow, m_postEffectsWindow);
+                DrawGraphicsMenu(settings.graphics, settings.postEffects, support, m_lightingWindow, m_postEffectsWindow);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
                     m_gameplayWindow.Toggle();

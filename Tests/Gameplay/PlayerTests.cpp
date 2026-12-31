@@ -1,4 +1,5 @@
 #include "Gameplay/Player.h"
+#include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
@@ -18,6 +19,7 @@ namespace SmallCaliber::Gameplay
             const entt::entity tank = registry.create();
             registry.emplace<Player>(tank, Player{.number = number});
             registry.emplace<TankDrive>(tank);
+            registry.emplace<TankGun>(tank);
             registry.emplace<TankTurret>(tank);
             registry.emplace<TankRig>(tank).muzzleHeight = 1.5f;
             registry.emplace<World::Placement>(tank, World::Placement{.position = position});
@@ -32,10 +34,12 @@ namespace SmallCaliber::Gameplay
         const entt::entity first = AddPlayer(registry, 0, glm::vec3(0.0f));
         const entt::entity second = AddPlayer(registry, 1, glm::vec3(0.0f));
 
-        ApplyControls(registry, 1, Input::TankControls{.moveDirection = glm::vec2(1.0f, 0.0f)});
+        ApplyControls(registry, 1, Input::TankControls{.moveDirection = glm::vec2(1.0f, 0.0f), .isFiring = true});
 
         EXPECT_EQ(registry.get<TankDrive>(first).moveDirection, glm::vec2(0.0f));
         EXPECT_EQ(registry.get<TankDrive>(second).moveDirection, glm::vec2(1.0f, 0.0f));
+        EXPECT_FALSE(registry.get<TankGun>(first).isFiring);
+        EXPECT_TRUE(registry.get<TankGun>(second).isFiring);
     }
 
     TEST(PlayerTests, MiddleIsBetweenAllPlayers)

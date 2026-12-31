@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -188,7 +189,7 @@ namespace SmallCaliber::Gameplay
     TEST_F(BreakableFenceTests, ResetMakesThemWhole)
     {
         Drive(Up, 4.0f);
-        ResetBreakables(m_registry);
+        ResetBreakables(m_registry, m_physics);
 
         EXPECT_EQ(CountLooseBoards(GetFence(-2.0f)), 0);
         EXPECT_FALSE(IsPostLoose(GetFence(0.0f)));
@@ -201,10 +202,11 @@ namespace SmallCaliber::Gameplay
     protected:
         static constexpr float Distance = 8.0f;
 
-        Breakable& Crush(PropKind kind, float seconds, float x = 0.0f, float scale = 1.0f)
+        static constexpr float TickTime = 1.0f / 60.0f;
+
+        // Without a tank.
+        entt::entity AddThing(PropKind kind, float x = 0.0f, float scale = 1.0f, float z = -Distance)
         {
-            constexpr float TickTime = 1.0f / 60.0f;
-            constexpr glm::vec2 HullSize(2.4f, 3.8f);
             constexpr std::array Earth{glm::vec2(0.0f, 20.0f), glm::vec2(0.0f, -30.0f)};
 
             const auto model = Renderer::LoadModel(std::filesystem::path(ASSETS_DIRECTORY) / "Models" /
@@ -214,10 +216,51 @@ namespace SmallCaliber::Gameplay
 
             PropModels models;
             models.breakableParts[std::to_underlying(kind)] = FindBreakableParts(*model);
-            const std::array places{PropPlace{.kind = kind, .x = x, .z = -Distance, .scale = scale}};
-            AddProps(m_registry, m_physics, models, places, World::GroundMap(glm::vec2(8.0f)));
+            const std::array places{PropPlace{.kind = kind, .x = x, .z = z, .scale = scale}};
             m_ground.PaintRoad(Earth, 40.0f, false);
 
+            return AddProps(m_registry, m_physics, models, places, World::GroundMap(glm::vec2(8.0f))).front();
+        }
+
+        // From the middle of the world towards -Z. Returns what the shell has hit, if it was not the ground.
+        std::optional<Physics::Hit> Shoot(float height = 1.46f)
+        {
+            const glm::vec3 direction(0.0f, 0.0f, -1.0f);
+            const std::optional<Physics::Hit> found = m_physics.FindHit(glm::vec3(0.0f), direction * 20.0f, {});
+            if (found.has_value())
+                HitThings(m_registry, m_physics,
+                          ShellHit{.position = found->position + glm::vec3(0.0f, height, 0.0f),
+                                   .direction = direction,
+                                   .side = found->side,
+                                   .body = found->body},
+                          m_random, m_debris);
+
+            return found;
+        }
+
+        // A bale that rolls towards -Z from here.
+        RollingBale& AddRollingBale(float speed, float z = -Distance)
+        {
+            Breakable& thing = m_registry.get<Breakable>(AddThing(PropKind::HayBale, 0.0f, 1.0f, z));
+            HitThings(m_registry, m_physics, ShellHit{.position = glm::vec3(0.0f, 0.0f, z + 1.9f)}, m_random, m_debris);
+            RollingBale& bale = thing.pieces.front().bale;
+            bale.velocity = glm::vec2(0.0f, -speed);
+
+            return bale;
+        }
+
+        void Wait(float seconds)
+        {
+            for (float time = 0.0f; time < seconds; time += TickTime)
+                BreakThings(m_registry, m_physics, m_ground, TickTime, m_random, m_debris);
+            PoseBreakables(m_registry, 1.0f);
+        }
+
+        Breakable& Crush(PropKind kind, float seconds, float x = 0.0f, float scale = 1.0f)
+        {
+            constexpr glm::vec2 HullSize(2.4f, 3.8f);
+
+            AddThing(kind, x, scale);
             const entt::entity tank = m_registry.create();
             m_registry.emplace<World::Placement>(tank);
             m_registry.emplace<TankDrive>(tank).moveDirection = Up;
@@ -289,15 +332,156 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(FindHeights().y, 0.4f);
     }
 
-    TEST_F(BreakablePropTests, HayAndTentArePressedFlat)
+    TEST_F(BreakablePropTests, TentIsPressedFlat)
     {
-        Crush(PropKind::HayBale, 4.0f);
-        EXPECT_LT(FindHeights().y, 0.6f);
-        EXPECT_GT(m_debris.GetCount(), 50);
-
-        m_registry.clear();
         Crush(PropKind::RidgeTent, 4.0f);
         EXPECT_LT(FindHeights().y, 0.4f);
+    }
+
+    TEST_F(BreakablePropTests, BaleRollsInFrontOfTheTank)
+    {
+        const RollingBale& bale = Crush(PropKind::HayBale, 4.0f).pieces.front().bale;
+        const float tankZ = m_registry.get<World::Placement>(m_registry.view<TankDrive>().front()).position.z;
+
+        EXPECT_FALSE(bale.isTorn);
+        EXPECT_LT(tankZ, -Distance);
+        EXPECT_LT(bale.position.z, tankZ - 1.9f - 0.5f); // Half of the hull and most of the radius
+        EXPECT_GT(FindHeights().y, 1.4f);
+        EXPECT_GT(m_debris.GetCount(), 50);
+
+        // Shells meet it where it is now.
+        const std::optional<Physics::Hit> hit =
+            m_physics.FindHit(bale.position + glm::vec3(4.0f, 0.0f, 0.0f), bale.position, {});
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_NEAR(hit->position.x, bale.position.x + 0.8f, 0.2f);
+    }
+
+    // The axis of the bale is that of X, so it rolls straight on.
+    TEST_F(BreakablePropTests, FastBaleBreaksAFenceAndASlowOneStops)
+    {
+        for (const float speed : {3.0f, 0.38f})
+        {
+            const entt::entity fence = AddThing(PropKind::RailFence, 0.0f, 1.0f, -Distance - 0.90f);
+            const RollingBale& bale = AddRollingBale(speed);
+            Wait(5.0f);
+
+            const bool isFast = speed > 1.0f;
+            EXPECT_EQ(IsBroken(m_registry.get<Breakable>(fence)), isFast);
+            EXPECT_EQ(bale.position.z < -Distance - 0.90f, isFast);
+            EXPECT_TRUE(bale.isResting);
+            m_registry.clear();
+        }
+    }
+
+    TEST_F(BreakablePropTests, BalePushesAnotherOne)
+    {
+        const float otherZ = -Distance - 2.5f;
+        const RollingBale& bale = AddRollingBale(4.0f);
+        const entt::entity other = AddThing(PropKind::HayBale, 0.0f, 1.0f, otherZ);
+        Wait(6.0f);
+
+        const RollingBale& pushed = m_registry.get<Breakable>(other).pieces.front().bale;
+        EXPECT_LT(pushed.position.z, otherZ - 0.5f);
+        EXPECT_GT(bale.position.z - pushed.position.z, 1.3f); // About two times the radius
+        EXPECT_FALSE(bale.isTorn || pushed.isTorn);
+    }
+
+    TEST_F(BreakablePropTests, WallStopsABaleThatMeetsItWithItsEnd)
+    {
+        m_physics.AddObstacle(
+            Physics::Box{.position = glm::vec3(1.0f, 0.0f, -Distance - 3.0f), .size = glm::vec2(1.0f, 1.0f)});
+        const RollingBale& bale = AddRollingBale(4.0f);
+        Wait(5.0f);
+
+        EXPECT_GT(bale.position.z, -Distance - 2.0f);
+    }
+
+    TEST_F(BreakablePropTests, ShellTearsABale)
+    {
+        AddThing(PropKind::HayBale);
+        ASSERT_TRUE(Shoot().has_value());
+        Wait(2.0f);
+
+        EXPECT_LT(FindHeights().y, 1.2f);
+        EXPECT_FALSE(Shoot().has_value());
+
+        ResetBreakables(m_registry, m_physics);
+        EXPECT_TRUE(Shoot().has_value());
+    }
+
+    TEST_F(BreakablePropTests, OneShellBreaksLightThings)
+    {
+        for (const PropKind kind : {PropKind::Crate, PropKind::Barrel, PropKind::RidgeTent, PropKind::RailFence,
+                                    PropKind::HayCart, PropKind::Lookout})
+        {
+            const entt::entity thing = AddThing(kind);
+            ASSERT_TRUE(Shoot().has_value()) << PropNames[std::to_underlying(kind)];
+            EXPECT_TRUE(IsBroken(m_registry.get<Breakable>(thing))) << PropNames[std::to_underlying(kind)];
+            EXPECT_FALSE(Shoot().has_value()) << PropNames[std::to_underlying(kind)];
+
+            Wait(8.0f);
+            EXPECT_GT(FindHeights().x, -0.2f) << PropNames[std::to_underlying(kind)];
+            m_registry.clear();
+        }
+    }
+
+    TEST_F(BreakablePropTests, ShellsFlyOverWhatIsLowAndThroughReeds)
+    {
+        for (const PropKind kind : {PropKind::Campfire, PropKind::Mushrooms, PropKind::Reeds})
+            AddThing(kind);
+
+        EXPECT_FALSE(Shoot().has_value());
+    }
+
+    TEST_F(BreakablePropTests, ExplosionBreaksOnlyWhatIsNear)
+    {
+        const entt::entity thing = AddThing(PropKind::Crate);
+        const auto explode = [&](float distance)
+        {
+            HitThings(m_registry, m_physics, ShellHit{.position = glm::vec3(distance, 0.0f, -Distance)}, m_random, m_debris);
+
+            return IsBroken(m_registry.get<Breakable>(thing));
+        };
+
+        EXPECT_FALSE(explode(2.5f));
+        EXPECT_TRUE(explode(1.4f));
+    }
+
+    TEST_F(BreakablePropTests, SecondShellOpensABarrier)
+    {
+        for (const PropKind kind : {PropKind::LogPile, PropKind::ThickLogs, PropKind::SandbagWall, PropKind::SandbagArc})
+        {
+            const entt::entity barrier = AddThing(kind);
+            const Breakable& thing = m_registry.get<Breakable>(barrier);
+
+            ASSERT_TRUE(Shoot().has_value());
+            EXPECT_FALSE(IsBroken(thing));
+            EXPECT_EQ(std::ranges::count_if(thing.pieces, &Breakable::Piece::isLoose), 1);
+            ASSERT_TRUE(Shoot().has_value());
+            EXPECT_TRUE(IsBroken(thing));
+            EXPECT_TRUE(std::ranges::all_of(thing.pieces, &Breakable::Piece::isLoose));
+            EXPECT_FALSE(Shoot().has_value());
+
+            // Now a tank gets through. Everything lies on the ground.
+            EXPECT_FALSE(m_physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f)).has_value());
+            Wait(8.0f);
+            for (const Breakable::Piece& piece : thing.pieces)
+                EXPECT_TRUE(piece.motion.isResting) << PropNames[std::to_underlying(kind)];
+            EXPECT_GT(FindHeights().x, -0.15f);
+            EXPECT_LT(FindHeights().y, 1.3f);
+
+            ResetBreakables(m_registry, m_physics);
+            EXPECT_TRUE(m_physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f)).has_value());
+            m_registry.clear();
+            m_physics = Physics::PhysicsWorld();
+        }
+    }
+
+    TEST_F(BreakablePropTests, TankDoesNotBreakABarrier)
+    {
+        const Breakable& barrier = Crush(PropKind::LogPile, 4.0f);
+
+        EXPECT_FALSE(std::ranges::any_of(barrier.pieces, &Breakable::Piece::isLoose));
     }
 
     TEST_F(BreakablePropTests, ThingsOfACampFallDown)

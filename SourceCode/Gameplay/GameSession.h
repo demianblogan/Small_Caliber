@@ -4,13 +4,17 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
+#include "Gameplay/FlyingGlows.h"
+#include "Gameplay/FlyingShells.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
+#include "Gameplay/ShockWaves.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/WaterMotion.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/ModelData.h"
@@ -53,6 +57,7 @@ namespace SmallCaliber::Gameplay
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
         // The light that the designer of the level has chosen.
@@ -112,6 +117,7 @@ namespace SmallCaliber::Gameplay
             LevelModels level;
             TankModel player;
             std::array<TankModel, EnemyNames.size()> enemies; // Found by the number of the kind
+            Renderer::ModelHandle shell;
         };
 
         // Everything that is made from the level alone.
@@ -142,6 +148,7 @@ namespace SmallCaliber::Gameplay
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
+        bool m_isCameraShakeOn = true;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
         // Since the start of the level at the last two ticks, in seconds.
@@ -151,6 +158,11 @@ namespace SmallCaliber::Gameplay
         // What the renderer does not know yet.
         std::vector<Renderer::TrackPrint> m_newTrackPrints;
         bool m_areTracksErased = true;
+
+        FlyingShells m_shells;
+        FlyingGlows m_glows;
+        ShockWaves m_shockWaves;
+        WaterMotion m_waterMotion;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

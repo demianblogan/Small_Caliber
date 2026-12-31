@@ -67,12 +67,13 @@ The camera looks from above, never turns and is far from every object. So:
 - Shadows have soft edges, and corners are darker (ambient occlusion).
 - Large soft shadows of clouds move over the ground. Every level sets how strong
   they are, because the weather is different.
-- The edges of the picture are slightly darker (vignette), and small details are
+- The corners of the picture are darker (vignette, can be switched off), and small details are
   sharpened a little.
 - The whole picture is sharp. A blur at the top and the bottom (tilt-shift) was tried
   and rejected: at the border of a level the words on the tape became unreadable.
-- Whether bright places glow (bloom) is decided in 0.5. Before there are shots,
-  explosions and fire, nothing is bright enough to judge it.
+- Only fire has a haze of light around it (bloom): flashes, explosions, sparks and the
+  traces of shells. It is weak and narrow. The rest of the picture is colorful enough and
+  must never look overexposed, so flowers, sand and the sun on the water do not glow.
 
 ## Making models
 

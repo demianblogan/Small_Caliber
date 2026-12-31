@@ -42,7 +42,8 @@ namespace SmallCaliber::Renderer
         constexpr UINT MaxDrawValueCount =
             std::max({ValueCount<BatchConstants>, ValueCount<TapeConstants>, ValueCount<ShadowTilesConstants>,
                       ValueCount<AmbientOcclusionConstants>, ValueCount<AmbientOcclusionBlurConstants>,
-                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<ToneMappingConstants>});
+                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<GlowConstants>, ValueCount<BloomBlurConstants>,
+                      ValueCount<ToneMappingConstants>});
 
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
@@ -149,7 +150,7 @@ namespace SmallCaliber::Renderer
         depthStencil.DepthEnable = description.depthFormat != DXGI_FORMAT_UNKNOWN ? TRUE : FALSE;
         if (description.isDepthKnown)
             depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER_EQUAL;
-        if (description.isTransparent || description.isDepthKnown)
+        if (description.isTransparent || description.isGlowing || description.isDepthKnown)
             depthStencil.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 
         // By default the new color replaces the old one.
@@ -160,11 +161,19 @@ namespace SmallCaliber::Renderer
             blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
             blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
         }
+        if (description.isGlowing)
+        {
+            blend.RenderTarget[0].BlendEnable = TRUE;
+            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;
+            blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        }
         if (description.hasCoverageByChannel)
         {
             blend.RenderTarget[0].BlendEnable = TRUE;
             blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC1_COLOR;
             blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC1_COLOR;
+            blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_SRC1_ALPHA;
+            blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC1_ALPHA;
         }
 
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{
@@ -257,6 +266,16 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const TrackMapConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const GlowConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const BloomBlurConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

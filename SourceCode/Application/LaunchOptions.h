@@ -32,6 +32,10 @@ namespace SmallCaliber
 
         // --heavy-scene: the test ground with hundreds of things, see HeavyScene.h. Also together with --measure.
         bool isSceneHeavy = false;
+
+        // --shooting: the tank fires as fast as it can while it is measured, for the speed in a battle. Only together with
+        // --measure.
+        bool isShooting = false;
     };
 
     // The arguments are those of wmain() without the first one, the name of the program. Returns a message if one of them

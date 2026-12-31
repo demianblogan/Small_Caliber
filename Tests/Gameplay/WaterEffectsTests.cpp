@@ -48,7 +48,8 @@ namespace SmallCaliber::Gameplay
                 tracks.previousDistances = tracks.distances;
                 for (float& distance : tracks.distances)
                     distance += speed * TickTime;
-                AddWaterEffects(m_registry, m_ground, TickTime, m_random, m_puffs, m_debris, m_marks);
+                m_waterMotion.StartTick();
+                AddWaterEffects(m_registry, m_ground, TickTime, m_random, m_puffs, m_debris, m_marks, m_waterMotion);
             }
         }
 
@@ -75,11 +76,27 @@ namespace SmallCaliber::Gameplay
         PuffCloud m_puffs;
         FlyingDebris m_debris;
         SurfaceMarks m_marks;
+        WaterMotion m_waterMotion;
     };
+
+    TEST_F(WaterEffectsTests, TankPushesTheWaterUpInFrontAndDownBehind)
+    {
+        Drive(0.0f, 0.0f, 0.5f);
+        EXPECT_TRUE(m_waterMotion.GetPushes().empty()); // One that stands makes no waves
+
+        Drive(0.0f, 6.0f, TickTime * 0.5f);
+        const std::vector<Renderer::WaterPush>& pushes = m_waterMotion.GetPushes();
+        EXPECT_TRUE(std::ranges::any_of(pushes, [](const Renderer::WaterPush& push) { return push.speed > 0.0f; }));
+        for (const Renderer::WaterPush& push : pushes)
+            if (push.balance == 0.0f) // Not the splash
+                EXPECT_EQ(push.speed > 0.0f, push.place.y < 0.0f);
+    }
 
     TEST_F(WaterEffectsTests, NothingHappensOnTheMeadow)
     {
         Drive(11.0f, 4.0f, 1.0f);
+
+        EXPECT_TRUE(m_waterMotion.GetPushes().empty());
 
         EXPECT_EQ(m_puffs.GetCount(), 0);
         EXPECT_EQ(m_debris.GetCount(), 0);
@@ -98,7 +115,6 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(slowCount, 0);
         EXPECT_GT(m_debris.GetCount(), slowCount * 2);
         EXPECT_FALSE(GetMarks(MarkKind::Foam).empty());
-        EXPECT_FALSE(GetMarks(MarkKind::Wave).empty());
     }
 
     TEST_F(WaterEffectsTests, WaterRunsUpAgainstAStandingTank)

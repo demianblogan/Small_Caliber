@@ -144,6 +144,7 @@ nothing of Direct3D, so tests can check it.
 
 | Pass         | Draws into                 | What it does                                 |
 |--------------|----------------------------|----------------------------------------------|
+| Water surface | A texture                 | Lets the waves of shots and tanks run on      |
 | Grass        | A buffer                   | Where every blade that is seen stands and how the wind bends it |
 | Shadows      | Shadow map                 | The depth of the scene as the sun sees it     |
 | Shadow tiles | Shadow tiles               | The highest point in every square of the shadow map |
@@ -154,6 +155,7 @@ nothing of Direct3D, so tests can check it.
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
 | FSR or DLSS  | Upscaled scene             | The same with the library of AMD or NVIDIA, in place of the TAA; stretches a smaller scene |
 | Tape         | Upscaled scene             | Only with FSR and DLSS: the tape over the finished scene |
+| Bloom light, and its two blurs | Bloom   | Fire alone, once more and small, with its light spread around it |
 | Tone mapping | The picture for the screen | Turns the light of the scene into colors, sharpens them and darkens the corners |
 | Interface    | The picture for the screen | The aim and the developer console over it     |
 
@@ -362,8 +364,15 @@ edges that are strong already it does less, so no bright lines appear there. It 
 what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasing it is not
 used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
 0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
-could be measured. The aim and the interface are drawn later, so neither changes them. Both
-have a slider in the window **Graphics → Post Effects**.
+could be measured. The aim and the interface are drawn later, so neither changes them. In the menu
+**Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
+slider in the window that opens there.
+
+**Bloom.** Usually everything that is brighter than some limit glows, but then white flowers and the sun
+on the water would do it, too. Here the `Glow`s are drawn once more, alone, into a picture with only 270 rows, and
+compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
+light, and the tone mapping adds 15 % of it. The number of rows is always the same, so the haze is equally wide on
+every screen. **Graphics → Post Effects → Bloom** switches it off.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -457,6 +466,17 @@ lump or a leaf out of each and smooths its edge, because it is only a few pixels
 and lie for a moment; they belong only to the picture and not to the physics. On the meadow they start above the blades
 and the shreds are lighter than the grass, otherwise nobody would see them.
 
+The same shader draws angular chips of stone and steel, splinters of wood and sheets of water. A hot chip glows until it is
+cold. A sheet is stretched along its way and torn more and more; where it falls back into the water, it makes waves.
+
+**What gives light by itself** (`Glow`: the tail of a shell, flames, sparks) is added to the picture instead of
+covering it, so the order does not matter. The colors are much brighter than white, or nobody would see them in the sun.
+Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and sparks in ticks.
+
+A glow does not light the things around it, a `Lamp` does: a point without shadows that every surface, the grass, the
+water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
+the newest first. Without a lamp the loop in the shaders ends at once.
+
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
 
@@ -468,10 +488,18 @@ stream and lets the bed shine through. The patterns of foam drift with the same 
 on the place would tear them more and more. Clouds are mirrored in the water: a soft pattern that drifts with the
 wind of their shadows, clear in a deep river and hardly seen in a brook. It is only painted, nothing is drawn twice.
 
+**Waves of shots and tanks** are calculated and not painted. `WaterSurface` keeps a net of heights over what the camera sees,
+832 x 512 cells of 8 cm, and a compute shader (`WaterSurface.hlsl`) calculates it once per tick: every cell is pulled by its
+neighbors. So waves cross each other, come back from the banks, become slower in shallow water and join to a wedge behind a
+fast tank, without a rule for any of that. The net moves with the camera in whole cells, and a cell of the world always stays
+at the same texel, so nothing has to be copied. `Water.hlsl` draws the state between the last two ticks: the slope makes light
+and shadow and shakes the patterns, steep places foam. The surface itself stays flat, because from above nobody sees its
+height. Ten seconds after the last push the net rests and costs nothing.
+
 Only the pieces of a bed that are in the picture are drawn (`FindSeenPieces()`). When all of them were drawn, a frame of the
 test ground took about 1 ms longer.
 
-**Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam, waves and wet earth. `SurfaceMarks` moves
+**Marks on the ground and the water** (`SurfaceMark`) are flat patches: foam and wet earth. `SurfaceMarks` moves
 them with the current until they fall to pieces. `WaterEffects` adds them, together with drops (`DebrisPiece`) and
 spray (`Puff`): a splash when a tank drives in, foam behind its tracks, drops from the hull and wet prints
 when it has come out. The shader reads the map, so foam ends at the bank and wet prints at the water.
@@ -607,6 +635,8 @@ before:
 - `--measure --level <name>` measures another level: the tank drives from its start to the
   middle. The results go into the folder `MeasurementOf<name>`. The numbers of the versions
   below always come from the test ground with its own route.
+- `--measure --shooting` lets the tank fire as fast as it can, for the speed in a battle: flashes,
+  smoke, explosions, broken things and bloom. The name of the folder ends with `WithShots`.
 - While the game is measured, every frame lasts exactly one tick for it, however long it
   really took. Two runs of one build therefore draw the same frames, and their pictures
   without anti-aliasing are equal in every pixel.
@@ -776,12 +806,46 @@ what is near the picture has to be drawn.
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
+  Shells fell small trees, too (`FellTrees`). They fly through bushes, which sway and lose leaves (`BrushPlants`).
 - **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, carts, nets, a lookout) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
   corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
-  on its side and rolls; under a tank it becomes flat. Hay, tents, nets and reeds collapse. The post of a fence falls only when the
-  hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
+  on its side and rolls; under a tank it becomes flat. Tents, nets and reeds collapse.
+  A `RollingBale` of hay rolls in front of the tank. Rocks, trees and barriers stop it, light things break and slow it
+  down, bushes lie down below it, and other bales get a push. A shell turns it into a heap that is hidden inside the
+  model. The post of a fence falls only when the hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
+- **Shots.** `TankGun` holds the order to fire and the time until the gun is loaded; as with `TankDrive`, it does not
+  matter whether a player or an enemy gives the order. `FlyingShells` moves the shells in ticks. The whole way of a tick is
+  examined at once (`PhysicsWorld::FindHit`), so even a fast shell cannot jump over a thin wall. The physics is flat, so
+  every obstacle is either high or low (`ObstacleHeight`): stumps, the railings of a bridge, the banks of deep water and
+  the tape at the border do not stop a shell. The barrel reaches into walls; then the shell ends right there. The range,
+  the speed and the time of loading are numbers of `TankHandling`. The figure at the aim shows the loading.
+  `FireGuns` returns the shots of the tick, and `AddMuzzleBlast` makes of each what is seen: flames, sparks, a lamp for a
+  tenth of a second, a haze of smoke and a kick for the springs of the hull (`HullSway`). The barrel slides back in the
+  model only (`CalculateBarrelShift`); shells always start at the place of the resting barrel.
+- **Shock waves.** `ShockWaves` holds the rings of blasts that run over the ground. They only move what is seen: the shaders
+  bend grass, leaves and reeds with them (`ShockWave.hlsli`), and `PushPlants` gives trees and bushes a push when the ring
+  reaches them. The renderer gets a time of beginning instead of an age, so the same list serves this picture and the last
+  one, which the motion vectors need. At most 4 blasts are shown, the newest first.
+- **What pushes the water.** `WaterMotion` collects the pushes of every tick for `WaterSurface`: a track lifts the water
+  in front of the hull and leaves a hollow behind it, and a shot presses many small dents under the end of the barrel. Nothing
+  comes back to the game.
+- **What shells break.** Tanks do not collide with light things, but shells do: `PhysicsWorld::AddTarget` adds a box that only
+  rays find. `HitThings` breaks what was hit and light things within 1.2 m. The heavier a part is, the less it flies.
+- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags) are obstacles and breakable at the same time. The first hit throws
+  down the highest log or sack, the second one opens the way. Their logs and sacks are nodes that share a few meshes
+  (`MeshCopy` in PaletteModel.py), so the video card draws all of them at once. For the check of a level they do not close a way.
+- **Recoil of the camera.** `LevelCamera::Kick` pushes the picture away from the shot for a moment, about 10 pixels in Full HD.
+  The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera Shake** switches it off, and the
+  blows against trees with it.
+- **Hits.** `FlyingShells::Update()` returns where shells have ended in this tick. The physics only knows bodies; the component
+  `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
+  and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
+  ground tells the material. So far a hit only looks: nothing is damaged by it.
+- **Burnt spots** are prints like those of tracks: `TrackMap` keeps them, so old ones cost nothing, however many there are.
+  Its alpha channel says how much a place is burnt. It has only four steps, and pixels chosen at random hide them. There the
+  ground is black and most blades of the grass are gone.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

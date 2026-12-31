@@ -2,6 +2,7 @@
 // same places, or the scene would not fit its own depth.
 
 #include "GroundShape.hlsli"
+#include "ShockWave.hlsli"
 #include "Wind.hlsli"
 
 // The same structs are in ShaderConstants.h.
@@ -27,7 +28,9 @@ struct InstanceData
 
     // How far a strong gust moves the leaves, in meters. 0 for a trunk.
     float leafShift;
-    float unused;
+
+    // The same as windBend for a blast with the strength 1.
+    float blastBend;
 };
 
 struct BatchConstants
@@ -44,7 +47,7 @@ struct BatchConstants
 ConstantBuffer<BatchConstants> Batch : register(b0);
 StructuredBuffer<InstanceData> Instances : register(t0);
 
-// How far the wind moves a point of the world at a moment. The last arguments come from Wind.h.
+// How far the wind and the blasts move a point of the world at a moment. The last arguments come from Wind.h.
 float3 CalculateWindShift(InstanceData instance, float3 place, SamplerState spotSampler, float2 largeGusts, float2 smallGusts,
                           float time)
 {
@@ -58,7 +61,12 @@ float3 CalculateWindShift(InstanceData instance, float3 place, SamplerState spot
     // The whole plant bends like a rod that is fixed in the ground. Every plant has its own rhythm.
     const float phase = dot(root, float2(0.71, 0.43));
     const float height = max(place.y, 0.0);
-    const float2 bend = WindDirection * ((gust + 0.13 * sin(time * 1.1 + phase)) * instance.windBend * height * height);
+    const float2 blast = CalculateBlast(place.xz, time);
+    const float blastStrength = length(blast);
+    const float2 limitedBlast = blast * (min(blastStrength, 1.0) / max(blastStrength, 0.001));
+    const float2 bend =
+        (WindDirection * ((gust + 0.13 * sin(time * 1.1 + phase)) * instance.windBend) + limitedBlast * instance.blastBend) *
+        (height * height);
 
     // The parts of the crown swing slowly around it, neighbors almost together, so that nothing is torn apart.
     const float3 offset = place - float3(root.x, 0.0, root.y);
@@ -68,6 +76,9 @@ float3 CalculateWindShift(InstanceData instance, float3 place, SamplerState spot
     const float swingStrength = 0.24 + gust;
     float3 swing = sin(time * float3(0.95, 1.25, 0.8) + swingPhases) * float3(1.0, 0.6, 1.0) * swingStrength;
     swing.xz += WindDirection * (0.9 * gust * swingStrength);
+
+    static const float BlastStrength = 0.9;
+    swing.xz += blast * BlastStrength;
 
     // The leaves tremble.
     const float3 tremblePhases = offset.zxy * 5.0 + offset.yzx * 3.1 + phase;

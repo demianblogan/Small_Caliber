@@ -28,6 +28,7 @@ namespace SmallCaliber::Gameplay
             PuffCloud& puffs;
             FlyingDebris& debris;
             SurfaceMarks& marks;
+            WaterMotion& waterMotion;
         };
 
         // The axes of a tank on the ground: X and Z.
@@ -103,21 +104,6 @@ namespace SmallCaliber::Gameplay
             });
         }
 
-        void AddWave(Effects& effects, glm::vec2 place, float endRadius, float opacity)
-        {
-            effects.marks.Add(MovingMark{
-                .kind = MarkKind::Wave,
-                .place = place,
-                .current = effects.ground.ReadCurrent(place),
-                .startHalfSize = glm::vec2(0.5f),
-                .endHalfSize = glm::vec2(endRadius),
-                .lifeTime = 0.5f + endRadius * 0.32f,
-                .heading = 0.0f,
-                .opacity = opacity,
-                .seed = effects.random.Generate(0.0f, 1.0f),
-            });
-        }
-
         // The front of the hull falls into the water next to a track. Most of the water flies to the side, like a wing.
         void AddSplash(Effects& effects, glm::vec2 place, glm::vec2 direction, glm::vec2 outside, float strength)
         {
@@ -138,7 +124,8 @@ namespace SmallCaliber::Gameplay
                 AddMist(effects, findPlace(), generateVelocity(1.4f + 3.4f * strength), 0.6f + 0.4f * strength);
             for (int count = static_cast<int>(FoamCount * strength); count > 0; --count)
                 AddFoam(effects, findPlace(), generateVelocity(1.4f + 3.0f * strength), 0.24f + 0.12f * strength, 1.5f);
-            AddWave(effects, place, 1.3f + 1.4f * strength, 0.5f + 0.5f * strength);
+            effects.waterMotion.Add(
+                {.place = place, .radius = 0.5f, .speed = -3.0f * strength, .foam = 0.5f * strength, .balance = 1.0f});
         }
 
         // What a track does in this tick. The speed is above 0 forward.
@@ -173,6 +160,20 @@ namespace SmallCaliber::Gameplay
 
             Core::RandomGenerator& random = effects.random;
             const float speedShare = std::min(std::abs(speed) / maxSpeed, 1.0f);
+
+            // The hull drives the water apart: it rises in front and falls into the gap behind. Waves are slower than the
+            // tank, so they join to a wedge like that of a ship.
+            constexpr float PushRadius = 0.55f;
+            constexpr float PushAcceleration = 50.0f; // In meters per second squared, at full speed
+            constexpr float WakeFoam = 0.8f;          // Per second
+            const float push = PushAcceleration * speedShare * seconds;
+            const glm::vec2 tail = rear - direction * ((hullLength - contact.size.y) * 0.5f);
+            if (isFrontInWater)
+                effects.waterMotion.Add({.place = nose, .radius = PushRadius, .speed = push});
+            if (isRearInWater)
+                effects.waterMotion.Add(
+                    {.place = tail, .radius = PushRadius, .speed = -push, .foam = WakeFoam * speedShare * seconds});
+
             if (isFrontInWater)
             {
                 if (!wasFrontInWater)
@@ -287,15 +288,15 @@ namespace SmallCaliber::Gameplay
     }
 
     void AddWaterEffects(entt::registry& registry, const World::GroundMap& ground, float seconds,
-                         Core::RandomGenerator& random, PuffCloud& puffs, FlyingDebris& debris, SurfaceMarks& marks)
+                         Core::RandomGenerator& random, PuffCloud& puffs, FlyingDebris& debris, SurfaceMarks& marks,
+                         WaterMotion& waterMotion)
     {
         constexpr float DryingTime = 3.0f; // Of the hull, in seconds
         constexpr float DripsPerSecond = 46.0f;
-        constexpr float WavesPerSecond = 3.2f;     // At full speed
-        constexpr float IdleWavesPerSecond = 0.7f; // The engine shakes a standing tank
         constexpr float HullFoamPerSecond = 26.0f;
 
-        Effects effects{.ground = ground, .random = random, .puffs = puffs, .debris = debris, .marks = marks};
+        Effects effects{
+            .ground = ground, .random = random, .puffs = puffs, .debris = debris, .marks = marks, .waterMotion = waterMotion};
         const auto tanks =
             registry.view<WaterEffects, const TankRig, const TankTracks, const TankDrive, const World::Placement>();
         for (const auto [entity, water, rig, tracks, drive, placement] : tanks.each())
@@ -320,14 +321,9 @@ namespace SmallCaliber::Gameplay
             }
 
             const glm::vec2 velocity = axes.backwards * -movement.speed;
-            const float speedShare = std::min(std::abs(movement.speed) / drive.handling.maxSpeed, 1.0f);
             if (isInWater)
             {
                 water.wetness = 1.0f;
-                const float waveRate = glm::mix(IdleWavesPerSecond, WavesPerSecond, speedShare);
-                for (int count = water.waves.Release(waveRate, seconds); count > 0; --count)
-                    AddWave(effects, axes.position + velocity * 0.15f, 2.6f + 0.8f * speedShare, 0.45f + 0.4f * speedShare);
-
                 // The current runs up against the side that looks to it.
                 const glm::vec2 current = ground.ReadCurrent(axes.position);
                 for (int count = water.hullFoam.Release(HullFoamPerSecond, seconds); count > 0; --count)

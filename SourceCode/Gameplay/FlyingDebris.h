@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/WaterMotion.h"
 #include "Renderer/DebrisPiece.h"
 #include "World/GroundMap.h"
 
@@ -25,6 +26,11 @@ namespace SmallCaliber::Gameplay
 
         // The height of the middle of the piece when it lies, in meters. On a meadow leaves lie on top of the blades.
         float restHeight = 0.04f;
+
+        float heat = 0.0f;       // At the start, see Renderer::DebrisPiece
+        float growth = 1.0f;     // How many times larger it is at the end of its life
+        float widthShare = 1.0f; // Of a sheet
+        float delay = 0.0f;      // In seconds: so long it waits and is not seen
     };
 
     // All pieces of a level that fly or have just fallen down. They are only seen and change nothing in the game.
@@ -34,11 +40,12 @@ namespace SmallCaliber::Gameplay
         void Add(const FlyingPiece& piece);
 
         // One tick. A clod falls fast and hops once more when it hits the ground; a shred of grass sails down with the wind,
-        // and a leaf rocks from side to side on its way. Then they lie still until their time is over. A drop is gone at once.
+        // and a leaf rocks from side to side on its way. Then they lie still until their time is over. A drop and a sheet of
+        // water are gone at once.
         void Update(float seconds);
 
-        // Takes away what has fallen into water: it sinks at once.
-        void Sink(const World::GroundMap& ground);
+        // Takes away what has fallen into water: it sinks at once. A sheet of water ruffles the surface.
+        void Sink(const World::GroundMap& ground, WaterMotion& waterMotion);
 
         void Clear() noexcept;
 

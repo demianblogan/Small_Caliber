@@ -41,6 +41,17 @@ struct SunConstants
     uint cloudMap;
 };
 
+// Something small that gives light. The color contains the brightness.
+struct Lamp
+{
+    float3 position;
+    float unused1;
+    float3 color;
+    float unused2;
+};
+
+static const uint MaxLampCount = 4;
+
 // The colors contain the brightness.
 struct SkyConstants
 {
@@ -66,7 +77,12 @@ struct SkyConstants
 
     // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
     float shadowSoftness;
-    float2 unused4;
+
+    // Of the lamps below.
+    uint lampCount;
+    float unused4;
+
+    Lamp lamps[MaxLampCount];
 };
 
 struct OcclusionConstants
@@ -98,6 +114,24 @@ float3 CalculateSky(float3 direction, float blur)
     const float zenithShare = lerp(height, lerp(0.42, 0.67, height), blur); // The averages for a wall and for the ground
 
     return lerp(Sky.groundColor, lerp(Sky.horizonColor, Sky.zenithColor, zenithShare), skyShare);
+}
+
+// The light of all lamps that reaches a surface. A flame is large, so it lights surfaces a little that are turned away.
+float3 CalculateLampLight(float3 worldPosition, float3 normal)
+{
+    static const float Wrap = 0.4;
+    static const float FlameSize = 1.5; // In square meters: the light does not grow without end near the lamp
+
+    float3 light = 0.0;
+    for (uint index = 0; index < Sky.lampCount; ++index)
+    {
+        const float3 way = Sky.lamps[index].position - worldPosition;
+        const float distanceSquared = dot(way, way);
+        const float share = max(dot(normal, way) / sqrt(distanceSquared + 0.01) * (1.0 - Wrap) + Wrap, 0.0);
+        light += Sky.lamps[index].color * (share / (distanceSquared + FlameSize));
+    }
+
+    return light;
 }
 
 // How far a point of the spiral below is from the middle.
@@ -347,5 +381,5 @@ float3 CalculateLight(Surface surface, float4 place)
         (diffuseColor * CalculateSky(normal, 1.0) + skyFresnel * CalculateSky(reflect(-toView, normal), roughness)) *
         (surface.skyVisibility * ReadOcclusion(place));
 
-    return sunLight + skyLight;
+    return sunLight + skyLight + diffuseColor * CalculateLampLight(surface.position, normal);
 }

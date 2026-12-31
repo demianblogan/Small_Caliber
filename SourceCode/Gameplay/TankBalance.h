@@ -48,6 +48,9 @@ namespace SmallCaliber::Gameplay
                          .min = 30.0f,
                          .max = 1080.0f,
                          .unit = glm::radians(1.0f)},
+        HandlingProperty{.key = "reload_seconds", .value = &TankHandling::reloadTime, .min = 0.1f, .max = 5.0f},
+        HandlingProperty{.key = "shell_speed", .value = &TankHandling::shellSpeed, .min = 5.0f, .max = 100.0f},
+        HandlingProperty{.key = "shell_range", .value = &TankHandling::shellRange, .min = 5.0f, .max = 40.0f},
         HandlingProperty{
             .key = "pitch_sway_percent", .value = &TankHandling::pitchSway, .min = 0.0f, .max = 300.0f, .unit = 0.01f},
         HandlingProperty{

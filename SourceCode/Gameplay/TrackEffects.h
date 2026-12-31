@@ -8,6 +8,7 @@
 #include "World/GroundMap.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/vec3.hpp>
 
 #include <array>
 
@@ -26,6 +27,17 @@ namespace SmallCaliber::Gameplay
         std::array<Emitter, SideCount> clods;
         std::array<Emitter, SideCount> shreds;
     };
+
+    // The dust of a kind of ground.
+    struct DustKind
+    {
+        float amount = 0.0f; // 1 for the ground with the most dust
+        float opacity = 0.0f;
+        glm::vec3 color{0.0f}; // In linear numbers
+    };
+
+    // At the edge of a road the kinds go over into each other, like the ground itself.
+    [[nodiscard]] DustKind GetDust(const World::GroundShares& ground);
 
     // Called after MoveTanks(): throws up what lies under both tracks of every tank, the more, the faster a track runs and the
     // more it digs. Dust rises mostly from sand, less from earth and hardly from the meadow. Clods fly everywhere, but the

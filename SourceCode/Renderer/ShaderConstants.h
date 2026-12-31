@@ -3,7 +3,10 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace SmallCaliber::Renderer
@@ -31,7 +34,7 @@ namespace SmallCaliber::Renderer
         // See SceneObject.
         float windShare = 1.0f;
         float leafShift = 0.0f; // 0 for a trunk
-        float unused = 0.0f;    // The size stays a multiple of 16 bytes, which video cards read faster
+        float blastBend = 0.0f; // See SceneObject
     };
 
     // The same for all copies that are drawn together.
@@ -89,6 +92,12 @@ namespace SmallCaliber::Renderer
         std::uint32_t cloudMap = NoCloudMap;
     };
 
+    // So many lamps light a picture at once. More would make every pixel slower.
+    inline constexpr std::size_t MaxLampCount = 4;
+
+    // The same for the rings of explosions and shots, see ShockWave.
+    inline constexpr std::size_t MaxBlastCount = 4;
+
     // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
     //
     // A vector must not cross a border of 16 bytes there, so every one is filled up. The colors contain the brightness.
@@ -115,7 +124,20 @@ namespace SmallCaliber::Renderer
 
         // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
         float shadowSoftness = 0.0f;
-        float unused4[2] = {};
+
+        // Of the lamps below.
+        std::uint32_t lampCount = 0;
+        float unused4 = 0.0f;
+
+        struct Lamp
+        {
+            glm::vec3 position{0.0f};
+            float unused1 = 0.0f;
+            glm::vec3 color{0.0f};
+            float unused2 = 0.0f;
+        };
+
+        std::array<Lamp, MaxLampCount> lamps;
     };
 
     // Goes through a buffer like SkyConstants.
@@ -153,7 +175,18 @@ namespace SmallCaliber::Renderer
 
         // A place in the descriptor heap, see Water. Not used if there is no water.
         std::uint32_t waterNoiseTexture = 0;
-        float unused = 0.0f; // Up to a multiple of 16 bytes
+
+        // Of the rings below.
+        std::uint32_t blastCount = 0;
+
+        // The waves on the water, see WaterSurface: a place in the descriptor heap, where the picture is between the last two
+        // ticks, and the first cell of the net.
+        std::uint32_t waterSurfaceTexture = 0;
+        float interpolationFactor = 1.0f;
+        glm::ivec2 firstWaterCell{0};
+
+        // X and Z of the middle, the time of the wind at which it began, and the power.
+        std::array<glm::vec4, MaxBlastCount> blasts;
     };
 
     // For drawing into the map of the tracks.
@@ -228,8 +261,30 @@ namespace SmallCaliber::Renderer
         std::uint32_t historyTexture = NoHistory;
     };
 
+    struct GlowConstants
+    {
+        static constexpr std::uint32_t NoDepth = 0xFFFFFFFF;
+
+        // From pixels of the target to pixels of the depth texture.
+        glm::vec2 depthScale{1.0f};
+
+        // A place in the descriptor heap, or NoDepth where the video card compares the depth.
+        std::uint32_t depthTexture = NoDepth;
+    };
+
+    struct BloomBlurConstants
+    {
+        // To the next pixel along the axis of the pass, in pixels.
+        glm::ivec2 direction{1, 0};
+
+        // A place in the descriptor heap. The texture is as large as the target of the pass.
+        std::uint32_t lightTexture = 0;
+    };
+
     struct ToneMappingConstants
     {
+        static constexpr std::uint32_t NoBloom = 0xFFFFFFFF;
+
         // A place in the descriptor heap. The texture is as large as the picture.
         std::uint32_t sceneTexture = 0;
 
@@ -239,5 +294,9 @@ namespace SmallCaliber::Renderer
         // From 0 to 1, see PostEffectSettings.
         float sharpness = 0.0f;
         float vignette = 0.0f;
+
+        // A place in the descriptor heap, or NoBloom, and which part of this light is added.
+        std::uint32_t bloomTexture = NoBloom;
+        float bloom = 0.0f;
     };
 }

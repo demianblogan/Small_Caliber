@@ -126,10 +126,11 @@ namespace SmallCaliber::Renderer
         };
 
         // The wind moves the top of a plant out of its ball.
-        BoundingSphere AddWind(BoundingSphere sphere, float windBend, float leafShift)
+        BoundingSphere AddWind(BoundingSphere sphere, float windBend, float leafShift, float blastBend)
         {
             const float height = std::max(sphere.middle.y + sphere.radius, 0.0f);
-            sphere.radius += windBend * height * height + leafShift * 3.5f; // The most that MeshShape.hlsli can add up
+            sphere.radius +=
+                (windBend + blastBend * 2.0f) * height * height + leafShift * 3.5f; // The most that MeshShape.hlsli can add up
 
             return sphere;
         }
@@ -226,7 +227,8 @@ namespace SmallCaliber::Renderer
                     {
                         const glm::mat4& world = transforms[places[number].firstTransform + node];
                         const float leafShift = node >= object.firstLeafNode ? object.leafShift : 0.0f;
-                        const BoundingSphere sphere = AddWind(TransformSphere(part.sphere, world), object.windBend, leafShift);
+                        const BoundingSphere sphere =
+                            AddWind(TransformSphere(part.sphere, world), object.windBend, leafShift, object.blastBend);
                         const bool isSeenByCamera = cameraSpace.Contains(sphere);
                         const bool isSeenBySun = object.isThrowingShadow && sunSpace.has_value() &&
                                                  sunSpace->Contains(sphere) &&
@@ -248,6 +250,7 @@ namespace SmallCaliber::Renderer
                             .opacity = node >= object.firstTransparentNode ? object.opacity : 1.0f,
                             .windShare = object.windShare,
                             .leafShift = leafShift,
+                            .blastBend = object.blastBend,
                         };
                         sorted.Add(instance, isSeenByCamera, isSeenBySun);
                     }

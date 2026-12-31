@@ -88,6 +88,7 @@ namespace SmallCaliber::World
                 .windBend = appearance.windBend,
                 .leafShift = appearance.leafShift,
                 .firstLeafNode = appearance.firstLeafNode,
+                .blastBend = appearance.blastBend,
                 .windShare = appearance.windShare,
                 .firstNodeTransform = firstNodeTransform,
             });

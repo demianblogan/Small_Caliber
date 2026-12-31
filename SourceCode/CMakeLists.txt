@@ -121,6 +121,10 @@ add_library(SmallCaliberCore STATIC
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
+    Gameplay/FlyingGlows.cpp
+    Gameplay/FlyingGlows.h
+    Gameplay/FlyingShells.cpp
+    Gameplay/FlyingShells.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Groves.cpp
@@ -144,6 +148,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelItems.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
+    Gameplay/MuzzleBlast.cpp
+    Gameplay/MuzzleBlast.h
     Gameplay/PlantMotion.cpp
     Gameplay/PlantMotion.h
     Gameplay/Plants.cpp
@@ -154,8 +160,16 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Props.h
     Gameplay/PuffCloud.cpp
     Gameplay/PuffCloud.h
+    Gameplay/RollingBale.cpp
+    Gameplay/RollingBale.h
     Gameplay/RollingBarrel.cpp
     Gameplay/RollingBarrel.h
+    Gameplay/ShellImpact.cpp
+    Gameplay/ShellImpact.h
+    Gameplay/ShockWaves.cpp
+    Gameplay/ShockWaves.h
+    Gameplay/Solid.cpp
+    Gameplay/Solid.h
     Gameplay/StartPlace.h
     Gameplay/SurfaceMarks.cpp
     Gameplay/SurfaceMarks.h
@@ -163,6 +177,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
     Gameplay/TankDriving.h
+    Gameplay/TankGun.cpp
+    Gameplay/TankGun.h
     Gameplay/TankHulls.cpp
     Gameplay/TankHulls.h
     Gameplay/TankRig.cpp
@@ -179,6 +195,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TumblingPiece.h
     Gameplay/WaterEffects.cpp
     Gameplay/WaterEffects.h
+    Gameplay/WaterMotion.cpp
+    Gameplay/WaterMotion.h
 
     Input/Binding.h
     Input/DeviceSelector.cpp
@@ -253,6 +271,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Glow.h
     Renderer/Grass.cpp
     Renderer/Grass.h
     Renderer/GrassData.cpp
@@ -271,6 +290,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ImageData.h
     Renderer/Jitter.cpp
     Renderer/Jitter.h
+    Renderer/Lamp.h
     Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
@@ -327,6 +347,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/Water.h
     Renderer/WaterData.cpp
     Renderer/WaterData.h
+    Renderer/WaterPush.h
+    Renderer/WaterSurface.cpp
+    Renderer/WaterSurface.h
     Renderer/Wind.cpp
     Renderer/Wind.h
 
@@ -408,8 +431,10 @@ endif()
 small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>/Shaders
     Renderer/Shaders/AmbientOcclusion.hlsl
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
+    Renderer/Shaders/BloomBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Debris.hlsl
+    Renderer/Shaders/Glow.hlsl
     Renderer/Shaders/Grass.hlsl
     Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl
@@ -432,6 +457,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/Shadow.hlsl
     COMPUTE
         Renderer/Shaders/GrassPlants.hlsl
+        Renderer/Shaders/WaterSurface.hlsl
     SHARED
         Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli
@@ -440,6 +466,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/Lighting.hlsli
         Renderer/Shaders/MeshShape.hlsli
         Renderer/Shaders/Particle.hlsli
+        Renderer/Shaders/ShockWave.hlsli
+        Renderer/Shaders/WaterNet.hlsli
         Renderer/Shaders/Wind.hlsli
 )
 

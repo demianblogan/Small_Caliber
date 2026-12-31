@@ -92,7 +92,9 @@ PixelOutput PixelMain(PixelInput input)
     const float3 sunLight = (color / Pi * sunShare + gloss) * Sun.color * (sunVisibility * input.openness);
 
     PixelOutput output;
-    output.color = float4(skyLight + sunLight, 1.0);
+    static const float LampStrength = 1.3; // As for the sky
+    const float3 lampLight = color * CalculateLampLight(input.worldPosition, normal) * (input.openness * LampStrength);
+    output.color = float4(skyLight + sunLight + lampLight, 1.0);
 
     return output;
 }

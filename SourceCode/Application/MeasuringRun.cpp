@@ -135,7 +135,8 @@ namespace SmallCaliber
     {
         // The barrel turns once in four seconds and stops together with the tank.
         const float angle = glm::radians(static_cast<float>(std::min(m_tick, DrivingEnd)) * 1.5f);
-        Input::TankControls controls{.aimDirection = glm::vec2(glm::sin(angle), glm::cos(angle))};
+        Input::TankControls controls{.aimDirection = glm::vec2(glm::sin(angle), glm::cos(angle)),
+                                     .isFiring = m_level.isShooting && m_tick < DrivingEnd};
 
         if (m_level.wayToMiddle.has_value())
         {

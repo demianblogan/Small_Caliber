@@ -1,5 +1,7 @@
 // What all shaders know about the ground.
 
+static const uint MaxBlastCount = 4;
+
 // The same struct is in ShaderConstants.h.
 struct GroundConstants
 {
@@ -35,7 +37,18 @@ struct GroundConstants
 
     // A place in the descriptor heap, see Water.h.
     uint waterNoiseTexture;
-    float unused;
+
+    // Of the rings below.
+    uint blastCount;
+
+    // The waves on the water, see WaterNet.hlsli: a place in the descriptor heap, where the picture is between the last two
+    // ticks, and the first cell of the net.
+    uint waterSurfaceTexture;
+    float interpolationFactor;
+    int2 firstWaterCell;
+
+    // X and Z of the middle, the time at which it began, and the power. See ShockWave.hlsli.
+    float4 blasts[MaxBlastCount];
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);
@@ -47,6 +60,14 @@ float3 ReadTracks(SamplerState mapSampler, float2 place)
     const Texture2D<float4> trackTexture = ResourceDescriptorHeap[Ground.trackTexture];
 
     return (trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).rgb * 1023.0 - 512.0) / 511.0;
+}
+
+// How much explosions have burnt the ground there, from 0 to 1.
+float ReadBurn(SamplerState mapSampler, float2 place)
+{
+    const Texture2D<float4> trackTexture = ResourceDescriptorHeap[Ground.trackTexture];
+
+    return trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).a;
 }
 
 // The same numbers are in GroundData.h and WaterData.h. In meters.

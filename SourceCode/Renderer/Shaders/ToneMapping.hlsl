@@ -16,9 +16,16 @@ struct ToneMappingConstants
     // From 0 to 1.
     float sharpness;
     float vignette;
+
+    // A place in the descriptor heap, or NoBloom, and which part of this light is added.
+    uint bloomTexture;
+    float bloom;
+
+    static const uint NoBloom = 0xFFFFFFFF;
 };
 
 ConstantBuffer<ToneMappingConstants> Constants : register(b0);
+SamplerState PictureSampler : register(s2);
 
 struct PixelInput
 {
@@ -126,23 +133,34 @@ float3 ConvertToSRGB(float3 color)
     return select(color <= 0.0031308, dark, bright);
 }
 
-min16float3 ReadColor(int2 texel, int2 size)
+// The light that fire spreads around it. It is so soft that the neighbors of a pixel have the same.
+min16float3 ReadBloom(float2 place)
+{
+    if (Constants.bloomTexture == ToneMappingConstants::NoBloom)
+        return 0.0;
+
+    const Texture2D<float4> bloomTexture = ResourceDescriptorHeap[Constants.bloomTexture];
+
+    return min16float3(bloomTexture.SampleLevel(PictureSampler, place, 0.0).rgb * Constants.bloom);
+}
+
+min16float3 ReadColor(int2 texel, int2 size, min16float3 bloom)
 {
     const Texture2D<float4> sceneTexture = ResourceDescriptorHeap[Constants.sceneTexture];
 
-    return CompressBrightness(min16float3(sceneTexture.Load(int3(clamp(texel, 0, size - 1), 0)).rgb));
+    return CompressBrightness(min16float3(sceneTexture.Load(int3(clamp(texel, 0, size - 1), 0)).rgb) + bloom);
 }
 
 // Makes the pixel differ more from its four neighbors. This is the idea of AMD's CAS: where the neighbors differ much already
 // or come close to black or white, less is done, so no bright lines appear along edges.
-min16float3 Sharpen(min16float3 color, int2 texel, int2 size)
+min16float3 Sharpen(min16float3 color, int2 texel, int2 size, min16float3 bloom)
 {
     static const min16float MaxWeight = 0.2; // At 0.25 the sum of the weights would be 0
 
-    const min16float3 up = ReadColor(texel - int2(0, 1), size);
-    const min16float3 left = ReadColor(texel - int2(1, 0), size);
-    const min16float3 right = ReadColor(texel + int2(1, 0), size);
-    const min16float3 down = ReadColor(texel + int2(0, 1), size);
+    const min16float3 up = ReadColor(texel - int2(0, 1), size, bloom);
+    const min16float3 left = ReadColor(texel - int2(1, 0), size, bloom);
+    const min16float3 right = ReadColor(texel + int2(1, 0), size, bloom);
+    const min16float3 down = ReadColor(texel + int2(0, 1), size, bloom);
 
     const min16float3 darkest = min(color, min(min(up, down), min(left, right)));
     const min16float3 brightest = max(color, max(max(up, down), max(left, right)));
@@ -168,9 +186,10 @@ PixelOutput PixelMain(PixelInput input)
     sceneTexture.GetDimensions(size.x, size.y);
     const int2 texel = int2(input.position.xy);
 
-    min16float3 toneColor = ReadColor(texel, size);
+    const min16float3 bloom = ReadBloom(input.position.xy / size);
+    min16float3 toneColor = ReadColor(texel, size, bloom);
     if (Constants.sharpness > 0.0)
-        toneColor = Sharpen(toneColor, texel, size);
+        toneColor = Sharpen(toneColor, texel, size, bloom);
     const float3 color = toneColor * CalculateVignette(input.position.xy / size);
 
     PixelOutput output;

@@ -19,7 +19,9 @@ namespace SmallCaliber::Gameplay
         float lifeTime = 1.0f; // In seconds
         glm::vec3 color{1.0f}; // In linear numbers
         float opacity = 1.0f;
-        float seed = 0.0f; // See Renderer::Puff
+        float seed = 0.0f;  // See Renderer::Puff
+        float rise = 0.0f;  // In meters per second, gained in each second: warm smoke rises, dust sinks
+        float delay = 0.0f; // In seconds: so long it waits and is not seen
     };
 
     // All puffs of a level. They are only seen and change nothing in the game.

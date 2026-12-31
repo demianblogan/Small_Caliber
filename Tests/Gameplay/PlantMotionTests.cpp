@@ -9,8 +9,10 @@
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -71,6 +73,76 @@ namespace SmallCaliber::Gameplay
     constexpr glm::vec2 Up(0.0f, 1.0f);
     constexpr glm::vec2 Down(0.0f, -1.0f);
     constexpr glm::vec2 Stop(0.0f, 0.0f);
+
+    TEST_F(PlantMotionTests, BlastPushesPlantsAwayWhenItsRingReachesThem)
+    {
+        for (const PlantKind kind : {PlantKind::Oak, PlantKind::Hazel})
+        {
+            m_registry.clear<Plant>();
+            const entt::entity entity = AddPlant(kind);
+            ShockWaves waves;
+            waves.Add(glm::vec2(0.0f, -PlantDistance + 3.0f), 1.0f);
+
+            float farthest = 0.0f;
+            for (int tick = 0; tick < 240; ++tick)
+            {
+                waves.Update(TickTime);
+                PushPlants(m_registry, waves.GetBlasts(), m_ground, m_random, m_debris);
+                MovePlants(m_registry, m_physics, m_ground, TickTime, m_random, m_debris);
+                const PlantShape& shape = m_registry.get<Plant>(entity).shape;
+                farthest = std::min(farthest, shape.lean.y + shape.sway.y);
+                if (tick == 2)
+                    EXPECT_EQ(farthest, 0.0f); // The ring is still on its way
+            }
+
+            EXPECT_LT(farthest, -0.02f); // To -Z, away from the blast
+            const PlantShape& shape = m_registry.get<Plant>(entity).shape;
+            EXPECT_NEAR(glm::length(shape.lean + shape.sway), 0.0f, 0.01f);
+            EXPECT_EQ(shape.crush, 0.0f);
+        }
+    }
+
+    TEST_F(PlantMotionTests, ShellFellsASmallTreeButNotABigOne)
+    {
+        for (const PlantKind kind : {PlantKind::Birch, PlantKind::Oak})
+        {
+            const entt::entity tree = AddPlant(kind);
+            const Plant& plant = m_registry.get<Plant>(tree);
+            const glm::vec3 direction(1.0f, 0.0f, 0.0f);
+            const ShellHit hit{
+                .position = glm::vec3(-0.2f, 1.4f, -PlantDistance), .direction = direction, .body = *plant.obstacle};
+            FellTrees(m_registry, m_physics, hit, m_ground, m_random, m_debris);
+
+            EXPECT_EQ(plant.isFelled, kind == PlantKind::Birch);
+            if (plant.isFelled)
+            {
+                EXPECT_EQ(plant.fallDirection, glm::vec2(1.0f, 0.0f));
+                EXPECT_FALSE(m_physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -10.0f)).has_value());
+                Drive(Stop, 2.0f);
+                EXPECT_GT(plant.shape.lean.x, 1.3f);
+            }
+            m_registry.destroy(tree);
+        }
+    }
+
+    TEST_F(PlantMotionTests, ShellBrushesABushOnceAndFliesOn)
+    {
+        const entt::entity bush = AddPlant(PlantKind::Hazel);
+        const auto fly = [&](float x, float from, float to)
+        {
+            const std::array ways{ShellWay{.from = {x, 1.4f, from}, .to = {x, 1.4f, to}}};
+            const std::size_t count = m_debris.GetCount();
+            BrushPlants(m_registry, ways, m_ground, m_random, m_debris);
+
+            return m_debris.GetCount() - count;
+        };
+
+        EXPECT_EQ(fly(0.0f, -6.0f, -7.0f), 0);
+        EXPECT_GT(fly(0.0f, -7.0f, -8.5f), 5);
+        EXPECT_LT(m_registry.get<Plant>(bush).leanSpeed.y, -1.0f); // Away from the gun
+        EXPECT_EQ(fly(0.0f, -8.5f, -9.5f), 0);
+        EXPECT_EQ(fly(2.0f, -7.0f, -8.5f), 0);
+    }
 
     TEST_F(PlantMotionTests, BigTreeStopsTheTankAndTrembles)
     {

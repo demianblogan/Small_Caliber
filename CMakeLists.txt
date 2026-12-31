@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.31)
 
 project(SmallCaliber
-    VERSION 0.4.0
+    VERSION 0.5.0
     DESCRIPTION "A top-down 3D tank action game inspired by Tank-O-Box"
     LANGUAGES CXX
 )
@@ -27,7 +27,7 @@ include(CMake/FSR.cmake)
 include(CMake/DLSS.cmake)
 
 # Added to the version the game shows while that version is being made ("0.1.0-dev"). Emptied for the release.
-set(SMALL_CALIBER_VERSION_SUFFIX "")
+set(SMALL_CALIBER_VERSION_SUFFIX "-dev")
 
 # Sends the times of the game to the viewer of the profiler Tracy. Never on in what players receive: the game would listen for
 # connections. The preset windows-msvc-profiler turns it on.

@@ -1,6 +1,7 @@
 #include "Gameplay/Props.h"
 
 #include "Gameplay/ModelLoading.h"
+#include "Gameplay/Solid.h"
 #include "World/Components.h"
 
 #include <glm/trigonometric.hpp>
@@ -14,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -38,7 +40,13 @@ namespace SmallCaliber::Gameplay
                 case PropKind::Crate:
                     return Breakage{.splinterColor = Wood, .splinterCount = 1}; // It has many parts
                 case PropKind::HayBale:
-                    return Breakage{.splinterColor = Straw, .splinterCount = 90, .flatShare = 0.32f};
+                    return Breakage{.splinterColor = Straw, .splinterCount = 60};
+                case PropKind::LogPile:
+                case PropKind::ThickLogs:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 2, .hitsToBreak = 2};
+                case PropKind::SandbagWall:
+                case PropKind::SandbagArc:
+                    return Breakage{.hitsToBreak = 2};
                 case PropKind::RidgeTent:
                     return Breakage{.flatShare = 0.16f};
                 case PropKind::HayCart:
@@ -63,17 +71,64 @@ namespace SmallCaliber::Gameplay
             }
         }
 
-        void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
+        Material GetMaterial(PropKind kind)
         {
-            for (const FootprintPart& part : PlaceFootprint(place))
+            switch (kind)
             {
-                const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
-                if (part.radius > 0.0f)
-                    physics.AddRoundObstacle(position, part.radius);
-                else
-                    physics.AddObstacle(Physics::Box{.position = position, .size = part.size, .heading = part.heading});
+                case PropKind::Boulder:
+                case PropKind::FlatBoulder:
+                    return Material::Stone;
+                case PropKind::SandbagWall:
+                case PropKind::SandbagArc:
+                    return Material::Sand;
+                case PropKind::ArmyTent:
+                case PropKind::RidgeTent:
+                case PropKind::CamouflageNet:
+                    return Material::Cloth;
+                case PropKind::Barrel:
+                case PropKind::BlueBarrel:
+                    return Material::Metal;
+                case PropKind::HayBale:
+                case PropKind::HayCart:
+                    return Material::Straw;
+                default:
+                    return Material::Wood;
             }
         }
+
+        // Shells fly over what lies on the ground, and through reeds.
+        bool CanBeShot(PropKind kind)
+        {
+            return kind != PropKind::Campfire && kind != PropKind::Mushrooms && kind != PropKind::Reeds;
+        }
+
+        std::vector<Physics::BodyHandle> AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
+        {
+            // A barrel is a little higher, but a shell that flew closely over sandbags would look as if it had missed them.
+            constexpr float MinCoverHeight = 1.2f; // In meters
+
+            std::vector<Physics::BodyHandle> bodies;
+            for (const FootprintPart& part : PlaceFootprint(place))
+            {
+                const Physics::ObstacleHeight height =
+                    part.height >= MinCoverHeight ? Physics::ObstacleHeight::High : Physics::ObstacleHeight::Low;
+                const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
+                if (part.radius > 0.0f)
+                    bodies.push_back(physics.AddRoundObstacle(position, part.radius, height));
+                else
+                    bodies.push_back(physics.AddObstacle(
+                        Physics::Box{.position = position, .size = part.size, .heading = part.heading}, height));
+            }
+
+            return bodies;
+        }
+    }
+
+    bool IsBarrier(PropKind kind) noexcept
+    {
+        const std::optional<Breakage> breakage = GetBreakage(kind);
+
+        return breakage.has_value() && breakage->hitsToBreak > 0;
     }
 
     std::vector<FootprintPart> PlaceFootprint(const PropPlace& place)
@@ -91,6 +146,7 @@ namespace SmallCaliber::Gameplay
                 .radius = part.radius * place.scale,
                 .size = part.size * place.scale,
                 .heading = heading + part.heading,
+                .height = part.height * place.scale,
             });
 
         return parts;
@@ -99,19 +155,20 @@ namespace SmallCaliber::Gameplay
     std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept
     {
         // The models have these measures, see Tools/Props/MakeProps.py.
-        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f}};
-        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f}};
-        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f)}};
-        static constexpr std::array ThickLogs{FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f)}};
-        static constexpr std::array Stump{FootprintPart{.radius = 0.50f}};
-        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f)}};
+        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f, .height = 1.92f}};
+        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f, .height = 1.59f}};
+        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f), .height = 1.48f}};
+        static constexpr std::array ThickLogs{
+            FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f), .height = 1.60f}};
+        static constexpr std::array Stump{FootprintPart{.radius = 0.50f, .height = 0.85f}};
+        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f), .height = 1.27f}};
         static constexpr std::array WoodenBridge{
-            FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f)},
-            FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f)}};
+            FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f), .height = 1.0f},
+            FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f), .height = 1.0f}};
         static constexpr std::array FallenTrunk{
-            FootprintPart{.middle = glm::vec2(0.1f, 0.0f), .size = glm::vec2(5.6f, 0.85f)},
-            FootprintPart{.middle = glm::vec2(-2.6f, 0.0f), .size = glm::vec2(0.4f, 1.5f)}}; // The roots
-        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
+            FootprintPart{.middle = glm::vec2(0.1f, 0.0f), .size = glm::vec2(5.6f, 0.85f), .height = 0.85f},
+            FootprintPart{.middle = glm::vec2(-2.6f, 0.0f), .size = glm::vec2(0.4f, 1.5f), .height = 1.51f}}; // The roots
+        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f), .height = 2.48f}};
         static const std::array SandbagArc = []
         {
             constexpr float Radius = 2.6f;
@@ -127,6 +184,7 @@ namespace SmallCaliber::Gameplay
                     .middle = glm::vec2(std::sin(angle) * Radius, std::cos(angle) * Radius + MiddleZ),
                     .size = Size,
                     .heading = angle,
+                    .height = 1.28f,
                 };
             }
 
@@ -233,13 +291,27 @@ namespace SmallCaliber::Gameplay
                                                          .heading = glm::radians(place.headingInDegrees),
                                                          .scale = glm::vec3(place.scale),
                                                      });
-            registry.emplace<World::Appearance>(prop,
-                                                World::Appearance{.model = models.handles[std::to_underlying(place.kind)]});
+            World::Appearance appearance{.model = models.handles[std::to_underlying(place.kind)]};
+            if (place.kind == PropKind::Reeds)
+            {
+                // Long stalks that are fixed in the ground: the top of a cattail is 2 m high.
+                appearance.windBend = 0.08f;
+                appearance.blastBend = 0.18f;
+                appearance.leafShift = 0.03f;
+            }
+            registry.emplace<World::Appearance>(prop, appearance);
 
-            AddObstacles(physics, place);
+            std::vector<Physics::BodyHandle> bodies = AddObstacles(physics, place);
             if (const std::optional<Breakage> breakage = GetBreakage(place.kind))
-                registry.emplace<Breakable>(prop,
-                                            CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+            {
+                const Breakable& thing = registry.emplace<Breakable>(
+                    prop, CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+                if (const std::optional<Physics::Box> target = FindTarget(thing, registry.get<World::Placement>(prop));
+                    target.has_value() && !IsBarrier(place.kind) && CanBeShot(place.kind))
+                    bodies.push_back(physics.AddTarget(*target));
+            }
+            if (!bodies.empty())
+                registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
         }
 
         return props;

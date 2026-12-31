@@ -96,6 +96,7 @@ namespace SmallCaliber::Gameplay
 
         std::size_t hull = 0;
         std::size_t turret = 0;
+        std::size_t barrel = 0;
 
         // The end of the barrel, where shells come out: above the ground and from the axis of the turret.
         float muzzleHeight = 0.0f;
@@ -110,10 +111,10 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] std::expected<TankRig, std::string> CreateTankRig(const Renderer::ModelData& model);
 
     // Turns the wheels and moves the links for this way of the tracks, and turns the turret by this angle from the front of
-    // the hull, counter-clockwise. The hull leans together with the turret, the wheels and tracks stay on the ground. Writes
-    // the matrices of all nodes.
+    // the hull, counter-clockwise. The hull leans together with the turret, the wheels and tracks stay on the ground. The
+    // barrel is this many meters behind its place. Writes the matrices of all nodes.
     void PoseTank(const TankRig& rig, const std::array<float, SideCount>& distances, float turretTurn, const HullTilt& tilt,
-                  std::vector<glm::mat4>& nodeTransforms);
+                  float barrelShift, std::vector<glm::mat4>& nodeTransforms);
 
     // Poses every tank for the picture. The factor says how much of the time between the last two ticks has passed, see
     // Core::FixedTimestep.
