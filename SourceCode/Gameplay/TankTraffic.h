@@ -15,16 +15,31 @@
 
 namespace SmallCaliber::Gameplay
 {
+    // A part of a way where two tanks have no room beside each other: a bridge, a gate or a long lane.
+    struct Passage
+    {
+        glm::vec2 start{0.0f}; // Where the tank enters it
+        glm::vec2 end{0.0f};
+        std::optional<std::size_t> bridge; // The number of the bridge
+    };
+
+    struct PassageAhead
+    {
+        Passage passage;
+        float distance = 0.0f; // To its beginning along the way, 0 inside
+    };
+
     // How a tank looks to the others that drive around it. Lengths are in meters, along X and Z.
     struct TankInTraffic
     {
         entt::entity tank = entt::null;
         glm::vec2 place{0.0f};
         float heading = 0.0f;
-        float speed = 0.0f;     // Negative when it drives backwards
-        bool isOnWay = false;   // Drives by itself, so it can give way. A player never does
-        bool isParked = false;  // Stands and wants to go nowhere
-        bool isWaiting = false; // Stands until a bridge is free
+        float speed = 0.0f;                  // Negative when it drives backwards
+        bool isOnWay = false;                // Drives by itself, so it can give way. A player never does
+        bool isParked = false;               // Stands and wants to go nowhere
+        bool isWaiting = false;              // Stands until a bridge is free
+        std::optional<PassageAhead> passage; // On its way, see SharePassages()
     };
 
     [[nodiscard]] std::vector<TankInTraffic> CollectTraffic(const entt::registry& registry);
@@ -52,25 +67,23 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] Course ChooseCourse(const TankInTraffic& tank, const Course& wanted, const TankHandling& handling,
                                       std::span<const TankInTraffic> traffic, const DrivingMap& map, float& lastTurn);
 
-    // A component: the bridge belongs to this tank until it is on the other side. There is only room for one.
-    struct BridgeClaim
+    // A component: the tank may drive through. Only one at a time is on a bridge. In other narrow places several may drive
+    // behind each other, but nobody comes the other way.
+    struct PassageClaim
     {
-        std::size_t bridge = 0;
+        Passage passage;
     };
 
-    struct BridgeAhead
-    {
-        std::size_t bridge = 0;
-        float distance = 0.0f; // To its beginning along the way, 0 on it
-    };
+    // Whether a tank that stands here leaves no room for another one to pass.
+    [[nodiscard]] bool IsNarrowPlace(const DrivingMap& map, glm::vec2 place, glm::vec2 direction);
 
-    // The first bridge on the way of a tank, if it is near. A way that only touches its ends does not cross it, but who has a
-    // claim already keeps it.
-    [[nodiscard]] std::optional<BridgeAhead> FindBridgeAhead(std::span<const glm::vec2> way,
-                                                             std::span<const World::Bridge> bridges, bool hasClaim);
+    // The first passage on the way of a tank, if it is near. A way that only touches the end of a bridge does not cross it.
+    [[nodiscard]] std::optional<PassageAhead> FindPassageAhead(std::span<const glm::vec2> way,
+                                                               std::span<const World::Bridge> bridges, const DrivingMap& map);
 
-    // Gives every free bridge to the tank that waits longest for it, or else to the nearest one, and takes back those that
-    // were crossed. Also a player occupies a bridge, but needs no claim.
-    void ShareBridges(entt::registry& registry, std::span<const TankInTraffic> traffic,
-                      std::span<const World::Bridge> bridges);
+    // Gives free passages to the tanks that want to drive through, first to those that wait longest, and takes back those
+    // that they have left behind. Also a player occupies a bridge, but needs no claim. Writes into the traffic what every tank
+    // has ahead.
+    void SharePassages(entt::registry& registry, std::span<TankInTraffic> traffic, std::span<const World::Bridge> bridges,
+                       const DrivingMap& map);
 }

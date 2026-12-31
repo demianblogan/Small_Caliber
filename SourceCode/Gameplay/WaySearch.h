@@ -20,7 +20,10 @@ namespace SmallCaliber::Gameplay
 
     // The way that a tank likes best: short, but rather around a fence or a brook than through it if the detour is small,
     // see DrivingMap::GetCost(). If the start or the goal is closed, the nearest open place counts.
-    [[nodiscard]] Way FindWay(const DrivingMap& map, glm::vec2 start, glm::vec2 goal);
+    //
+    // A search that finds nothing looks at the whole level. With a longest cost it gives up earlier.
+    [[nodiscard]] Way FindWay(const DrivingMap& map, glm::vec2 start, glm::vec2 goal,
+                              float longestCost = std::numeric_limits<float>::max());
 
     // How long a straight line between two places seems to a tank, see DrivingMap::GetCost(), or ClosedLine if something is in
     // the way. Goes through every cell that the line touches: with samples it would cut off the corners of rocks.

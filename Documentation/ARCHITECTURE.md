@@ -803,10 +803,12 @@ what is near the picture has to be drawn.
   and only one tank searches in a tick.
 - **Tanks among each other** (`TankTraffic`): the search goes around tanks that stand. For those that move, `ChooseCourse`
   tries out some directions and speeds in every tick, looks 2.5 seconds ahead and takes the one that is most like the way
-  but touches nobody. Tanks that meet both turn to the right, and enemies always give way to the player. A bridge belongs
-  to one tank at a time (`BridgeClaim`); the others wait beside the road, 11 m before it. If a tank stands on the only
-  way, an enemy waits in front of it; a patrol turns to its next point after 8 seconds. Who does not get ahead for 2
-  seconds drives back a little and searches again.
+  but touches nobody. Tanks that meet both turn to the right, and enemies always give way to the player. Nobody
+  drives into a gate, a lane or onto a bridge while others come out of it: a tank needs a `PassageClaim` for every place on its
+  way that is too narrow for two. On a bridge there is only one tank at a time. The others wait beside the way, 11 m before
+  it, and who waits longest is next. If a tank stands on the only way, an enemy waits in front of it; a patrol turns to its
+  next point after 8 seconds. Who does not get ahead for 2 seconds drives back, or forward if that does not help, and searches
+  again.
 - **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
   route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
   the tank finds the way there itself. At the points between it does not stop.

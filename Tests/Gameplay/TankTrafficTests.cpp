@@ -213,6 +213,34 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(m_lostSpeed, 15.0f);
     }
 
+    TEST_F(TankTrafficTests, GateIsNoTrapForManyTanks)
+    {
+        AddWall({0.0f, -21.25f}, {5.0f, 37.5f});
+        AddWall({0.0f, 21.25f}, {5.0f, 37.5f}); // 5 m between them
+        for (int number = 0; number < 4; ++number)
+        {
+            const float place = -9.0f + 6.0f * static_cast<float>(number);
+            SendTank({-22.0f, place}, {25.0f, -place});
+            SendTank({22.0f, place}, {-25.0f, -place});
+        }
+
+        EXPECT_LT(DriveAll(90.0f), 60.0f);
+    }
+
+    TEST_F(TankTrafficTests, WedgedTankGetsOutForward)
+    {
+        // The map knows nothing of what stands behind the tank and at its corners.
+        AddWall({30.0f, 30.0f}, {1.0f, 1.0f});
+        m_physics.AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, 2.5f), .size = {3.0f, 0.6f}});
+        m_physics.AddObstacle(Physics::Box{.position = glm::vec3(-1.8f, 0.0f, 0.0f), .size = {0.6f, 4.0f}});
+        m_physics.AddObstacle(Physics::Box{.position = glm::vec3(1.8f, 0.0f, 0.0f), .size = {0.6f, 4.0f}});
+        const entt::entity tank = AddTank({0.0f, 0.0f}, 0.0f);
+        m_registry.emplace<WayDriving>(tank, WayDriving{.goal = {-15.0f, 0.0f}});
+
+        DriveAll(40.0f);
+        EXPECT_LT(glm::distance(GetPlace(tank), glm::vec2(-15.0f, 0.0f)), 2.5f);
+    }
+
     TEST_F(TankTrafficTests, NobodyDrivesOntoTheBridgeOfAPlayer)
     {
         AddRiver();

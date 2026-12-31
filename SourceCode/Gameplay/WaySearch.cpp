@@ -65,7 +65,7 @@ namespace SmallCaliber::Gameplay
         };
 
         // The algorithm A*: the cells that promise the shortest way are examined first.
-        CellWay SearchCells(const DrivingMap& map, glm::ivec2 start, glm::ivec2 goal)
+        CellWay SearchCells(const DrivingMap& map, glm::ivec2 start, glm::ivec2 goal, float longestCost)
         {
             struct Candidate
             {
@@ -100,6 +100,8 @@ namespace SmallCaliber::Gameplay
             {
                 const Candidate current = open.top();
                 open.pop();
+                if (current.estimate > longestCost)
+                    break;
                 if (current.cost > costs[getIndex(current.cell)])
                     continue; // A shorter way there was found later
 
@@ -168,7 +170,7 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    Way FindWay(const DrivingMap& map, glm::vec2 start, glm::vec2 goal)
+    Way FindWay(const DrivingMap& map, glm::vec2 start, glm::vec2 goal, float longestCost)
     {
         const std::optional<glm::ivec2> startCell = FindOpenCell(map, start);
         if (!startCell.has_value())
@@ -176,7 +178,7 @@ namespace SmallCaliber::Gameplay
 
         // Without an open place at the goal the search ends as near to it as possible.
         const std::optional<glm::ivec2> openGoal = FindOpenCell(map, goal);
-        const CellWay cells = SearchCells(map, *startCell, openGoal.value_or(map.FindCell(goal)));
+        const CellWay cells = SearchCells(map, *startCell, openGoal.value_or(map.FindCell(goal)), longestCost);
 
         std::vector<glm::vec2> places;
         for (const glm::ivec2 cell : cells.cells)

@@ -7,6 +7,7 @@
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -31,13 +32,15 @@ namespace SmallCaliber::Gameplay
         float arrivalDistance = 0.0f; // From the end of the way, more if another tank stands there
         float waitedTime = 0.0f;      // There, in seconds
 
-        std::optional<glm::vec2> waitingPlace; // Until a bridge is free
-        float bridgeTime = 0.0f;               // Waited for it, in seconds
+        std::optional<glm::vec2> waitingPlace; // Until a passage is free
+        float passageTime = 0.0f;              // Waited for it, in seconds
 
         // To get free again, see SteerAlongWays().
         glm::vec2 restPlace{0.0f}; // Where the tank has hardly moved since
         float restTime = 0.0f;
-        float retreatTime = 0.0f;   // For so long it still drives backwards
+        float retreatTime = 0.0f; // For so long it still tries to get free
+        glm::vec2 retreatPlace{0.0f};
+        std::size_t attempt = 0;    // How often it has tried there in vain
         bool isAvoidingAll = false; // The next search also goes around tanks that are on their way
 
         float lastTurn = 0.0f; // See ChooseCourse()
@@ -52,8 +55,8 @@ namespace SmallCaliber::Gameplay
     // the ground allows it. It turns its front to the way even if the goal is behind it, and brakes in time.
     //
     // It drives around tanks that stand and gets out of the way of those that move, see ChooseCourse(). Only one tank at a
-    // time is on a bridge, the others wait at a distance. A tank that does not get ahead for some seconds drives back a
-    // little and looks for another way.
+    // time is on a bridge, and nobody drives into a narrow place while others come out of it, see SharePassages(). A tank that
+    // does not get ahead for some seconds drives back a little, or forward if that does not help, and looks for another way.
     void SteerAlongWays(entt::registry& registry, const DrivingMap& map, std::span<const World::Bridge> bridges,
                         float seconds);
 }

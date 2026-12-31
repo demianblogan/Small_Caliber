@@ -1,6 +1,7 @@
 #include "Gameplay/TankTraffic.h"
 
 #include "Core/Math/Angle.h"
+#include "Gameplay/GroundShapes.h"
 #include "Gameplay/WayDriving.h"
 #include "World/Components.h"
 
@@ -215,94 +216,179 @@ namespace SmallCaliber::Gameplay
         return best;
     }
 
-    std::optional<BridgeAhead> FindBridgeAhead(std::span<const glm::vec2> way, std::span<const World::Bridge> bridges,
-                                               bool hasClaim)
+    bool IsNarrowPlace(const DrivingMap& map, glm::vec2 place, glm::vec2 direction)
     {
-        constexpr float Farthest = 18.0f;
+        constexpr float NecessaryWidth = 3.0f; // For the middles of two tanks beside each other
         constexpr float StepLength = 0.5f;
-        constexpr float EndLength = 1.0f;
-        const float ignoredLength = hasClaim ? 0.0f : EndLength;
 
-        const auto find = [&](glm::vec2 place)
+        // To both sides until something is in the way.
+        const glm::vec2 side(-direction.y, direction.x);
+        float width = 0.0f;
+        for (const float sign : {-1.0f, 1.0f})
+            for (float distance = StepLength; distance <= NecessaryWidth; distance += StepLength)
+            {
+                const glm::ivec2 cell = map.FindCell(place + side * (distance * sign));
+                if (!map.IsOnMap(cell) || map.IsClosed(cell))
+                    break;
+                width += StepLength;
+            }
+
+        return width < NecessaryWidth;
+    }
+
+    std::optional<PassageAhead> FindPassageAhead(std::span<const glm::vec2> way, std::span<const World::Bridge> bridges,
+                                                 const DrivingMap& map)
+    {
+        constexpr float Farthest = 18.0f;    // For its beginning
+        constexpr float LongestLane = 60.0f; // Two tanks do not see each other any farther
+        constexpr float StepLength = 0.5f;
+        constexpr float ShortestGap = 3.0f; // Between two narrow places that count as one
+        constexpr float EndLength = 1.0f;   // Of a bridge
+
+        const auto findBridge = [&](glm::vec2 place) -> std::optional<std::size_t>
         {
-            return std::ranges::find_if(bridges,
-                                        [&](const World::Bridge& bridge)
-                                        {
-                                            const glm::vec2 offset = glm::abs(World::FindPlaceOnBridge(bridge, place));
+            for (std::size_t index = 0; index < bridges.size(); ++index)
+            {
+                const glm::vec2 offset = glm::abs(World::FindPlaceOnBridge(bridges[index], place));
+                if (offset.x < bridges[index].length * 0.5f - EndLength && offset.y < bridges[index].width * 0.5f)
+                    return index;
+            }
 
-                                            return offset.x < bridge.length * 0.5f - ignoredLength &&
-                                                   offset.y < bridge.width * 0.5f;
-                                        });
+            return std::nullopt;
         };
 
+        std::optional<PassageAhead> ahead;
         float passed = 0.0f;
-        for (std::size_t index = 1; index < way.size() && passed < Farthest; ++index)
+        float lastNarrow = 0.0f;
+        for (std::size_t index = 1; index < way.size(); ++index)
         {
             const float length = glm::distance(way[index - 1], way[index]);
-            for (float along = 0.0f; along < length && passed + along < Farthest; along += StepLength)
-                if (const auto bridge = find(glm::mix(way[index - 1], way[index], along / length)); bridge != bridges.end())
-                    return BridgeAhead{.bridge = static_cast<std::size_t>(bridge - bridges.begin()),
-                                       .distance = passed + along};
+            if (length == 0.0f)
+                continue;
+
+            const glm::vec2 direction = (way[index] - way[index - 1]) / length;
+            for (float along = 0.0f; along < length; along += StepLength)
+            {
+                const float distance = passed + along;
+                if (ahead.has_value() ? distance > lastNarrow + ShortestGap || distance > ahead->distance + LongestLane
+                                      : distance > Farthest)
+                    return ahead;
+
+                const glm::vec2 place = way[index - 1] + direction * along;
+                if (const std::optional<std::size_t> bridge = findBridge(place); bridge.has_value())
+                {
+                    // Its real ends, so that all tanks speak of the same place. What is narrow before it belongs to it.
+                    const World::Bridge& found = bridges[*bridge];
+                    glm::vec2 half = glm::vec2(std::cos(found.heading), -std::sin(found.heading)) * (found.length * 0.5f);
+                    if (glm::dot(half, direction) < 0.0f)
+                        half = -half;
+
+                    return PassageAhead{.passage = {.start = found.place - half, .end = found.place + half, .bridge = bridge},
+                                        .distance =
+                                            ahead.has_value() ? ahead->distance : std::max(distance - EndLength, 0.0f)};
+                }
+                if (!IsNarrowPlace(map, place, direction))
+                    continue;
+
+                if (!ahead.has_value())
+                    ahead = PassageAhead{.passage = {.start = place}, .distance = distance};
+                ahead->passage.end = place;
+                lastNarrow = distance;
+            }
             passed += length;
         }
 
-        return std::nullopt;
+        return ahead;
     }
 
-    void ShareBridges(entt::registry& registry, std::span<const TankInTraffic> traffic, std::span<const World::Bridge> bridges)
+    void SharePassages(entt::registry& registry, std::span<TankInTraffic> traffic, std::span<const World::Bridge> bridges,
+                       const DrivingMap& map)
     {
+        constexpr float SamePlaceDistance = 3.0f;
+        constexpr float LongestConvoyTime = 6.0f; // In seconds. Then those on the other side have their turn
+
         struct Request
         {
             entt::entity tank = entt::null;
-            BridgeAhead ahead;
+            Passage passage;
+            float distance = 0.0f;
             float waitedTime = 0.0f;
         };
 
-        if (bridges.empty())
-            return;
+        const auto isInside = [&](const Passage& passage, glm::vec2 place)
+        {
+            return passage.bridge.has_value()
+                       ? IsNearBridge(bridges[*passage.bridge], place)
+                       : Gameplay::CalculateDistance(place, passage.start, passage.end) < SamePlaceDistance;
+        };
+        const auto areInConflict = [&](const Passage& first, const Passage& second)
+        {
+            if (first.bridge.has_value() || second.bridge.has_value())
+                return first.bridge == second.bridge;
+
+            const bool isSamePlace =
+                std::min({Gameplay::CalculateDistance(first.start, second.start, second.end),
+                          Gameplay::CalculateDistance(first.end, second.start, second.end),
+                          Gameplay::CalculateDistance(second.start, first.start, first.end)}) < SamePlaceDistance;
+
+            return isSamePlace && glm::dot(first.end - first.start, second.end - second.start) < 0.0f;
+        };
 
         std::vector<Request> requests;
-        for (const TankInTraffic& tank : traffic)
+        for (TankInTraffic& tank : traffic)
         {
-            std::optional<BridgeAhead> ahead;
-            if (const WayDriving* driving = registry.try_get<const WayDriving>(tank.tank);
-                driving != nullptr && !driving->way.points.empty())
+            const WayDriving* driving = registry.try_get<const WayDriving>(tank.tank);
+            std::optional<PassageAhead>& ahead = tank.passage;
+            if (driving != nullptr && !driving->way.points.empty())
             {
                 std::vector<glm::vec2> rest = CollectRest(driving->way, driving->passedLength);
                 rest.insert(rest.begin(), tank.place);
-                ahead = FindBridgeAhead(rest, bridges, registry.all_of<BridgeClaim>(tank.tank));
+                ahead = FindPassageAhead(rest, bridges, map);
             }
 
             // A tank that has just got another goal has no way yet, and keeps its claim until then.
-            if (const BridgeClaim* claim = registry.try_get<const BridgeClaim>(tank.tank); claim != nullptr)
+            if (const PassageClaim* claim = registry.try_get<const PassageClaim>(tank.tank); claim != nullptr)
             {
-                const bool isSearching = tank.isOnWay && registry.get<WayDriving>(tank.tank).isSearchNeeded;
-                if (isSearching || IsNearBridge(bridges[claim->bridge], tank.place) ||
-                    (ahead.has_value() && ahead->bridge == claim->bridge))
+                const bool isSearching = driving != nullptr && driving->isSearchNeeded;
+                const bool isAhead = ahead.has_value() && ahead->passage.bridge == claim->passage.bridge &&
+                                     glm::distance(ahead->passage.start, claim->passage.start) < SamePlaceDistance;
+                if (isSearching || isAhead || isInside(claim->passage, tank.place))
                     continue;
-                registry.remove<BridgeClaim>(tank.tank);
+                registry.remove<PassageClaim>(tank.tank);
             }
             if (ahead.has_value())
-                requests.push_back(
-                    Request{.tank = tank.tank, .ahead = *ahead, .waitedTime = registry.get<WayDriving>(tank.tank).bridgeTime});
+                requests.push_back(Request{.tank = tank.tank,
+                                           .passage = ahead->passage,
+                                           .distance = ahead->distance,
+                                           .waitedTime = driving->passageTime});
         }
 
         std::ranges::sort(requests, {},
-                          [](const Request& request) { return std::pair(-request.waitedTime, request.ahead.distance); });
+                          [](const Request& request) { return std::pair(-request.waitedTime, request.distance); });
         for (const Request& request : requests)
         {
-            const std::size_t bridge = request.ahead.bridge;
             const bool isOccupied =
                 std::ranges::any_of(traffic,
                                     [&](const TankInTraffic& other)
                                     {
-                                        const BridgeClaim* claim = registry.try_get<const BridgeClaim>(other.tank);
+                                        if (other.tank == request.tank)
+                                            return false;
+                                        if (request.passage.bridge.has_value() && isInside(request.passage, other.place))
+                                            return true;
 
-                                        return other.tank != request.tank && (IsNearBridge(bridges[bridge], other.place) ||
-                                                                              (claim != nullptr && claim->bridge == bridge));
+                                        const PassageClaim* claim = registry.try_get<const PassageClaim>(other.tank);
+                                        return claim != nullptr && areInConflict(request.passage, claim->passage);
                                     });
-            if (!isOccupied)
-                registry.emplace<BridgeClaim>(request.tank, BridgeClaim{.bridge = bridge});
+            const bool isTurnOfOthers =
+                request.distance > 0.0f && std::ranges::any_of(requests,
+                                                               [&](const Request& other)
+                                                               {
+                                                                   return other.waitedTime > request.waitedTime &&
+                                                                          other.waitedTime > LongestConvoyTime &&
+                                                                          areInConflict(request.passage, other.passage);
+                                                               });
+            if (!isOccupied && !isTurnOfOthers)
+                registry.emplace<PassageClaim>(request.tank, PassageClaim{.passage = request.passage});
         }
     }
 }

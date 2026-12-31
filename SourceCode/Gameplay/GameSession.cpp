@@ -367,7 +367,7 @@ namespace SmallCaliber::Gameplay
 
         for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
             look = LookingAround{};
-        m_registry.clear<WayDriving, BridgeClaim>();
+        m_registry.clear<WayDriving, PassageClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
 
