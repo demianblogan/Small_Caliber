@@ -50,6 +50,25 @@ namespace SmallCaliber::Renderer
         EXPECT_TRUE(space.Contains(BoundingSphere{.middle = {100.0f, 0.0f, 0.0f}, .radius = 200.0f}));
     }
 
+    TEST(VisibilityTests, ShadowReachesIntoThePictureFromBesideIt)
+    {
+        // The picture is 20 m wide, and the sun stands to the right.
+        const VisibleSpace space(glm::scale(glm::mat4(1.0f), glm::vec3(0.1f)));
+        const glm::vec3 directionToSun = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f));
+
+        const BoundingSphere right{.middle = {15.0f, 6.0f, 0.0f}, .radius = 1.0f};
+        EXPECT_FALSE(space.Contains(right));
+        EXPECT_TRUE(space.ContainsShadow(right, directionToSun));
+
+        // From the other side the shadow falls away from the picture, and a low thing has a short one.
+        const BoundingSphere left{.middle = {-15.0f, 6.0f, 0.0f}, .radius = 1.0f};
+        EXPECT_FALSE(space.ContainsShadow(left, directionToSun));
+        const BoundingSphere low{.middle = {15.0f, 1.0f, 0.0f}, .radius = 1.0f};
+        EXPECT_FALSE(space.ContainsShadow(low, directionToSun));
+
+        EXPECT_TRUE(space.ContainsShadow(BoundingSphere{}, directionToSun));
+    }
+
     TEST(VisibilityTests, CornersOfTheCameraAreSeen)
     {
         const Camera camera{.position = {0.0f, 30.0f, 15.0f}, .target = {0.0f, 0.0f, 0.0f}};

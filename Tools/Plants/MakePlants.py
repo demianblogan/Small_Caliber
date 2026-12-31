@@ -6,13 +6,14 @@
 # Every plant is a .glb file with the nodes Trunk (only trees) and Crown. The colors are in a small texture, the palette: a
 # column for each color, darker at the top and brighter at the bottom.
 #
-# What the camera of the game cannot see is left out: it always looks from above. Leaves are few and large, because small ones
-# shimmer. Needs numpy; Blender brings a Python with it, see MakePlants.ps1.
+# What neither the camera of the game nor the sun can see is left out: both always look from above. In a forest that saves the
+# video card a third of its work. Leaves are few and large, because small ones shimmer. Needs numpy; Blender brings a Python with it, see MakePlants.ps1.
 #
 # Z is up here; the file has Y up, as the game. Lengths are in meters.
 
 import math
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy
@@ -39,15 +40,19 @@ class PlantMesh(Mesh):
         normals = numpy.repeat((shade + out * 0.55)[:, None], len(corners), 1).reshape(-1, 3)
         self.Add(flat, normals, numpy.repeat(column, len(corners)), brightness.reshape(-1), triangles)
 
-    def AddLeaves(self, points, directions, out, lengths, ratio, shade, column, brightness):
-        """Pointed leaves that are folded along the middle and hang down a little."""
+    def AddLeaves(self, points, directions, out, lengths, ratio, shade, column, brightness, isFolded=True):
+        """Pointed leaves that hang down a little. Wide ones are folded along the middle; needles are too narrow for that to
+        be seen, and flat they have half the triangles."""
         directions = Normalize(directions)
         out = Normalize(out - directions * (out * directions).sum(1, keepdims=True))
         droop, half = 0.25, 0.95 * ratio
         corners = [(0, 0, 0), (-half, 0.45, -droop * 0.2), (0, 0.45, -droop * 0.2 - 0.24 * ratio),
                    (half, 0.45, -droop * 0.2), (0, 1, -droop)]
         vary = numpy.array([0.75, 0.95, 0.85, 1.0, 1.12])
-        self.AddFigures(corners, [(0, 2, 1), (0, 3, 2), (1, 2, 4), (2, 3, 4)], directions, numpy.cross(directions, out), out,
+        triangles = [(0, 2, 1), (0, 3, 2), (1, 2, 4), (2, 3, 4)]
+        if not isFolded:
+            corners, vary, triangles = corners[:2] + corners[3:], vary[[0, 1, 3, 4]], [(0, 3, 1), (0, 2, 3)]
+        self.AddFigures(corners, triangles, directions, numpy.cross(directions, out), out,
                         points, lengths[:, None], shade, column, brightness[:, None] * vary)
 
     def AddFlower(self, random, point, out, radius, petals, middle):
@@ -106,7 +111,7 @@ def MakeRing(random, count, distance, height, radius, flatness, jitter=0.18, tur
     return lumps
 
 
-def AddCrown(mesh, random, lumps, count, leaf, ratio, columns, core, lift=0.95, down=0.55, tones=(1.0,)):
+def AddCrown(mesh, random, lumps, count, leaf, ratio, columns, core, lift=0.95, down=0.55, tones=(1.0,), isFolded=True):
     """Covers the lumps with leaves. Returns where the leaves are and which way is out there, for flowers."""
     centers = numpy.array([lump[0] for lump in lumps], float)
     radii = numpy.array([lump[1] for lump in lumps], float)
@@ -138,8 +143,66 @@ def AddCrown(mesh, random, lumps, count, leaf, ratio, columns, core, lift=0.95, 
     column = random.choice(columns, count)
     starts = points - directions * sizes[:, None] * 0.35
     outs = out + random.normal(size=(count, 3)) * 0.25
-    mesh.AddLeaves(starts, directions, outs, sizes, ratio, shade, column, brightness)
+    mesh.AddLeaves(starts, directions, outs, sizes, ratio, shade, column, brightness, isFolded)
     return points, out
+
+
+# --- What nobody sees ---------------------------------------------------------
+
+PIXEL = 0.015  # In meters; a little less than a pixel of the game at 2560 x 1440
+
+# How high the camera and the sun can stand above a plant, in degrees. The camera looks down at 60, but at the edges of the
+# picture the angle is different.
+HEIGHTS = (18, 34, 48, 56, 64, 72)
+SIDES = 14  # A plant can be turned to any side
+
+
+def ScatterPoints(corners):
+    """Points on the triangles, closer than the pixels. Returns the triangle of every point and its place."""
+    a, b, c = corners
+    area = numpy.linalg.norm(numpy.cross(b - a, c - a), axis=1) / 2
+    counts = numpy.ceil(area / (PIXEL * 0.7) ** 2 * 1.5).astype(int) + 1
+    owners = numpy.repeat(numpy.arange(len(a)), counts)
+    first, second = numpy.random.default_rng(1).random((2, len(owners), 1))
+    first = numpy.sqrt(first)
+    return owners, a[owners] * (1 - first) + b[owners] * first * (1 - second) + c[owners] * first * second
+
+
+def FindSeenTriangles(positions, triangles):
+    """Looks at the shape from all around and counts the pixels of every triangle. Less than two are not missed."""
+    corners = [positions[triangles[:, corner]] for corner in range(3)]
+    fronts = numpy.cross(corners[1] - corners[0], corners[2] - corners[0])
+    owners, points = ScatterPoints(corners)
+    middle, reach = positions.mean(0), numpy.ptp(positions, 0).sum()
+    rowLength = int(2 * reach / PIXEL) + 1
+
+    isSeen = numpy.zeros(len(triangles), bool)
+    for index in range(len(HEIGHTS) * SIDES):
+        height, side = math.radians(HEIGHTS[index % len(HEIGHTS)]), 2 * math.pi * index / (len(HEIGHTS) * SIDES)
+        toEye = numpy.array((math.cos(height) * math.cos(side), math.cos(height) * math.sin(side), math.sin(height)))
+        right = numpy.array((-math.sin(side), math.cos(side), 0))
+        up = numpy.cross(toEye, right)
+
+        # The video card draws only the front of a triangle.
+        isFront = (fronts @ toEye > 0)[owners]
+        shown, places = owners[isFront], points[isFront] - middle
+        columns, rows = ((places @ axis + reach) // PIXEL for axis in (right, up))
+        pixels = (rows * rowLength + columns).astype(numpy.int64)
+        depths = places @ toEye
+        nearest = numpy.full(rowLength * rowLength, -numpy.inf)
+        numpy.maximum.at(nearest, pixels, depths)
+        isSeen |= numpy.bincount(shown[depths == nearest[pixels]], minlength=len(triangles)) >= 2
+    return isSeen
+
+
+def RemoveHidden(mesh):
+    """The same mesh without the triangles that are never seen and without their corners."""
+    positions, normals, places, triangles = (
+        numpy.concatenate(part) for part in (mesh.positions, mesh.normals, mesh.places, mesh.triangles))
+    triangles = triangles[FindSeenTriangles(positions, triangles)]
+    used, numbers = numpy.unique(triangles, return_inverse=True)
+    mesh.positions, mesh.normals, mesh.places = [positions[used]], [normals[used]], [places[used]]
+    mesh.triangles, mesh.count = [numbers.reshape(-1, 3)], len(used)
 
 
 # --- The plants --------------------------------------------------------------
@@ -170,7 +233,7 @@ def MakePine():
     for center, _ in clouds[:6]:
         trunk.AddLimb(random, [(0, 0.05, center[2] - 0.9), numpy.array(center) * (0.6, 0.6, 1) - (0, 0, 0.35), center],
                       [0.13, 0.09, 0.05], 4, 6)
-    AddCrown(crown, random, lumps, 3600, 0.44, 0.15, (0, 1, 2), 3, lift=1.5, down=0.2)
+    AddCrown(crown, random, lumps, 3600, 0.44, 0.15, (0, 1, 2), 3, lift=1.5, down=0.2, isFolded=False)
     return palette, trunk, crown
 
 
@@ -209,7 +272,7 @@ def MakeSpruce():
         sizes = 0.40 * random.uniform(0.8, 1.2, count)
         crown.AddLeaves(points - Normalize(slope) * sizes[:, None] * 0.5, slope + side, out, sizes, 0.19, out,
                         random.integers(3, size=count),
-                        (0.22 + 1.05 * reach ** 1.6) * random.uniform(0.85, 1.15, count))
+                        (0.22 + 1.05 * reach ** 1.6) * random.uniform(0.85, 1.15, count), isFolded=False)
         crown.AddBall(numpy.array([0, 0, top - height * 0.62]), numpy.array([width * 0.6, width * 0.6, height * 0.42]), 3,
                       1.0, 1)
     return palette, trunk, crown
@@ -248,7 +311,7 @@ def MakeJuniper():
     lumps = [((x * 1.25, y * 1.25, z * 0.95), (0.36, 0.36, z * 1.1)) for x, y, z in
              ((0, 0, 0.85), (0.42, 0.12, 0.62), (-0.36, 0.28, 0.70), (-0.22, -0.42, 0.58), (0.28, -0.38, 0.50), (0.08, 0.50, 0.52))]
     crown = PlantMesh()
-    AddCrown(crown, random, lumps, 2000, 0.27, 0.17, (0, 1, 2), 3, lift=0.5, down=-1.6)
+    AddCrown(crown, random, lumps, 2000, 0.27, 0.17, (0, 1, 2), 3, lift=0.5, down=-1.6, isFolded=False)
     return palette, None, crown
 
 
@@ -263,14 +326,21 @@ PLANTS = {
 }
 
 
+def SavePlant(folder, name):
+    palette, trunk, crown = PLANTS[name]()
+    RemoveHidden(crown)
+    path = folder / f"{name}.glb"
+    SaveModel(path, "MakePlants.py", palette, {"Trunk": trunk, "Crown": crown})
+    triangles = sum(len(part) for mesh in (trunk, crown) if mesh is not None for part in mesh.triangles)
+    return f"{name}: {triangles} triangles, {path.stat().st_size // 1024} KB"
+
+
 def Main():
     folder = Path(sys.argv[1])
-    for name, make in PLANTS.items():
-        palette, trunk, crown = make()
-        path = folder / f"{name}.glb"
-        SaveModel(path, "MakePlants.py", palette, {"Trunk": trunk, "Crown": crown})
-        triangles = sum(len(part) for mesh in (trunk, crown) if mesh is not None for part in mesh.triangles)
-        print(f"{name}: {triangles} triangles, {path.stat().st_size // 1024} KB")
+    with ProcessPoolExecutor(3) as pool:
+        for line in pool.map(SavePlant, [folder] * len(PLANTS), PLANTS):
+            print(line)
 
 
-Main()
+if __name__ == "__main__":  # The other processes read this file, too
+    Main()

@@ -6,6 +6,7 @@
 #include "Renderer/Visibility.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -53,6 +54,7 @@ namespace SmallCaliber::Renderer
     {
         glm::mat4 camera{1.0f};
         std::optional<glm::mat4> sun; // Empty if there are no shadows
+        glm::vec3 directionToSun{0.0f, 1.0f, 0.0f};
     };
 
     // Where the nodes of all objects were in a frame.

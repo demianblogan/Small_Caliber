@@ -226,8 +226,10 @@ namespace SmallCaliber::Renderer
                     {
                         const glm::mat4& world = transforms[places[number].firstTransform + node];
                         const BoundingSphere sphere = AddWind(TransformSphere(part.sphere, world), object.windBend);
-                        const bool isSeenBySun = object.isThrowingShadow && sunSpace.has_value() && sunSpace->Contains(sphere);
                         const bool isSeenByCamera = cameraSpace.Contains(sphere);
+                        const bool isSeenBySun = object.isThrowingShadow && sunSpace.has_value() &&
+                                                 sunSpace->Contains(sphere) &&
+                                                 cameraSpace.ContainsShadow(sphere, views.directionToSun);
                         if (!isSeenByCamera && !isSeenBySun)
                             continue;
                         if (isSeenBySun)

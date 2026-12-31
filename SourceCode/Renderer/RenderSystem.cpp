@@ -1163,10 +1163,12 @@ namespace SmallCaliber::Renderer
             const Platform::WindowSize size = swapChain.GetSize();
             const float aspectRatio = static_cast<float>(size.width) / static_cast<float>(size.height);
             const glm::mat4 viewProjection = CalculateViewProjection(scene.camera, aspectRatio);
-            sunView = CalculateSunView(scene.camera, aspectRatio, CalculateDirectionToSun(scene.light.sun), ShadowMapSize);
+            const glm::vec3 directionToSun = CalculateDirectionToSun(scene.light.sun);
+            sunView = CalculateSunView(scene.camera, aspectRatio, directionToSun, ShadowMapSize);
             const DrawListViews views{
                 .camera = viewProjection,
                 .sun = scene.lighting.areShadowsOn ? std::optional(sunView.viewProjection) : std::nullopt,
+                .directionToSun = directionToSun,
             };
             // The draw list replaces the camera of the last frame by the new one.
             const glm::mat4 previousViewProjection = drawList.previousCamera.value_or(viewProjection);
