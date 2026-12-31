@@ -102,7 +102,8 @@ The camera looks from above, never turns and is far from every object. So:
   materials were chosen on a page with variants: a summer meadow with clover, dry blades and small
   flowers, dark earth with stones, and golden sand with ripples of the wind.
 - Trees and bushes are made by `Tools/Plants/MakePlants.py`, leaf by leaf, from random numbers. Leaves are few and
-  large, because small ones shimmer. A summer meadow has only shades of green; the plants differ by the shade
+  large, because small ones shimmer, and lie like tiles on lumps of nearly the same color: dark gaps between
+  them make a tree look bald. In the wind crowns swing and leaves tremble, thick trunks do not move. A summer meadow has only shades of green; the plants differ by the shade
   and by their shape from above:
 
   | Kind        | Plants                                                                          |

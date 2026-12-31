@@ -7,7 +7,10 @@
 # column for each color, darker at the top and brighter at the bottom.
 #
 # What neither the camera of the game nor the sun can see is left out: both always look from above. In a forest that saves the
-# video card a third of its work. Leaves are few and large, because small ones shimmer. Needs numpy; Blender brings a Python with it, see MakePlants.ps1.
+# video card a third of its work. Leaves are few and large, because small ones shimmer. They lie over each other like tiles on
+# lumps that are only a little darker, so that no holes are seen between them.
+#
+# Needs numpy; Blender brings a Python with it, see MakePlants.ps1.
 #
 # Z is up here; the file has Y up, as the game. Lengths are in meters.
 
@@ -19,7 +22,7 @@ from pathlib import Path
 import numpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Models"))
-from PaletteModel import Mesh, Normalize, Palette, Repeat, SaveModel
+from PaletteModel import MakeIcosphere, Mesh, Normalize, Palette, Repeat, SaveModel
 
 
 class PlantMesh(Mesh):
@@ -40,19 +43,15 @@ class PlantMesh(Mesh):
         normals = numpy.repeat((shade + out * 0.55)[:, None], len(corners), 1).reshape(-1, 3)
         self.Add(flat, normals, numpy.repeat(column, len(corners)), brightness.reshape(-1), triangles)
 
-    def AddLeaves(self, points, directions, out, lengths, ratio, shade, column, brightness, isFolded=True):
-        """Pointed leaves that hang down a little. Wide ones are folded along the middle; needles are too narrow for that to
-        be seen, and flat they have half the triangles."""
+    def AddLeaves(self, points, directions, out, lengths, ratio, shade, column, brightness):
+        """Pointed leaves that hang down a little. The widest place is near the stalk: a rhombus would look like a square."""
         directions = Normalize(directions)
         out = Normalize(out - directions * (out * directions).sum(1, keepdims=True))
-        droop, half = 0.25, 0.95 * ratio
-        corners = [(0, 0, 0), (-half, 0.45, -droop * 0.2), (0, 0.45, -droop * 0.2 - 0.24 * ratio),
-                   (half, 0.45, -droop * 0.2), (0, 1, -droop)]
-        vary = numpy.array([0.75, 0.95, 0.85, 1.0, 1.12])
-        triangles = [(0, 2, 1), (0, 3, 2), (1, 2, 4), (2, 3, 4)]
-        if not isFolded:
-            corners, vary, triangles = corners[:2] + corners[3:], vary[[0, 1, 3, 4]], [(0, 3, 1), (0, 2, 3)]
-        self.AddFigures(corners, triangles, directions, numpy.cross(directions, out), out,
+        half = ratio * 0.62
+        corners = [(0, 0, -0.02), (-half, 0.26, -0.05), (half, 0.26, -0.05), (-half * 0.78, 0.58, -0.10),
+                   (half * 0.78, 0.58, -0.10), (0, 1.12, -0.30)]
+        vary = numpy.array([0.62, 0.88, 0.94, 0.98, 1.04, 1.2])
+        self.AddFigures(corners, [(0, 2, 1), (1, 2, 4), (1, 4, 3), (3, 4, 5)], directions, numpy.cross(directions, out), out,
                         points, lengths[:, None], shade, column, brightness[:, None] * vary)
 
     def AddFlower(self, random, point, out, radius, petals, middle):
@@ -111,40 +110,91 @@ def MakeRing(random, count, distance, height, radius, flatness, jitter=0.18, tur
     return lumps
 
 
-def AddCrown(mesh, random, lumps, count, leaf, ratio, columns, core, lift=0.95, down=0.55, tones=(1.0,), isFolded=True):
-    """Covers the lumps with leaves. Returns where the leaves are and which way is out there, for flowers."""
-    centers = numpy.array([lump[0] for lump in lumps], float)
-    radii = numpy.array([lump[1] for lump in lumps], float)
-    for center, radius in zip(centers, radii):
-        mesh.AddBall(center, radius * 0.84, core, 1.0, 1)  # Dark, seen between the leaves
+def SpreadPoints(random, count):
+    """Points on a ball with the radius 1, about equally far from each other."""
+    index = numpy.arange(count) + 0.5
+    height = 1 - 2 * index / count
+    angles = index * 2.399963 + random.uniform(0, 6)  # The golden angle
+    away = numpy.sqrt(1 - height ** 2)
+    points = numpy.stack([numpy.cos(angles) * away, numpy.sin(angles) * away, height], 1)
+    return Normalize(points + random.normal(size=points.shape) * 0.35 / math.sqrt(count))
 
-    # Large lumps get more leaves.
-    area = radii[:, 0] * radii[:, 1] + radii[:, 2] * (radii[:, 0] + radii[:, 1])
-    lump = random.choice(len(lumps), count, p=area / area.sum())
-    way = Normalize(random.normal(size=(count, 3)))
-    points = centers[lump] + way * radii[lump] * random.uniform(0.86, 1.06, (count, 1))
-    out = Normalize(way / radii[lump])
 
-    # Nobody sees leaves inside of another lump or below the crown.
-    isSeen = out[:, 2] > -0.3
-    for index, (center, radius) in enumerate(zip(centers, radii)):
-        isSeen &= (lump == index) | ((((points - center) / radius) ** 2).sum(1) > 0.8)
-    points, out, lump = points[isSeen], out[isSeen], lump[isSeen]
-    count = len(points)
+class Crown:
+    """Lumps of leaves. The light on them shows the shape of the whole crown and not only of single leaves."""
 
-    side = Normalize(numpy.cross(out, random.normal(size=(count, 3))))
-    directions = Normalize(side + out * lift - numpy.array((0, 0, down)) * (1 - numpy.abs(out[:, 2:])) * 1.2)
-    sizes = leaf * random.uniform(0.75, 1.25, count)
-    # The light should show the shape of the whole crown and not only of single leaves.
-    shade = Normalize(out * 0.7 + Normalize(points - centers.mean(0)) * 0.6)
-    height = (points[:, 2] - points[:, 2].min()) / numpy.ptp(points[:, 2])
-    brightness = random.uniform(0.75, 1.25, count) * (0.42 + 0.45 * height + 0.42 * numpy.clip(out[:, 2], 0, 1))
-    brightness = brightness * numpy.array(tones)[lump % len(tones)]
-    column = random.choice(columns, count)
-    starts = points - directions * sizes[:, None] * 0.35
-    outs = out + random.normal(size=(count, 3)) * 0.25
-    mesh.AddLeaves(starts, directions, outs, sizes, ratio, shade, column, brightness, isFolded)
-    return points, out
+    def __init__(self, lumps, tones):
+        self.centers = numpy.array([lump[0] for lump in lumps], float)
+        self.radii = numpy.array([lump[1] for lump in lumps], float)
+        self.tones = numpy.array(tones)
+        self.low = (self.centers - self.radii)[:, 2].min()
+        self.high = (self.centers + self.radii)[:, 2].max()
+
+    def FindDistance(self, points, own):
+        """To the nearest other lump: below 1 a point is inside of it."""
+        distance = numpy.full(len(points), 9.0)
+        for index, (center, radius) in enumerate(zip(self.centers, self.radii)):
+            other = numpy.linalg.norm((points - center) / radius, axis=1)
+            distance = numpy.minimum(distance, numpy.where(own == index, 9.0, other))
+        return distance
+
+    def CalculateBrightness(self, points, out, own):
+        """Bright above, dark below and between two lumps."""
+        height = numpy.clip((points[:, 2] - self.low) / (self.high - self.low), 0, 1)
+        fold = 0.55 + 0.45 * numpy.clip((self.FindDistance(points, own) - 0.92) / 0.40, 0, 1)
+        light = 0.50 + 0.36 * height + 0.36 * numpy.clip(out[:, 2] * 0.7 + 0.3, 0, 1)
+        return light * fold * self.tones[own % len(self.tones)]
+
+    def AddLumps(self, mesh, random, bump, knobCount):
+        """What is seen between the leaves. Knobs make it uneven."""
+        corners, triangles = MakeIcosphere(1)
+        for index, (center, radius) in enumerate(zip(self.centers, self.radii)):
+            knobs = SpreadPoints(random, knobCount)
+            distances = numpy.sort(numpy.linalg.norm(corners[:, None] - knobs[None], axis=2), 1)
+            gap = (distances[:, 0] / (distances[:, 1] + 1e-6)) ** 2  # 0 on a knob, 1 between two of them
+            points = center + corners * (1 + bump * (0.45 - gap))[:, None] * radius * 0.93
+            out = Normalize(corners / radius)
+            brightness = self.CalculateBrightness(points, out, numpy.full(len(points), index)) * (1.12 - 0.42 * gap) * 0.72
+            mesh.Add(points, out, numpy.zeros(len(points), int), brightness, triangles)
+
+    def FindPlaces(self, random, spacing, lowest):
+        """Where the leaves are, which way is out there and to which lump they belong."""
+        places = []
+        for index, (center, radius) in enumerate(zip(self.centers, self.radii)):
+            flat, upright = (radius[0] * radius[1]) ** 1.6, (radius[0] * radius[2]) ** 1.6
+            area = 4 * math.pi * ((flat + 2 * upright) / 3) ** (1 / 1.6)
+            ball = SpreadPoints(random, max(6, int(area / spacing ** 2)))
+            points, out, own = center + ball * radius, Normalize(ball / radius), numpy.full(len(ball), index)
+            # Nobody sees leaves inside of another lump or below the crown.
+            isSeen = (out[:, 2] > lowest) & (self.FindDistance(points, own) > 0.93)
+            places.append((points[isSeen], out[isSeen], own[isSeen]))
+        return [numpy.concatenate(part) for part in zip(*places)]
+
+    def AddLeaves(self, mesh, random, spacing, length, ratio, isUpright):
+        """Every leaf points down along its lump and covers the stalks of the next ones, or up as a flame."""
+        points, out, own = self.FindPlaces(random, spacing, -0.35)
+        count = len(points)
+        way = 1 if isUpright else -1
+        along = numpy.array((0, 0, way)) - out * out[:, 2:] * way
+        isFlat = numpy.linalg.norm(along, axis=1, keepdims=True) < 0.25  # At the top every direction is down
+        along = Normalize(numpy.where(isFlat, random.normal(size=along.shape), along) + random.normal(size=along.shape) * 0.5)
+        along = Normalize(along - out * (along * out).sum(1, keepdims=True))
+        directions = Normalize(along + out * 0.28)
+
+        lengths = length * random.uniform(0.8, 1.2, count)
+        shade = Normalize(out + Normalize(points - self.centers.mean(0)) * 0.35)
+        brightness = self.CalculateBrightness(points, out, own) * random.uniform(0.96, 1.30, count)
+        mesh.AddLeaves(points - directions * lengths[:, None] * 0.4 + out * 0.04, directions,
+                       out + random.normal(size=out.shape) * 0.12, lengths, ratio, shade, random.choice(3, count), brightness)
+
+
+def MakeCrown(lumps, tones, spacing, length, ratio, bump=0.09, knobCount=12, isUpright=False):
+    """The first three colors of the palette are those of the leaves."""
+    random = numpy.random.default_rng(7)
+    mesh, crown = PlantMesh(), Crown(lumps, tones)
+    crown.AddLumps(mesh, random, bump, knobCount)
+    crown.AddLeaves(mesh, random, spacing, length, ratio, isUpright)
+    return mesh, crown
 
 
 # --- What nobody sees ---------------------------------------------------------
@@ -155,6 +205,9 @@ PIXEL = 0.015  # In meters; a little less than a pixel of the game at 2560 x 144
 # picture the angle is different.
 HEIGHTS = (18, 34, 48, 56, 64, 72)
 SIDES = 14  # A plant can be turned to any side
+
+# A tree that has fallen away from the camera shows its lower side.
+FALLEN_HEIGHTS = (-30, -8)
 
 
 def ScatterPoints(corners):
@@ -168,7 +221,7 @@ def ScatterPoints(corners):
     return owners, a[owners] * (1 - first) + b[owners] * first * (1 - second) + c[owners] * first * second
 
 
-def FindSeenTriangles(positions, triangles):
+def FindSeenTriangles(positions, triangles, heights):
     """Looks at the shape from all around and counts the pixels of every triangle. Less than two are not missed."""
     corners = [positions[triangles[:, corner]] for corner in range(3)]
     fronts = numpy.cross(corners[1] - corners[0], corners[2] - corners[0])
@@ -177,8 +230,8 @@ def FindSeenTriangles(positions, triangles):
     rowLength = int(2 * reach / PIXEL) + 1
 
     isSeen = numpy.zeros(len(triangles), bool)
-    for index in range(len(HEIGHTS) * SIDES):
-        height, side = math.radians(HEIGHTS[index % len(HEIGHTS)]), 2 * math.pi * index / (len(HEIGHTS) * SIDES)
+    for index in range(len(heights) * SIDES):
+        height, side = math.radians(heights[index % len(heights)]), 2 * math.pi * index / (len(heights) * SIDES)
         toEye = numpy.array((math.cos(height) * math.cos(side), math.cos(height) * math.sin(side), math.sin(height)))
         right = numpy.array((-math.sin(side), math.cos(side), 0))
         up = numpy.cross(toEye, right)
@@ -195,11 +248,11 @@ def FindSeenTriangles(positions, triangles):
     return isSeen
 
 
-def RemoveHidden(mesh):
+def RemoveHidden(mesh, heights):
     """The same mesh without the triangles that are never seen and without their corners."""
     positions, normals, places, triangles = (
         numpy.concatenate(part) for part in (mesh.positions, mesh.normals, mesh.places, mesh.triangles))
-    triangles = triangles[FindSeenTriangles(positions, triangles)]
+    triangles = triangles[FindSeenTriangles(positions, triangles, heights)]
     used, numbers = numpy.unique(triangles, return_inverse=True)
     mesh.positions, mesh.normals, mesh.places = [positions[used]], [normals[used]], [places[used]]
     mesh.triangles, mesh.count = [numbers.reshape(-1, 3)], len(used)
@@ -208,110 +261,119 @@ def RemoveHidden(mesh):
 # --- The plants --------------------------------------------------------------
 
 def MakeOak():
-    palette = Palette((.040, .130, .026), (.052, .155, .030), (.032, .105, .024), (.008, .026, .007), (.13, .075, .04))
+    palette = Palette((.040, .130, .026), (.052, .155, .030), (.032, .105, .024), (.13, .075, .04))
     random = numpy.random.default_rng(4)
-    lumps = (MakeRing(random, 7, 2.35, 3.2, 1.0, 0.7, 0.2) + MakeRing(random, 5, 1.25, 4.3, 0.92, 0.75, 0.15, 0.5) +
-             [((0.1, 0, 5.1), (0.9, 0.9, 0.7))])
-    trunk, crown = PlantMesh(), PlantMesh()
-    trunk.AddLimb(random, [(0, 0, -0.1), (0.05, 0, 1.2), (0, 0.05, 2.4), (0, 0, 4.2)], [0.46, 0.36, 0.32, 0.15], 4, 12, 0.75)
-    for index, (center, _) in enumerate(lumps[:7]):
+    lumps = (MakeRing(random, 6, 2.15, 3.3, 1.15, 0.75, 0.15) + MakeRing(random, 4, 1.1, 4.4, 1.05, 0.78, 0.12, 0.5) +
+             [((0.1, 0, 5.05), (0.95, 0.95, 0.75))])
+    trunk = PlantMesh()
+    trunk.AddLimb(random, [(0, 0, -0.1), (0.05, 0, 1.2), (0, 0.05, 2.4), (0, 0, 4.2)], [0.46, 0.36, 0.32, 0.15], 3, 10, 0.75)
+    for index, (center, _) in enumerate(lumps[:6]):
         trunk.AddLimb(random, [(0, 0, 1.7 + 0.1 * index), numpy.array(center) * (0.55, 0.55, 0.8), center],
-                      [0.19, 0.13, 0.06], 4, 6)
-    AddCrown(crown, random, lumps, 3400, 0.50, 0.36, (0, 1, 2), 3, tones=(1, 1.45, 0.8, 1.2))
+                      [0.19, 0.13, 0.06], 3, 5)
+    crown, _ = MakeCrown(lumps, (1, 1.22, 0.88, 1.12), 0.40, 0.66, 0.50, 0.096, 16)
     return palette, trunk, crown
 
 
 def MakePine():
     """Flat clouds of needles at different heights, with the trunk between them."""
-    palette = Palette((.058, .135, .040), (.074, .160, .046), (.046, .112, .036), (.012, .030, .010), (.20, .095, .045))
+    palette = Palette((.058, .135, .040), (.074, .160, .046), (.046, .112, .036), (.20, .095, .045))
     random = numpy.random.default_rng(12)
-    clouds = [((1.75, 0.35, 3.5), 1.05), ((-1.35, 1.25, 3.9), 1.0), ((-0.75, -1.55, 3.3), 1.05), ((0.75, 1.45, 4.7), 0.85),
-              ((-1.0, -0.15, 5.1), 0.85), ((0.75, -0.65, 5.4), 0.95), ((0.0, 0.25, 6.1), 1.05)]
-    lumps = [(center, (radius, radius, radius * 0.42)) for center, radius in clouds]
-    trunk, crown = PlantMesh(), PlantMesh()
-    trunk.AddLimb(random, [(0, 0, -0.1), (0.1, 0.05, 2), (-0.05, 0.1, 4), (0, 0.2, 6)], [0.40, 0.30, 0.22, 0.07], 4, 12, 0.6)
+    clouds = [((1.7, 0.35, 3.5), 1.15), ((-1.35, 1.25, 3.9), 1.1), ((-0.75, -1.5, 3.3), 1.15), ((0.75, 1.4, 4.7), 0.95),
+              ((-1.0, -0.15, 5.1), 0.95), ((0.75, -0.65, 5.4), 1.0), ((0.0, 0.25, 6.1), 1.05)]
+    trunk = PlantMesh()
+    trunk.AddLimb(random, [(0, 0, -0.1), (0.1, 0.05, 2), (-0.05, 0.1, 4), (0, 0.2, 6)], [0.40, 0.30, 0.22, 0.07], 3, 10, 0.6)
     for center, _ in clouds[:6]:
         trunk.AddLimb(random, [(0, 0.05, center[2] - 0.9), numpy.array(center) * (0.6, 0.6, 1) - (0, 0, 0.35), center],
-                      [0.13, 0.09, 0.05], 4, 6)
-    AddCrown(crown, random, lumps, 3600, 0.44, 0.15, (0, 1, 2), 3, lift=1.5, down=0.2, isFolded=False)
+                      [0.13, 0.09, 0.05], 3, 5)
+    lumps = [(center, (radius, radius, radius * 0.5)) for center, radius in clouds]
+    crown, _ = MakeCrown(lumps, (1, 1.12, 0.92), 0.36, 0.60, 0.34, 0.096, 15)
     return palette, trunk, crown
 
 
 def MakeBirch():
-    palette = Palette((.150, .270, .045), (.185, .310, .055), (.120, .230, .040), (.030, .065, .012), (.86, .84, .78), (.03, .028, .025))
+    palette = Palette((.150, .270, .045), (.185, .310, .055), (.120, .230, .040), (.86, .84, .78), (.03, .028, .025))
     random = numpy.random.default_rng(6)
-    trunk, crown, lumps = PlantMesh(), PlantMesh(), []
+    trunk, lumps = PlantMesh(), []
     for x, y, z in ((-0.50, 0.25, 4.1), (0.55, 0.35, 3.6), (0.05, -0.55, 3.2)):
         trunk.AddLimb(random, [(x * 0.12, y * 0.12, -0.1), (x * 0.45, y * 0.45, z * 0.45), (x, y, z + 0.35)],
-                      [0.115, 0.085, 0.03], 4, 8, 0.3, dark=5)
-        lumps += [((x, y, z), (0.52, 0.52, 0.62)), ((x * 1.15 + 0.3, y * 1.1 - 0.25, z - 0.75), (0.42, 0.42, 0.55)),
-                  ((x * 1.15 - 0.3, y * 1.2 + 0.2, z - 0.95), (0.42, 0.42, 0.55))]
-    AddCrown(crown, random, lumps, 2300, 0.26, 0.40, (0, 1, 2), 3, down=1.3)
+                      [0.115, 0.085, 0.03], 3, 6, 0.3, dark=4)
+        lumps += [((x, y, z), (0.60, 0.60, 0.70)), ((x * 1.15 + 0.3, y * 1.1 - 0.25, z - 0.75), (0.50, 0.50, 0.58)),
+                  ((x * 1.15 - 0.3, y * 1.2 + 0.2, z - 0.95), (0.50, 0.50, 0.58))]
+    crown, _ = MakeCrown(lumps, (1, 1.1, 0.9), 0.25, 0.38, 0.50)
     return palette, trunk, crown
 
 
 def MakeSpruce():
-    """Skirts of needles one above the other; from above every skirt is a star."""
-    palette = Palette((.036, .108, .034), (.047, .132, .041), (.028, .088, .029), (.006, .020, .007), (.12, .07, .045))
+    """Skirts of large needles one above the other. Under them is a closed cone, so nobody looks into the tree."""
+    palette = Palette((.036, .108, .034), (.047, .132, .041), (.028, .088, .029), (.12, .07, .045))
     random = numpy.random.default_rng(9)
     trunk, crown = PlantMesh(), PlantMesh()
-    trunk.AddLimb(random, [(0, 0, -0.1), (0, 0, 4.6)], [0.13, 0.03], 4, 8, 0.4)
+    trunk.AddLimb(random, [(0, 0, -0.1), (0, 0, 4.6)], [0.13, 0.03], 3, 8, 0.4)
     skirts = 7
     for skirt in range(skirts):
         share = skirt / (skirts - 1)
-        top, width, height = 1.25 + 3.5 * share, 1.45 * (1 - share) + 0.30, 0.95 - 0.3 * share
-        count = int(420 * (1 - share) + 90)
-        angles = random.uniform(0, 2 * math.pi, count)
-        reach = numpy.sqrt(random.uniform(0.03, 1, count))
-        away = width * reach * (0.80 + 0.26 * numpy.cos(angles * 8 + skirt * 1.3))
+        top, width, height = 1.35 + 3.55 * share, 1.50 * (1 - share) + 0.36, 1.05 - 0.28 * share
+        light = 0.62 + 0.42 * share
+        tips = round(12 - 5 * share)
+        turn = skirt * 1.3
+
+        sides = tips * 2
+        angles = numpy.arange(sides) * math.pi / tips + turn
         cosine, sine = numpy.cos(angles), numpy.sin(angles)
-        points = numpy.stack([cosine * away, sine * away, top - height * reach ** 1.3], 1)
-        slope = numpy.stack([cosine, sine, numpy.full(count, -0.55)], 1)
-        out = Normalize(numpy.stack([cosine * 0.6, sine * 0.6, numpy.ones(count)], 1))
-        side = numpy.stack([-sine, cosine, numpy.zeros(count)], 1) * random.normal(size=(count, 1)) * 0.45
-        sizes = 0.40 * random.uniform(0.8, 1.2, count)
-        crown.AddLeaves(points - Normalize(slope) * sizes[:, None] * 0.5, slope + side, out, sizes, 0.19, out,
-                        random.integers(3, size=count),
-                        (0.22 + 1.05 * reach ** 1.6) * random.uniform(0.85, 1.15, count), isFolded=False)
-        crown.AddBall(numpy.array([0, 0, top - height * 0.62]), numpy.array([width * 0.6, width * 0.6, height * 0.42]), 3,
-                      1.0, 1)
+        isTip = numpy.arange(sides) % 2 == 0
+        edge = 0.86 * (1 + (numpy.where(isTip, 1.0, 0.80) - 0.87) * 0.5)
+        wave = numpy.where(isTip, 0.05, -0.05)
+        positions = numpy.concatenate([
+            numpy.stack([cosine * width * 0.1, sine * width * 0.1, top + wave * 0.1], 1),
+            numpy.stack([cosine * width * edge, sine * width * edge, top - height * 0.88 + wave], 1)])
+        normals = numpy.tile(numpy.stack([cosine, sine, numpy.ones(sides)], 1), (2, 1))
+        brightness = light * numpy.concatenate([numpy.where(isTip, 0.62, 0.50), numpy.where(isTip, 0.78, 0.50)])
+        inner = numpy.arange(sides)
+        following = (inner + 1) % sides
+        triangles = numpy.concatenate([numpy.stack([inner, inner + sides, following + sides], 1),
+                                       numpy.stack([inner, following + sides, following], 1)])
+        crown.Add(positions, normals, numpy.full(sides * 2, skirt % 3), brightness, triangles)
+
+        for ring, (reach, count, length) in enumerate(((0.92, tips + 5, 0.62), (0.52, max(5, tips - 3), 0.56))):
+            angles = numpy.arange(count) * 2 * math.pi / count + turn + ring * 0.4 + random.uniform(-0.1, 0.1, count)
+            cosine, sine = numpy.cos(angles), numpy.sin(angles)
+            points = numpy.stack([cosine * width * reach, sine * width * reach,
+                                  numpy.full(count, top - height * reach * 0.88 + 0.07)], 1)
+            directions = Normalize(numpy.stack([cosine, sine, numpy.full(count, -0.62)], 1))
+            out = Normalize(numpy.stack([cosine * 0.6, sine * 0.6, numpy.ones(count)], 1))
+            lengths = length * (0.75 + 0.35 * (1 - share)) * random.uniform(0.9, 1.12, count)
+            crown.AddLeaves(points - directions * lengths[:, None] * 0.72, directions, out, lengths, 0.50, out,
+                            random.integers(3, size=count), light * random.uniform(0.92, 1.15, count) * (1.15 - 0.12 * ring))
     return palette, trunk, crown
 
 
 def MakeHazel():
     """Wide, with large round leaves."""
-    palette = Palette((.058, .138, .024), (.074, .165, .028), (.046, .115, .021), (.008, .022, .005))
+    palette = Palette((.058, .138, .024), (.074, .165, .028), (.046, .115, .021))
     random = numpy.random.default_rng(21)
-    lumps = MakeRing(random, 5, 0.72, 0.62, 0.58, 0.9) + [((0.05, 0, 1.15), (0.68, 0.68, 0.52))]
-    crown = PlantMesh()
-    AddCrown(crown, random, lumps, 1100, 0.36, 0.58, (0, 1, 2), 3, lift=0.7)
+    lumps = MakeRing(random, 5, 0.70, 0.60, 0.62, 0.9) + [((0.05, 0, 1.1), (0.74, 0.74, 0.58))]
+    crown, _ = MakeCrown(lumps, (1, 1.15, 0.9), 0.29, 0.42, 0.60)
     return palette, None, crown
 
 
 def MakeDogRose():
-    palette = Palette((.038, .115, .028), (.050, .140, .034), (.008, .024, .007), (.78, .50, .54), (.70, .48, .06))
+    palette = Palette((.038, .115, .028), (.050, .140, .034), (.030, .098, .024), (.78, .50, .54), (.70, .48, .06))
     random = numpy.random.default_rng(22)
-    lumps = MakeRing(random, 5, 0.55, 0.42, 0.5, 0.95) + [((0, 0.05, 0.7), (0.58, 0.58, 0.5))]
-    crown = PlantMesh()
-    points, out = AddCrown(crown, random, lumps, 1500, 0.22, 0.42, (0, 1), 2)
-    placed = []
-    for index in random.permutation(len(points)):
-        if out[index][2] > 0.05 and all(numpy.linalg.norm(points[index] - other) > 0.22 for other in placed):
-            placed.append(points[index])
-            crown.AddFlower(random, points[index], out[index], 0.16, 3, 4)
-        if len(placed) == 16:
-            break
-    return palette, None, crown
+    lumps = MakeRing(random, 5, 0.52, 0.42, 0.52, 0.95) + [((0, 0.05, 0.7), (0.60, 0.60, 0.52))]
+    mesh, crown = MakeCrown(lumps, (1, 1.12, 0.9), 0.24, 0.33, 0.52)
+    points, out, _ = crown.FindPlaces(random, 0.40, 0.05)
+    for index in random.permutation(len(points))[:16]:
+        mesh.AddFlower(random, points[index] + out[index] * 0.10, out[index], 0.16, 3, 4)
+    return palette, None, mesh
 
 
 def MakeJuniper():
     """A bunch of upright tips of needles."""
-    palette = Palette((.125, .195, .085), (.155, .230, .105), (.100, .165, .070), (.026, .045, .018))
-    random = numpy.random.default_rng(23)
-    lumps = [((x * 1.25, y * 1.25, z * 0.95), (0.36, 0.36, z * 1.1)) for x, y, z in
-             ((0, 0, 0.85), (0.42, 0.12, 0.62), (-0.36, 0.28, 0.70), (-0.22, -0.42, 0.58), (0.28, -0.38, 0.50), (0.08, 0.50, 0.52))]
-    crown = PlantMesh()
-    AddCrown(crown, random, lumps, 2000, 0.27, 0.17, (0, 1, 2), 3, lift=0.5, down=-1.6, isFolded=False)
+    palette = Palette((.125, .195, .085), (.155, .230, .105), (.100, .165, .070))
+    lumps = [((x * 1.2, y * 1.2, z * 0.9), (0.36, 0.36, z * 1.05)) for x, y, z in
+             ((0, 0, 0.85), (0.42, 0.12, 0.62), (-0.36, 0.28, 0.70), (-0.22, -0.42, 0.58), (0.28, -0.38, 0.50),
+              (0.08, 0.50, 0.52))]
+    crown, _ = MakeCrown(lumps, (1, 1.12, 0.92), 0.20, 0.36, 0.32, 0.088, 14, isUpright=True)
     return palette, None, crown
 
 
@@ -328,7 +390,8 @@ PLANTS = {
 
 def SavePlant(folder, name):
     palette, trunk, crown = PLANTS[name]()
-    RemoveHidden(crown)
+    isFalling = name in ("Birch", "Spruce")
+    RemoveHidden(crown, HEIGHTS + FALLEN_HEIGHTS if isFalling else HEIGHTS)
     path = folder / f"{name}.glb"
     SaveModel(path, "MakePlants.py", palette, {"Trunk": trunk, "Crown": crown})
     triangles = sum(len(part) for mesh in (trunk, crown) if mesh is not None for part in mesh.triangles)

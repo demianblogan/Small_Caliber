@@ -46,8 +46,9 @@ namespace SmallCaliber::Gameplay
         float crownRadius = 1.0f;
         float crownHeight = 0.5f;  // Of the middle of the crown
         glm::vec3 leafColor{1.0f}; // In linear numbers, the same as in the crown
-        float leafRadius = 0.1f;   // Half of the length
-        float windShift = 0.1f;    // How far a strong gust moves the top
+        float leafRadius = 0.1f;   // Of a falling leaf, half of its length
+        float windShift = 0.0f;    // How far a strong gust bends the top; the trunk of a big tree stands still
+        float leafShift = 0.04f;   // How far it moves the leaves besides
     };
 
     [[nodiscard]] const PlantTraits& GetPlantTraits(PlantKind kind) noexcept;

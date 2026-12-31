@@ -417,8 +417,11 @@ The wind (`Wind`) bends the blades. Two patterns of gusts run over the meadow at
 do not visibly repeat, and every blade trembles by itself. The compute shader works out the wind of
 the last frame, too: so the TAA, FSR and DLSS know how far a blade has moved.
 
-Trees and bushes bend in the same gusts (`MeshShape.hlsli`), the more, the higher a point is above the ground:
-`SceneObject::windBend` says how much. Their branches also tremble a little, and their shadows move with them.
+Trees and bushes move in the same gusts (`MeshShape.hlsli`), but feel only the large spots of their texture:
+the fine ones change the strength of the wind several times in a second, which suits grass and makes a tree
+jerk. The trunk of a big tree stands still. A small tree and a bush bend, the more, the higher a point is
+above the ground: `SceneObject::windBend` says how much. The parts of a crown swing slowly, each in a rhythm
+of its own, and the leaves tremble (`SceneObject::leafShift`). The shadows move with them.
 
 A mesh with an `opacity` below 1 is left out of the pass for depth and motion, so everything behind it is drawn. It comes
 after the rest of the scene: first its depth, then its colors, and so only its side next to the camera is seen. The sun
@@ -507,11 +510,12 @@ and 5 to 30 % of the tested other models. Drawing only a quarter of all triangle
 their pass: too little for the risk.
 
 **Woods** are the most expensive places, because leaves have many small triangles and almost every pixel lies in a soft
-shadow. `MakePlants.py` therefore looks at every crown from all sides from which the camera and the sun can see it, and
-leaves out the triangles that never show. Needles are flat. A spruce has less than half of its former triangles, a pine 60 %
-of them. In the pixel shader plants read no normal and surface textures, because all of them have the same rough surface, and
-their shadows take 10 points instead of 32 (14 with the TAA): between leaves nobody sees the grain. In the camp of level 1,
-on the laptop at 1920 x 1080 without anti-aliasing, a frame needs 16.9 ms instead of 23.4.
+shadow. A crown is therefore made of few large leaves, which lie like tiles on lumps of nearly the same color, and
+`MakePlants.py` leaves out all triangles that never show: it looks at every crown from all sides from which the camera and
+the sun can see it, at birches and spruces also as they lie on the ground. A tree has 1,000 to 3,100 triangles. In the pixel
+shader plants read no normal and surface textures, because all of them have the same rough surface, and their shadows take 10
+points instead of 32 (14 with the TAA): between leaves nobody sees the grain. In the camp of level 1, on the laptop at 1920 x
+1080 without anti-aliasing, a frame needs 13.2 ms instead of the 23.4 of the version 0.4.0.
 
 **Models** are read in two steps: `ModelData` is the content of the file in
 ordinary memory, which tests can check, and `Model` is the same on the video

@@ -24,7 +24,10 @@ struct InstanceData
 
     // How much of the wind the thing feels, from 0 to 1.
     float windShare;
-    float2 unused;
+
+    // How far a strong gust moves the leaves, in meters. 0 for a trunk.
+    float leafShift;
+    float unused;
 };
 
 struct BatchConstants
@@ -45,24 +48,32 @@ StructuredBuffer<InstanceData> Instances : register(t0);
 float3 CalculateWindShift(InstanceData instance, float3 place, SamplerState spotSampler, float2 largeGusts, float2 smallGusts,
                           float time)
 {
-    if (instance.windBend == 0.0)
+    if (instance.windBend == 0.0 && instance.leafShift == 0.0)
         return 0.0;
 
     const float2 root = float2(instance.world[0][3], instance.world[2][3]);
     const Texture2D<float4> spotTexture = ResourceDescriptorHeap[Ground.spotTexture];
-    const float gust = CalculateGust(spotTexture, spotSampler, root, largeGusts, smallGusts);
+    const float gust = CalculateSlowGust(spotTexture, spotSampler, root, largeGusts, smallGusts);
 
-    // The whole plant bends like a rod that is fixed in the ground, and swings around that. Every plant has its own rhythm.
+    // The whole plant bends like a rod that is fixed in the ground. Every plant has its own rhythm.
     const float phase = dot(root, float2(0.71, 0.43));
-    const float swing = sin(time * 1.7 + phase) * (0.22 + 0.30 * gust);
     const float height = max(place.y, 0.0);
-    const float2 bend = WindDirection * ((0.10 + 0.55 * gust + swing) * instance.windBend * height * height);
+    const float2 bend = WindDirection * ((gust + 0.13 * sin(time * 1.1 + phase)) * instance.windBend * height * height);
 
-    // The branches move a little by themselves, the more, the farther they are from the trunk.
-    const float branch = saturate(length(place.xz - root) * 0.4) * (0.04 + 0.08 * gust);
-    const float2 trembling = sin(time * float2(2.6, 3.3) + dot(place, float3(1.1, 1.4, 0.9)) + phase + float2(0.0, 1.7));
+    // The parts of the crown swing slowly around it, neighbors almost together, so that nothing is torn apart.
+    const float3 offset = place - float3(root.x, 0.0, root.y);
+    const float3 swingPhases =
+        float3(dot(offset, float3(0.9, 0.7, 0.5)) + phase, dot(offset, float3(-0.8, 0.4, 1.0)) + phase * 1.7,
+               dot(offset, float3(0.4, 0.9, -0.9)) + phase * 0.6);
+    const float swingStrength = 0.24 + gust;
+    float3 swing = sin(time * float3(0.95, 1.25, 0.8) + swingPhases) * float3(1.0, 0.6, 1.0) * swingStrength;
+    swing.xz += WindDirection * (0.9 * gust * swingStrength);
 
-    return float3((bend + trembling * branch) * instance.windShare, 0.0).xzy;
+    // The leaves tremble.
+    const float3 tremblePhases = offset.zxy * 5.0 + offset.yzx * 3.1 + phase;
+    const float3 trembling = sin(time * float3(4.1, 4.9, 4.5) + tremblePhases) * (0.07 + 0.21 * gust);
+
+    return (float3(bend, 0.0).xzy + (swing + trembling) * instance.leafShift) * instance.windShare;
 }
 
 float4 CalculateMeshPlace(InstanceData instance, float3 position, SamplerState spotSampler)

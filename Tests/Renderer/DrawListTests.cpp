@@ -264,6 +264,20 @@ namespace SmallCaliber::Renderer
         EXPECT_EQ(drawList.batches.size(), 1);
     }
 
+    TEST(DrawListTests, OnlyTheCrownHasMovingLeaves)
+    {
+        // The hull is the trunk, the wheels are the crown.
+        const Scene scene{.objects = {SceneObject{.model = {0}, .windBend = 0.01f, .leafShift = 0.1f, .firstLeafNode = 1}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, SeeAll, drawList);
+
+        ASSERT_EQ(drawList.instances.size(), 3);
+        EXPECT_FLOAT_EQ(drawList.instances[0].leafShift, 0.0f);
+        EXPECT_FLOAT_EQ(drawList.instances[1].leafShift, 0.1f);
+        EXPECT_FLOAT_EQ(drawList.instances[2].leafShift, 0.1f);
+        EXPECT_FLOAT_EQ(drawList.instances[0].windBend, 0.01f);
+    }
+
     TEST(DrawListTests, ObjectsAreFoundAgainInAnotherOrder)
     {
         const auto createObject = [](std::uint32_t id, float x)

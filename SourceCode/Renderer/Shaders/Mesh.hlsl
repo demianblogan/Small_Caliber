@@ -42,7 +42,7 @@ PixelInput VertexMain(VertexInput input)
     output.texCoord = input.texCoord;
     output.paintColor = instance.paintColor;
     output.opacity = instance.opacity;
-    output.isPlant = instance.windBend > 0.0;
+    output.isPlant = instance.windBend > 0.0 || instance.leafShift > 0.0;
 
     return output;
 }
