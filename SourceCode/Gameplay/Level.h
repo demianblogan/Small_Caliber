@@ -51,11 +51,27 @@ namespace SmallCaliber::Gameplay
     // In the order of EnemyKind: also the names of the files in Assets/Models.
     inline constexpr std::array<std::string_view, 2> EnemyNames{"Scout", "Grunt"};
 
+    // What an enemy does as long as it does not fight.
+    enum class EnemyOrder
+    {
+        Stand,
+        Patrol,
+        DriveTo, // Along its route, and there it stays
+    };
+
+    // In the order of EnemyOrder.
+    inline constexpr std::array<std::string_view, 3> EnemyOrderNames{"Stand", "Patrol", "DriveTo"};
+
     struct EnemyPlace
     {
         EnemyKind kind = EnemyKind::Scout;
         glm::vec2 place{0.0f};
         float headingInDegrees = 0.0f;
+
+        // The route begins at the place of the tank, which is not one of its points. The tank finds its way between them.
+        EnemyOrder order = EnemyOrder::Stand;
+        std::vector<glm::vec2> route;
+        bool isRouteClosed = false; // A patrol drives from the last point to its place, and not back along the points
     };
 
     // A road of earth along a smooth curve through the points.

@@ -16,6 +16,7 @@ namespace SmallCaliber::Gameplay
     struct WayDriving
     {
         glm::vec2 goal{0.0f};
+        bool isPassing = false; // The tank will drive on from there, so it does not brake
 
         // Found by SteerAlongWays(), again when something on the level has changed or the tank was pushed off.
         Way way;

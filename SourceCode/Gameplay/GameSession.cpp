@@ -5,6 +5,7 @@
 #include "Gameplay/Breakables.h"
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Enemy.h"
+#include "Gameplay/EnemyOrders.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
@@ -208,6 +209,8 @@ namespace SmallCaliber::Gameplay
                 addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(kind)], OtherColor);
             registry.emplace<Enemy>(enemy, Enemy{.kind = kind});
             registry.emplace<LookingAround>(enemy);
+            if (level.enemies[index].order != EnemyOrder::Stand)
+                registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
         }
 
         std::vector<glm::vec2> border;
@@ -362,6 +365,8 @@ namespace SmallCaliber::Gameplay
         for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
             look = LookingAround{};
         m_registry.clear<WayDriving>();
+        for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
+            ResetRoute(route);
 
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
@@ -448,6 +453,8 @@ namespace SmallCaliber::Gameplay
             if (passed++ == number)
             {
                 m_registry.emplace_or_replace<WayDriving>(tank, WayDriving{.goal = goal});
+                if (RouteDriving* route = m_registry.try_get<RouteDriving>(tank); route != nullptr)
+                    route->isFinished = true;
                 return;
             }
     }
@@ -496,6 +503,7 @@ namespace SmallCaliber::Gameplay
 
         World::RememberPlacements(m_registry);
         SteerCirclingTanks(m_registry, m_time);
+        FollowRoutes(m_registry, seconds);
         SteerAlongWays(m_registry, m_drivingMap, seconds);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);

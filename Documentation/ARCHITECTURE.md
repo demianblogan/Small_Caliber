@@ -801,6 +801,9 @@ what is near the picture has to be drawn.
   of the corners, but only as far as the ground between them is open. It turns its front to the way before it starts, and
   brakes in time. It searches again at most once per second, when the map has changed or it was pushed off its way,
   and only one tank searches in a tick.
+- **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
+  route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
+  the tank finds the way there itself. At the points between it does not stop.
 - **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
   *Send Enemies*, a right click on an enemy chooses it, and one on the ground sends it there.
 - **Aiming.** The point under the mouse is looked for at the height of the barrel
@@ -894,7 +897,10 @@ what is near the picture has to be drawn.
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
-  "enemies": [{"kind": "Scout", "place": [5, -30], "heading_degrees": 180}],
+  "enemies": [
+      {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
+      {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
+  ],
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -902,7 +908,8 @@ what is near the picture has to be drawn.
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
-  closes the way. A level with a mistake is not loaded, and the message names the line.
+  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. A
+  level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
   same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall

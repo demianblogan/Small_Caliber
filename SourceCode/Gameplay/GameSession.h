@@ -87,7 +87,8 @@ namespace SmallCaliber::Gameplay
 
         [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
 
-        // Lets an enemy drive to a place. The number is the one in GetEnemyDriving().
+        // Lets an enemy drive to a place and stay there, until the level begins again. The number is the one in
+        // GetEnemyDriving().
         void SendEnemy(std::size_t number, glm::vec2 goal);
 
         // For the editor of the levels, see the functions with the same names in LevelItems.h.

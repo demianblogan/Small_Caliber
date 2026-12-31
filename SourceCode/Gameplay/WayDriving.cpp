@@ -79,13 +79,20 @@ namespace SmallCaliber::Gameplay
         }
 
         // The direction for TankDrive::moveDirection. The length is 1.
-        glm::vec2 ChooseDirection(glm::vec2 way, float heading)
+        glm::vec2 ChooseDirection(glm::vec2 way, float heading, float speed)
         {
             // An order to the back would let the tank drive the whole way backwards. To the side it turns on the spot.
             constexpr float LargestTurn = glm::radians(89.0f);
 
+            // While it drives, a turn to the side would nearly stop it. With a smaller one it goes on in an arc.
+            constexpr float DrivingSpeed = 2.0f; // In meters per second
+            constexpr float WidestCurve = glm::radians(100.0f);
+            constexpr float LargestDrivingTurn = glm::radians(45.0f);
+
             const float turn = Core::CalculateTurn(heading, std::atan2(-way.x, -way.y));
-            const float wantedHeading = heading + std::clamp(turn, -LargestTurn, LargestTurn);
+            const bool isCurve = speed > DrivingSpeed && std::abs(turn) < WidestCurve;
+            const float largestTurn = isCurve ? LargestDrivingTurn : LargestTurn;
+            const float wantedHeading = heading + std::clamp(turn, -largestTurn, largestTurn);
 
             return glm::vec2(-std::sin(wantedHeading), std::cos(wantedHeading));
         }
@@ -152,9 +159,10 @@ namespace SmallCaliber::Gameplay
                 isSearchAllowed = false;
             }
 
-            drive.moveDirection = glm::vec2(0.0f);
             if (driving.isSearchNeeded)
-                continue;
+                continue; // For some ticks at most. A tank that is driving goes straight on
+
+            drive.moveDirection = glm::vec2(0.0f);
             if (driving.way.points.empty())
             {
                 arrived.push_back(tank);
@@ -171,8 +179,8 @@ namespace SmallCaliber::Gameplay
             }
 
             const glm::vec2 target = ChooseTarget(driving, map, place);
-            drive.moveDirection =
-                ChooseDirection(target - place, placement.heading) * CalculateSpeedShare(restLength, drive.handling);
+            const float speedShare = driving.isPassing ? 1.0f : CalculateSpeedShare(restLength, drive.handling);
+            drive.moveDirection = ChooseDirection(target - place, placement.heading, drive.speed) * speedShare;
         }
 
         registry.remove<WayDriving>(arrived.begin(), arrived.end());
