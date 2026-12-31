@@ -144,50 +144,6 @@ namespace SmallCaliber::Gameplay
             return way;
         }
 
-        // Of a straight line between two places on the map, or Unknown if something closes it. Goes through every cell that
-        // the line touches: with samples it would cut off the corners of rocks.
-        float CalculateLineCost(const DrivingMap& map, glm::vec2 from, glm::vec2 to)
-        {
-            constexpr float Never = 2.0f; // The line ends at 1
-
-            const glm::vec2 way = (to - from) / DrivingMap::CellSize;
-            glm::ivec2 cell = map.FindCell(from);
-            const glm::ivec2 lastCell = map.FindCell(to);
-            const glm::vec2 placeInCell = (from - map.GetPlace(cell)) / DrivingMap::CellSize + 0.5f;
-
-            // The shares of the line at which it crosses the next side of a cell along X and along Z.
-            glm::ivec2 step(0);
-            glm::vec2 stepShare(Never);
-            glm::vec2 next(Never);
-            for (int axis = 0; axis < 2; ++axis)
-                if (way[axis] != 0.0f)
-                {
-                    step[axis] = way[axis] > 0.0f ? 1 : -1;
-                    stepShare[axis] = 1.0f / std::abs(way[axis]);
-                    next[axis] = (way[axis] > 0.0f ? 1.0f - placeInCell[axis] : placeInCell[axis]) * stepShare[axis];
-                }
-
-            float cost = 0.0f;
-            float passed = 0.0f;
-            while (true)
-            {
-                if (!map.IsOnMap(cell) || map.IsClosed(cell))
-                    return Unknown;
-
-                const int axis = next.x < next.y ? 0 : 1;
-                const float share = std::min(next[axis], 1.0f);
-                cost += map.GetCost(cell) * (share - passed);
-                if (share == 1.0f || cell == lastCell)
-                    break;
-
-                passed = share;
-                cell[axis] += step[axis];
-                next[axis] += stepShare[axis];
-            }
-
-            return cost * glm::distance(from, to);
-        }
-
         // The way over the cells turns only by 45 degrees and looks like stairs. Straight lines replace as much of it as they
         // can without becoming worse: through a fence that the way goes around, for example. There is a place
         // for every cell.
@@ -243,6 +199,48 @@ namespace SmallCaliber::Gameplay
             way.points.insert(way.points.begin(), start);
 
         return way;
+    }
+
+    float CalculateLineCost(const DrivingMap& map, glm::vec2 from, glm::vec2 to)
+    {
+        constexpr float Never = 2.0f; // The line ends at 1
+
+        const glm::vec2 way = (to - from) / DrivingMap::CellSize;
+        glm::ivec2 cell = map.FindCell(from);
+        const glm::ivec2 lastCell = map.FindCell(to);
+        const glm::vec2 placeInCell = (from - map.GetPlace(cell)) / DrivingMap::CellSize + 0.5f;
+
+        // The shares of the line at which it crosses the next side of a cell along X and along Z.
+        glm::ivec2 step(0);
+        glm::vec2 stepShare(Never);
+        glm::vec2 next(Never);
+        for (int axis = 0; axis < 2; ++axis)
+            if (way[axis] != 0.0f)
+            {
+                step[axis] = way[axis] > 0.0f ? 1 : -1;
+                stepShare[axis] = 1.0f / std::abs(way[axis]);
+                next[axis] = (way[axis] > 0.0f ? 1.0f - placeInCell[axis] : placeInCell[axis]) * stepShare[axis];
+            }
+
+        float cost = 0.0f;
+        float passed = 0.0f;
+        while (true)
+        {
+            if (!map.IsOnMap(cell) || map.IsClosed(cell))
+                return ClosedLine;
+
+            const int axis = next.x < next.y ? 0 : 1;
+            const float share = std::min(next[axis], 1.0f);
+            cost += map.GetCost(cell) * (share - passed);
+            if (share == 1.0f || cell == lastCell)
+                break;
+
+            passed = share;
+            cell[axis] += step[axis];
+            next[axis] += stepShare[axis];
+        }
+
+        return cost * glm::distance(from, to);
     }
 
     float CalculateLength(const Way& way)

@@ -4,6 +4,7 @@
 
 #include <glm/vec2.hpp>
 
+#include <limits>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -20,6 +21,11 @@ namespace SmallCaliber::Gameplay
     // The way that a tank likes best: short, but rather around a fence or a brook than through it if the detour is small,
     // see DrivingMap::GetCost(). If the start or the goal is closed, the nearest open place counts.
     [[nodiscard]] Way FindWay(const DrivingMap& map, glm::vec2 start, glm::vec2 goal);
+
+    // How long a straight line between two places seems to a tank, see DrivingMap::GetCost(), or ClosedLine if something is in
+    // the way. Goes through every cell that the line touches: with samples it would cut off the corners of rocks.
+    inline constexpr float ClosedLine = std::numeric_limits<float>::max();
+    [[nodiscard]] float CalculateLineCost(const DrivingMap& map, glm::vec2 from, glm::vec2 to);
 
     [[nodiscard]] float CalculateLength(const Way& way);
 }

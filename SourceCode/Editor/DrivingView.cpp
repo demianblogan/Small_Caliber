@@ -1,11 +1,11 @@
 #include "Editor/DrivingView.h"
 
 #include "Core/Time/Clock.h"
-#include "Editor/LevelPainter.h"
 #include "Gameplay/DrivingMap.h"
 #include "Gameplay/WaySearch.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <imgui.h>
 
@@ -14,8 +14,9 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
-#include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Editor
 {
@@ -83,21 +84,25 @@ namespace SmallCaliber::Editor
             }
         }
 
-        void DrawWay(const LevelPainter& painter, const DrivingMap& map, glm::vec2 start, glm::vec2 goal)
+        void DrawWay(const LevelPainter& painter, std::span<const glm::vec2> points, bool isComplete)
         {
             constexpr float LineWidth = 0.2f; // In heights of the text
             constexpr float DotRadius = 0.25f;
 
+            const ImU32 color = isComplete ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 80, 60, 255);
+            for (std::size_t index = 1; index < points.size(); ++index)
+                painter.DrawLine(PutOnGround(points[index - 1]), PutOnGround(points[index]), color, LineWidth);
+            for (const glm::vec2 point : points)
+                painter.DrawDot(PutOnGround(point), DotRadius, color);
+        }
+
+        void DrawWayToMouse(const LevelPainter& painter, const DrivingMap& map, glm::vec2 start, glm::vec2 goal)
+        {
             const Core::TimePoint searchStart = Core::Clock::now();
             const Gameplay::Way way = Gameplay::FindWay(map, start, goal);
             const std::chrono::duration<float, std::milli> searchTime = Core::Clock::now() - searchStart;
 
-            const ImU32 color = way.isComplete ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 80, 60, 255);
-            for (std::size_t index = 1; index < way.points.size(); ++index)
-                painter.DrawLine(PutOnGround(way.points[index - 1]), PutOnGround(way.points[index]), color, LineWidth);
-            for (const glm::vec2 point : way.points)
-                painter.DrawDot(PutOnGround(point), DotRadius, color);
-
+            DrawWay(painter, way.points, way.isComplete);
             const std::string text = std::format("{:.1f} m, found in {:.2f} ms{}", Gameplay::CalculateLength(way),
                                                  searchTime.count(), way.isComplete ? "" : ", the goal cannot be reached");
 
@@ -109,16 +114,47 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void DrawDrivingView(const UI::DrivingViewSettings& settings, const Gameplay::GameSession& session,
-                         const Renderer::Camera& camera, float aspectRatio)
+    void DrivingView::Draw(const UI::DrivingViewSettings& settings, Gameplay::GameSession& session,
+                           const Renderer::Camera& camera, float aspectRatio)
     {
-        if (!settings.isMapVisible && !settings.isWayVisible)
+        if (!settings.isMapVisible && !settings.isWayVisible && !settings.isSending)
             return;
 
         const LevelPainter painter(camera, aspectRatio);
+        const glm::vec2 mouse = FindMouseOnGround(camera, aspectRatio);
         if (settings.isMapVisible)
             DrawMap(painter, session.GetDrivingMap(), glm::vec2(camera.target.x, camera.target.z));
         if (settings.isWayVisible)
-            DrawWay(painter, session.GetDrivingMap(), session.GetPlayerPlace(), FindMouseOnGround(camera, aspectRatio));
+            DrawWayToMouse(painter, session.GetDrivingMap(), session.GetPlayerPlace(), mouse);
+        if (settings.isSending)
+            SendEnemies(painter, session, mouse);
+    }
+
+    void DrivingView::SendEnemies(const LevelPainter& painter, Gameplay::GameSession& session, glm::vec2 mouse)
+    {
+        constexpr float TankRadius = 2.5f; // In meters, for the mouse and the mark
+
+        const std::vector<Gameplay::GameSession::EnemyDriving> enemies = session.GetEnemyDriving();
+        if (m_chosenEnemy.has_value() && *m_chosenEnemy >= enemies.size())
+            m_chosenEnemy.reset(); // Another level
+
+        for (const Gameplay::GameSession::EnemyDriving& enemy : enemies)
+            DrawWay(painter, enemy.way, enemy.isGoalReachable);
+
+        if (m_chosenEnemy.has_value())
+            painter.DrawOutline(CreateEllipse(enemies[*m_chosenEnemy].place, glm::vec2(TankRadius), 0.0f), PlaceMarkColor,
+                                PlaceMarkWidth);
+        LevelPainter::DrawHint(m_chosenEnemy.has_value() ? "Right click: send the tank there, or choose another one"
+                                                         : "Right click on an enemy: choose it");
+
+        if (!ImGui::IsMouseClicked(ImGuiMouseButton_Right) || ImGui::GetIO().WantCaptureMouse)
+            return;
+
+        const auto clicked =
+            std::ranges::find_if(enemies, [&](const auto& enemy) { return glm::distance(enemy.place, mouse) < TankRadius; });
+        if (clicked != enemies.end())
+            m_chosenEnemy = static_cast<std::size_t>(clicked - enemies.begin());
+        else if (m_chosenEnemy.has_value())
+            session.SendEnemy(*m_chosenEnemy, mouse);
     }
 }

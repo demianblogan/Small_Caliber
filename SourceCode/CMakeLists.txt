@@ -207,6 +207,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/WaterEffects.h
     Gameplay/WaterMotion.cpp
     Gameplay/WaterMotion.h
+    Gameplay/WayDriving.cpp
+    Gameplay/WayDriving.h
     Gameplay/WaySearch.cpp
     Gameplay/WaySearch.h
 

@@ -797,7 +797,12 @@ what is near the picture has to be drawn.
 - **The way of a tank** (`FindWay`) is searched with the algorithm A*. A meter through a brook, beside a rock or through a
   fence counts as more than one, so a tank drives around a fence if the detour is shorter than about 11 m, and crushes it
   otherwise. Straight lines then replace the stairs of the squares.
-- **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse.
+- **Driving along a way** (`WayDriving`): a tank always drives to a point up to 3.5 m ahead on its way, which makes arcs
+  of the corners, but only as far as the ground between them is open. It turns its front to the way before it starts, and
+  brakes in time. It searches again at most once per second, when the map has changed or it was pushed off its way,
+  and only one tank searches in a tick.
+- **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
+  *Send Enemies*, a right click on an enemy chooses it, and one on the ground sends it there.
 - **Aiming.** The point under the mouse is looked for at the height of the barrel
   and not on the ground: a shell flies at this height, so it hits what is seen
   under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it

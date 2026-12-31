@@ -68,6 +68,7 @@ add_executable(SmallCaliberTests
     Gameplay/TumblingPieceTests.cpp
     Gameplay/WaterEffectsTests.cpp
     Gameplay/WaterMotionTests.cpp
+    Gameplay/WayDrivingTests.cpp
     Gameplay/WaySearchTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp

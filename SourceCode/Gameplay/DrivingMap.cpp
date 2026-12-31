@@ -77,6 +77,11 @@ namespace SmallCaliber::Gameplay
         return m_lowest + (glm::vec2(cell) + 0.5f) * CellSize;
     }
 
+    std::uint32_t DrivingMap::GetVersion() const noexcept
+    {
+        return m_version;
+    }
+
     bool DrivingMap::IsClosed(glm::ivec2 cell) const
     {
         return Get(cell).isAlwaysClosed || IsBlockedBy(Hindrance::Closed, cell);
@@ -176,6 +181,7 @@ namespace SmallCaliber::Gameplay
             count = static_cast<std::uint8_t>(count + difference);
         };
 
+        ++m_version;
         const bool isClosing = hindrance == Hindrance::Closed;
         const float reach = isClosing ? NarrowReach : Reach;
         const float radius = std::max(shape.radius, glm::length(shape.size) * 0.5f) + reach;

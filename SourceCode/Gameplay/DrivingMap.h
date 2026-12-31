@@ -52,6 +52,9 @@ namespace SmallCaliber::Gameplay
         // The middle of the cell.
         [[nodiscard]] glm::vec2 GetPlace(glm::ivec2 cell) const;
 
+        // Another number after every change by Add() or Remove().
+        [[nodiscard]] std::uint32_t GetVersion() const noexcept;
+
         // Of a cell on the map.
         [[nodiscard]] bool IsClosed(glm::ivec2 cell) const;
         [[nodiscard]] bool IsBlockedBy(Hindrance hindrance, glm::ivec2 cell) const;
@@ -93,5 +96,6 @@ namespace SmallCaliber::Gameplay
         glm::vec2 m_lowest{0.0f};
         glm::ivec2 m_count{0};
         std::vector<Cell> m_cells;
+        std::uint32_t m_version = 0;
     };
 }

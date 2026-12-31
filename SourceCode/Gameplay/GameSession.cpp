@@ -24,6 +24,7 @@
 #include "Gameplay/TrackEffects.h"
 #include "Gameplay/TrackPrints.h"
 #include "Gameplay/WaterEffects.h"
+#include "Gameplay/WayDriving.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/ModelData.h"
 #include "World/Components.h"
@@ -360,6 +361,7 @@ namespace SmallCaliber::Gameplay
 
         for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
             look = LookingAround{};
+        m_registry.clear<WayDriving>();
 
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
@@ -421,6 +423,35 @@ namespace SmallCaliber::Gameplay
         return glm::vec2(middle.x, middle.z);
     }
 
+    std::vector<GameSession::EnemyDriving> GameSession::GetEnemyDriving() const
+    {
+        std::vector<EnemyDriving> enemies;
+        for (const auto [tank, enemy, placement] : m_registry.view<const Enemy, const World::Placement>().each())
+        {
+            EnemyDriving& result = enemies.emplace_back();
+            result.place = glm::vec2(placement.position.x, placement.position.z);
+            if (const WayDriving* driving = m_registry.try_get<const WayDriving>(tank); driving != nullptr)
+            {
+                result.way = CollectRest(driving->way, driving->passedLength);
+                result.way.insert(result.way.begin(), result.place);
+                result.isGoalReachable = driving->isSearchNeeded || driving->way.isComplete;
+            }
+        }
+
+        return enemies;
+    }
+
+    void GameSession::SendEnemy(std::size_t number, glm::vec2 goal)
+    {
+        std::size_t passed = 0;
+        for (const auto [tank, enemy, placement] : m_registry.view<const Enemy, const World::Placement>().each())
+            if (passed++ == number)
+            {
+                m_registry.emplace_or_replace<WayDriving>(tank, WayDriving{.goal = goal});
+                return;
+            }
+    }
+
     Renderer::Camera GameSession::GetCamera(float aspectRatio) const
     {
         return m_camera.GetCamera(aspectRatio, 1.0f);
@@ -465,6 +496,7 @@ namespace SmallCaliber::Gameplay
 
         World::RememberPlacements(m_registry);
         SteerCirclingTanks(m_registry, m_time);
+        SteerAlongWays(m_registry, m_drivingMap, seconds);
         DriveTanks(m_registry, m_physics, seconds);
         m_physics.Step(seconds);
         MoveTanks(m_registry, m_physics, seconds);

@@ -209,6 +209,7 @@ namespace SmallCaliber::UI
 
             ImGui::MenuItem("Show Map", nullptr, &settings.isMapVisible);
             ImGui::MenuItem("Show Way to Mouse", nullptr, &settings.isWayVisible);
+            ImGui::MenuItem("Send Enemies", "Right Click", &settings.isSending);
             ImGui::EndMenu();
         }
 

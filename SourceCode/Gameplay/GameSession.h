@@ -29,6 +29,7 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <cstddef>
 #include <expected>
 #include <optional>
 #include <string>
@@ -75,6 +76,19 @@ namespace SmallCaliber::Gameplay
 
         // The middle between the players, X and Z.
         [[nodiscard]] glm::vec2 GetPlayerPlace() const;
+
+        // The enemies always have the same order.
+        struct EnemyDriving
+        {
+            glm::vec2 place{0.0f};      // X and Z
+            std::vector<glm::vec2> way; // From the place to the goal, empty if the tank does not drive
+            bool isGoalReachable = true;
+        };
+
+        [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
+
+        // Lets an enemy drive to a place. The number is the one in GetEnemyDriving().
+        void SendEnemy(std::size_t number, glm::vec2 goal);
 
         // For the editor of the levels, see the functions with the same names in LevelItems.h.
         [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
