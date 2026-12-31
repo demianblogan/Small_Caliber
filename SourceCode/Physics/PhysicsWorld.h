@@ -29,6 +29,8 @@ namespace SmallCaliber::Physics
     struct BodyHandle
     {
         std::uint64_t value = 0;
+
+        bool operator==(const BodyHandle&) const = default;
     };
 
     // Where a moving thing is and how it really moves: after a collision this is not what was ordered.
@@ -37,6 +39,14 @@ namespace SmallCaliber::Physics
         glm::vec3 position{0.0f};
         float heading = 0.0f;
         glm::vec3 velocity{0.0f}; // In meters per second
+    };
+
+    // Where a straight way meets something.
+    struct Hit
+    {
+        glm::vec3 position{0.0f};
+        glm::vec3 side{0.0f, 0.0f, 1.0f}; // The direction in which the side of the thing looks, with the length 1
+        BodyHandle body;
     };
 
     // Finds out what collides in a level and keeps things out of each other. Hides Box2D from the rest of the game.
@@ -54,7 +64,7 @@ namespace SmallCaliber::Physics
         ~PhysicsWorld();
 
         // Something that never moves.
-        void AddObstacle(const Box& box, ObstacleHeight height = ObstacleHeight::High);
+        BodyHandle AddObstacle(const Box& box, ObstacleHeight height = ObstacleHeight::High);
 
         // The same, but round, like the trunk of a tree. The radius is in meters.
         BodyHandle AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height = ObstacleHeight::High);
@@ -89,8 +99,8 @@ namespace SmallCaliber::Physics
         [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
 
         // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
-        // box, but not the one that has fired. Returns the point where the way meets it.
-        [[nodiscard]] std::optional<glm::vec3> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;
+        // box, but not the one that has fired.
+        [[nodiscard]] std::optional<Hit> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;
 
     private:
         std::uint32_t m_world = 0; // The number that Box2D gave to its world, 0 if there is none

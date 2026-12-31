@@ -46,10 +46,11 @@ namespace SmallCaliber::Gameplay
                         .shooter = body};
 
             // The barrel reaches into walls and other tanks. Then the shell must not begin behind them.
-            if (const std::optional<glm::vec3> hit = physics.FindHit(axis, shell.position, body))
+            if (const std::optional<Physics::Hit> hit = physics.FindHit(axis, shell.position, body))
             {
-                shell.position = glm::vec3(hit->x, axis.y, hit->z);
-                shell.range = 0.0f;
+                constexpr float Gap = 0.01f; // In meters: so the shell still meets the wall
+
+                shell.position = glm::vec3(hit->position.x, axis.y, hit->position.z) - direction * Gap;
             }
             shells.Fire(shell);
             shots.push_back(Shot{.tank = tank, .muzzle = shell.position, .direction = direction});

@@ -171,6 +171,8 @@ namespace SmallCaliber::Renderer
             blend.RenderTarget[0].BlendEnable = TRUE;
             blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC1_COLOR;
             blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC1_COLOR;
+            blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_SRC1_ALPHA;
+            blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC1_ALPHA;
         }
 
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{

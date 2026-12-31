@@ -458,6 +458,9 @@ lump or a leaf out of each and smooths its edge, because it is only a few pixels
 and lie for a moment; they belong only to the picture and not to the physics. On the meadow they start above the blades
 and the shreds are lighter than the grass, otherwise nobody would see them.
 
+The same shader draws angular chips of stone and steel, splinters of wood and sheets of water. A hot chip glows until it is
+cold. A sheet is stretched along its way and torn more and more; where it falls back into the water, it makes waves.
+
 **What gives light by itself** (`Glow`: the tail of a shell, flames, sparks) is added to the picture instead of
 covering it, so the order does not matter. The colors are much brighter than white, or nobody would see them in the sun.
 Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and sparks in ticks.
@@ -815,6 +818,13 @@ what is near the picture has to be drawn.
 - **What pushes the water.** `WaterMotion` collects the pushes of every tick for `WaterSurface`: a track lifts the water
   in front of the hull and leaves a hollow behind it, and a shot presses many small dents under the end of the barrel. Nothing
   comes back to the game.
+- **Hits.** `FlyingShells::Update()` returns where shells have ended in this tick. The physics only knows bodies; the component
+  `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
+  and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
+  ground tells the material. So far a hit only looks: nothing is damaged by it.
+- **Burnt spots** are prints like those of tracks: `TrackMap` keeps them, so old ones cost nothing, however many there are.
+  Its alpha channel says how much a place is burnt. It has only four steps, and pixels chosen at random hide them. There the
+  ground is black and most blades of the grass are gone.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

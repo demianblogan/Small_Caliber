@@ -141,15 +141,44 @@ namespace SmallCaliber::Gameplay
         World::GroundMap ground(glm::vec2(20.0f, 40.0f));
         ground.DigBrook(Points, 3.5f, {});
 
+        WaterMotion waterMotion;
+        waterMotion.StartTick();
         FlyingDebris debris;
         debris.Add(FlyingPiece{.position = {0.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
         debris.Add(FlyingPiece{.position = {6.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
-        debris.Sink(ground);
+        debris.Sink(ground, waterMotion);
         EXPECT_EQ(debris.GetCount(), 2);
 
         Wait(debris, 2.0f);
-        debris.Sink(ground);
+        debris.Sink(ground, waterMotion);
         ASSERT_EQ(debris.GetCount(), 1);
         EXPECT_FLOAT_EQ(GetPiece(debris).position.x, 6.0f);
+        EXPECT_TRUE(waterMotion.GetPushes().empty());
+
+        // A sheet of water makes waves where it falls back.
+        debris.Add(FlyingPiece{.kind = Kind::Sheet, .position = {0.0f, 0.5f, 0.0f}, .lifeTime = 10.0f});
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            debris.Update(TickTime);
+            debris.Sink(ground, waterMotion);
+        }
+        EXPECT_EQ(debris.GetCount(), 1);
+        EXPECT_EQ(waterMotion.GetPushes().size(), 1);
+    }
+
+    TEST(FlyingDebrisTests, DelayedPieceWaitsUnseen)
+    {
+        FlyingDebris debris;
+        debris.Add(FlyingPiece{.position = {0.0f, 2.0f, 0.0f}, .lifeTime = 1.0f, .delay = 0.5f});
+
+        std::vector<Renderer::DebrisPiece> pieces;
+        Wait(debris, 0.3f);
+        debris.Collect(1.0f, pieces);
+        EXPECT_TRUE(pieces.empty());
+
+        Wait(debris, 0.3f);
+        EXPECT_GT(GetPiece(debris).position.y, 1.5f); // It has just begun to fall
+        Wait(debris, 1.0f);
+        EXPECT_EQ(debris.GetCount(), 0);
     }
 }

@@ -1,6 +1,7 @@
 #include "Gameplay/Plants.h"
 
 #include "Gameplay/PlantMotion.h"
+#include "Gameplay/Solid.h"
 #include "World/Components.h"
 
 #include <glm/trigonometric.hpp>
@@ -52,7 +53,10 @@ namespace SmallCaliber::Gameplay
             registry.emplace<World::Pose>(plant);
             Plant& added = registry.emplace<Plant>(plant, Plant{.kind = place.kind});
             if (traits.size != PlantSize::Bush)
+            {
                 added.obstacle = physics.AddRoundObstacle(glm::vec3(place.x, 0.0f, place.z), traits.trunkRadius * place.scale);
+                registry.emplace<Solid>(plant, Solid{.material = Material::Wood, .bodies = {*added.obstacle}});
+            }
 
             // Through the crown of a big tree a tank is seen. The first node is the trunk. The other plants hide little, and
             // they fall when a tank drives into them.

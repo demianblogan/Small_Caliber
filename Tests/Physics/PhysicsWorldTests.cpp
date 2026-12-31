@@ -149,12 +149,14 @@ namespace SmallCaliber::Physics
     {
         PhysicsWorld physics;
         const BodyHandle shooter = physics.AddMovingBox(Box{});
-        static_cast<void>(physics.AddMovingBox(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)}));
+        const BodyHandle target = physics.AddMovingBox(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)});
         physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -9.0f)});
 
-        const std::optional<glm::vec3> hit = physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), shooter);
+        const std::optional<Hit> hit = physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), shooter);
         ASSERT_TRUE(hit.has_value());
-        EXPECT_NEAR(hit->z, -4.5f, Tolerance);
+        EXPECT_NEAR(hit->position.z, -4.5f, Tolerance);
+        EXPECT_NEAR(hit->side.z, 1.0f, Tolerance); // Back to the shooter
+        EXPECT_EQ(hit->body, target);
 
         EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -3.0f), shooter).has_value()); // Too short
     }

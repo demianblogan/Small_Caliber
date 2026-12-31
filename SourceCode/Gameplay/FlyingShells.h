@@ -21,6 +21,15 @@ namespace SmallCaliber::Gameplay
         Physics::BodyHandle shooter;
     };
 
+    // Where a shell has ended in this tick.
+    struct ShellHit
+    {
+        glm::vec3 position{0.0f};
+        glm::vec3 direction{0.0f, 0.0f, -1.0f}; // Of the shell, along the ground, with the length 1
+        glm::vec3 side{0.0f, 1.0f, 0.0f};       // Where the side that was hit looks
+        Physics::BodyHandle body;               // Empty if it was the ground
+    };
+
     // All shells of a level. A shell flies straight at the height of the barrel. On the last part of its way it falls, so that
     // it reaches the ground at the end of its range.
     class FlyingShells
@@ -29,8 +38,8 @@ namespace SmallCaliber::Gameplay
         void Fire(const Shell& shell);
 
         // One tick. A shell that hits something ends there, and disappears one tick later: until then the picture shows how it
-        // gets there.
-        void Update(const Physics::PhysicsWorld& physics, float seconds);
+        // gets there. Returns the hits.
+        std::vector<ShellHit> Update(const Physics::PhysicsWorld& physics, float seconds);
 
         void Clear() noexcept;
 

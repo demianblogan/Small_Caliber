@@ -111,12 +111,14 @@ namespace SmallCaliber::Physics
             b2DestroyWorld(b2LoadWorldId(m_world));
     }
 
-    void PhysicsWorld::AddObstacle(const Box& box, ObstacleHeight height)
+    BodyHandle PhysicsWorld::AddObstacle(const Box& box, ObstacleHeight height)
     {
         const b2BodyId body = AddBody(m_world, box, b2_staticBody);
         const b2ShapeDef definition = CreateObstacleDefinition(height);
         const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
         b2CreatePolygonShape(body, &definition, &shape);
+
+        return BodyHandle{b2StoreBodyId(body)};
     }
 
     BodyHandle PhysicsWorld::AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height)
@@ -220,22 +222,23 @@ namespace SmallCaliber::Physics
         return FromBox2D(result.normal);
     }
 
-    std::optional<glm::vec3> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const
+    std::optional<Hit> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const
     {
         struct Search
         {
             std::uint64_t ignoredBody = 0;
-            std::optional<b2Vec2> nearest;
+            std::optional<Hit> nearest;
         };
 
         // The answer tells Box2D how to go on: -1 leaves the shape out, a share of the way looks only for nearer ones.
-        const auto examine = [](b2ShapeId shape, b2Vec2 point, b2Vec2, float share, void* context)
+        const auto examine = [](b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float share, void* context)
         {
             Search& search = *static_cast<Search*>(context);
-            if (b2StoreBodyId(b2Shape_GetBody(shape)) == search.ignoredBody)
+            const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
+            if (body == search.ignoredBody)
                 return -1.0f;
 
-            search.nearest = point;
+            search.nearest = Hit{.position = FromBox2D(point), .side = FromBox2D(normal), .body = BodyHandle{body}};
 
             return share;
         };
@@ -245,6 +248,6 @@ namespace SmallCaliber::Physics
         filter.maskBits = ~LowCategory;
         b2World_CastRay(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter, examine, &search);
 
-        return search.nearest.transform(FromBox2D);
+        return search.nearest;
     }
 }

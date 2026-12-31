@@ -162,8 +162,12 @@ add_library(SmallCaliberCore STATIC
     Gameplay/PuffCloud.h
     Gameplay/RollingBarrel.cpp
     Gameplay/RollingBarrel.h
+    Gameplay/ShellImpact.cpp
+    Gameplay/ShellImpact.h
     Gameplay/ShockWaves.cpp
     Gameplay/ShockWaves.h
+    Gameplay/Solid.cpp
+    Gameplay/Solid.h
     Gameplay/StartPlace.h
     Gameplay/SurfaceMarks.cpp
     Gameplay/SurfaceMarks.h

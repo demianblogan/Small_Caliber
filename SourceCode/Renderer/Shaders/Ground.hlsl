@@ -224,6 +224,8 @@ PixelOutput PixelMain(PixelInput input)
     surface.color = (meadow.color * shares.x + dirt.color * shares.y + sand.color * shares.z) * (1.0 - 0.35 * print.depth);
     surface.normal = float3(slope.x, sqrt(saturate(1.0 - dot(slope, slope))), slope.y);
     surface.shapeNormal = shapeNormal;
+    static const float3 SootColor = float3(0.016, 0.014, 0.012);
+    surface.color = lerp(surface.color, SootColor, 0.88 * ReadBurn(MapSampler, place));
     surface.color *= 1.0 - 0.45 * wetness; // Wet earth is dark and shines a little
     surface.roughness = lerp(0.95, 0.65, wetness);
     surface.metalness = 0.0;

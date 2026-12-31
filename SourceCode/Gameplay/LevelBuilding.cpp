@@ -4,6 +4,7 @@
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Plants.h"
+#include "Gameplay/Solid.h"
 #include "Platform/ExecutableDirectory.h"
 #include "Renderer/GroundData.h"
 #include "Renderer/ModelData.h"
@@ -168,9 +169,11 @@ namespace SmallCaliber::Gameplay
                 registry.emplace<World::Placement>(thing, placement);
                 registry.emplace<World::Appearance>(thing, World::Appearance{.model = model, .paintColor = block.color});
                 MarkItem(registry, thing, LevelItem{LevelItem::Kind::Block, index}, Cube);
-                physics.AddObstacle(Physics::Box{.position = placement.position,
-                                                 .size = glm::vec2(placement.scale.x, placement.scale.z),
-                                                 .heading = placement.heading});
+                const Physics::BodyHandle body =
+                    physics.AddObstacle(Physics::Box{.position = placement.position,
+                                                     .size = glm::vec2(placement.scale.x, placement.scale.z),
+                                                     .heading = placement.heading});
+                registry.emplace<Solid>(thing, Solid{.material = Material::Stone, .bodies = {body}});
             }
         }
 

@@ -1,6 +1,7 @@
 #include "Gameplay/Props.h"
 
 #include "Gameplay/ModelLoading.h"
+#include "Gameplay/Solid.h"
 #include "World/Components.h"
 
 #include <glm/trigonometric.hpp>
@@ -14,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -63,22 +65,43 @@ namespace SmallCaliber::Gameplay
             }
         }
 
-        void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
+        // Only for things with a footprint.
+        Material GetMaterial(PropKind kind)
+        {
+            switch (kind)
+            {
+                case PropKind::Boulder:
+                case PropKind::FlatBoulder:
+                    return Material::Stone;
+                case PropKind::SandbagWall:
+                case PropKind::SandbagArc:
+                    return Material::Sand;
+                case PropKind::ArmyTent:
+                    return Material::Cloth;
+                default:
+                    return Material::Wood;
+            }
+        }
+
+        std::vector<Physics::BodyHandle> AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
         {
             // A barrel is a little higher, but a shell that flew closely over sandbags would look as if it had missed them.
             constexpr float MinCoverHeight = 1.2f; // In meters
 
+            std::vector<Physics::BodyHandle> bodies;
             for (const FootprintPart& part : PlaceFootprint(place))
             {
                 const Physics::ObstacleHeight height =
                     part.height >= MinCoverHeight ? Physics::ObstacleHeight::High : Physics::ObstacleHeight::Low;
                 const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
                 if (part.radius > 0.0f)
-                    physics.AddRoundObstacle(position, part.radius, height);
+                    bodies.push_back(physics.AddRoundObstacle(position, part.radius, height));
                 else
-                    physics.AddObstacle(Physics::Box{.position = position, .size = part.size, .heading = part.heading},
-                                        height);
+                    bodies.push_back(physics.AddObstacle(
+                        Physics::Box{.position = position, .size = part.size, .heading = part.heading}, height));
             }
+
+            return bodies;
         }
     }
 
@@ -252,7 +275,8 @@ namespace SmallCaliber::Gameplay
             }
             registry.emplace<World::Appearance>(prop, appearance);
 
-            AddObstacles(physics, place);
+            if (std::vector<Physics::BodyHandle> bodies = AddObstacles(physics, place); !bodies.empty())
+                registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
             if (const std::optional<Breakage> breakage = GetBreakage(place.kind))
                 registry.emplace<Breakable>(prop,
                                             CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));

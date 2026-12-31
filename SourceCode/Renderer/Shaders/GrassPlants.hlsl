@@ -34,6 +34,7 @@ struct Plant
     float size;        // 1 in the middle of the meadow, less at its edge
     float2 lean;       // How far the tip leans to +X and +Z without wind, for a height of 1
     float pressed;     // 1 where a track has pressed it down
+    float burn;        // 1 where an explosion has burnt it
     float2 side;       // The direction of its width on the ground
     float4 random;     // From 0 to 1
     float4 moreRandom; // From 0 to 1
@@ -86,6 +87,17 @@ void PressPlant(inout Plant plant)
     }
 }
 
+// Near an explosion most blades are gone, and of the others short black ones are left.
+void BurnPlant(inout Plant plant)
+{
+    plant.burn = ReadBurn(PlaceSampler, plant.root);
+    if (plant.burn > (plant.isFlower ? 0.1 : 0.35 + 0.60 * plant.moreRandom.x))
+        plant.isThere = false;
+
+    plant.height *= 1.0 - 0.55 * plant.burn;
+    plant.size *= 1.0 - 0.25 * plant.burn;
+}
+
 // The number counts through the whole tile.
 Plant CreatePlant(uint number, int2 tile)
 {
@@ -128,6 +140,7 @@ Plant CreatePlant(uint number, int2 tile)
     }
 
     PressPlant(plant);
+    BurnPlant(plant);
 
     return plant;
 }
@@ -157,7 +170,9 @@ float3 CalculateBladeColor(Plant plant)
     const float3 color = tone > 0.62 ? Lime : tone > 0.22 ? Green : Deep;
 
     // Pressed blades have lost some of their freshness.
-    return color * lerp(1.0, 0.60, plant.pressed);
+    static const float3 SootColor = float3(0.020, 0.017, 0.012);
+
+    return lerp(color * lerp(1.0, 0.60, plant.pressed), SootColor, smoothstep(0.0, 0.7, plant.burn));
 }
 
 float3 GetPetalColor(Plant plant)

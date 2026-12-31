@@ -12,6 +12,8 @@
 #include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/Props.h"
+#include "Gameplay/ShellImpact.h"
+#include "Gameplay/Solid.h"
 #include "Gameplay/StartPlace.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankGun.h"
@@ -67,9 +69,10 @@ namespace SmallCaliber::Gameplay
                 tank, World::PreviousPlacement{.position = start.position, .heading = start.heading});
             registry.emplace<World::Appearance>(tank, World::Appearance{.model = model, .paintColor = color});
             registry.emplace<World::Pose>(tank);
-            registry.emplace<Physics::BodyHandle>(
-                tank, physics.AddMovingBox(
-                          Physics::Box{.position = start.position, .size = rig.hullSize, .heading = start.heading}));
+            const Physics::BodyHandle body =
+                physics.AddMovingBox(Physics::Box{.position = start.position, .size = rig.hullSize, .heading = start.heading});
+            registry.emplace<Physics::BodyHandle>(tank, body);
+            registry.emplace<Solid>(tank, Solid{.material = Material::Metal, .bodies = {body}});
             registry.emplace<TankRig>(tank, rig);
             registry.emplace<TankTracks>(tank);
             registry.emplace<TankDrive>(tank);
@@ -429,10 +432,10 @@ namespace SmallCaliber::Gameplay
         SwayHulls(m_registry, seconds);
         m_puffs.Update(seconds);
         m_debris.Update(seconds);
-        m_debris.Sink(m_ground);
+        m_waterMotion.StartTick();
+        m_debris.Sink(m_ground, m_waterMotion);
         m_surfaceMarks.Update(seconds);
         m_shockWaves.Update(seconds);
-        m_waterMotion.StartTick();
         AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks, m_waterMotion);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
         PushPlants(m_registry, m_shockWaves.GetBlasts(), m_ground, m_effectRandom, m_debris);
@@ -450,8 +453,18 @@ namespace SmallCaliber::Gameplay
         TurnTurrets(m_registry, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
-        m_shells.Update(m_physics, seconds);
+        const std::vector<ShellHit> hits = m_shells.Update(m_physics, seconds);
         m_glows.Update(seconds);
+        ImpactEffects impactEffects{.random = m_effectRandom,
+                                    .glows = m_glows,
+                                    .puffs = m_puffs,
+                                    .debris = m_debris,
+                                    .marks = m_surfaceMarks,
+                                    .waves = m_shockWaves,
+                                    .waterMotion = m_waterMotion,
+                                    .prints = m_newTrackPrints};
+        for (const ShellHit& hit : hits)
+            AddShellImpact(m_registry, hit, m_ground, impactEffects);
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
             AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
     }

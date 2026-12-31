@@ -62,6 +62,14 @@ float3 ReadTracks(SamplerState mapSampler, float2 place)
     return (trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).rgb * 1023.0 - 512.0) / 511.0;
 }
 
+// How much explosions have burnt the ground there, from 0 to 1.
+float ReadBurn(SamplerState mapSampler, float2 place)
+{
+    const Texture2D<float4> trackTexture = ResourceDescriptorHeap[Ground.trackTexture];
+
+    return trackTexture.SampleLevel(mapSampler, place / Ground.mapSize + 0.5, 0.0).a;
+}
+
 // The same numbers are in GroundData.h and WaterData.h. In meters.
 static const float MaxGroundDepth = 1.275;
 static const float WaterHeight = -0.10;

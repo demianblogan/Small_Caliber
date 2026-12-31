@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <optional>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -73,6 +74,29 @@ namespace SmallCaliber::Gameplay
         shells.Fire(TestShell);
 
         EXPECT_NEAR(glm::distance(FlyToTheEnd(shells, physics), glm::vec3(0.0f, Height, -7.0f)), 0.0f, 0.02f);
+    }
+
+    TEST(FlyingShellsTests, HitTellsWhatWasHit)
+    {
+        Physics::PhysicsWorld physics;
+        const Physics::BodyHandle wall =
+            physics.AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -8.0f), .size = glm::vec2(2.0f)});
+        FlyingShells shells;
+        shells.Fire(TestShell);
+        EXPECT_TRUE(shells.Update(physics, 0.1f).empty());
+
+        const std::vector<ShellHit> hits = shells.Update(physics, 0.2f);
+        ASSERT_EQ(hits.size(), 1);
+        EXPECT_EQ(hits[0].body, wall);
+        EXPECT_NEAR(glm::distance(hits[0].position, glm::vec3(0.0f, Height, -7.0f)), 0.0f, 0.02f);
+        EXPECT_NEAR(hits[0].side.z, 1.0f, 1e-3f);
+        EXPECT_TRUE(shells.Update(physics, 0.1f).empty()); // Only once
+
+        shells.Fire(Shell{.position = glm::vec3(20.0f, Height, 0.0f), .speed = 30.0f, .range = 20.0f});
+        const std::vector<ShellHit> groundHits = shells.Update(physics, 1.0f);
+        ASSERT_EQ(groundHits.size(), 1);
+        EXPECT_EQ(groundHits[0].body, Physics::BodyHandle{});
+        EXPECT_NEAR(groundHits[0].position.y, 0.0f, 1e-3f);
     }
 
     TEST(FlyingShellsTests, ShellPointsWhereItFlies)

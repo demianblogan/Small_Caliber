@@ -19,7 +19,8 @@ namespace SmallCaliber::Gameplay
 
     void PuffCloud::Add(const FlyingPuff& puff)
     {
-        m_entries.push_back(Entry{.puff = puff, .previousPosition = puff.position});
+        m_entries.push_back(
+            Entry{.puff = puff, .previousPosition = puff.position, .previousAge = -puff.delay, .age = -puff.delay});
     }
 
     void PuffCloud::Update(float seconds)
@@ -34,7 +35,11 @@ namespace SmallCaliber::Gameplay
         const float leftSpeed = std::exp(-AirResistance * seconds);
         for (Entry& entry : m_entries)
         {
+            if (entry.age < 0.0f)
+                continue;
+
             entry.puff.velocity = entry.puff.velocity * leftSpeed + WindAcceleration * seconds;
+            entry.puff.velocity.y += entry.puff.rise * seconds;
             entry.previousPosition = entry.puff.position;
             entry.puff.position += entry.puff.velocity * seconds;
         }
@@ -61,6 +66,9 @@ namespace SmallCaliber::Gameplay
         for (const Entry& entry : m_entries)
         {
             const float age = glm::mix(entry.previousAge, entry.age, interpolationFactor);
+            if (age < 0.0f)
+                continue;
+
             const float ageShare = age / entry.puff.lifeTime;
             const float growth = 1.0f - std::pow(1.0f - ageShare, GrowthPower);
             const float visibility = std::min(age / AppearingTime, 1.0f) * std::pow(1.0f - ageShare, FadingPower);

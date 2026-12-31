@@ -48,10 +48,11 @@ namespace SmallCaliber::Gameplay
         ++m_firedCount;
     }
 
-    void FlyingShells::Update(const Physics::PhysicsWorld& physics, float seconds)
+    std::vector<ShellHit> FlyingShells::Update(const Physics::PhysicsWorld& physics, float seconds)
     {
         std::erase_if(m_entries, [](const Entry& entry) { return entry.isOver; });
 
+        std::vector<ShellHit> hits;
         for (Entry& entry : m_entries)
         {
             const Shell& shell = entry.shell;
@@ -61,12 +62,23 @@ namespace SmallCaliber::Gameplay
 
             const glm::vec3 from = shell.position + shell.direction * entry.previousWay;
             const glm::vec3 to = shell.position + shell.direction * entry.way;
-            if (const std::optional<glm::vec3> hit = physics.FindHit(from, to, shell.shooter))
+            if (const std::optional<Physics::Hit> hit = physics.FindHit(from, to, shell.shooter))
             {
-                entry.way = std::clamp(glm::dot(*hit - shell.position, shell.direction), entry.previousWay, entry.way);
+                entry.way =
+                    std::clamp(glm::dot(hit->position - shell.position, shell.direction), entry.previousWay, entry.way);
                 entry.isOver = true;
+                hits.push_back(ShellHit{.position = FindPlace(shell, entry.way),
+                                        .direction = shell.direction,
+                                        .side = hit->side,
+                                        .body = hit->body});
+            }
+            else if (entry.isOver)
+            {
+                hits.push_back(ShellHit{.position = FindPlace(shell, entry.way), .direction = shell.direction});
             }
         }
+
+        return hits;
     }
 
     void FlyingShells::Clear() noexcept
