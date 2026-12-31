@@ -17,8 +17,13 @@ namespace SmallCaliber::World
     // How a level is seen. The same on every level.
     struct ViewSettings
     {
-        // How many meters of the ground the middle row of a 16:9 picture shows.
+        // How many meters of the ground the middle row of a 16:9 picture shows. The player can come nearer, but never see
+        // more.
         float visibleWidth = 46.0f;
+        float nearestWidth = 23.0f;
+
+        // Two thirds of the way to another width take this time, in seconds.
+        float zoomTime = 0.12f;
 
         // The angle between the ground and the direction of the camera: at 90 degrees it would look straight down.
         float tilt = glm::radians(60.0f);
@@ -50,7 +55,13 @@ namespace SmallCaliber::World
     public:
         LevelCamera(const ViewSettings& settings, LevelSize levelSize) noexcept;
 
-        // Jumps to the point, for the start of a level.
+        // Comes nearer by some notches of a mouse wheel, or goes away if they are negative. Touchpads give parts of a notch.
+        void Zoom(float notches) noexcept;
+
+        // For a single button: as near as possible, or back to the widest view.
+        void ToggleZoom() noexcept;
+
+        // Jumps to the point, for the start of a level. The zoom stays as the player has chosen it.
         void Reset(const glm::vec3& point, float aspectRatio);
 
         // Follows the point for one tick.
@@ -64,11 +75,19 @@ namespace SmallCaliber::World
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio, float interpolationFactor) const;
 
     private:
+        // The settings with the width of the ground that is seen while the camera comes nearer or goes away.
+        [[nodiscard]] ViewSettings GetSettingsWithWidth(float width) const noexcept;
+
         // The nearest point to the given one that the camera may look at.
         [[nodiscard]] glm::vec3 LimitToLevel(const glm::vec3& point, float aspectRatio) const;
 
         ViewSettings m_settings;
         LevelSize m_levelSize;
+
+        // The width that the player has chosen, and those after the last two ticks. See ViewSettings::visibleWidth.
+        float m_chosenWidth;
+        float m_previousWidth;
+        float m_width;
 
         // The points on the ground in the middle of the picture after the last two ticks.
         glm::vec3 m_previousTarget{0.0f};

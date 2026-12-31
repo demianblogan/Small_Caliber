@@ -92,6 +92,22 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(findWay().x, glm::length(wayUp), 1e-4f);
     }
 
+    TEST(PlayerTests, NearCameraBringsTheAimOfTheStickAlong)
+    {
+        entt::registry registry;
+        const entt::entity tank = AddPlayer(registry, 0, glm::vec3(0.0f));
+        const auto findDistance = [&](float height)
+        {
+            const Renderer::Camera camera{.position = glm::vec3(0.0f, height, 0.0f), .target = glm::vec3(0.0f)};
+
+            return -FindAimPoint(registry, tank, camera, 1.5f, 1.0f).z;
+        };
+
+        EXPECT_FLOAT_EQ(findDistance(80.0f), 10.0f);
+        EXPECT_FLOAT_EQ(findDistance(40.0f), 10.0f);
+        EXPECT_FLOAT_EQ(findDistance(20.0f), 5.0f);
+    }
+
     TEST(PlayerTests, AimStaysAtTheBarrelWhenTheGamepadTakesOver)
     {
         entt::registry registry;

@@ -7,6 +7,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace SmallCaliber::Gameplay
@@ -39,12 +40,15 @@ namespace SmallCaliber::Gameplay
         if (player.aimPlace.has_value())
             return Renderer::FindPointAtHeight(camera, aspectRatio, *player.aimPlace, height);
 
-        // Always at the same distance: a stick that is let go passes all shorter ways, and the aim would jump to the tank. Up
-        // on the screen is -Z.
-        constexpr float Distance = 10.0f;
+        // Always at the same distance: a stick that is let go passes all shorter ways, and the aim would jump to the tank.
+        // Only a camera that has come nearer brings the aim along, or it would be outside of the picture. Up on the screen is
+        // -Z.
+        constexpr float LongestDistance = 10.0f;
+        constexpr float ShareOfView = 0.25f; // Of the way from the camera to what it looks at
+        const float distance = std::min(LongestDistance, glm::distance(camera.position, camera.target) * ShareOfView);
         const glm::vec3 position = World::InterpolatePlacement(registry, tank, interpolationFactor).position;
 
-        return position + glm::vec3(player.aimDirection.x * Distance, height, -player.aimDirection.y * Distance);
+        return position + glm::vec3(player.aimDirection.x * distance, height, -player.aimDirection.y * distance);
     }
 
     void AimTurrets(entt::registry& registry, const Renderer::Camera& camera, float aspectRatio)

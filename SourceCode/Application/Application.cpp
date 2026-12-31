@@ -223,6 +223,7 @@ namespace SmallCaliber
                 !updated.has_value())
                 return updated;
 
+            UpdateZoom();
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             if (m_measuringRun.has_value())
                 PrepareMeasuredFrame(aspectRatio);
@@ -296,6 +297,22 @@ namespace SmallCaliber
         const Platform::WindowSize size = m_window.GetSizeInPixels();
 
         return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
+    }
+
+    void Application::UpdateZoom()
+    {
+        // Read in any case, or what is done in the editor would move the camera of the game later.
+        const float notches = m_inputDevices.mouse.TakeWheelTurn();
+        const bool isPressed = m_zoomPress.Update(m_inputDevices.IsHeld(m_zoomBinding));
+
+        // Pictures and measurements can be compared only if all of them show the same.
+        if (m_measuringRun.has_value() || m_isTakingPicture || m_editor.IsEditing())
+            return;
+
+        if (notches != 0.0f)
+            m_gameSession.ZoomCamera(notches);
+        if (isPressed)
+            m_gameSession.ToggleCameraZoom();
     }
 
     std::expected<void, std::string> Application::StartChosenLevel(float aspectRatio)

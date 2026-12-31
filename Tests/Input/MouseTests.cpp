@@ -15,6 +15,16 @@ namespace SmallCaliber::Input
         EXPECT_FALSE(mouse.IsButtonHeld(MouseButton::Left));
     }
 
+    TEST(Mouse, WheelTurnIsTakenOnce)
+    {
+        Mouse mouse;
+        mouse.TurnWheel(1.0f);
+        mouse.TurnWheel(0.5f);
+
+        EXPECT_FLOAT_EQ(mouse.TakeWheelTurn(), 1.5f);
+        EXPECT_FLOAT_EQ(mouse.TakeWheelTurn(), 0.0f);
+    }
+
     TEST(Mouse, ReleasingAllButtonsKeepsPosition)
     {
         Mouse mouse;

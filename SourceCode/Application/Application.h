@@ -70,6 +70,9 @@ namespace SmallCaliber
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
 
+        // Brings the camera nearer or farther away while somebody plays.
+        void UpdateZoom();
+
         // For --picture: shows the whole level instead of the tank, and after a while saves what it shows.
         void PreparePictureOfLevel(float aspectRatio);
 
@@ -125,6 +128,8 @@ namespace SmallCaliber
         Input::InputDevices m_inputDevices;
         Input::DeviceSelector m_deviceSelector;
         Input::TankBindings m_tankBindings;
+        Input::Binding m_zoomBinding{.primary = Input::GamepadButton::RightStick}; // Besides the wheel of the mouse
+        Input::PressDetector m_zoomPress;
 
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;
