@@ -389,6 +389,16 @@ namespace SmallCaliber::Gameplay
         ApplyControls(m_registry, 0, controls);
     }
 
+    void GameSession::ZoomCamera(float notches) noexcept
+    {
+        m_camera.Zoom(notches);
+    }
+
+    void GameSession::ToggleCameraZoom() noexcept
+    {
+        m_camera.ToggleZoom();
+    }
+
     void GameSession::FixedUpdate(float aspectRatio, float seconds)
     {
         PROFILE_ZONE("Tick");

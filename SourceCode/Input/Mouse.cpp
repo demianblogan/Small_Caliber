@@ -22,6 +22,17 @@ namespace SmallCaliber::Input
     void Mouse::ReleaseAll() noexcept
     {
         m_heldButtons.reset();
+        m_wheelTurn = 0.0f;
+    }
+
+    void Mouse::TurnWheel(float notches) noexcept
+    {
+        m_wheelTurn += notches;
+    }
+
+    float Mouse::TakeWheelTurn() noexcept
+    {
+        return std::exchange(m_wheelTurn, 0.0f);
     }
 
     glm::vec2 Mouse::GetPosition() const noexcept

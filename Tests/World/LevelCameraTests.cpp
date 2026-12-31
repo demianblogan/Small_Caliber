@@ -158,6 +158,58 @@ namespace SmallCaliber::World
         EXPECT_LT(hit(Speed), 0.75f);
     }
 
+    TEST(LevelCameraTests, ZoomsSoftlyBetweenItsLimits)
+    {
+        const auto getWidth = [](const LevelCamera& camera)
+        { return FindGroundPoint(camera, Wide, {1.0f, 0.0f}).x - FindGroundPoint(camera, Wide, {-1.0f, 0.0f}).x; };
+        const auto wait = [](LevelCamera& camera)
+        {
+            for (int tick = 0; tick < 120; ++tick)
+                camera.Update(glm::vec3(0.0f), Wide, TickSeconds);
+        };
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+
+        camera.Zoom(1.0f);
+        EXPECT_NEAR(getWidth(camera), 46.0f, Tolerance);
+        camera.Update(glm::vec3(0.0f), Wide, TickSeconds);
+        EXPECT_LT(getWidth(camera), 46.0f);
+        EXPECT_GT(getWidth(camera), 44.0f);
+        wait(camera);
+        EXPECT_NEAR(getWidth(camera), 40.0f, 0.1f);
+
+        camera.Zoom(100.0f);
+        wait(camera);
+        EXPECT_NEAR(getWidth(camera), 23.0f, Tolerance);
+
+        camera.Zoom(-100.0f);
+        wait(camera);
+        EXPECT_NEAR(getWidth(camera), 46.0f, Tolerance);
+
+        // The start of the level does not change what the player has chosen.
+        camera.ToggleZoom();
+        camera.Reset(glm::vec3(0.0f), Wide);
+        EXPECT_NEAR(getWidth(camera), 23.0f, Tolerance);
+        camera.ToggleZoom();
+        wait(camera);
+        EXPECT_NEAR(getWidth(camera), 46.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, NeverLooksOverTheEdgeWhileItGoesAway)
+    {
+        const glm::vec3 corner(-58.0f, 0.0f, -30.0f);
+        LevelCamera camera = CreateCameraAt(corner, Wide);
+        camera.ToggleZoom();
+        camera.Reset(corner, Wide);
+
+        camera.ToggleZoom();
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            camera.Update(corner, Wide, TickSeconds);
+            EXPECT_GT(FindGroundPoint(camera, Wide, {-1.0f, 0.0f}).x, -62.0f - Tolerance);
+            EXPECT_GT(FindGroundPoint(camera, Wide, {0.0f, 1.0f}).z, -34.0f - Tolerance);
+        }
+    }
+
     TEST(LevelCameraTests, NeverTurns)
     {
         const Renderer::Camera middle = CreateCameraAt(glm::vec3(0.0f), Wide).GetCamera(Wide, 1.0f);

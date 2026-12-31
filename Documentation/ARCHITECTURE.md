@@ -754,7 +754,8 @@ what is near the picture has to be drawn.
 - **`LevelCamera`** follows a point softly, in ticks like everything else, and
   stops at the edge of the level. Every picture shows at least what a 16:9 one
   shows: a wider one more at the sides, a narrower one more at the top and the
-  bottom.
+  bottom. The zoom changes only its distance, softly, and stays when a level begins again.
+  Measurements, pictures of levels and the editor do not know it.
 - **Physics is flat.** Levels are played on the ground plane, so collisions are
   solved in 2D with **Box2D**: rotated hulls, walls, shells that bounce. Flying
   debris is only visual. `PhysicsWorld` hides Box2D and knows nothing about tanks.

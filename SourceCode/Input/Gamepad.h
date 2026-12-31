@@ -12,6 +12,8 @@ namespace SmallCaliber::Input
     // those of SDL. Only the buttons that the game uses have names.
     enum class GamepadButton : std::uint8_t
     {
+        RightStick = 8, // Pressed down
+
         // SDL counts the triggers as axes. The game wants to know only whether they are pressed, so they have numbers here
         // that no button of SDL has.
         LeftTrigger = 62,

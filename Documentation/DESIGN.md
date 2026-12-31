@@ -28,6 +28,10 @@ level. The camera follows the tank softly and stops at the edge of the level. A
 level that fits on the screen therefore has a camera that stands still: small
 first levels and large later ones need no different rules.
 
+**The player can come nearer**, down to 23 m, with the mouse wheel or by pressing the right
+stick, which switches between the two ends. Nobody sees more than 46 m, so the zoom is a
+matter of taste and no advantage.
+
 Two players share one picture: the camera keeps both of them in it and moves away
 up to a limit, beyond which they cannot drive apart.
 
@@ -54,7 +58,7 @@ sliders in the developer console. The numbers are kept in a file of the game.
 **The device that is touched is used**, without a setting: a stick or a button of the
 gamepad, a key, or a movement of the mouse. With a stick, the aim is always
 10 m away from the tank in the direction of the stick, and stays there when the
-stick is let go.
+stick is let go. If the camera is nearer, the aim is nearer, too, and stays in the picture.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
 feels direct and still has weight. A dotted line from the barrel shows where a

@@ -256,6 +256,11 @@ namespace SmallCaliber::Platform
                     devices.mouse.ReleaseButton(*button);
                 break;
 
+            case SDL_EVENT_MOUSE_WHEEL:
+                if (!debugInterface.WantCaptureMouse)
+                    devices.mouse.TurnWheel(event.wheel.y);
+                break;
+
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 devices.ReleaseAll();
                 break;

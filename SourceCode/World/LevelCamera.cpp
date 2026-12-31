@@ -83,10 +83,28 @@ namespace SmallCaliber::World
     LevelCamera::LevelCamera(const ViewSettings& settings, LevelSize levelSize) noexcept
         : m_settings(settings)
         , m_levelSize(levelSize)
+        , m_chosenWidth(settings.visibleWidth)
+        , m_previousWidth(settings.visibleWidth)
+        , m_width(settings.visibleWidth)
     {}
+
+    void LevelCamera::Zoom(float notches) noexcept
+    {
+        constexpr float WidthOfNotch = 0.87f; // Five notches lead from the widest view to the nearest one
+
+        m_chosenWidth =
+            std::clamp(m_chosenWidth * std::pow(WidthOfNotch, notches), m_settings.nearestWidth, m_settings.visibleWidth);
+    }
+
+    void LevelCamera::ToggleZoom() noexcept
+    {
+        const bool isWidest = m_chosenWidth == m_settings.visibleWidth;
+        m_chosenWidth = isWidest ? m_settings.nearestWidth : m_settings.visibleWidth;
+    }
 
     void LevelCamera::Reset(const glm::vec3& point, float aspectRatio)
     {
+        m_previousWidth = m_width = m_chosenWidth;
         m_target = LimitToLevel(point, aspectRatio);
         m_previousTarget = m_target;
         m_push = m_previousThrow = m_throw = m_throwSpeed = glm::vec3(0.0f);
@@ -94,11 +112,15 @@ namespace SmallCaliber::World
 
     void LevelCamera::Update(const glm::vec3& point, float aspectRatio, float seconds)
     {
-        assert(m_settings.followTime > 0.0f);
+        assert(m_settings.followTime > 0.0f && m_settings.zoomTime > 0.0f);
 
+        m_previousWidth = m_width;
+        m_width = glm::mix(m_width, m_chosenWidth, 1.0f - std::exp(-seconds / m_settings.zoomTime));
+
+        // Limited twice: a camera that goes away faster than it follows would look over the edge of the level.
         m_previousTarget = m_target;
         const float step = 1.0f - std::exp(-seconds / m_settings.followTime);
-        m_target = glm::mix(m_target, LimitToLevel(point, aspectRatio), step);
+        m_target = LimitToLevel(glm::mix(m_target, LimitToLevel(point, aspectRatio), step), aspectRatio);
 
         // The camera drifts after the push on a spring that does not swing, while the push itself fades away. So it neither
         // starts nor stops with a jerk, and is hardly faster than the car was before the blow.
@@ -123,13 +145,22 @@ namespace SmallCaliber::World
     Renderer::Camera LevelCamera::GetCamera(float aspectRatio, float interpolationFactor) const
     {
         const glm::vec3 target = glm::mix(m_previousTarget + m_previousThrow, m_target + m_throw, interpolationFactor);
+        const ViewSettings settings = GetSettingsWithWidth(glm::mix(m_previousWidth, m_width, interpolationFactor));
 
-        return CreateLevelView(m_settings, target, CalculateViewDistance(m_settings), aspectRatio);
+        return CreateLevelView(settings, target, CalculateViewDistance(settings), aspectRatio);
+    }
+
+    ViewSettings LevelCamera::GetSettingsWithWidth(float width) const noexcept
+    {
+        ViewSettings settings = m_settings;
+        settings.visibleWidth = width;
+
+        return settings;
     }
 
     glm::vec3 LevelCamera::LimitToLevel(const glm::vec3& point, float aspectRatio) const
     {
-        const float distance = CalculateViewDistance(m_settings);
+        const float distance = CalculateViewDistance(GetSettingsWithWidth(m_width));
         const float height = distance * std::sin(m_settings.tilt);
         const float distanceOnGround = distance * std::cos(m_settings.tilt);
         const float halfFieldOfView = CalculateFieldOfView(aspectRatio) * 0.5f;

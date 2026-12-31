@@ -85,6 +85,10 @@ namespace SmallCaliber::Gameplay
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
+        // See World::LevelCamera.
+        void ZoomCamera(float notches) noexcept;
+        void ToggleCameraZoom() noexcept;
+
         // One step of the simulation.
         void FixedUpdate(float aspectRatio, float seconds);
 
