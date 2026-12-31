@@ -1067,6 +1067,10 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   one. The plants are seen before, grown on the real ground of the level by `GrowGroves`. Where nothing
   would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
   and rocks of it (`TakeGrovesApart`), at the same places.
+- **The order of an enemy** is chosen in the window of the selected tank (`RouteTool`, a part of `SelectTool`): *Stand*,
+  *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
+  Points are pulled with the mouse, a double click on the line makes a new one, and Del removes one. The line is the real way of
+  the tank, searched by `FindWay`; a point that it cannot reach is red, and the check of the level reports it, too.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
   mouse is near it, and Shift turns it in steps of 15 degrees.
 - **Roads, brooks and rivers** belong to `CurveTool`. For it all three are the same (`Curve`): points with a

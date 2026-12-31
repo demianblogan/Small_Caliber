@@ -28,8 +28,9 @@ namespace SmallCaliber::Gameplay
         struct Obstacle
         {
             std::string_view name;
-            FootprintPart shape;       // In the world
-            bool canBeCleared = false; // A tank fells it or shoots it to pieces
+            FootprintPart shape;      // In the world
+            bool canBeFelled = false; // By every tank that drives against it
+            bool isBarrier = false;   // The player shoots it to pieces, but an enemy does not
         };
 
         // Everything of a level that the check needs.
@@ -61,13 +62,12 @@ namespace SmallCaliber::Gameplay
                     surroundings.obstacles.push_back(Obstacle{
                         .name = PlantNames[std::to_underlying(plant.kind)],
                         .shape = {.middle = glm::vec2(plant.x, plant.z), .radius = traits.trunkRadius * plant.scale},
-                        .canBeCleared = traits.size == PlantSize::SmallTree,
+                        .canBeFelled = traits.size == PlantSize::SmallTree,
                     });
             for (const PropPlace& prop : surroundings.props)
                 for (const FootprintPart& part : PlaceFootprint(prop))
-                    surroundings.obstacles.push_back(Obstacle{.name = PropNames[std::to_underlying(prop.kind)],
-                                                              .shape = part,
-                                                              .canBeCleared = IsBarrier(prop.kind)});
+                    surroundings.obstacles.push_back(Obstacle{
+                        .name = PropNames[std::to_underlying(prop.kind)], .shape = part, .isBarrier = IsBarrier(prop.kind)});
             for (const Block& block : level.blocks)
                 surroundings.obstacles.push_back(Obstacle{.name = "Block",
                                                           .shape = {.middle = glm::vec2(block.x, block.z),
@@ -77,12 +77,12 @@ namespace SmallCaliber::Gameplay
             return surroundings;
         }
 
-        // The DrivingMap of a level that nobody has changed yet. What a tank or shells can clear does not close a way.
-        DrivingMap CreateDrivingMap(const Surroundings& surroundings)
+        // The DrivingMap of a level that nobody has changed yet. Only the player can clear the barriers.
+        DrivingMap CreateDrivingMap(const Surroundings& surroundings, bool areBarriersClosed)
         {
             DrivingMap map(surroundings.border, surroundings.deepWater);
             for (const Obstacle& obstacle : surroundings.obstacles)
-                if (!obstacle.canBeCleared)
+                if (!obstacle.canBeFelled && (!obstacle.isBarrier || areBarriersClosed))
                     map.Add(Hindrance::Closed, obstacle.shape);
 
             return map;
@@ -223,6 +223,24 @@ namespace SmallCaliber::Gameplay
                     }
             }
         }
+
+        // From the place of the tank: a route goes through all of its points.
+        void CheckRoutes(const Level& level, const DrivingMap& map, std::vector<LevelProblem>& problems)
+        {
+            for (const EnemyPlace& enemy : level.enemies)
+            {
+                if (enemy.route.empty())
+                    continue;
+
+                const ReachedCells reached(map, enemy.place);
+                for (const glm::vec2 point : enemy.route)
+                    if (!reached.Contains(point, DrivingMap::CellSize))
+                        problems.push_back(
+                            LevelProblem{std::format("The enemy at {} cannot drive to the point {} of its route",
+                                                     Format(enemy.place), Format(point)),
+                                         point});
+            }
+        }
     }
 
     std::vector<LevelProblem> CheckLevel(const Level& level)
@@ -251,13 +269,14 @@ namespace SmallCaliber::Gameplay
         if (!areFree.front())
             return problems;
 
-        const DrivingMap map = CreateDrivingMap(surroundings);
+        const DrivingMap map = CreateDrivingMap(surroundings, false);
         const ReachedCells reached(map, level.playerPlace);
         for (std::size_t index = 1; index < starts.size(); ++index)
             if (areFree[index] && !reached.Contains(starts[index].place, DrivingMap::CellSize))
                 problems.push_back(
                     LevelProblem{std::format("{} cannot be reached by the player", starts[index].name), starts[index].place});
         CheckOpenSides(level, reached, problems);
+        CheckRoutes(level, CreateDrivingMap(surroundings, true), problems);
 
         return problems;
     }

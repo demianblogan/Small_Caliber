@@ -102,6 +102,26 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(Check(level), "");
     }
 
+    TEST(LevelCheckTests, PointsOfRoutesHaveToBeReached)
+    {
+        Level level = CreateGoodLevel();
+        level.enemies.front().order = EnemyOrder::Patrol;
+        level.enemies.front().route = {{10.0f, -20.0f}, {10.0f, 10.0f}};
+        EXPECT_EQ(Check(level), "");
+
+        level.props = {PropPlace{.kind = PropKind::Boulder, .x = 10.0f, .z = 10.0f}};
+        EXPECT_TRUE(Contains(Check(level), "The enemy at [0, -20] cannot drive to the point [10, 10] of its route"));
+
+        // The player can shoot a way through sandbags, the enemy does not.
+        level.props.clear();
+        for (float x = -30.0f; x <= 30.0f; x += 1.0f)
+            level.props.push_back(PropPlace{.kind = PropKind::SandbagWall, .x = x, .z = 0.0f});
+        const std::string problems = Check(level);
+        EXPECT_TRUE(Contains(problems, "to the point [10, 10]"));
+        EXPECT_FALSE(Contains(problems, "to the point [10, -20]"));
+        EXPECT_FALSE(Contains(problems, "cannot be reached by the player"));
+    }
+
     TEST(LevelCheckTests, OnlyRocksAndBridgesStandInWater)
     {
         Level level = CreateGoodLevel();

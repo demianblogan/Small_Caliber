@@ -106,6 +106,10 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelsWindow.h
     Editor/PlaceTool.cpp
     Editor/PlaceTool.h
+    Editor/RouteChanges.cpp
+    Editor/RouteChanges.h
+    Editor/RouteTool.cpp
+    Editor/RouteTool.h
     Editor/SelectTool.cpp
     Editor/SelectTool.h
     Editor/ThingCatalog.cpp

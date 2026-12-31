@@ -30,6 +30,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -70,6 +71,9 @@ namespace SmallCaliber::Gameplay
 
         // Sees what the player sees after the last tick.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
+
+        // Another one after every Rebuild().
+        [[nodiscard]] std::uint32_t GetBuildNumber() const noexcept;
 
         // Where tanks can drive, a quarter of a second old at most.
         [[nodiscard]] const DrivingMap& GetDrivingMap() const noexcept;
@@ -167,6 +171,7 @@ namespace SmallCaliber::Gameplay
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
         DrivingMap m_drivingMap;
+        std::uint32_t m_buildNumber = 0;
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;

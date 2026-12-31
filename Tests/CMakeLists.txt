@@ -28,6 +28,7 @@ add_executable(SmallCaliberTests
     Editor/LevelDocumentTests.cpp
     Editor/LevelFilesTests.cpp
     Editor/LevelHistoryTests.cpp
+    Editor/RouteChangesTests.cpp
     Editor/ThingCatalogTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp

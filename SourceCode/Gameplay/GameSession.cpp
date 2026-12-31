@@ -250,9 +250,11 @@ namespace SmallCaliber::Gameplay
         // The wind and the clouds go on from where they are.
         const double previousTime = m_previousTime;
         const double time = m_time;
+        const std::uint32_t buildNumber = m_buildNumber + 1;
         *this = GameSession(std::move(m_models), std::move(*content), level, aspectRatio);
         m_previousTime = previousTime;
         m_time = time;
+        m_buildNumber = buildNumber;
 
         return {};
     }
@@ -414,6 +416,11 @@ namespace SmallCaliber::Gameplay
     World::LevelSize GameSession::GetLevelSize() const noexcept
     {
         return m_levelSize;
+    }
+
+    std::uint32_t GameSession::GetBuildNumber() const noexcept
+    {
+        return m_buildNumber;
     }
 
     const DrivingMap& GameSession::GetDrivingMap() const noexcept
