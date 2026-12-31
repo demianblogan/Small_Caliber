@@ -91,6 +91,18 @@ namespace SmallCaliber::Gameplay
 
         [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
 
+        // What an enemy sees and hears now.
+        struct EnemySensing
+        {
+            glm::vec2 place{0.0f}; // X and Z
+            float heading = 0.0f;  // Of the turret, like World::Placement::heading
+            SenseRanges ranges;
+            bool isPlayerNoticed = false;
+            bool isSuspicious = false; // Has noticed something shortly before
+        };
+
+        [[nodiscard]] std::vector<EnemySensing> GetEnemySensing() const;
+
         // Lets an enemy drive to a place and stay there, until the level begins again. The number is the one in
         // GetEnemyDriving().
         void SendEnemy(std::size_t number, glm::vec2 goal);

@@ -248,6 +248,14 @@ namespace SmallCaliber::Physics
         return FromBox2D(result.normal);
     }
 
+    bool PhysicsWorld::IsSightFree(const glm::vec3& from, const glm::vec3& to) const
+    {
+        b2QueryFilter filter = b2DefaultQueryFilter();
+        filter.maskBits = ~(LowCategory | MovingCategory | TargetCategory);
+
+        return !b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter).hit;
+    }
+
     std::optional<Hit> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const
     {
         struct Search

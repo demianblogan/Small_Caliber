@@ -28,7 +28,11 @@
             "pitch_sway_percent": 100.0,
             "roll_sway_percent": 100.0,
             "sway_frequency": 1.5,
-            "sway_damping_percent": 45.0
+            "sway_damping_percent": 45.0,
+            "sight_radius": 18.0,
+            "sight_angle_degrees": 100.0,
+            "engine_hearing_radius": 6.0,
+            "shot_hearing_radius": 25.0
         },
         "Grunt": {
             "max_speed": 4.5,
@@ -43,7 +47,11 @@
             "pitch_sway_percent": 100.0,
             "roll_sway_percent": 100.0,
             "sway_frequency": 1.5,
-            "sway_damping_percent": 45.0
+            "sway_damping_percent": 45.0,
+            "sight_radius": 18.0,
+            "sight_angle_degrees": 100.0,
+            "engine_hearing_radius": 6.0,
+            "shot_hearing_radius": 25.0
         }
     }
 }

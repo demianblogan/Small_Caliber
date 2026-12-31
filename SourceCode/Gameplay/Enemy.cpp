@@ -17,11 +17,13 @@ namespace SmallCaliber::Gameplay
     {
         // Another angle than before, or the turret would seem to stand still for too long. Behind the tank nobody looks: its
         // front shows where the player is expected.
-        float ChooseAngle(float before, Core::RandomGenerator& random)
+        float ChooseAngle(float current, Core::RandomGenerator& random)
         {
             constexpr float Widest = glm::radians(110.0f);
             constexpr float SmallestTurn = glm::radians(35.0f);
 
+            // After a noise behind the tank, the turret may still point there.
+            const float before = glm::clamp(current, -Widest, Widest);
             const float lowerEnd = glm::max(before - SmallestTurn, -Widest);
             const float upperStart = glm::min(before + SmallestTurn, Widest);
             const float below = lowerEnd + Widest;
@@ -54,6 +56,15 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    void SetEnemySenses(entt::registry& registry, std::span<const SenseRanges> ranges)
+    {
+        for (const auto [entity, enemy, senses] : registry.view<const Enemy, EnemySenses>().each())
+        {
+            assert(std::to_underlying(enemy.kind) < ranges.size());
+            senses.ranges = ranges[std::to_underlying(enemy.kind)];
+        }
+    }
+
     void LookAround(entt::registry& registry, float seconds, Core::RandomGenerator& random)
     {
         constexpr float ShortestRest = 2.5f;
@@ -62,6 +73,15 @@ namespace SmallCaliber::Gameplay
         for (const auto [entity, look, placement, turret] :
              registry.view<LookingAround, const World::Placement, TankTurret>().each())
         {
+            // Later the turret goes on from where it points then.
+            const EnemySenses* const senses = registry.try_get<EnemySenses>(entity);
+            if (senses != nullptr && senses->suspiciousPlace.has_value())
+            {
+                constexpr float FullTurn = glm::radians(360.0f);
+                look = LookingAround{.to = std::remainder(turret.heading - placement.heading, FullTurn)};
+                continue;
+            }
+
             // At the start of a level some begin at once, so that they do not all turn at the same time.
             if (look.turnDuration == 0.0f)
                 PlanNextLook(look, 0.0f, random);

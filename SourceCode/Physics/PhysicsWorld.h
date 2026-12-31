@@ -102,6 +102,10 @@ namespace SmallCaliber::Physics
         // nothing if the way is free. Moving boxes and targets do not count.
         [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
 
+        // Whether one tank can see another one there. Only high obstacles are in the way: everybody looks over low ones and
+        // targets, and between tanks.
+        [[nodiscard]] bool IsSightFree(const glm::vec3& from, const glm::vec3& to) const;
+
         // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
         // box or a target, but not the one that has fired.
         [[nodiscard]] std::optional<Hit> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;

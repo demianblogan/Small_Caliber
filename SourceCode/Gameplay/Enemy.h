@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
+#include "Gameplay/EnemySenses.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/TankDriving.h"
 
@@ -27,9 +28,11 @@ namespace SmallCaliber::Gameplay
         float turnDuration = 0.0f;
     };
 
-    // Gives every enemy the numbers of its kind. They are in the order of EnemyKind.
+    // Give every enemy the numbers of its kind. They are in the order of EnemyKind.
     void SetEnemyHandling(entt::registry& registry, std::span<const TankHandling> handlings);
+    void SetEnemySenses(entt::registry& registry, std::span<const SenseRanges> ranges);
 
-    // One tick for the turrets of all who are LookingAround. Called before TurnTurrets().
+    // One tick for the turrets of all who are LookingAround. Who has noticed something waits until it is forgotten. Called
+    // before TurnTurrets().
     void LookAround(entt::registry& registry, float seconds, Core::RandomGenerator& random);
 }

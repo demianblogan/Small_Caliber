@@ -17,7 +17,7 @@ namespace SmallCaliber::UI
         };
 
         // In the order of Gameplay::HandlingProperties.
-        constexpr std::array Sliders{
+        constexpr std::array HandlingSliders{
             Slider{.name = "Max Speed", .format = "%.1f m/s"},
             Slider{.name = "Reverse Speed", .format = "%.1f m/s"},
             Slider{.name = "Acceleration", .format = "%.1f m/s\u00B2"},
@@ -32,32 +32,46 @@ namespace SmallCaliber::UI
             Slider{.name = "Swings per Second", .format = "%.1f"},
             Slider{.name = "Damping", .format = "%.0f%%"},
         };
-        static_assert(Sliders.size() == Gameplay::HandlingProperties.size());
+        static_assert(HandlingSliders.size() == Gameplay::HandlingProperties.size());
 
-        void DrawSliders(Gameplay::TankHandling& handling)
+        // In the order of Gameplay::SenseProperties.
+        constexpr std::array SenseSliders{
+            Slider{.name = "Sight", .format = "%.0f m", .newSection = "Senses"},
+            Slider{.name = "Angle of Sight", .format = "%.0f\u00B0"},
+            Slider{.name = "Hears an Engine", .format = "%.0f m"},
+            Slider{.name = "Hears a Shot", .format = "%.0f m"},
+        };
+        static_assert(SenseSliders.size() == Gameplay::SenseProperties.size());
+
+        template <typename Numbers, std::size_t Count>
+        void DrawSliders(const std::array<Slider, Count>& sliders,
+                         const std::array<Gameplay::NumberProperty<Numbers>, Count>& properties, Numbers& numbers)
         {
             ImGui::PushItemWidth(ImGui::GetFontSize() * 16.0f);
-            for (std::size_t index = 0; index < Sliders.size(); ++index)
+            for (std::size_t index = 0; index < Count; ++index)
             {
-                const Gameplay::HandlingProperty& property = Gameplay::HandlingProperties[index];
-                if (Sliders[index].newSection != nullptr)
-                    ImGui::SeparatorText(Sliders[index].newSection);
+                const Gameplay::NumberProperty<Numbers>& property = properties[index];
+                if (sliders[index].newSection != nullptr)
+                    ImGui::SeparatorText(sliders[index].newSection);
 
-                float value = handling.*property.value / property.unit;
+                float value = numbers.*property.value / property.unit;
                 // A number typed after Ctrl+click stays in the range, too.
-                if (ImGui::SliderFloat(Sliders[index].name, &value, property.min, property.max, Sliders[index].format,
+                if (ImGui::SliderFloat(sliders[index].name, &value, property.min, property.max, sliders[index].format,
                                        ImGuiSliderFlags_AlwaysClamp))
-                    handling.*property.value = value * property.unit;
+                    numbers.*property.value = value * property.unit;
             }
             ImGui::PopItemWidth();
         }
 
-        void DrawTab(const char* name, Gameplay::TankHandling& handling)
+        // The player has no senses.
+        void DrawTab(const char* name, Gameplay::TankHandling& handling, Gameplay::SenseRanges* senses)
         {
             if (!ImGui::BeginTabItem(name))
                 return;
 
-            DrawSliders(handling);
+            DrawSliders(HandlingSliders, Gameplay::HandlingProperties, handling);
+            if (senses != nullptr)
+                DrawSliders(SenseSliders, Gameplay::SenseProperties, *senses);
             ImGui::EndTabItem();
         }
     }
@@ -85,9 +99,9 @@ namespace SmallCaliber::UI
         {
             if (ImGui::BeginTabBar("Kinds"))
             {
-                DrawTab("Player", balance.player);
+                DrawTab("Player", balance.player, nullptr);
                 for (std::size_t kind = 0; kind < Gameplay::EnemyNames.size(); ++kind)
-                    DrawTab(Gameplay::EnemyNames[kind].data(), balance.enemies[kind]);
+                    DrawTab(Gameplay::EnemyNames[kind].data(), balance.enemies[kind], &balance.senses[kind]);
                 ImGui::EndTabBar();
             }
             ImGui::Separator();

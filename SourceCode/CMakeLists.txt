@@ -131,6 +131,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Enemy.h
     Gameplay/EnemyOrders.cpp
     Gameplay/EnemyOrders.h
+    Gameplay/EnemySenses.cpp
+    Gameplay/EnemySenses.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp

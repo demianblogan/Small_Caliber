@@ -210,6 +210,7 @@ namespace SmallCaliber::Gameplay
                 addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(kind)], OtherColor);
             registry.emplace<Enemy>(enemy, Enemy{.kind = kind});
             registry.emplace<LookingAround>(enemy);
+            registry.emplace<EnemySenses>(enemy);
             if (level.enemies[index].order != EnemyOrder::Stand)
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
         }
@@ -367,6 +368,8 @@ namespace SmallCaliber::Gameplay
 
         for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
             look = LookingAround{};
+        for (const auto [enemy, senses] : m_registry.view<EnemySenses>().each())
+            senses = EnemySenses{.ranges = senses.ranges};
         m_registry.clear<WayDriving, PassageClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
@@ -392,6 +395,7 @@ namespace SmallCaliber::Gameplay
     {
         SetPlayerHandling(m_registry, balance.player);
         SetEnemyHandling(m_registry, balance.enemies);
+        SetEnemySenses(m_registry, balance.senses);
     }
 
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
@@ -450,6 +454,20 @@ namespace SmallCaliber::Gameplay
                 result.isGoalReachable = driving->isSearchNeeded || driving->way.isComplete;
             }
         }
+
+        return enemies;
+    }
+
+    std::vector<GameSession::EnemySensing> GameSession::GetEnemySensing() const
+    {
+        std::vector<EnemySensing> enemies;
+        for (const auto [tank, senses, placement, turret] :
+             m_registry.view<const EnemySenses, const World::Placement, const TankTurret>().each())
+            enemies.push_back(EnemySensing{.place = glm::vec2(placement.position.x, placement.position.z),
+                                           .heading = turret.heading,
+                                           .ranges = senses.ranges,
+                                           .isPlayerNoticed = senses.isPlayerNoticed,
+                                           .isSuspicious = senses.suspiciousPlace.has_value()});
 
         return enemies;
     }
@@ -548,6 +566,7 @@ namespace SmallCaliber::Gameplay
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_physics, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
         LookAround(m_registry, seconds, m_enemyRandom);
+        NoticePlayers(m_registry, m_physics, seconds);
         TurnTurrets(m_registry, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
@@ -571,8 +590,12 @@ namespace SmallCaliber::Gameplay
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
         {
             AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
-            if (m_isCameraShakeOn && m_registry.all_of<Player>(shot.tank))
-                m_camera.Kick(-shot.direction);
+            if (m_registry.all_of<Player>(shot.tank))
+            {
+                HearShot(m_registry, shot.muzzle);
+                if (m_isCameraShakeOn)
+                    m_camera.Kick(-shot.direction);
+            }
         }
     }
 

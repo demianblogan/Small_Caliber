@@ -6,12 +6,14 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <span>
@@ -96,6 +98,51 @@ namespace SmallCaliber::Editor
                 painter.DrawDot(PutOnGround(point), DotRadius, color);
         }
 
+        // One line around everything where the crew notices a player: a sector to the front and a circle around the tank.
+        std::vector<glm::vec3> CreateSenseOutline(const Gameplay::GameSession::EnemySensing& enemy)
+        {
+            constexpr int CornerCount = 96;
+
+            std::vector<glm::vec3> points;
+            const auto addArc = [&](float start, float end, float radius)
+            {
+                const float share = (end - start) / glm::radians(360.0f);
+                const int count = std::max(static_cast<int>(share * static_cast<float>(CornerCount)), 1);
+                for (int index = 0; index <= count; ++index)
+                {
+                    // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
+                    const float angle =
+                        enemy.heading + glm::mix(start, end, static_cast<float>(index) / static_cast<float>(count));
+                    points.push_back(PutOnGround(enemy.place - glm::vec2(std::sin(angle), std::cos(angle)) * radius));
+                }
+            };
+            const float halfAngle = enemy.ranges.sightAngle * 0.5f;
+            addArc(-halfAngle, halfAngle, std::max(enemy.ranges.sightRadius, enemy.ranges.engineRadius));
+            addArc(halfAngle, glm::radians(360.0f) - halfAngle, enemy.ranges.engineRadius);
+
+            return points;
+        }
+
+        void DrawSenses(const LevelPainter& painter, std::span<const Gameplay::GameSession::EnemySensing> enemies)
+        {
+            constexpr float SightWidth = 0.18f; // In heights of the text
+            constexpr float ShotWidth = 0.08f;
+            constexpr ImU32 ShotColor = IM_COL32(90, 190, 255, 200);
+
+            for (const Gameplay::GameSession::EnemySensing& enemy : enemies)
+            {
+                painter.DrawOutline(CreateEllipse(enemy.place, glm::vec2(enemy.ranges.shotRadius), 0.0f), ShotColor,
+                                    ShotWidth);
+
+                ImU32 color = IM_COL32(255, 255, 255, 220);
+                if (enemy.isPlayerNoticed)
+                    color = IM_COL32(255, 50, 40, 255);
+                else if (enemy.isSuspicious)
+                    color = IM_COL32(255, 170, 30, 255);
+                painter.DrawOutline(CreateSenseOutline(enemy), color, SightWidth);
+            }
+        }
+
         void DrawWayToMouse(const LevelPainter& painter, const DrivingMap& map, glm::vec2 start, glm::vec2 goal)
         {
             const Core::TimePoint searchStart = Core::Clock::now();
@@ -117,13 +164,15 @@ namespace SmallCaliber::Editor
     void DrivingView::Draw(const UI::DrivingViewSettings& settings, Gameplay::GameSession& session,
                            const Renderer::Camera& camera, float aspectRatio)
     {
-        if (!settings.isMapVisible && !settings.isWayVisible && !settings.isSending)
+        if (!settings.isMapVisible && !settings.isWayVisible && !settings.areSensesVisible && !settings.isSending)
             return;
 
         const LevelPainter painter(camera, aspectRatio);
         const glm::vec2 mouse = FindMouseOnGround(camera, aspectRatio);
         if (settings.isMapVisible)
             DrawMap(painter, session.GetDrivingMap(), glm::vec2(camera.target.x, camera.target.z));
+        if (settings.areSensesVisible)
+            DrawSenses(painter, session.GetEnemySensing());
         if (settings.isWayVisible)
             DrawWayToMouse(painter, session.GetDrivingMap(), session.GetPlayerPlace(), mouse);
         if (settings.isSending)

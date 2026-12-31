@@ -151,11 +151,12 @@ the editor.
 | 3 | `feat/camera-zoom`    | ✅     | The player looks closer with the mouse wheel or the right stick |
 | 4 | `feat/enemy-driving`  | ✅     | The Scout is a tank with numbers of its own; a map of where tanks can drive, and the search for a way; the Scout stands still, patrols or drives to a goal; its order and the visible route are set in the editor; tanks let each other pass, cross a bridge one by one and never get stuck |
 | 5 | `feat/aim-distance`   | ✅     | A shell explodes where the player aims, with the mouse; with a stick the aim is always as far away as possible |
-| 6 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
-| 7 | `feat/level-1`        | ⏳     | Level 1 becomes longer, with new parts and models: a field of wheat, a sawmill, a larger camp |
-| 8 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
-| 9 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
-| 10| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
+| 6 | `feat/scout`          | 🔨     | The enemies see far to the front, hear engines and shots; all distances can be set and seen in the editor, for a level, too; the Scout fires, chases, drives around its friends, looks after a noise, searches and returns; damage at the place of the hit and the end of a tank; trying help with aiming for the gamepad |
+| 7 | `feat/hud`            | ⏳     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
+| 8 | `feat/level-1`        | ⏳     | Level 1 becomes longer, with new parts and models: a field of wheat, a sawmill, a larger camp |
+| 9 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
+| 10| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 11| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
 
 **Decided:**
 

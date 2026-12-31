@@ -790,6 +790,10 @@ what is near the picture has to be drawn.
 - **Enemies** (`Enemy`) are the same tanks as that of the player, with numbers for every kind; only the orders come
   from the game. A crew without a task has the component `LookingAround`: its turret rests, turns calmly to
   another side and rests again.
+- **What enemies notice** (`EnemySenses`): the crew sees in a sector in front of the barrel, so the turret shows where it
+  looks. Only high obstacles hide the player, and only if they hide the whole tank. All around, it hears the engine nearby and
+  shots farther away. The turret turns to what was noticed, and after 4 seconds the crew forgets it. Every kind has
+  its own ranges in `Tanks.json`; *Driving → Show Senses of Enemies* in the console draws them.
 - **Where tanks can drive** is known by the `DrivingMap`: the level in squares of 50 cm. Each says whether the middle of a
   tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
   `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
