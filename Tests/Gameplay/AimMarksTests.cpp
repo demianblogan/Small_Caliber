@@ -116,6 +116,9 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_LT(fired.position.z, loaded.position.z); // The upper line is farther from the middle
         EXPECT_LT(fired.color.a, loaded.color.a);
+
+        // No line crosses the flash.
+        EXPECT_FLOAT_EQ(CreateMarks({0.0f, Height, -12.0f}, 0.0f, {}, {}, 1.0f).front().color.a, 0.0f);
     }
 
     TEST(AimMarksTests, SizeAndColorCanBeChosen)

@@ -22,6 +22,7 @@ struct PixelInput
     float4 position : SV_Position;
     float2 place : PLACE; // On the square, from -1 to 1
     float sunVisibility : SUN_VISIBILITY;
+    float3 lampLight : LAMP_LIGHT;
     nointerpolation float4 color : COLOR;
     nointerpolation float seed : SEED;
     nointerpolation float age : AGE;
@@ -48,6 +49,7 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
     output.position = mul(Camera.viewProjection, float4(worldPosition, 1.0));
     output.place = place;
     output.sunVisibility = CalculateParticleSunVisibility(shadowPosition);
+    output.lampLight = CalculateLampLight(shadowPosition, float3(0.0, 1.0, 0.0));
     output.color = float4(puff.color, puff.opacity);
     output.seed = puff.seed;
     output.age = puff.age;
@@ -85,7 +87,7 @@ PixelOutput PixelMain(PixelInput input)
     const float3 normal = ConvertToWorld(normalize(float3(side, towardsCamera)));
 
     const float sunShare = saturate((dot(normal, Sun.directionToSun) + Wrap) / (1.0 + Wrap));
-    const float3 light = Sun.color / Pi * (sunShare * input.sunVisibility) + CalculateSky(normal, 1.0);
+    const float3 light = Sun.color / Pi * (sunShare * input.sunVisibility) + CalculateSky(normal, 1.0) + input.lampLight;
 
     PixelOutput output;
     output.color = float4(input.color.rgb * light, input.color.a * coverage);

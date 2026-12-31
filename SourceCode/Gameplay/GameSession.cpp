@@ -7,6 +7,7 @@
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
 #include "Gameplay/ModelLoading.h"
+#include "Gameplay/MuzzleBlast.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Player.h"
@@ -342,6 +343,7 @@ namespace SmallCaliber::Gameplay
         m_newTrackPrints.clear();
         m_areTracksErased = true;
         m_shells.Clear();
+        m_glows.Clear();
         m_puffs.Clear();
         m_debris.Clear();
         m_surfaceMarks.Clear();
@@ -444,7 +446,9 @@ namespace SmallCaliber::Gameplay
 
         // The shells first: a new one starts at the end of the barrel.
         m_shells.Update(m_physics, seconds);
-        FireGuns(m_registry, m_physics, seconds, m_shells);
+        m_glows.Update(seconds);
+        for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
+            AddMuzzleBlast(m_registry, shot, m_effectRandom, m_glows, m_puffs);
     }
 
     void GameSession::Rest(float seconds)
@@ -466,6 +470,7 @@ namespace SmallCaliber::Gameplay
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
         scene.glows.clear();
         m_shells.Collect(m_models.shell, interpolationFactor, scene);
+        m_glows.Collect(interpolationFactor, scene);
 
         std::vector<glm::vec3> playerPositions;
         for (const entt::entity tank : m_registry.view<const Player>())

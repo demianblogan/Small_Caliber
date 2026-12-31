@@ -6,6 +6,7 @@
 #include "Renderer/DebrisPiece.h"
 #include "Renderer/FSRPreset.h"
 #include "Renderer/Glow.h"
+#include "Renderer/Lamp.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
 #include "Renderer/PostEffectSettings.h"
@@ -91,6 +92,9 @@ namespace SmallCaliber::Renderer
 
         // Drawn after the puffs, in any order.
         std::vector<Glow> glows;
+
+        // Light everything around them. Only the first MaxLampCount ones are shown, see ShaderConstants.h.
+        std::vector<Lamp> lamps;
 
         // Drawn after the puffs.
         std::vector<TapePiece> tape;

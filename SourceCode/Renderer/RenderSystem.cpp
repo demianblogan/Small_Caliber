@@ -1212,7 +1212,7 @@ namespace SmallCaliber::Renderer
 
             const SkyLight& sky = scene.light.sky;
             const bool areFramesMixed = antiAliasing != AntiAliasing::Off;
-            const SkyConstants skyConstants{
+            SkyConstants skyConstants{
                 .zenithColor = sky.zenithColor * sky.brightness,
                 .horizonColor = sky.horizonColor * sky.brightness,
                 .groundColor = sky.groundColor * sky.brightness,
@@ -1221,7 +1221,10 @@ namespace SmallCaliber::Renderer
                 .sampleTurn = areFramesMixed ? CalculateSampleTurn(frameNumber) : 0.0f,
                 .areFramesMixed = areFramesMixed ? 1u : 0u,
                 .shadowSoftness = std::tan(SunSpread) * static_cast<float>(scene.lighting.shadowSoftness) / 100.0f,
+                .lampCount = static_cast<std::uint32_t>(std::min(scene.lamps.size(), MaxLampCount)),
             };
+            for (std::size_t index = 0; index < skyConstants.lampCount; ++index)
+                skyConstants.lamps[index] = {.position = scene.lamps[index].position, .color = scene.lamps[index].color};
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 

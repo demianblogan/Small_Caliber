@@ -4,6 +4,8 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace SmallCaliber::Renderer
@@ -89,6 +91,9 @@ namespace SmallCaliber::Renderer
         std::uint32_t cloudMap = NoCloudMap;
     };
 
+    // So many lamps light a picture at once. More would make every pixel slower.
+    inline constexpr std::size_t MaxLampCount = 4;
+
     // Goes through a buffer: there is no room for it among the numbers that are written right into the command list.
     //
     // A vector must not cross a border of 16 bytes there, so every one is filled up. The colors contain the brightness.
@@ -115,7 +120,20 @@ namespace SmallCaliber::Renderer
 
         // By how many meters the edge of a shadow becomes wider with every meter to the thing that throws it.
         float shadowSoftness = 0.0f;
-        float unused4[2] = {};
+
+        // Of the lamps below.
+        std::uint32_t lampCount = 0;
+        float unused4 = 0.0f;
+
+        struct Lamp
+        {
+            glm::vec3 position{0.0f};
+            float unused1 = 0.0f;
+            glm::vec3 color{0.0f};
+            float unused2 = 0.0f;
+        };
+
+        std::array<Lamp, MaxLampCount> lamps;
     };
 
     // Goes through a buffer like SkyConstants.

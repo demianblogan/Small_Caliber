@@ -13,10 +13,13 @@
 
 namespace SmallCaliber::Gameplay
 {
-    void FireGuns(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds, FlyingShells& shells)
+    std::vector<Shot> FireGuns(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds,
+                               FlyingShells& shells)
     {
-        constexpr float Tolerance = 1e-4f; // The sum of many ticks is not exact
+        constexpr float RecoilTime = 0.45f; // In seconds
+        constexpr float Tolerance = 1e-4f;  // The sum of many ticks is not exact
 
+        std::vector<Shot> shots;
         for (const auto [tank, gun, drive, rig, turret, placement, body] :
              registry
                  .view<TankGun, const TankDrive, const TankRig, const TankTurret, const World::Placement,
@@ -24,10 +27,14 @@ namespace SmallCaliber::Gameplay
                  .each())
         {
             gun.reloadLeft = std::max(gun.reloadLeft - seconds, 0.0f);
+            gun.previousRecoil = gun.recoil;
+            gun.recoil = std::max(gun.recoil - seconds / RecoilTime, 0.0f);
             if (!gun.isFiring || gun.reloadLeft > Tolerance)
                 continue;
 
             gun.reloadLeft = drive.handling.reloadTime;
+            gun.previousRecoil = 1.0f;
+            gun.recoil = 1.0f;
 
             // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
             const glm::vec3 axis = placement.position + glm::vec3(0.0f, rig.muzzleHeight, 0.0f);
@@ -45,7 +52,10 @@ namespace SmallCaliber::Gameplay
                 shell.range = 0.0f;
             }
             shells.Fire(shell);
+            shots.push_back(Shot{.tank = tank, .muzzle = shell.position, .direction = direction});
         }
+
+        return shots;
     }
 
     float CalculateReloading(const entt::registry& registry, entt::entity tank)
@@ -53,5 +63,17 @@ namespace SmallCaliber::Gameplay
         const float reloadTime = registry.get<TankDrive>(tank).handling.reloadTime;
 
         return std::clamp(registry.get<TankGun>(tank).reloadLeft / reloadTime, 0.0f, 1.0f);
+    }
+
+    float CalculateBarrelShift(float recoil)
+    {
+        constexpr float Way = 0.42f;       // In meters
+        constexpr float JumpShare = 0.12f; // Of the time: on the way back
+        constexpr float ReturnPower = 1.6f;
+
+        if (recoil > 1.0f - JumpShare)
+            return Way * (1.0f - recoil) / JumpShare;
+
+        return Way * std::pow(recoil / (1.0f - JumpShare), ReturnPower);
     }
 }

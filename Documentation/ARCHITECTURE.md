@@ -457,9 +457,13 @@ lump or a leaf out of each and smooths its edge, because it is only a few pixels
 and lie for a moment; they belong only to the picture and not to the physics. On the meadow they start above the blades
 and the shreds are lighter than the grass, otherwise nobody would see them.
 
-**What gives light by itself** (`Glow`: the tail of a shell and the ball around it) is added to the picture instead of
+**What gives light by itself** (`Glow`: the tail of a shell, flames, sparks) is added to the picture instead of
 covering it, so the order does not matter. The colors are much brighter than white, or nobody would see them in the sun.
-A glow does not light the things around it.
+Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and sparks in ticks.
+
+A glow does not light the things around it, a `Lamp` does: a point without shadows that every surface, the grass, the
+water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
+the newest first. Without a lamp the loop in the shaders ends at once.
 
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
@@ -792,6 +796,9 @@ what is near the picture has to be drawn.
   every obstacle is either high or low (`ObstacleHeight`): stumps, the railings of a bridge, the banks of deep water and
   the tape at the border do not stop a shell. The barrel reaches into walls; then the shell ends right there. The range,
   the speed and the time of loading are numbers of `TankHandling`. The figure at the aim shows the loading.
+  `FireGuns` returns the shots of the tick, and `AddMuzzleBlast` makes of each what is seen: flames, sparks, a lamp for a
+  tenth of a second, a haze of smoke and a kick for the springs of the hull (`HullSway`). The barrel slides back in the
+  model only (`CalculateBarrelShift`); shells always start at the place of the resting barrel.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

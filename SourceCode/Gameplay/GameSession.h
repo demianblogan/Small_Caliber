@@ -4,6 +4,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
+#include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
@@ -155,6 +156,7 @@ namespace SmallCaliber::Gameplay
         bool m_areTracksErased = true;
 
         FlyingShells m_shells;
+        FlyingGlows m_glows;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

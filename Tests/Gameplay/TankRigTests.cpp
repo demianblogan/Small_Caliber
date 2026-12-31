@@ -29,11 +29,11 @@ namespace SmallCaliber::Gameplay
             m_rig = std::move(*rig);
         }
 
-        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right, float turretTurn = 0.0f,
-                                                  const HullTilt& tilt = {}) const
+        [[nodiscard]] std::vector<glm::mat4> Pose(float left, float right, float turretTurn = 0.0f, const HullTilt& tilt = {},
+                                                  float barrelShift = 0.0f) const
         {
             std::vector<glm::mat4> transforms;
-            PoseTank(m_rig, {left, right}, turretTurn, tilt, transforms);
+            PoseTank(m_rig, {left, right}, turretTurn, tilt, barrelShift, transforms);
 
             return transforms;
         }
@@ -169,6 +169,15 @@ namespace SmallCaliber::Gameplay
     {
         EXPECT_NEAR(m_rig.hullSize.x, 2.42f, 0.01f);
         EXPECT_NEAR(m_rig.hullSize.y, 4.21f, 0.02f);
+    }
+
+    TEST_F(TankRigTests, BarrelSlidesBackInTheTurret)
+    {
+        const std::vector<glm::mat4> rest = Pose(0.0f, 0.0f);
+        const std::vector<glm::mat4> shifted = Pose(0.0f, 0.0f, 0.0f, {}, 0.3f);
+
+        EXPECT_NEAR(shifted[m_rig.barrel][3].z - rest[m_rig.barrel][3].z, 0.3f, 1e-5f); // Forward is -Z
+        EXPECT_EQ(shifted[m_rig.turret], rest[m_rig.turret]);
     }
 
     TEST_F(TankRigTests, EndOfTheBarrelIsFound)

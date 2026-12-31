@@ -34,6 +34,7 @@ add_executable(SmallCaliberTests
     Gameplay/BreakablesTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
+    Gameplay/FlyingGlowsTests.cpp
     Gameplay/FlyingShellsTests.cpp
     Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
@@ -43,6 +44,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelCheckTests.cpp
     Gameplay/LevelFileTests.cpp
     Gameplay/LevelItemsTests.cpp
+    Gameplay/MuzzleBlastTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp
     Gameplay/PropsTests.cpp

@@ -27,6 +27,7 @@ namespace SmallCaliber::Gameplay
     // ends as far away as the aim. While the turret turns, the line comes closer to the figure.
     //
     // The reloading is 1 right after a shot and 0 when the gun is loaded: the figure jumps apart, turns pale and closes again.
+    // The line is gone for a moment, so that it does not cross the flash.
     //
     // Everything has a dark edge, so that it is seen on snow and sand, too.
     void AddAimMarks(const glm::vec3& aimPoint, const BarrelView& barrel, const AimSettings& settings, float reloading,

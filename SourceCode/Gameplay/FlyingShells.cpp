@@ -114,10 +114,10 @@ namespace SmallCaliber::Gameplay
                                                      .halfLength = length * 0.5f,
                                                      .direction = direction,
                                                      .halfWidth = TailHalfWidth,
-                                                     .color = TailColor});
+                                                     .color = TailColor,
+                                                     .kind = Renderer::Glow::Kind::Tail});
             scene.glows.push_back(Renderer::Glow{.position = place,
                                                  .halfLength = HaloRadius,
-                                                 .direction = glm::vec3(0.0f),
                                                  .halfWidth = HaloRadius,
                                                  .color = HaloColor,
                                                  .opacity = HaloOpacity});

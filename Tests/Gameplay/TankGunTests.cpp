@@ -36,7 +36,7 @@ namespace SmallCaliber::Gameplay
         void RunTicks(int count)
         {
             for (int tick = 0; tick < count; ++tick)
-                FireGuns(m_registry, m_physics, Tick, m_shells);
+                m_shotCount += FireGuns(m_registry, m_physics, Tick, m_shells).size();
         }
 
         [[nodiscard]] glm::vec3 FindShell() const
@@ -50,6 +50,7 @@ namespace SmallCaliber::Gameplay
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         FlyingShells m_shells;
+        std::size_t m_shotCount = 0;
         const entt::entity m_tank = m_registry.create();
     };
 
@@ -61,6 +62,19 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(m_shells.GetCount(), 1);
         RunTicks(1); // One second is over
         EXPECT_EQ(m_shells.GetCount(), 2);
+        EXPECT_EQ(m_shotCount, 2);
+    }
+
+    TEST_F(TankGunTests, BarrelJumpsBackAndReturnsBeforeTheNextShot)
+    {
+        RunTicks(1);
+        const TankGun& gun = m_registry.get<TankGun>(m_tank);
+        EXPECT_FLOAT_EQ(CalculateBarrelShift(gun.recoil), 0.0f); // It starts from its place
+
+        RunTicks(4);
+        EXPECT_GT(CalculateBarrelShift(gun.recoil), 0.3f);
+        RunTicks(30);
+        EXPECT_FLOAT_EQ(CalculateBarrelShift(gun.recoil), 0.0f);
     }
 
     TEST_F(TankGunTests, GunIsSilentWithoutAnOrderAndLoads)

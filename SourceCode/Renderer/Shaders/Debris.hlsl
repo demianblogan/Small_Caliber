@@ -31,6 +31,7 @@ struct PixelInput
     nointerpolation float seed : SEED;
     nointerpolation uint kind : KIND;
     nointerpolation float sunVisibility : SUN_VISIBILITY;
+    nointerpolation float3 lampLight : LAMP_LIGHT;
 };
 
 struct PixelOutput
@@ -63,6 +64,7 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
     output.seed = piece.seed;
     output.kind = piece.kind;
     output.sunVisibility = CalculateParticleSunVisibility(piece.position);
+    output.lampLight = CalculateLampLight(piece.position, float3(0.0, 1.0, 0.0));
 
     return output;
 }
@@ -104,7 +106,7 @@ PixelOutput PixelMain(PixelInput input)
         normal = ConvertToWorld(normalize(float3(side, sqrt(max(1.0 - dot(side, side), 0.05)))));
         sunShare = saturate(dot(normal, Sun.directionToSun));
     }
-    const float3 light = Sun.color / Pi * (sunShare * input.sunVisibility) + CalculateSky(normal, 1.0);
+    const float3 light = Sun.color / Pi * (sunShare * input.sunVisibility) + CalculateSky(normal, 1.0) + input.lampLight;
 
     PixelOutput output;
     output.color = float4(input.color * light, coverage);

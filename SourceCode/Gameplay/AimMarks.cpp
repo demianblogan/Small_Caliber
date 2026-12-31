@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -195,7 +196,15 @@ namespace SmallCaliber::Gameplay
 
         // The line stops before the figure and does not cover it.
         const float distanceToAim = loadedRadius * 1.15f;
+        const auto firstMark = static_cast<std::ptrdiff_t>(marks.size());
         AddLine(settings.line, barrel, glm::distance(aimPoint, barrel.position) - distanceToAim, color, marks);
+
+        // Only the line is in the list so far that this call has made.
+        constexpr float HiddenReloading = 0.80f;
+        constexpr float ShownReloading = 0.55f;
+        const float lineOpacity = 1.0f - glm::smoothstep(ShownReloading, HiddenReloading, reloading);
+        for (Renderer::Mark& mark : marks | std::views::drop(firstMark))
+            mark.color.a *= lineOpacity;
 
         Sheet sheet{.middle = aimPoint};
         if (settings.position == AimPosition::FacingScreen)

@@ -32,6 +32,7 @@ struct PixelInput
     float2 place : PLACE;   // On the mark, from -1 to 1
     float2 ground : GROUND; // X and Z in the world
     float sunVisibility : SUN_VISIBILITY;
+    float3 lampLight : LAMP_LIGHT;
     nointerpolation float2 halfSize : HALF_SIZE;
     nointerpolation float opacity : OPACITY;
     nointerpolation float seed : SEED;
@@ -64,6 +65,7 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
     output.place = place;
     output.ground = ground;
     output.sunVisibility = CalculateParticleSunVisibility(worldPosition);
+    output.lampLight = CalculateLampLight(worldPosition, float3(0.0, 1.0, 0.0));
     output.halfSize = mark.halfSize;
     output.opacity = mark.opacity;
     output.seed = mark.seed;
@@ -132,7 +134,8 @@ PixelOutput PixelMain(PixelInput input)
     const float waterShare = smoothstep(-0.005, 0.02, waterDepth);
 
     const float3 up = float3(0.0, 1.0, 0.0);
-    const float3 light = Sun.color * (Sun.directionToSun.y / Pi * input.sunVisibility) + CalculateSky(up, 1.0);
+    const float3 light =
+        Sun.color * (Sun.directionToSun.y / Pi * input.sunVisibility) + CalculateSky(up, 1.0) + input.lampLight;
 
     PixelOutput output;
     if (input.kind == WetGroundKind)

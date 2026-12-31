@@ -264,7 +264,8 @@ PixelOutput PixelMain(PixelInput input)
     const float3 up = float3(0.0, 1.0, 0.0);
     const float sunVisibility =
         CalculateSunVisibility(input.worldPosition, up, input.position.xy, 6, 8) * ReadCloudVisibility(input.worldPosition);
-    const float3 light = Sun.color * (Sun.directionToSun.y / Pi * sunVisibility) + CalculateSky(up, 1.0);
+    const float3 light = Sun.color * (Sun.directionToSun.y / Pi * sunVisibility) + CalculateSky(up, 1.0) +
+                         CalculateLampLight(input.worldPosition, up);
 
     // Small points where the waves mirror the sun.
     const float3 toView = normalize(Camera.position - input.worldPosition);

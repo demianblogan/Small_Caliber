@@ -121,6 +121,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
+    Gameplay/FlyingGlows.cpp
+    Gameplay/FlyingGlows.h
     Gameplay/FlyingShells.cpp
     Gameplay/FlyingShells.h
     Gameplay/GameSession.cpp
@@ -146,6 +148,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelItems.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
+    Gameplay/MuzzleBlast.cpp
+    Gameplay/MuzzleBlast.h
     Gameplay/PlantMotion.cpp
     Gameplay/PlantMotion.h
     Gameplay/Plants.cpp
@@ -276,6 +280,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/ImageData.h
     Renderer/Jitter.cpp
     Renderer/Jitter.h
+    Renderer/Lamp.h
     Renderer/LightingSettings.h
     Renderer/Mark.h
     Renderer/Mesh.cpp
