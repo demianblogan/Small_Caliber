@@ -722,6 +722,20 @@ Left out, because measurements showed that it saves almost nothing or looks wors
 models for things far away, ambient occlusion from a smaller depth or with fewer steps, and work
 in several threads.
 
+**The speed of a battle** (`--shooting`, the branch `feat/shots` of 0.5), without anti-aliasing. All
+were measured one after the other in the power mode "Best performance":
+
+| What is seen                  | Level 1            | Test ground        |
+|-------------------------------|--------------------|--------------------|
+| 0.4.0, the tank drives        | 84 FPS, 11.8 ms    | 87 FPS, 11.4 ms    |
+| 0.5, the tank drives          | 86 FPS, 11.6 ms    | 89 FPS, 11.2 ms    |
+| 0.5, it fires once per second | 84 FPS, 11.8 ms    | 87 FPS, 11.4 ms    |
+
+- One tank that fires costs about 0.25 ms of the video card and 0.1 ms or less of the processor.
+- The waves of the water need 0.1 ms and the bloom 0.25 ms, also while nobody fires. The simpler trees
+  of 0.5 give back more than that.
+- A battle with several tanks is measured in `perf/battle`.
+
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display
 Resolution** is gray there: a preset of FSR or DLSS makes the game faster and keeps the
