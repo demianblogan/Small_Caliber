@@ -145,6 +145,36 @@ namespace SmallCaliber::Physics
         EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), glm::vec3(8.0f, 0.0f, 0.0f)).has_value());
     }
 
+    TEST(PhysicsWorldTests, ShellHitsTheNearestThingButNotTheOneThatFiredIt)
+    {
+        PhysicsWorld physics;
+        const BodyHandle shooter = physics.AddMovingBox(Box{});
+        static_cast<void>(physics.AddMovingBox(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)}));
+        physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -9.0f)});
+
+        const std::optional<glm::vec3> hit = physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), shooter);
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_NEAR(hit->z, -4.5f, Tolerance);
+
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -3.0f), shooter).has_value()); // Too short
+    }
+
+    TEST(PhysicsWorldTests, ShellFliesOverLowObstaclesWaterAndTheBorder)
+    {
+        PhysicsWorld physics;
+        physics.AddObstacle(Box{.position = glm::vec3(0.0f, 0.0f, -3.0f)}, ObstacleHeight::Low);
+        static_cast<void>(physics.AddRoundObstacle(glm::vec3(0.0f, 0.0f, -6.0f), 0.5f, ObstacleHeight::Low));
+        physics.AddOutline(std::vector<glm::vec2>{{-4.0f, -8.0f}, {4.0f, -8.0f}, {4.0f, -10.0f}, {-4.0f, -10.0f}});
+        physics.AddBorder(std::vector<glm::vec2>{{-12.0f, -12.0f}, {12.0f, -12.0f}, {12.0f, 12.0f}, {-12.0f, 12.0f}});
+
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f), BodyHandle{}).has_value());
+
+        // Tanks do not get over them.
+        const BodyHandle tank = physics.AddMovingBox(Box{});
+        Move(physics, tank, glm::vec3(0.0f, 0.0f, -8.0f), 0.0f);
+        EXPECT_NEAR(physics.GetState(tank).position.z, -2.0f, 0.05f);
+    }
+
     TEST(PhysicsWorldTests, WorldCanBeMovedToAnotherObject)
     {
         PhysicsWorld first;

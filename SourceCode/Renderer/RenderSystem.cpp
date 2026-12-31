@@ -126,6 +126,7 @@ namespace SmallCaliber::Renderer
             SurfaceMark,
             Debris,
             Puff,
+            Glow,
             TransparentMesh,
             Tape,
             TapeOverScene,
@@ -221,6 +222,12 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                GraphicsPipelineDescription{
+                    .shaderName = "Glow",
+                    .isGlowing = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
                 // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
@@ -282,6 +289,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer surfaceMarks;
             UploadBuffer debris;
             UploadBuffer puffs;
+            UploadBuffer glows;
             UploadBuffer tape;
             UploadBuffer sky;
             UploadBuffer ground;
@@ -811,6 +819,8 @@ namespace SmallCaliber::Renderer
             DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
+            bindPipeline(PipelineKind::Glow);
+            DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
 
             // Last, over everything that is seen through them.
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
@@ -1194,6 +1204,8 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.debris.Write(device, std::as_bytes(std::span(scene.debris))); !written.has_value())
                 return written;
             if (const auto written = frame.puffs.Write(device, std::as_bytes(std::span(scene.puffs))); !written.has_value())
+                return written;
+            if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(scene.glows))); !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
                 return written;

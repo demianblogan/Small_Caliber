@@ -51,6 +51,7 @@ console.
 |-----------------|--------------------|-------------|
 | Drive           | W, A, S, D         | Left stick  |
 | Aim the turret  | Mouse              | Right stick |
+| Fire            | Left mouse button  | Right trigger |
 | Zoom            | Mouse wheel        | Press the right stick |
 | Window / screen | Alt+Enter          |             |
 

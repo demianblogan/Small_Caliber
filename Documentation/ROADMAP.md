@@ -147,12 +147,13 @@ the editor.
 | # | Branch                | Status | Steps                                                               |
 |---|-----------------------|--------|---------------------------------------------------------------------|
 | 1 | `feat/shots`          | 🔨     | The look of a shot, chosen on a page with variants; firing and the flight of the shell; the flash with its light, smoke, recoil; a blast that bends grass, bushes and trees; waves on brooks, rivers and fords, from shells and from tanks that drive through; hits on everything that stays whole and on everything that breaks; bales of hay that roll; barriers that only shells can break; trying bloom |
-| 2 | `perf/forest`         | ⏳     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
-| 3 | `feat/enemy-driving`  | ⏳     | The Scout stands still, patrols or drives to a goal, goes around obstacles and never gets stuck |
-| 4 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
-| 5 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
-| 6 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
-| 7 | `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
+| 2 | `perf/forest`         | ✅     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
+| 3 | `feat/camera-zoom`    | ✅     | The player looks closer with the mouse wheel or the right stick |
+| 4 | `feat/enemy-driving`  | ⏳     | The Scout stands still, patrols or drives to a goal, goes around obstacles and never gets stuck |
+| 5 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
+| 6 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
+| 7 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 8 | `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
 
 **Decided:**
 

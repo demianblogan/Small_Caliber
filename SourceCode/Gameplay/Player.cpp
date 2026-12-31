@@ -1,5 +1,6 @@
 #include "Gameplay/Player.h"
 
+#include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
@@ -14,12 +15,14 @@ namespace SmallCaliber::Gameplay
 {
     void ApplyControls(entt::registry& registry, int playerNumber, const Input::TankControls& controls)
     {
-        for (const auto [entity, player, drive, turret] : registry.view<Player, TankDrive, const TankTurret>().each())
+        for (const auto [entity, player, drive, gun, turret] :
+             registry.view<Player, TankDrive, TankGun, const TankTurret>().each())
         {
             if (player.number != playerNumber)
                 continue;
 
             drive.moveDirection = controls.moveDirection;
+            gun.isFiring = controls.isFiring;
 
             // The heading is 0 when the barrel points up on the screen and grows counter-clockwise.
             if (glm::length(controls.aimDirection) > 0.0f)

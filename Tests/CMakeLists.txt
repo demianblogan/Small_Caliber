@@ -34,6 +34,7 @@ add_executable(SmallCaliberTests
     Gameplay/BreakablesTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
+    Gameplay/FlyingShellsTests.cpp
     Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/HullSwayTests.cpp
@@ -51,6 +52,7 @@ add_executable(SmallCaliberTests
     Gameplay/SurfaceMarksTests.cpp
     Gameplay/TankBalanceTests.cpp
     Gameplay/TankDrivingTests.cpp
+    Gameplay/TankGunTests.cpp
     Gameplay/TankRigTests.cpp
     Gameplay/TankStanceTests.cpp
     Gameplay/TankTurretTests.cpp

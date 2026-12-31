@@ -121,6 +121,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
+    Gameplay/FlyingShells.cpp
+    Gameplay/FlyingShells.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
     Gameplay/Groves.cpp
@@ -163,6 +165,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankBalance.h
     Gameplay/TankDriving.cpp
     Gameplay/TankDriving.h
+    Gameplay/TankGun.cpp
+    Gameplay/TankGun.h
     Gameplay/TankHulls.cpp
     Gameplay/TankHulls.h
     Gameplay/TankRig.cpp
@@ -253,6 +257,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/GPUTimer.h
     Renderer/GraphicsPipeline.cpp
     Renderer/GraphicsPipeline.h
+    Renderer/Glow.h
     Renderer/Grass.cpp
     Renderer/Grass.h
     Renderer/GrassData.cpp
@@ -410,6 +415,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/AmbientOcclusionBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Debris.hlsl
+    Renderer/Shaders/Glow.hlsl
     Renderer/Shaders/Grass.hlsl
     Renderer/Shaders/GrassMotion.hlsl
     Renderer/Shaders/Ground.hlsl

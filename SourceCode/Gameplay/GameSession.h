@@ -4,6 +4,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/FlyingDebris.h"
+#include "Gameplay/FlyingShells.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
@@ -112,6 +113,7 @@ namespace SmallCaliber::Gameplay
             LevelModels level;
             TankModel player;
             std::array<TankModel, EnemyNames.size()> enemies; // Found by the number of the kind
+            Renderer::ModelHandle shell;
         };
 
         // Everything that is made from the level alone.
@@ -151,6 +153,8 @@ namespace SmallCaliber::Gameplay
         // What the renderer does not know yet.
         std::vector<Renderer::TrackPrint> m_newTrackPrints;
         bool m_areTracksErased = true;
+
+        FlyingShells m_shells;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

@@ -15,12 +15,12 @@ namespace SmallCaliber::Gameplay
         constexpr float Height = 1.5f;
 
         std::vector<Renderer::Mark> CreateMarks(const glm::vec3& aimPoint, float heading, const AimSettings& settings = {},
-                                                const Renderer::Camera& camera = {})
+                                                const Renderer::Camera& camera = {}, float reloading = 0.0f)
         {
             std::vector<Renderer::Mark> marks;
             AddAimMarks(aimPoint,
                         BarrelView{.position = glm::vec3(0.0f, Height, 0.0f), .heading = heading, .muzzleDistance = 2.0f},
-                        settings, camera, marks);
+                        settings, reloading, camera, marks);
 
             return marks;
         }
@@ -106,6 +106,16 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(countLineMarks(BarrelLine::Dotted), 10);
 
         EXPECT_EQ(CreateMarks({0.0f, Height, -12.0f}, 0.0f, {.line = BarrelLine::Fading}).front().endOpacity, 0.0f);
+    }
+
+    TEST(AimMarksTests, CrossIsLargerAndPalerWhileTheGunIsLoaded)
+    {
+        const AimSettings settings{.line = BarrelLine::None};
+        const Renderer::Mark loaded = CreateMarks(glm::vec3(0.0f), 0.0f, settings).at(CrossMarkCount / 2);
+        const Renderer::Mark fired = CreateMarks(glm::vec3(0.0f), 0.0f, settings, {}, 1.0f).at(CrossMarkCount / 2);
+
+        EXPECT_LT(fired.position.z, loaded.position.z); // The upper line is farther from the middle
+        EXPECT_LT(fired.color.a, loaded.color.a);
     }
 
     TEST(AimMarksTests, SizeAndColorCanBeChosen)

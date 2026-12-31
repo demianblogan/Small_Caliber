@@ -8,7 +8,7 @@
 
 namespace SmallCaliber::Gameplay
 {
-    // How a tank drives. Every kind of tank has its own numbers. The game takes them from a file, see TankBalance.
+    // How a tank drives and fires. Every kind of tank has its own numbers. The game takes them from a file, see TankBalance.
     struct TankHandling
     {
         float maxSpeed = 8.0f;                  // In meters per second
@@ -17,6 +17,10 @@ namespace SmallCaliber::Gameplay
         float braking = 22.0f;                  // The same for slowing down
         float turnSpeed = glm::radians(160.0f); // Of the hull, in radians per second
         float turretTurnSpeed = glm::radians(360.0f);
+
+        float reloadTime = 1.0f;  // From one shot to the next, in seconds
+        float shellSpeed = 40.0f; // In meters per second
+        float shellRange = 20.0f; // In meters, see FlyingShells
 
         // How the hull sways on its springs. This is only seen, see HullSway.
         float pitchSway = 1.0f;     // At the start and when braking: 0 is not at all, 2 twice as far as usual

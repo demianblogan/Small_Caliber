@@ -457,6 +457,10 @@ lump or a leaf out of each and smooths its edge, because it is only a few pixels
 and lie for a moment; they belong only to the picture and not to the physics. On the meadow they start above the blades
 and the shreds are lighter than the grass, otherwise nobody would see them.
 
+**What gives light by itself** (`Glow`: the tail of a shell and the ball around it) is added to the picture instead of
+covering it, so the order does not matter. The colors are much brighter than white, or nobody would see them in the sun.
+A glow does not light the things around it.
+
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
 
@@ -782,6 +786,12 @@ what is near the picture has to be drawn.
   corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
   on its side and rolls; under a tank it becomes flat. Hay, tents, nets and reeds collapse. The post of a fence falls only when the
   hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
+- **Shots.** `TankGun` holds the order to fire and the time until the gun is loaded; as with `TankDrive`, it does not
+  matter whether a player or an enemy gives the order. `FlyingShells` moves the shells in ticks. The whole way of a tick is
+  examined at once (`PhysicsWorld::FindHit`), so even a fast shell cannot jump over a thin wall. The physics is flat, so
+  every obstacle is either high or low (`ObstacleHeight`): stumps, the railings of a bridge, the banks of deep water and
+  the tape at the border do not stop a shell. The barrel reaches into walls; then the shell ends right there. The range,
+  the speed and the time of loading are numbers of `TankHandling`. The figure at the aim shows the loading.
 - **No single "the player".** A player is an entity with its own input device
   and a number. The first tank is written this way, so the second player of
   co-op is one more entity and not a rewrite.

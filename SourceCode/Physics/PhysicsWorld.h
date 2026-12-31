@@ -18,6 +18,13 @@ namespace SmallCaliber::Physics
         float heading = 0.0f;
     };
 
+    // Whether something that flies as high as a barrel gets over an obstacle.
+    enum class ObstacleHeight
+    {
+        Low, // A stump, the bank of deep water
+        High,
+    };
+
     // A thing that moves, as a component of its entity. It is made by PhysicsWorld::AddMovingBox().
     struct BodyHandle
     {
@@ -47,15 +54,16 @@ namespace SmallCaliber::Physics
         ~PhysicsWorld();
 
         // Something that never moves.
-        void AddObstacle(const Box& box);
+        void AddObstacle(const Box& box, ObstacleHeight height = ObstacleHeight::High);
 
         // The same, but round, like the trunk of a tree. The radius is in meters.
-        BodyHandle AddRoundObstacle(const glm::vec3& position, float radius);
+        BodyHandle AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height = ObstacleHeight::High);
 
-        // The same, with any shape: the points X and Z of a closed line around it, at least four.
+        // A low one with any shape: the points X and Z of a closed line around it, at least four.
         void AddOutline(std::span<const glm::vec2> points);
 
-        // A closed line that nothing can leave: the points X and Z of its corners, at least three, in either direction.
+        // A closed line that nothing on the ground can leave, shells fly over it: the points X and Z of its corners, at least
+        // three, in either direction.
         void AddBorder(std::span<const glm::vec2> corners);
 
         // Takes an obstacle away for a time, or brings it back.
@@ -79,6 +87,10 @@ namespace SmallCaliber::Physics
         // Looks for an obstacle on the straight way between two points. Returns the direction in which its side looks, or
         // nothing if the way is free. Moving boxes do not count.
         [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
+
+        // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
+        // box, but not the one that has fired. Returns the point where the way meets it.
+        [[nodiscard]] std::optional<glm::vec3> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;
 
     private:
         std::uint32_t m_world = 0; // The number that Box2D gave to its world, 0 if there is none

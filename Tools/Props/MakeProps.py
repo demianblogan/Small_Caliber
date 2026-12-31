@@ -1154,6 +1154,16 @@ def MakeSupplyCrate():
                    (.700, .200, .030), (.740, .720, .660), (.550, .480, .330)), {"Supply": crate, "Parachute": parachute}
 
 
+def MakeShell():
+    """A projectile that flies along Y, larger than a real one so that it can be seen. The origin is in its middle."""
+    shell = PropMesh()
+    shell.AddRound((0, -0.27, 0), [(0, 0), (0.085, 0), (0.085, 0.09)], 0, 0.8, axis=(0, 1, 0), sides=12)
+    shell.AddRound((0, -0.18, 0), [(0.085, 0), (0.095, 0.01), (0.095, 0.07), (0.085, 0.08)], 1, 1.0, axis=(0, 1, 0), sides=12)
+    shell.AddRound((0, -0.10, 0), [(0.085, 0), (0.085, 0.12), (0.066, 0.24), (0.036, 0.33), (0, 0.39)], 0, 1.0,
+                   axis=(0, 1, 0), sides=12)
+    return Palette((.75, .42, .14), (.62, .20, .06)), {"Shell": shell}
+
+
 PROPS = {
     "Boulder": MakeBoulder,
     "FlatBoulder": MakeFlatBoulder,
@@ -1185,6 +1195,7 @@ PROPS = {
     "CamouflageNet": MakeCamouflageNet,
     "Lookout": MakeLookout,
     "SupplyCrate": MakeSupplyCrate,
+    "Shell": MakeShell,
 }
 
 

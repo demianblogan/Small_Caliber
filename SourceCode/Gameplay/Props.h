@@ -96,6 +96,7 @@ namespace SmallCaliber::Gameplay
         float radius = 0.0f;    // 0 for a rectangle
         glm::vec2 size{0.0f};
         float heading = 0.0f; // In radians
+        float height = 0.0f;  // Up to where the thing is solid
     };
 
     // Empty for a thing that does not stop a tank.

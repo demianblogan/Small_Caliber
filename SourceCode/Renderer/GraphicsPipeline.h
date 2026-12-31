@@ -23,6 +23,9 @@ namespace SmallCaliber::Renderer
         // The new color covers the old one only as much as its alpha says, and nothing is hidden behind it.
         bool isTransparent = false;
 
+        // The new color is added to the old one, of which the alpha takes something away. Nothing is hidden behind it.
+        bool isGlowing = false;
+
         // Like isTransparent, but the pixel shader says for each channel by itself how much of it covers the old one, with a
         // second color.
         bool hasCoverageByChannel = false;

@@ -65,13 +65,19 @@ namespace SmallCaliber::Gameplay
 
         void AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
         {
+            // A barrel is a little higher, but a shell that flew closely over sandbags would look as if it had missed them.
+            constexpr float MinCoverHeight = 1.2f; // In meters
+
             for (const FootprintPart& part : PlaceFootprint(place))
             {
+                const Physics::ObstacleHeight height =
+                    part.height >= MinCoverHeight ? Physics::ObstacleHeight::High : Physics::ObstacleHeight::Low;
                 const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
                 if (part.radius > 0.0f)
-                    physics.AddRoundObstacle(position, part.radius);
+                    physics.AddRoundObstacle(position, part.radius, height);
                 else
-                    physics.AddObstacle(Physics::Box{.position = position, .size = part.size, .heading = part.heading});
+                    physics.AddObstacle(Physics::Box{.position = position, .size = part.size, .heading = part.heading},
+                                        height);
             }
         }
     }
@@ -91,6 +97,7 @@ namespace SmallCaliber::Gameplay
                 .radius = part.radius * place.scale,
                 .size = part.size * place.scale,
                 .heading = heading + part.heading,
+                .height = part.height * place.scale,
             });
 
         return parts;
@@ -99,19 +106,20 @@ namespace SmallCaliber::Gameplay
     std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept
     {
         // The models have these measures, see Tools/Props/MakeProps.py.
-        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f}};
-        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f}};
-        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f)}};
-        static constexpr std::array ThickLogs{FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f)}};
-        static constexpr std::array Stump{FootprintPart{.radius = 0.50f}};
-        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f)}};
+        static constexpr std::array Boulder{FootprintPart{.radius = 1.50f, .height = 1.92f}};
+        static constexpr std::array FlatBoulder{FootprintPart{.radius = 1.55f, .height = 1.59f}};
+        static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f), .height = 1.48f}};
+        static constexpr std::array ThickLogs{
+            FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f), .height = 1.60f}};
+        static constexpr std::array Stump{FootprintPart{.radius = 0.50f, .height = 0.85f}};
+        static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f), .height = 1.27f}};
         static constexpr std::array WoodenBridge{
-            FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f)},
-            FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f)}};
+            FootprintPart{.middle = glm::vec2(0.0f, -2.4f), .size = glm::vec2(12.0f, 0.3f), .height = 1.0f},
+            FootprintPart{.middle = glm::vec2(0.0f, 2.4f), .size = glm::vec2(12.0f, 0.3f), .height = 1.0f}};
         static constexpr std::array FallenTrunk{
-            FootprintPart{.middle = glm::vec2(0.1f, 0.0f), .size = glm::vec2(5.6f, 0.85f)},
-            FootprintPart{.middle = glm::vec2(-2.6f, 0.0f), .size = glm::vec2(0.4f, 1.5f)}}; // The roots
-        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f)}};
+            FootprintPart{.middle = glm::vec2(0.1f, 0.0f), .size = glm::vec2(5.6f, 0.85f), .height = 0.85f},
+            FootprintPart{.middle = glm::vec2(-2.6f, 0.0f), .size = glm::vec2(0.4f, 1.5f), .height = 1.51f}}; // The roots
+        static constexpr std::array ArmyTent{FootprintPart{.size = glm::vec2(3.7f, 5.4f), .height = 2.48f}};
         static const std::array SandbagArc = []
         {
             constexpr float Radius = 2.6f;
@@ -127,6 +135,7 @@ namespace SmallCaliber::Gameplay
                     .middle = glm::vec2(std::sin(angle) * Radius, std::cos(angle) * Radius + MiddleZ),
                     .size = Size,
                     .heading = angle,
+                    .height = 1.28f,
                 };
             }
 
