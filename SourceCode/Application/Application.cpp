@@ -5,6 +5,7 @@
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
+#include "Editor/DrivingView.h"
 #include "Editor/LevelDocument.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/LevelCatalog.h"
@@ -518,6 +519,7 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
+        Editor::DrawDrivingView(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }

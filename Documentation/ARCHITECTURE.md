@@ -790,6 +790,14 @@ what is near the picture has to be drawn.
 - **Enemies** (`Enemy`) are the same tanks as that of the player, with numbers for every kind; only the orders come
   from the game. A crew without a task has the component `LookingAround`: its turret rests, turns calmly to
   another side and rests again.
+- **Where tanks can drive** is known by the `DrivingMap`: the level in squares of 50 cm. Each says whether the middle of a
+  tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
+  `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
+  think of the map. The check of a level uses the same map, so both always agree.
+- **The way of a tank** (`FindWay`) is searched with the algorithm A*. A meter through a brook, beside a rock or through a
+  fence counts as more than one, so a tank drives around a fence if the detour is shorter than about 11 m, and crushes it
+  otherwise. Straight lines then replace the stairs of the squares.
+- **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse.
 - **Aiming.** The point under the mouse is looked for at the height of the barrel
   and not on the ground: a shell flies at this height, so it hits what is seen
   under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it

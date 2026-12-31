@@ -1,5 +1,6 @@
 #include "Gameplay/LevelBuilding.h"
 
+#include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Groves.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/ModelLoading.h"
@@ -152,6 +153,14 @@ namespace SmallCaliber::Gameplay
                 entity, ItemPart{.item = item, .bounds = bounds, .start = registry.get<World::Placement>(entity)});
         }
 
+        // What a block is for a tank.
+        FootprintPart CreateFootprint(const Block& block)
+        {
+            return FootprintPart{.middle = glm::vec2(block.x, block.z),
+                                 .size = glm::vec2(block.size.x, block.size.z),
+                                 .heading = glm::radians(block.headingInDegrees)};
+        }
+
         void AddBlocks(std::span<const Block> blocks, Renderer::ModelHandle model, entt::registry& registry,
                        Physics::PhysicsWorld& physics)
         {
@@ -174,7 +183,43 @@ namespace SmallCaliber::Gameplay
                                                      .size = glm::vec2(placement.scale.x, placement.scale.z),
                                                      .heading = placement.heading});
                 registry.emplace<Solid>(thing, Solid{.material = Material::Stone, .bodies = {body}});
+                registry.emplace<DrivingObstacle>(
+                    thing, DrivingObstacle{.hindrance = Hindrance::Closed, .shapes = {CreateFootprint(block)}});
             }
+        }
+
+        DrivingObstacle CreateDrivingObstacle(const PlantPlace& plant)
+        {
+            constexpr float DenseShare = 0.6f; // The edge of a bush stops nobody
+
+            const PlantTraits& traits = GetPlantTraits(plant.kind);
+            const bool isBush = traits.size == PlantSize::Bush;
+            const Hindrance treeHindrance = traits.size == PlantSize::BigTree ? Hindrance::Closed : Hindrance::SmallTree;
+
+            return DrivingObstacle{
+                .hindrance = isBush ? Hindrance::Bush : treeHindrance,
+                .shapes = {FootprintPart{.middle = glm::vec2(plant.x, plant.z),
+                                         .radius =
+                                             (isBush ? traits.crownRadius * DenseShare : traits.trunkRadius) * plant.scale}},
+            };
+        }
+
+        // Without shapes for a thing that is in nobody's way.
+        DrivingObstacle CreateDrivingObstacle(const entt::registry& registry, entt::entity prop, const PropPlace& place)
+        {
+            DrivingObstacle obstacle{.hindrance = Hindrance::Closed, .shapes = PlaceFootprint(place)};
+            const Breakable* thing = registry.try_get<const Breakable>(prop);
+            if (!obstacle.shapes.empty() || thing == nullptr)
+                return obstacle;
+
+            if (const std::optional<Physics::Box> box = FindTarget(*thing, registry.get<World::Placement>(prop));
+                box.has_value())
+                return DrivingObstacle{.hindrance = Hindrance::Light,
+                                       .shapes = {FootprintPart{.middle = glm::vec2(box->position.x, box->position.z),
+                                                                .size = box->size,
+                                                                .heading = box->heading}}};
+
+            return obstacle;
         }
 
         // The crown and the trunk together. The corners of a box around the crown would reach far over it.
@@ -389,6 +434,7 @@ namespace SmallCaliber::Gameplay
                         ? LevelItem{LevelItem::Kind::Plant, index}
                         : LevelItem{LevelItem::Kind::Grove, groves.grovesOfPlants[index - level.plants.size()]};
                 MarkItem(registry, plants[index], owner, CalculatePlantBounds(plantPlaces[index].kind));
+                registry.emplace<DrivingObstacle>(plants[index], CreateDrivingObstacle(plantPlaces[index]));
             }
         }
 
@@ -398,6 +444,10 @@ namespace SmallCaliber::Gameplay
                 return std::unexpected(loaded.error());
 
             const std::vector<entt::entity> props = AddProps(registry, physics, *models.props, propPlaces, map);
+            for (std::size_t index = 0; index < props.size(); ++index)
+                if (DrivingObstacle obstacle = CreateDrivingObstacle(registry, props[index], propPlaces[index]);
+                    !obstacle.shapes.empty())
+                    registry.emplace<DrivingObstacle>(props[index], std::move(obstacle));
             const auto mark = [&](std::size_t index, const LevelItem& owner)
             { MarkItem(registry, props[index], owner, models.props->bounds[std::to_underlying(propPlaces[index].kind)]); };
             const std::vector<LevelItem> owners = FindOwnersOfProps(level);

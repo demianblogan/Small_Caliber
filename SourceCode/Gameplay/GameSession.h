@@ -3,6 +3,7 @@
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
+#include "Gameplay/DrivingMap.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
@@ -69,6 +70,12 @@ namespace SmallCaliber::Gameplay
         // Sees what the player sees after the last tick.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio) const;
 
+        // Where tanks can drive, a quarter of a second old at most.
+        [[nodiscard]] const DrivingMap& GetDrivingMap() const noexcept;
+
+        // The middle between the players, X and Z.
+        [[nodiscard]] glm::vec2 GetPlayerPlace() const;
+
         // For the editor of the levels, see the functions with the same names in LevelItems.h.
         [[nodiscard]] std::optional<LevelItem> FindItemOnRay(const glm::vec3& origin, const glm::vec3& direction) const;
         [[nodiscard]] std::vector<std::array<glm::vec3, 4>> FindItemOutlines(const LevelItem& item) const;
@@ -126,6 +133,7 @@ namespace SmallCaliber::Gameplay
             entt::registry registry;
             Physics::PhysicsWorld physics;
             World::GroundMap ground;
+            DrivingMap drivingMap;
         };
 
         // The name of the file without ".glb". The exhaust is where TankRig has it.
@@ -143,6 +151,8 @@ namespace SmallCaliber::Gameplay
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         World::GroundMap m_ground;
+        DrivingMap m_drivingMap;
+        int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
         World::LevelSize m_levelSize;

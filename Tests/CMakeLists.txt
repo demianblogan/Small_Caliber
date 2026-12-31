@@ -32,6 +32,7 @@ add_executable(SmallCaliberTests
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
+    Gameplay/DrivingMapTests.cpp
     Gameplay/EnemyTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
@@ -67,6 +68,7 @@ add_executable(SmallCaliberTests
     Gameplay/TumblingPieceTests.cpp
     Gameplay/WaterEffectsTests.cpp
     Gameplay/WaterMotionTests.cpp
+    Gameplay/WaySearchTests.cpp
     Input/DeviceSelectorTests.cpp
     Input/GamepadTests.cpp
     Input/KeyboardTests.cpp

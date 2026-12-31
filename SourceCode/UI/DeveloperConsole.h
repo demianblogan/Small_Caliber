@@ -6,6 +6,7 @@
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/SceneLight.h"
 #include "UI/ControlsWindow.h"
+#include "UI/DrivingViewSettings.h"
 #include "UI/GameplayWindow.h"
 #include "UI/LevelsMenu.h"
 #include "UI/LightingWindow.h"
@@ -44,6 +45,9 @@ namespace SmallCaliber::UI
         // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
         [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
 
+        // What was chosen in the menu Driving.
+        [[nodiscard]] const DrivingViewSettings& GetDrivingView() const noexcept;
+
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.
         [[nodiscard]] bool IsChanging() const;
 
@@ -56,6 +60,7 @@ namespace SmallCaliber::UI
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
         TanksWindow m_tanksWindow;
+        DrivingViewSettings m_drivingView;
         LogWindow m_logWindow;
     };
 }

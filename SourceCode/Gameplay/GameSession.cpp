@@ -3,6 +3,7 @@
 #include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
 #include "Gameplay/Breakables.h"
+#include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Enemy.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
@@ -32,6 +33,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
@@ -207,7 +209,17 @@ namespace SmallCaliber::Gameplay
             registry.emplace<LookingAround>(enemy);
         }
 
-        return Content{.registry = std::move(registry), .physics = std::move(physics), .ground = std::move(*ground)};
+        std::vector<glm::vec2> border;
+        for (const BorderCorner& corner : level.border)
+            border.push_back(corner.place);
+        DrivingMap drivingMap(border, ground->CreateDeepWaterOutlines());
+        drivingMap.AddShallowWater(*ground);
+        UpdateDrivingMap(registry, drivingMap);
+
+        return Content{.registry = std::move(registry),
+                       .physics = std::move(physics),
+                       .ground = std::move(*ground),
+                       .drivingMap = std::move(drivingMap)};
     }
 
     GameSession::GameSession(Models models, Content content, const Level& level, float aspectRatio)
@@ -215,6 +227,7 @@ namespace SmallCaliber::Gameplay
         , m_registry(std::move(content.registry))
         , m_physics(std::move(content.physics))
         , m_ground(std::move(content.ground))
+        , m_drivingMap(std::move(content.drivingMap))
         , m_light(level.light)
         , m_border(level.border)
         , m_levelSize(CalculateLevelSize(level))
@@ -350,6 +363,7 @@ namespace SmallCaliber::Gameplay
 
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
+        UpdateDrivingMap(m_registry, m_drivingMap);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -393,6 +407,18 @@ namespace SmallCaliber::Gameplay
     World::LevelSize GameSession::GetLevelSize() const noexcept
     {
         return m_levelSize;
+    }
+
+    const DrivingMap& GameSession::GetDrivingMap() const noexcept
+    {
+        return m_drivingMap;
+    }
+
+    glm::vec2 GameSession::GetPlayerPlace() const
+    {
+        const glm::vec3 middle = FindMiddleOfPlayers(m_registry);
+
+        return glm::vec2(middle.x, middle.z);
     }
 
     Renderer::Camera GameSession::GetCamera(float aspectRatio) const
@@ -459,6 +485,14 @@ namespace SmallCaliber::Gameplay
                 m_camera.Push(blow.lostVelocity);
         BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
+
+        // Things break rarely, and nobody minds if a tank learns of it a little later.
+        constexpr int TicksBetweenMapUpdates = 15;
+        if (--m_ticksToMapUpdate <= 0)
+        {
+            UpdateDrivingMap(m_registry, m_drivingMap);
+            m_ticksToMapUpdate = TicksBetweenMapUpdates;
+        }
 
         m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
