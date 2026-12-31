@@ -1144,7 +1144,7 @@ namespace SmallCaliber::Renderer
                             .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
                             .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
                             .sharpness = static_cast<float>(GetUsedSharpness(scene.postEffects, antiAliasing)) / 100.0f,
-                            .vignette = static_cast<float>(scene.postEffects.vignette) / 100.0f,
+                            .vignette = scene.postEffects.isVignetteOn ? VignetteStrength : 0.0f,
                         });
                 });
 

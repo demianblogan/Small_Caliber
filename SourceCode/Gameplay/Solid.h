@@ -21,6 +21,7 @@ namespace SmallCaliber::Gameplay
         Wood,
         Metal,
         Cloth,
+        Straw,
     };
 
     // A component of everything that stops a shell.

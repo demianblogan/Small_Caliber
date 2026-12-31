@@ -28,8 +28,8 @@ namespace SmallCaliber::Gameplay
         struct Obstacle
         {
             std::string_view name;
-            FootprintPart shape; // In the world
-            bool canBeFelled = false;
+            FootprintPart shape;       // In the world
+            bool canBeCleared = false; // A tank fells it or shoots it to pieces
         };
 
         // A closed line through the points.
@@ -112,12 +112,13 @@ namespace SmallCaliber::Gameplay
                     surroundings.obstacles.push_back(Obstacle{
                         .name = PlantNames[std::to_underlying(plant.kind)],
                         .shape = {.middle = glm::vec2(plant.x, plant.z), .radius = traits.trunkRadius * plant.scale},
-                        .canBeFelled = traits.size == PlantSize::SmallTree,
+                        .canBeCleared = traits.size == PlantSize::SmallTree,
                     });
             for (const PropPlace& prop : surroundings.props)
                 for (const FootprintPart& part : PlaceFootprint(prop))
-                    surroundings.obstacles.push_back(
-                        Obstacle{.name = PropNames[std::to_underlying(prop.kind)], .shape = part});
+                    surroundings.obstacles.push_back(Obstacle{.name = PropNames[std::to_underlying(prop.kind)],
+                                                              .shape = part,
+                                                              .canBeCleared = IsBarrier(prop.kind)});
             for (const Block& block : level.blocks)
                 surroundings.obstacles.push_back(Obstacle{.name = "Block",
                                                           .shape = {.middle = glm::vec2(block.x, block.z),
@@ -155,7 +156,7 @@ namespace SmallCaliber::Gameplay
                 for (const std::vector<glm::vec2>& water : surroundings.deepWater)
                     CloseWater(water);
                 for (const Obstacle& obstacle : surroundings.obstacles)
-                    if (!obstacle.canBeFelled)
+                    if (!obstacle.canBeCleared)
                         CloseObstacle(obstacle.shape);
             }
 

@@ -2,6 +2,7 @@
 
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/FlyingDebris.h"
+#include "Gameplay/FlyingShells.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/ShockWaves.h"
 #include "Physics/PhysicsWorld.h"
@@ -40,7 +41,7 @@ namespace SmallCaliber::Gameplay
         // Of a standing tree that trembles after a blow, or of the sway of a bush. In radians per second.
         glm::vec2 leanSpeed{0.0f};
 
-        // Only for a small tree that a tank has knocked down.
+        // Only for a small tree that a tank or a shell has knocked down.
         bool isFelled = false;
         glm::vec2 fallDirection{0.0f}; // Along X and Z, length 1
         float fallSpeed = 0.0f;        // In radians per second
@@ -67,6 +68,14 @@ namespace SmallCaliber::Gameplay
     // middle and loses a leaf or two when it is near.
     void PushPlants(entt::registry& registry, std::span<const RunningBlast> blasts, const World::GroundMap& ground,
                     Core::RandomGenerator& random, FlyingDebris& debris);
+
+    // A shell has exploded. It fells the small tree that it has hit, or one right next to it.
+    void FellTrees(entt::registry& registry, Physics::PhysicsWorld& physics, const ShellHit& hit,
+                   const World::GroundMap& ground, Core::RandomGenerator& random, FlyingDebris& debris);
+
+    // Called once per tick with the ways of all shells. They fly through bushes and low branches, which sway and lose leaves.
+    void BrushPlants(entt::registry& registry, std::span<const ShellWay> ways, const World::GroundMap& ground,
+                     Core::RandomGenerator& random, FlyingDebris& debris);
 
     // Called once per tick after MovePlants(). The crown of a big tree becomes half transparent while it is between a
     // tank and the camera.

@@ -29,7 +29,10 @@ namespace SmallCaliber::UI
                          .isOcclusionOn = false,
                          .occlusionStrength = 90,
                          .occlusionRadius = 210},
-            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX, .sharpness = 80, .sharpnessWithDLSS = 30, .vignette = 0},
+            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX,
+                            .sharpness = 80,
+                            .sharpnessWithDLSS = 30,
+                            .isVignetteOn = false},
             .gameplay =
                 {
                     .aim =
@@ -41,6 +44,7 @@ namespace SmallCaliber::UI
                             .line = Gameplay::BarrelLine::Fading,
                         },
                     .isTapeAlwaysVisible = true,
+                    .isCameraShakeOn = false,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
             .logWindow =
@@ -148,10 +152,10 @@ namespace SmallCaliber::UI
 
     TEST(SettingsFileTests, WrongStrengthOfAnEffectIsDefault)
     {
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 101, "vignette_percent": -1}})"), Settings{});
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 101, "is_vignette_on": 5}})"), Settings{});
 
-        const Settings limits{.postEffects = {.sharpness = 0, .vignette = 100}};
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 0, "vignette_percent": 100}})"), limits);
+        const Settings limits{.postEffects = {.sharpness = 0, .isVignetteOn = false}};
+        EXPECT_EQ(ParseSettings(R"({"post_effects": {"sharpness_percent": 0, "is_vignette_on": false}})"), limits);
     }
 
     TEST(SettingsFileTests, WrongDeadZonesAreDefault)

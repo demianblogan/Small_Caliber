@@ -50,6 +50,7 @@ add_executable(SmallCaliberTests
     Gameplay/PropsTests.cpp
     Gameplay/PlayerTests.cpp
     Gameplay/PuffCloudTests.cpp
+    Gameplay/RollingBaleTests.cpp
     Gameplay/RollingBarrelTests.cpp
     Gameplay/ShellImpactTests.cpp
     Gameplay/ShockWavesTests.cpp

@@ -208,4 +208,27 @@ namespace SmallCaliber::Physics
             std::ranges::reverse(points);
         }
     }
+
+    TEST(PhysicsWorldTests, OnlyShellsMeetATarget)
+    {
+        PhysicsWorld physics;
+        const BodyHandle target = physics.AddTarget(Box{.position = glm::vec3(0.0f, 0.0f, -5.0f)});
+        const BodyHandle box = physics.AddMovingBox(Box{});
+        const glm::vec3 end(0.0f, 0.0f, -10.0f);
+
+        const std::optional<Hit> hit = physics.FindHit(glm::vec3(0.0f), end, box);
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_EQ(hit->body, target);
+        EXPECT_FALSE(physics.FindObstacle(glm::vec3(0.0f), end).has_value());
+
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            physics.SetMovement(box, end, 0.0f);
+            physics.Step(1.0f / 60.0f);
+        }
+        EXPECT_NEAR(physics.GetState(box).position.z, -10.0f, 0.01f);
+
+        physics.SetObstacleActive(target, false);
+        EXPECT_FALSE(physics.FindHit(glm::vec3(0.0f), end, box).has_value());
+    }
 }

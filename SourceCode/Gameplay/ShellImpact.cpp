@@ -164,6 +164,15 @@ namespace SmallCaliber::Gameplay
                          .lifeTime = {1.4f, 2.6f},
                          .color = glm::vec3(0.170f, 0.180f, 0.090f)});
                     break;
+                case Material::Straw:
+                    add({.kind = PieceKind::GrassShred,
+                         .count = 60,
+                         .radius = {0.10f, 0.22f},
+                         .speed = 4.4f,
+                         .upwardSpeed = 7.0f,
+                         .lifeTime = {2.0f, 4.0f},
+                         .color = glm::vec3(0.500f, 0.340f, 0.090f)});
+                    break;
             }
         }
 
@@ -240,6 +249,8 @@ namespace SmallCaliber::Gameplay
                     return DustKind{.amount = 0.5f, .opacity = 0.70f, .color = glm::vec3(0.34f, 0.34f, 0.35f)};
                 case Material::Cloth:
                     return DustKind{.amount = 0.6f, .opacity = 0.65f, .color = glm::vec3(0.36f, 0.34f, 0.26f)};
+                case Material::Straw:
+                    return DustKind{.amount = 1.0f, .opacity = 0.60f, .color = glm::vec3(0.55f, 0.43f, 0.20f)};
                 case Material::Sand:
                     return DustKind{.amount = 1.0f, .opacity = 0.78f, .color = glm::vec3(0.62f, 0.47f, 0.26f)};
                 default:

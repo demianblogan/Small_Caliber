@@ -102,6 +102,9 @@ namespace SmallCaliber::Gameplay
     // Empty for a thing that does not stop a tank.
     [[nodiscard]] std::span<const FootprintPart> GetFootprint(PropKind kind) noexcept;
 
+    // Whether it stops tanks until shells have destroyed it.
+    [[nodiscard]] bool IsBarrier(PropKind kind) noexcept;
+
     // One thing of a level.
     struct PropPlace
     {
@@ -139,8 +142,9 @@ namespace SmallCaliber::Gameplay
     // Puts the way over the bridge into the map. The water flows around its piles.
     void AddBridge(const PropPlace& place, World::GroundMap& ground);
 
-    // Things with a footprint become obstacles, light ones break. All of them stand on the ground, also in the bed of a brook,
-    // only a bridge begins at the height of the meadow. Returns one entity for every place, in the same order.
+    // Things with a footprint become obstacles, light ones break, and barriers do both. All of them stand on the ground, also
+    // in the bed of a brook, only a bridge begins at the height of the meadow. Returns one entity for every place, in the same
+    // order.
     std::vector<entt::entity> AddProps(entt::registry& registry, Physics::PhysicsWorld& physics, const PropModels& models,
                                        std::span<const PropPlace> places, const World::GroundMap& ground);
 }

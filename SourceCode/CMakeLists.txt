@@ -160,6 +160,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Props.h
     Gameplay/PuffCloud.cpp
     Gameplay/PuffCloud.h
+    Gameplay/RollingBale.cpp
+    Gameplay/RollingBale.h
     Gameplay/RollingBarrel.cpp
     Gameplay/RollingBarrel.h
     Gameplay/ShellImpact.cpp

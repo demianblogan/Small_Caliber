@@ -108,6 +108,15 @@ class Mesh:
         self.count += len(positions)
 
 
+class MeshCopy:
+    """A node with a mesh that other nodes have, too: the video card draws all of them at once. The turn and the place lead from
+    the axes of the mesh to those of the model."""
+
+    def __init__(self, mesh, turn, place):
+        self.mesh, self.turn, self.place = mesh, turn, place
+        self.triangles = mesh.triangles
+
+
 class Textures:
     """The three pictures of a model that is not colored by a palette."""
 
@@ -135,6 +144,7 @@ class ModelFile:
         self.numbers = b""
         self.description = {"asset": {"version": "2.0", "generator": generator}, "scene": 0, "scenes": [{"nodes": []}],
                             "nodes": [], "meshes": [], "accessors": [], "bufferViews": [], "images": [], "textures": []}
+        self.sharedMeshes = {}
 
     def _AddBytes(self, data):
         self.numbers += b"\0" * (-len(self.numbers) % 4)
@@ -148,6 +158,27 @@ class ModelFile:
         return len(self.description["accessors"]) - 1
 
     def AddNode(self, name, mesh):
+        if not isinstance(mesh, MeshCopy):
+            self._AddNodeOf(name, self._AddMesh(name, mesh), mesh.turn, numpy.zeros(3))
+            return
+
+        if id(mesh.mesh) not in self.sharedMeshes:
+            self.sharedMeshes[id(mesh.mesh)] = self._AddMesh(name, mesh.mesh)
+        self._AddNodeOf(name, self.sharedMeshes[id(mesh.mesh)], mesh.turn, mesh.place)
+
+    def _AddNodeOf(self, name, mesh, turn, place):
+        self.description["scenes"][0]["nodes"].append(len(self.description["nodes"]))
+        node = {"name": name, "mesh": mesh}
+        if not numpy.array_equal(turn, numpy.identity(3)) or numpy.any(place):
+            toFile = numpy.array([(1, 0, 0), (0, 0, 1), (0, -1, 0)])
+            matrix = numpy.identity(4)
+            matrix[:3, :3] = toFile @ turn @ toFile.T
+            matrix[:3, 3] = toFile @ place
+            node["matrix"] = matrix.T.reshape(-1).tolist()  # Column by column
+        self.description["nodes"].append(node)
+
+    def _AddMesh(self, name, mesh):
+        """Returns its number."""
         FLOAT, UNSIGNED = 5126, 5125
         isTurned = not numpy.array_equal(mesh.turn, numpy.identity(3))
 
@@ -174,14 +205,7 @@ class ModelFile:
         indices = self._AddNumbers(numpy.concatenate(mesh.triangles).astype(numpy.uint32).reshape(-1), UNSIGNED, "SCALAR")
         self.description["meshes"].append(
             {"name": name, "primitives": [{"attributes": attributes, "indices": indices, "material": 0}]})
-        self.description["scenes"][0]["nodes"].append(len(self.description["nodes"]))
-        node = {"name": name, "mesh": len(self.description["meshes"]) - 1}
-        if isTurned:
-            toFile = numpy.array([(1, 0, 0), (0, 0, 1), (0, -1, 0)])
-            matrix = numpy.identity(4)
-            matrix[:3, :3] = toFile @ mesh.turn @ toFile.T
-            node["matrix"] = matrix.T.reshape(-1).tolist()  # Column by column
-        self.description["nodes"].append(node)
+        return len(self.description["meshes"]) - 1
 
     def AddTexture(self, pixels):
         self.description["images"].append({"bufferView": self._AddBytes(MakePNG(pixels)), "mimeType": "image/png"})

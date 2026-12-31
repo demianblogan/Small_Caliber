@@ -1,5 +1,6 @@
 #include "Gameplay/PlantMotion.h"
 
+#include "Gameplay/Breakables.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankHulls.h"
 #include "Gameplay/TankRig.h"
@@ -24,8 +25,10 @@ namespace SmallCaliber::Gameplay
     namespace
     {
         // Drops leaves from the edge of the crown: from above, those in the middle would not be seen.
+        // The wind is that of a shell, in meters per second.
         void DropLeaves(const PlantTraits& traits, float scale, const glm::vec2& crownMiddle, float crownHeight, int count,
-                        const World::GroundMap& ground, Core::RandomGenerator& random, FlyingDebris& debris)
+                        const glm::vec2& wind, const World::GroundMap& ground, Core::RandomGenerator& random,
+                        FlyingDebris& debris)
         {
             constexpr float HeightOnMeadow = 0.55f; // In meters: most blades end there
             constexpr float HeightOnGround = 0.04f;
@@ -35,7 +38,7 @@ namespace SmallCaliber::Gameplay
                 const float angle = random.Generate(0.0f, 2.0f * std::numbers::pi_v<float>);
                 const glm::vec2 way(std::cos(angle), std::sin(angle));
                 const glm::vec2 place = crownMiddle + way * (traits.crownRadius * scale * random.Generate(0.55f, 1.05f));
-                const glm::vec2 speed = way * random.Generate(0.3f, 1.8f);
+                const glm::vec2 speed = way * random.Generate(0.3f, 1.8f) + wind * random.Generate(0.2f, 1.0f);
                 const World::GroundShares shares = ground.Read(place);
                 const float height = crownHeight + random.Generate(-0.25f, 0.35f) * traits.crownRadius * scale;
                 const float restHeight = glm::mix(HeightOnMeadow, HeightOnGround, shares.dirt + shares.sand);
@@ -90,7 +93,8 @@ namespace SmallCaliber::Gameplay
                     plant.leanSpeed *= MaxLeanSpeed / speed;
 
                 DropLeaves(view.traits, view.scale, view.position, view.traits.crownHeight * view.scale,
-                           static_cast<int>(std::ceil(hull.lostSpeed * LeavesPerSpeed)), ground, random, debris);
+                           static_cast<int>(std::ceil(hull.lostSpeed * LeavesPerSpeed)), glm::vec2(0.0f), ground, random,
+                           debris);
             }
 
             plant.leanSpeed -= (plant.shape.lean * Frequency + plant.leanSpeed * 2.0f * Damping) * (Frequency * seconds);
@@ -165,8 +169,8 @@ namespace SmallCaliber::Gameplay
 
                 plant.isFelled = true;
                 plant.fallDirection = ChooseFallDirection(*hull, view.position);
-                DropLeaves(view.traits, view.scale, view.position, view.traits.crownHeight * view.scale, LeafCount, ground,
-                           random, debris);
+                DropLeaves(view.traits, view.scale, view.position, view.traits.crownHeight * view.scale, LeafCount,
+                           glm::vec2(0.0f), ground, random, debris);
             }
 
             float angle = glm::length(plant.shape.lean);
@@ -201,7 +205,8 @@ namespace SmallCaliber::Gameplay
                         {
                             const glm::vec2 crown =
                                 view.position + plant.fallDirection * (view.traits.crownHeight * view.scale);
-                            DropLeaves(view.traits, view.scale, crown, 0.8f, LeafCount, ground, random, debris);
+                            DropLeaves(view.traits, view.scale, crown, 0.8f, LeafCount, glm::vec2(0.0f), ground, random,
+                                       debris);
                         }
                         plant.fallSpeed *= -HopShare;
                     }
@@ -243,7 +248,7 @@ namespace SmallCaliber::Gameplay
 
                 const auto dropped = static_cast<int>(plant.shape.crush * LeafCount);
                 DropLeaves(view.traits, view.scale, view.position, view.traits.crownHeight * view.scale,
-                           static_cast<int>(crush * LeafCount) - dropped, ground, random, debris);
+                           static_cast<int>(crush * LeafCount) - dropped, glm::vec2(0.0f), ground, random, debris);
 
                 // Away from the hull while it is only at the side, flat when the hull is above.
                 plant.shape.crush = crush;
@@ -287,6 +292,8 @@ namespace SmallCaliber::Gameplay
                                      float seconds, Core::RandomGenerator& random, FlyingDebris& debris)
     {
         const std::vector<Hull> hulls = CollectHulls(registry);
+        std::vector<Hull> bushCrushers = CollectRollingBales(registry); // Trees stop a bale
+        bushCrushers.append_range(hulls);
         std::vector<TreeBlow> blows;
         for (const auto [entity, plant, placement] :
              registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
@@ -317,7 +324,7 @@ namespace SmallCaliber::Gameplay
                     break;
                 }
                 case PlantSize::Bush:
-                    CrushBush(plant, view, hulls, ground, random, debris);
+                    CrushBush(plant, view, bushCrushers, ground, random, debris);
                     SwayBush(plant, seconds);
                     break;
             }
@@ -356,9 +363,89 @@ namespace SmallCaliber::Gameplay
                 plant.leanSpeed += way / std::max(distance, 0.1f) * (push * power);
 
                 const float scale = placement.scale.y;
-                DropLeaves(traits, scale, position, traits.crownHeight * scale, static_cast<int>(LeafCount * power), ground,
-                           random, debris);
+                DropLeaves(traits, scale, position, traits.crownHeight * scale, static_cast<int>(LeafCount * power),
+                           glm::vec2(0.0f), ground, random, debris);
             }
+    }
+
+    void FellTrees(entt::registry& registry, Physics::PhysicsWorld& physics, const ShellHit& hit,
+                   const World::GroundMap& ground, Core::RandomGenerator& random, FlyingDebris& debris)
+    {
+        constexpr float Reach = 1.0f;     // In meters
+        constexpr float FallSpeed = 1.1f; // At first, in radians per second
+        constexpr int LeafCount = 24;
+        constexpr float LeafSpeed = 4.0f; // In meters per second
+
+        const glm::vec2 place(hit.position.x, hit.position.z);
+        for (const auto [entity, plant, placement] :
+             registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
+        {
+            const PlantTraits& traits = GetPlantTraits(plant.kind);
+            if (traits.size != PlantSize::SmallTree || plant.isFelled)
+                continue;
+
+            const bool isHit = plant.obstacle == hit.body;
+            const glm::vec2 position(placement.position.x, placement.position.z);
+            const glm::vec2 way = position - place;
+            const float distance = glm::length(way);
+            if (!isHit && distance > Reach)
+                continue;
+
+            plant.isFelled = true;
+            plant.fallDirection = isHit || distance < 0.01f ? glm::vec2(hit.direction.x, hit.direction.z) : way / distance;
+            plant.fallSpeed = FallSpeed;
+            physics.SetObstacleActive(plant.obstacle.value(), false);
+            DropLeaves(traits, placement.scale.y, position, traits.crownHeight * placement.scale.y, LeafCount,
+                       plant.fallDirection * LeafSpeed, ground, random, debris);
+        }
+    }
+
+    void BrushPlants(entt::registry& registry, std::span<const ShellWay> ways, const World::GroundMap& ground,
+                     Core::RandomGenerator& random, FlyingDebris& debris)
+    {
+        constexpr float BushPush = 5.0f; // In radians per second
+        constexpr float TreePush = 0.7f;
+        constexpr float LeafCount = 26.0f;   // Through the middle
+        constexpr float MaxCrush = 0.5f;     // A bush that lies flatter is too low
+        constexpr float LeafSpeed = 4.5f;    // In meters per second
+        constexpr float ShortestWay = 0.01f; // In meters
+
+        for (const ShellWay& way : ways)
+        {
+            const glm::vec2 from(way.from.x, way.from.z);
+            const glm::vec2 whole = glm::vec2(way.to.x, way.to.z) - from;
+            const float length = glm::length(whole);
+            if (length < ShortestWay)
+                continue;
+
+            const glm::vec2 direction = whole / length;
+            for (const auto [entity, plant, placement] :
+                 registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
+            {
+                const PlantTraits& traits = GetPlantTraits(plant.kind);
+                if (traits.size == PlantSize::BigTree || plant.isFelled || plant.shape.crush > MaxCrush)
+                    continue;
+
+                // Only in the tick in which the shell passes the middle.
+                const glm::vec2 position(placement.position.x, placement.position.z);
+                const float passing = glm::dot(position - from, direction);
+                if (passing < 0.0f || passing >= length)
+                    continue;
+
+                const float scale = placement.scale.y;
+                const float radius = traits.crownRadius * scale;
+                const float height = glm::mix(way.from.y, way.to.y, passing / length);
+                const float gap = glm::length(
+                    glm::vec2(glm::distance(position, from + direction * passing), height - traits.crownHeight * scale));
+                if (gap >= radius)
+                    continue;
+
+                const float depth = 1.0f - gap / radius;
+                plant.leanSpeed += direction * (traits.size == PlantSize::Bush ? BushPush : TreePush);
+                DropLeaves(traits, scale, position, height, static_cast<int>(std::ceil(LeafCount * std::sqrt(depth))),
+                           direction * LeafSpeed, ground, random, debris);
+            }
+        }
     }
 
     void FadeCrowns(entt::registry& registry, const glm::vec3& cameraPosition, float seconds)

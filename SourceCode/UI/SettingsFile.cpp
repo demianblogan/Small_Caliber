@@ -162,7 +162,7 @@ namespace SmallCaliber::UI
             ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
             ReadNumberInRange(object, "sharpness_percent", 0, 100, settings.sharpness);
             ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
-            ReadNumberInRange(object, "vignette_percent", 0, 100, settings.vignette);
+            ReadFlag(object, "is_vignette_on", settings.isVignetteOn);
         }
 
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
@@ -176,6 +176,7 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
             ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
+            ReadFlag(object, "is_camera_shake_on", settings.isCameraShakeOn);
         }
 
         void ReadControlSettings(const JSON& object, ControlSettings& settings)
@@ -253,7 +254,7 @@ namespace SmallCaliber::UI
                  {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
                  {"sharpness_percent", settings.postEffects.sharpness},
                  {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
-                 {"vignette_percent", settings.postEffects.vignette},
+                 {"is_vignette_on", settings.postEffects.isVignetteOn},
              }},
             {"gameplay",
              {
@@ -263,6 +264,7 @@ namespace SmallCaliber::UI
                  {"aim_size_percent", aim.size},
                  {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
+                 {"is_camera_shake_on", settings.gameplay.isCameraShakeOn},
              }},
             {"controls",
              {

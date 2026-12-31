@@ -340,7 +340,7 @@ namespace SmallCaliber::Gameplay
         }
 
         ResetPlants(m_registry, m_physics);
-        ResetBreakables(m_registry);
+        ResetBreakables(m_registry, m_physics);
         m_previousTime = 0.0;
         m_time = 0.0;
         m_newTrackPrints.clear();
@@ -363,6 +363,11 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
     {
         m_aimSettings = settings;
+    }
+
+    void GameSession::SetCameraShake(bool isOn) noexcept
+    {
+        m_isCameraShakeOn = isOn;
     }
 
     void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
@@ -440,7 +445,7 @@ namespace SmallCaliber::Gameplay
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
         PushPlants(m_registry, m_shockWaves.GetBlasts(), m_ground, m_effectRandom, m_debris);
         for (const TreeBlow& blow : MovePlants(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris))
-            if (m_registry.all_of<Player>(blow.tank))
+            if (m_isCameraShakeOn && m_registry.all_of<Player>(blow.tank))
                 m_camera.Push(blow.lostVelocity);
         BreakThings(m_registry, m_physics, m_ground, seconds, m_effectRandom, m_debris);
         AddExhaustSmoke(m_registry, seconds, m_effectRandom, m_puffs);
@@ -449,7 +454,7 @@ namespace SmallCaliber::Gameplay
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
-        AimTurrets(m_registry, m_camera.GetCamera(aspectRatio, 1.0f), aspectRatio);
+        AimTurrets(m_registry, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
         TurnTurrets(m_registry, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
@@ -464,9 +469,18 @@ namespace SmallCaliber::Gameplay
                                     .waterMotion = m_waterMotion,
                                     .prints = m_newTrackPrints};
         for (const ShellHit& hit : hits)
+        {
             AddShellImpact(m_registry, hit, m_ground, impactEffects);
+            HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
+            FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
+        }
+        BrushPlants(m_registry, m_shells.GetWays(), m_ground, m_effectRandom, m_debris);
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
+        {
             AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
+            if (m_isCameraShakeOn && m_registry.all_of<Player>(shot.tank))
+                m_camera.Kick(-shot.direction);
+        }
     }
 
     void GameSession::Rest(float seconds)
@@ -509,10 +523,12 @@ namespace SmallCaliber::Gameplay
         scene.tape.clear();
         AddBorderTape(m_border, playerPositions, m_tapeVisibility, scene.time, scene.tape);
 
+        // The aim stays on its target while the camera is pushed.
+        const Renderer::Camera steadyCamera = m_camera.GetSteadyCamera(aspectRatio, interpolationFactor);
         scene.marks.clear();
         for (const entt::entity tank : m_registry.view<const Player, const TankRig, const TankTurret>())
         {
-            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, scene.camera, aspectRatio, interpolationFactor);
+            const glm::vec3 aimPoint = FindAimPoint(m_registry, tank, steadyCamera, aspectRatio, interpolationFactor);
             AddAimMarks(aimPoint, FindBarrel(m_registry, tank, interpolationFactor), m_aimSettings,
                         CalculateReloading(m_registry, tank), scene.camera, scene.marks);
         }

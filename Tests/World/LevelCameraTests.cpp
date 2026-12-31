@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
 
 namespace SmallCaliber::World
@@ -114,6 +115,31 @@ namespace SmallCaliber::World
             camera.Update(goal, Wide, TickSeconds);
 
         EXPECT_NEAR(glm::distance(camera.GetCamera(Wide, 1.0f).target, goal), 0.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, KickIsShortAndDoesNotMoveTheAim)
+    {
+        for (const float zoom : {0.0f, 5.0f})
+        {
+            LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+            camera.Zoom(zoom);
+            camera.Reset(glm::vec3(0.0f), Wide);
+            camera.Kick(glm::vec3(1.0f, 0.0f, 0.0f));
+
+            // The middle of the level moves to the other side, as far on the screen with every zoom.
+            float farthest = 0.0f;
+            for (int tick = 0; tick < 30; ++tick)
+            {
+                camera.Update(glm::vec3(0.0f), Wide, TickSeconds);
+                farthest = std::min(farthest, FindPlaceInPicture(camera.GetCamera(Wide, 1.0f), Wide, glm::vec3(0.0f)).x);
+                EXPECT_NEAR(camera.GetSteadyCamera(Wide, 1.0f).target.x, 0.0f, 1e-5f);
+            }
+            EXPECT_LT(farthest, -0.008f);
+            EXPECT_GT(farthest, -0.018f);
+
+            // It is over after half a second.
+            EXPECT_LT(std::abs(FindPlaceInPicture(camera.GetCamera(Wide, 1.0f), Wide, glm::vec3(0.0f)).x), 0.001f);
+        }
     }
 
     TEST(LevelCameraTests, AfterABlowItDriftsSoftlyPastThePointAndComesBack)

@@ -16,6 +16,7 @@ namespace SmallCaliber::Physics
         // Box2D gives everything else the first bit.
         constexpr std::uint64_t MovingCategory = 2;
         constexpr std::uint64_t LowCategory = 4;
+        constexpr std::uint64_t TargetCategory = 8;
 
         b2ShapeDef CreateObstacleDefinition(ObstacleHeight height)
         {
@@ -131,6 +132,18 @@ namespace SmallCaliber::Physics
         return BodyHandle{b2StoreBodyId(body)};
     }
 
+    BodyHandle PhysicsWorld::AddTarget(const Box& box)
+    {
+        const b2BodyId body = AddBody(m_world, box, b2_staticBody);
+        b2ShapeDef definition = b2DefaultShapeDef();
+        definition.filter.categoryBits = TargetCategory;
+        definition.filter.maskBits = b2DefaultQueryFilter().categoryBits; // So only rays find it
+        const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
+        b2CreatePolygonShape(body, &definition, &shape);
+
+        return BodyHandle{b2StoreBodyId(body)};
+    }
+
     void PhysicsWorld::SetObstacleActive(BodyHandle obstacle, bool isActive)
     {
         const b2BodyId id = b2LoadBodyId(obstacle.value);
@@ -214,7 +227,7 @@ namespace SmallCaliber::Physics
     std::optional<glm::vec3> PhysicsWorld::FindObstacle(const glm::vec3& from, const glm::vec3& to) const
     {
         b2QueryFilter filter = b2DefaultQueryFilter();
-        filter.maskBits = ~MovingCategory;
+        filter.maskBits = ~(MovingCategory | TargetCategory);
         const b2RayResult result = b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter);
         if (!result.hit)
             return std::nullopt;

@@ -71,12 +71,22 @@ namespace SmallCaliber::World
         // follows, and softly comes back. Takes the velocity that the car has lost in the blow, in meters per second.
         void Push(const glm::vec3& lostVelocity);
 
+        // One short push in this direction along the ground, with the length 1, and back again: the recoil of a gun. It moves
+        // the picture equally far with every zoom.
+        void Kick(const glm::vec3& direction);
+
         // The factor says how much of the time between the last two ticks has passed, see Core::FixedTimestep.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio, float interpolationFactor) const;
+
+        // The same without the kick. What the player aims at must not move with it.
+        [[nodiscard]] Renderer::Camera GetSteadyCamera(float aspectRatio, float interpolationFactor) const;
 
     private:
         // The settings with the width of the ground that is seen while the camera comes nearer or goes away.
         [[nodiscard]] ViewSettings GetSettingsWithWidth(float width) const noexcept;
+
+        // The shift is added to the point in the middle of the picture.
+        [[nodiscard]] Renderer::Camera CreateView(const glm::vec3& shift, float aspectRatio, float interpolationFactor) const;
 
         // The nearest point to the given one that the camera may look at.
         [[nodiscard]] glm::vec3 LimitToLevel(const glm::vec3& point, float aspectRatio) const;
@@ -98,5 +108,10 @@ namespace SmallCaliber::World
         glm::vec3 m_previousThrow{0.0f};
         glm::vec3 m_throw{0.0f};
         glm::vec3 m_throwSpeed{0.0f}; // In meters per second
+
+        // The same for a kick, as parts of the width that is seen.
+        glm::vec3 m_previousKick{0.0f};
+        glm::vec3 m_kick{0.0f};
+        glm::vec3 m_kickSpeed{0.0f}; // In a second
     };
 }

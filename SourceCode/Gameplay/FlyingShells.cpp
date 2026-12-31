@@ -81,6 +81,16 @@ namespace SmallCaliber::Gameplay
         return hits;
     }
 
+    std::vector<ShellWay> FlyingShells::GetWays() const
+    {
+        std::vector<ShellWay> ways;
+        for (const Entry& entry : m_entries)
+            ways.push_back(
+                ShellWay{.from = FindPlace(entry.shell, entry.previousWay), .to = FindPlace(entry.shell, entry.way)});
+
+        return ways;
+    }
+
     void FlyingShells::Clear() noexcept
     {
         m_entries.clear();

@@ -69,6 +69,9 @@ namespace SmallCaliber::Physics
         // The same, but round, like the trunk of a tree. The radius is in meters.
         BodyHandle AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height = ObstacleHeight::High);
 
+        // Something light that only shells meet. Whatever drives gets through it as if it was not there.
+        BodyHandle AddTarget(const Box& box);
+
         // A low one with any shape: the points X and Z of a closed line around it, at least four.
         void AddOutline(std::span<const glm::vec2> points);
 
@@ -76,7 +79,7 @@ namespace SmallCaliber::Physics
         // three, in either direction.
         void AddBorder(std::span<const glm::vec2> corners);
 
-        // Takes an obstacle away for a time, or brings it back.
+        // Takes an obstacle or a target away for a time, or brings it back.
         void SetObstacleActive(BodyHandle obstacle, bool isActive);
 
         // Something that drives by itself, like a tank. It slides along obstacles without friction, and a collision hardly
@@ -95,11 +98,11 @@ namespace SmallCaliber::Physics
         [[nodiscard]] BodyState GetState(BodyHandle body) const;
 
         // Looks for an obstacle on the straight way between two points. Returns the direction in which its side looks, or
-        // nothing if the way is free. Moving boxes do not count.
+        // nothing if the way is free. Moving boxes and targets do not count.
         [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
 
         // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
-        // box, but not the one that has fired.
+        // box or a target, but not the one that has fired.
         [[nodiscard]] std::optional<Hit> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;
 
     private:

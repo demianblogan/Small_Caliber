@@ -40,7 +40,13 @@ namespace SmallCaliber::Gameplay
                 case PropKind::Crate:
                     return Breakage{.splinterColor = Wood, .splinterCount = 1}; // It has many parts
                 case PropKind::HayBale:
-                    return Breakage{.splinterColor = Straw, .splinterCount = 90, .flatShare = 0.32f};
+                    return Breakage{.splinterColor = Straw, .splinterCount = 60};
+                case PropKind::LogPile:
+                case PropKind::ThickLogs:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 2, .hitsToBreak = 2};
+                case PropKind::SandbagWall:
+                case PropKind::SandbagArc:
+                    return Breakage{.hitsToBreak = 2};
                 case PropKind::RidgeTent:
                     return Breakage{.flatShare = 0.16f};
                 case PropKind::HayCart:
@@ -65,7 +71,6 @@ namespace SmallCaliber::Gameplay
             }
         }
 
-        // Only for things with a footprint.
         Material GetMaterial(PropKind kind)
         {
             switch (kind)
@@ -77,10 +82,24 @@ namespace SmallCaliber::Gameplay
                 case PropKind::SandbagArc:
                     return Material::Sand;
                 case PropKind::ArmyTent:
+                case PropKind::RidgeTent:
+                case PropKind::CamouflageNet:
                     return Material::Cloth;
+                case PropKind::Barrel:
+                case PropKind::BlueBarrel:
+                    return Material::Metal;
+                case PropKind::HayBale:
+                case PropKind::HayCart:
+                    return Material::Straw;
                 default:
                     return Material::Wood;
             }
+        }
+
+        // Shells fly over what lies on the ground, and through reeds.
+        bool CanBeShot(PropKind kind)
+        {
+            return kind != PropKind::Campfire && kind != PropKind::Mushrooms && kind != PropKind::Reeds;
         }
 
         std::vector<Physics::BodyHandle> AddObstacles(Physics::PhysicsWorld& physics, const PropPlace& place)
@@ -103,6 +122,13 @@ namespace SmallCaliber::Gameplay
 
             return bodies;
         }
+    }
+
+    bool IsBarrier(PropKind kind) noexcept
+    {
+        const std::optional<Breakage> breakage = GetBreakage(kind);
+
+        return breakage.has_value() && breakage->hitsToBreak > 0;
     }
 
     std::vector<FootprintPart> PlaceFootprint(const PropPlace& place)
@@ -275,11 +301,17 @@ namespace SmallCaliber::Gameplay
             }
             registry.emplace<World::Appearance>(prop, appearance);
 
-            if (std::vector<Physics::BodyHandle> bodies = AddObstacles(physics, place); !bodies.empty())
-                registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
+            std::vector<Physics::BodyHandle> bodies = AddObstacles(physics, place);
             if (const std::optional<Breakage> breakage = GetBreakage(place.kind))
-                registry.emplace<Breakable>(prop,
-                                            CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+            {
+                const Breakable& thing = registry.emplace<Breakable>(
+                    prop, CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+                if (const std::optional<Physics::Box> target = FindTarget(thing, registry.get<World::Placement>(prop));
+                    target.has_value() && !IsBarrier(place.kind) && CanBeShot(place.kind))
+                    bodies.push_back(physics.AddTarget(*target));
+            }
+            if (!bodies.empty())
+                registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
         }
 
         return props;

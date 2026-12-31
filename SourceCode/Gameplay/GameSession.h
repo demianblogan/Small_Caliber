@@ -57,6 +57,7 @@ namespace SmallCaliber::Gameplay
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
         // The light that the designer of the level has chosen.
@@ -147,6 +148,7 @@ namespace SmallCaliber::Gameplay
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;
+        bool m_isCameraShakeOn = true;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
         // Since the start of the level at the last two ticks, in seconds.

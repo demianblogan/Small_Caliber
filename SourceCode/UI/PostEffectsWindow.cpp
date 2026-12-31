@@ -65,11 +65,11 @@ namespace SmallCaliber::UI
                          antiAliasing == Renderer::AntiAliasing::DLSS ? settings.sharpnessWithDLSS : settings.sharpness);
             ImGui::EndDisabled();
 
-            DrawStrength("Vignette", settings.vignette);
             ImGui::Separator();
 
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.
-            const Renderer::PostEffectSettings defaults;
+            // The vignette is switched in the menu and stays as it is.
+            const Renderer::PostEffectSettings defaults{.isVignetteOn = settings.isVignetteOn};
             ImGui::BeginDisabled(settings == defaults);
             if (ImGui::Button("Reset to Defaults"))
                 settings = defaults;

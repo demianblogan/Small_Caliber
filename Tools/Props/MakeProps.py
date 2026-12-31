@@ -5,7 +5,7 @@
 #
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
 # closes the row. Every part that flies away when a tank breaks a thing is a node of its own. The game reads from the name
-# what happens to it: Post, Stone, Log, Shaft and Mushroom only when the hull itself touches them, Barrel rolls, Hay, Tent,
+# what happens to it: Post, Stone, Log, Shaft and Mushroom only when the hull itself touches them, Barrel and Bale roll, Heap is hidden in the Bale, Hay, Tent,
 # Net, Parachute and Reeds are pressed flat, Ash stays, and all others fly away together. See
 # SourceCode/Gameplay/Breakables.cpp.
 #
@@ -19,7 +19,7 @@ import numpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Models"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from PaletteModel import MakeIcosphere, Mesh, Normalize, Palette, Repeat, SaveModel
+from PaletteModel import MakeIcosphere, Mesh, MeshCopy, Normalize, Palette, Repeat, SaveModel
 from RockSurface import MakeRock
 
 SECTION_LENGTH = 2.0
@@ -318,29 +318,42 @@ def AddLog(mesh, random, x, z, length, radius, turn=0.0):
     mesh.AddCutWood(base + axis * length, radius * 0.98, axis, (FRESH_WOOD, RING), 1.0)
 
 
-def AddLogRows(mesh, random, counts, length, radius):
+def MakeLogs(random, count, length, radius):
+    """Some different logs around the origin, for many copies."""
+    logs = []
+    for _ in range(count):
+        logs.append(PropMesh())
+        AddLog(logs[-1], random, 0, 0, length, radius)
+    return logs
+
+
+def AddLogRows(nodes, random, logs, counts, radius):
+    """Shells break the pile, so every log is a node of its own. A turned copy looks like another log."""
     for row, count in enumerate(counts):
         for index in range(count):
-            AddLog(mesh, random, (index - (count - 1) / 2) * 2.05 * radius, radius * (1 + 1.74 * row), length, radius,
-                   random.normal() * 0.008)
+            turn = MakeTurn(random.normal() * 0.008 + random.integers(2) * math.pi) @ MakeTurn(0, random.uniform(-0.6, 0.6))
+            place = numpy.array(((index - (count - 1) / 2) * 2.05 * radius, 0, radius * (1 + 1.74 * row)))
+            nodes[f"Log{len(nodes) + 1}"] = MeshCopy(logs[random.integers(len(logs))], turn, place)
 
 
 def MakeLogPile():
     """Nine thin logs between stakes."""
-    random, logs = numpy.random.default_rng(21), PropMesh()
-    AddLogRows(logs, random, (4, 3, 2), 4.0, 0.27)
+    random, nodes = numpy.random.default_rng(21), {}
+    AddLogRows(nodes, random, MakeLogs(random, 3, 4.0, 0.27), (4, 3, 2), 0.27)
     for y in (-1.3, 1.3):
         for side in (-1, 1):
-            logs.AddBoard((side * 1.19, y, 0.60), (0.1, 0.1, 1.4), GREY_WOOD, random.uniform(0.9, 1.1), side * 0.06)
-    return LOG_COLORS, {"Logs": logs}
+            stake = PropMesh()
+            stake.AddBoard((side * 1.19, y, 0.60), (0.1, 0.1, 1.4), GREY_WOOD, random.uniform(0.9, 1.1), side * 0.06)
+            nodes[f"Stake{len(nodes) + 1}"] = stake
+    return LOG_COLORS, nodes
 
 
 def MakeThickLogs():
     """Five thick logs, and one that has rolled down."""
-    random, logs = numpy.random.default_rng(22), PropMesh()
-    AddLogRows(logs, random, (3, 2), 4.6, 0.42)
-    AddLog(logs, random, 1.95, 0.36, 3.9, 0.36, 0.09)
-    return LOG_COLORS, {"Logs": logs}
+    random, nodes = numpy.random.default_rng(22), {}
+    AddLogRows(nodes, random, MakeLogs(random, 3, 4.6, 0.42), (3, 2), 0.42)
+    nodes["Log6"] = MeshCopy(MakeLogs(random, 1, 3.9, 0.36)[0], MakeTurn(-0.09), numpy.array((1.95, 0, 0.36)))
+    return LOG_COLORS, nodes
 
 
 def AddStump(mesh, random, radius, height):
@@ -380,25 +393,41 @@ def MakeStumpWithAxe():
 SACK_COLORS = Palette((.470, .365, .205), (.300, .230, .125))
 
 
+def MakeSacks(random):
+    """Some different sacks around the origin. Shells break the walls, so every sack there is a node with one of them."""
+    sacks = []
+    for _ in range(6):
+        sacks.append(PropMesh())
+        sacks[-1].AddSack(random, (0, 0, 0), 0, 0, 1)
+    return sacks
+
+
+def AddSackCopy(nodes, random, sacks, place, angle):
+    turn = MakeTurn(angle + random.normal() * 0.04 + random.integers(2) * math.pi)
+    nodes[f"Sack{len(nodes) + 1}"] = MeshCopy(sacks[random.integers(len(sacks))], turn, numpy.array(place))
+
+
 def MakeSandbagWall():
-    random, sacks = numpy.random.default_rng(31), PropMesh()
+    random, nodes = numpy.random.default_rng(31), {}
+    sacks = MakeSacks(random)
     for row in range(5):
         for index in range(6 - row % 2):
             place = ((index - 2.5 + row % 2 / 2) * 0.90, random.normal() * 0.02, 0.13 + row * 0.25)
-            sacks.AddSack(random, place, random.normal() * 0.04, 0, 1)
-    return SACK_COLORS, {"Sacks": sacks}
+            AddSackCopy(nodes, random, sacks, place, 0)
+    return SACK_COLORS, nodes
 
 
 def MakeSandbagArc():
     """Half a circle that protects a tank from the front. Its radius is 2.6 m."""
-    random, sacks = numpy.random.default_rng(32), PropMesh()
+    random, nodes = numpy.random.default_rng(32), {}
+    sacks = MakeSacks(random)
     for row in range(5):
         count = 10 - row % 2
         for index in range(count):
             angle = (index - (count - 1) / 2) * 0.342
             place = (math.sin(angle) * 2.6, 1.7 - math.cos(angle) * 2.6, 0.13 + row * 0.25)
-            sacks.AddSack(random, place, angle + random.normal() * 0.04, 0, 1)
-    return SACK_COLORS, {"Sacks": sacks}
+            AddSackCopy(nodes, random, sacks, place, angle)
+    return SACK_COLORS, nodes
 
 
 TENT_COLORS = Palette((.215, .230, .100), (.290, .305, .145), (.018, .020, .014), (.560, .490, .340), (.270, .220, .165))
@@ -533,7 +562,8 @@ def MakeHayBale():
         count = STALKS // 3
         hay.AddSurface(positions[chosen], numpy.repeat(out, 3, 0)[chosen], column,
                        numpy.repeat(random.uniform(0.8, 1.2, count), 3), numpy.arange(count * 3).reshape(-1, 3))
-    return Palette((.560, .390, .110), (.430, .285, .070), (.660, .500, .190)), {"Hay": hay}
+    return Palette((.560, .390, .110), (.430, .285, .070), (.660, .500, .190)), {
+        "Bale": hay, "Heap": MakeHayHeap(random, (0, 0, 0.75), (0.52, 0.48, 0.36), (0, 1, 2))}
 
 
 def MakeSignpost():

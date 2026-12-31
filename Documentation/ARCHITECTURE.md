@@ -363,8 +363,9 @@ edges that are strong already it does less, so no bright lines appear there. It 
 what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasing it is not
 used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
 0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
-could be measured. The aim and the interface are drawn later, so neither changes them. Both
-have a slider in the window **Graphics → Post Effects**.
+could be measured. The aim and the interface are drawn later, so neither changes them. In the menu
+**Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
+slider in the window that opens there.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -796,12 +797,15 @@ what is near the picture has to be drawn.
   tree takes a third of the speed, which the tank soon has again; a bush takes nothing. The camera feels every blow
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
+  Shells fell small trees, too (`FellTrees`). They fly through bushes, which sway and lose leaves (`BrushPlants`).
 - **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, carts, nets, a lookout) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
   corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
-  on its side and rolls; under a tank it becomes flat. Hay, tents, nets and reeds collapse. The post of a fence falls only when the
-  hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
+  on its side and rolls; under a tank it becomes flat. Tents, nets and reeds collapse.
+  A `RollingBale` of hay rolls in front of the tank. Rocks, trees and barriers stop it, light things break and slow it
+  down, bushes lie down below it, and other bales get a push. A shell turns it into a heap that is hidden inside the
+  model. The post of a fence falls only when the hull runs into it, so the next section still has something to hold on to. Only a broken thing has a `Pose`.
 - **Shots.** `TankGun` holds the order to fire and the time until the gun is loaded; as with `TankDrive`, it does not
   matter whether a player or an enemy gives the order. `FlyingShells` moves the shells in ticks. The whole way of a tick is
   examined at once (`PhysicsWorld::FindHit`), so even a fast shell cannot jump over a thin wall. The physics is flat, so
@@ -818,6 +822,14 @@ what is near the picture has to be drawn.
 - **What pushes the water.** `WaterMotion` collects the pushes of every tick for `WaterSurface`: a track lifts the water
   in front of the hull and leaves a hollow behind it, and a shot presses many small dents under the end of the barrel. Nothing
   comes back to the game.
+- **What shells break.** Tanks do not collide with light things, but shells do: `PhysicsWorld::AddTarget` adds a box that only
+  rays find. `HitThings` breaks what was hit and light things within 1.2 m. The heavier a part is, the less it flies.
+- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags) are obstacles and breakable at the same time. The first hit throws
+  down the highest log or sack, the second one opens the way. Their logs and sacks are nodes that share a few meshes
+  (`MeshCopy` in PaletteModel.py), so the video card draws all of them at once. For the check of a level they do not close a way.
+- **Recoil of the camera.** `LevelCamera::Kick` pushes the picture away from the shot for a moment, about 10 pixels in Full HD.
+  The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera Shake** switches it off, and the
+  blows against trees with it.
 - **Hits.** `FlyingShells::Update()` returns where shells have ended in this tick. The physics only knows bodies; the component
   `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
   and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
