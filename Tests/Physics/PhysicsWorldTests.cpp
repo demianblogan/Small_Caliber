@@ -68,6 +68,30 @@ namespace SmallCaliber::Physics
         EXPECT_NEAR(physics.GetState(body).position.x, 3.5f, 0.05f);
     }
 
+    TEST(PhysicsWorldTests, RestingBoxIsNotPushedAway)
+    {
+        PhysicsWorld physics;
+        const BodyHandle resting = physics.AddMovingBox(Box{.position = glm::vec3(3.0f, 0.0f, 0.0f)});
+        const BodyHandle driving = physics.AddMovingBox(Box{});
+
+        for (int tick = 0; tick < 120; ++tick)
+        {
+            physics.SetMovement(resting, glm::vec3(0.0f), 0.0f);
+            physics.SetMovement(driving, glm::vec3(5.0f, 0.0f, 0.0f), 0.0f);
+            physics.Step(TickSeconds);
+        }
+
+        // Both are one meter long.
+        EXPECT_NEAR(glm::distance(physics.GetState(resting).position, glm::vec3(3.0f, 0.0f, 0.0f)), 0.0f, 0.05f);
+        EXPECT_NEAR(physics.GetState(resting).heading, 0.0f, 0.02f);
+        EXPECT_NEAR(physics.GetState(driving).position.x, 2.0f, 0.05f);
+
+        // As soon as it gets an order, it drives as usual.
+        const glm::vec3 before = physics.GetState(resting).position;
+        Move(physics, resting, glm::vec3(4.0f, 0.0f, 0.0f), 0.0f);
+        EXPECT_NEAR(physics.GetState(resting).position.x - before.x, 4.0f, 0.05f);
+    }
+
     TEST(PhysicsWorldTests, SizeOfAnObstacleIsAlongXAndZ)
     {
         PhysicsWorld physics;

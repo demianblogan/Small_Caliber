@@ -169,5 +169,7 @@ namespace SmallCaliber::Gameplay
         FlyingDebris m_debris;
         SurfaceMarks m_surfaceMarks;
         Core::RandomGenerator m_effectRandom;
+
+        Core::RandomGenerator m_enemyRandom; // A generator of its own, so that effects do not change what the enemies do
     };
 }

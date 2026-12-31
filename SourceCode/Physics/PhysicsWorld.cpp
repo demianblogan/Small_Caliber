@@ -55,6 +55,23 @@ namespace SmallCaliber::Physics
             return b2CreateBody(b2LoadWorldId(world), &definition);
         }
 
+        // How hard it is for others to push or turn a moving box.
+        void SetMass(b2BodyId body, bool isResting)
+        {
+            // A collision turns the box this many times less than a real one.
+            constexpr float TurnResistance = 8.0f;
+
+            // Nobody pushes a box away that has no order to move: for the others it is as heavy as a rock.
+            constexpr float RestingFactor = 1000.0f;
+
+            b2Body_UpdateMassFromShapes(body);
+            b2MassData mass = b2Body_GetMassData(body);
+            const float factor = isResting ? RestingFactor : 1.0f;
+            mass.mass *= factor;
+            mass.rotationalInertia *= TurnResistance * factor;
+            b2Body_SetMassData(body, mass);
+        }
+
         // The side of a closed line that stops things. From the other one they pass through.
         enum class SolidSide
         {
@@ -177,9 +194,6 @@ namespace SmallCaliber::Physics
         // Round corners slip past the edges of obstacles instead of catching on them.
         constexpr float CornerRadius = 0.15f;
 
-        // A collision turns the box this many times less than a real one.
-        constexpr float TurnResistance = 8.0f;
-
         const b2BodyId body = AddBody(m_world, box, b2_dynamicBody);
         b2ShapeDef definition = b2DefaultShapeDef();
         definition.material.friction = 0.0f;
@@ -188,9 +202,7 @@ namespace SmallCaliber::Physics
             b2MakeRoundedBox(box.size.x * 0.5f - CornerRadius, box.size.y * 0.5f - CornerRadius, CornerRadius);
         b2CreatePolygonShape(body, &definition, &shape);
 
-        b2MassData mass = b2Body_GetMassData(body);
-        mass.rotationalInertia *= TurnResistance;
-        b2Body_SetMassData(body, mass);
+        SetMass(body, true);
 
         return BodyHandle{b2StoreBodyId(body)};
     }
@@ -198,6 +210,7 @@ namespace SmallCaliber::Physics
     void PhysicsWorld::SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed)
     {
         const b2BodyId id = b2LoadBodyId(body.value);
+        SetMass(id, velocity == glm::vec3(0.0f) && turnSpeed == 0.0f);
         b2Body_SetLinearVelocity(id, ToBox2D(velocity));
         b2Body_SetAngularVelocity(id, turnSpeed);
     }

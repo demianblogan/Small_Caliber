@@ -117,6 +117,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Breakables.cpp
     Gameplay/Breakables.h
     Gameplay/Emitter.h
+    Gameplay/Enemy.cpp
+    Gameplay/Enemy.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
     Gameplay/FlyingDebris.cpp
@@ -375,8 +377,8 @@ add_library(SmallCaliberCore STATIC
     UI/LogWindow.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
-    UI/PlayerWindow.cpp
-    UI/PlayerWindow.h
+    UI/TanksWindow.cpp
+    UI/TanksWindow.h
     UI/PostEffectsWindow.cpp
     UI/PostEffectsWindow.h
     UI/Settings.h

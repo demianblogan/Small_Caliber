@@ -10,9 +10,9 @@
 #include "UI/LevelsMenu.h"
 #include "UI/LightingWindow.h"
 #include "UI/LogWindow.h"
-#include "UI/PlayerWindow.h"
 #include "UI/PostEffectsWindow.h"
 #include "UI/Settings.h"
+#include "UI/TanksWindow.h"
 
 #include <optional>
 #include <string>
@@ -55,7 +55,7 @@ namespace SmallCaliber::UI
         PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
-        PlayerWindow m_playerWindow;
+        TanksWindow m_tanksWindow;
         LogWindow m_logWindow;
     };
 }

@@ -31,6 +31,7 @@ The Scout appears in level 1, the Boomer in level 3 and the Grunt in level 4. In
 Every tank finds its way in the same manner; the kinds differ only in their tactics.
 
 - It never gets stuck: it drives around what stops it and knows what it can crush.
+- Tanks do not push each other away: whoever stands still holds its place.
 - Tanks let each other pass. Five of them cross a bridge that is wide enough for one, one after another.
 - The level says what a tank does until it notices the player: stand still and turn the turret now and then, patrol along
   a way, or drive to a place.
@@ -48,6 +49,8 @@ Most enemies look for the player in the same way, called **hunting** below:
 4. **Search.** When the player leaves the radius or hides behind something
    large, drive to the place where the player was last seen. If nobody is
    there, wander again.
+
+Whoever has a post chases the player only up to 30 m from it, see [ROADMAP.md](ROADMAP.md).
 
 ## The enemies
 

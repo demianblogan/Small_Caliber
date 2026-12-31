@@ -251,8 +251,8 @@ namespace SmallCaliber::UI
                 if (ImGui::MenuItem("Controls", nullptr, m_controlsWindow.IsVisible()))
                     m_controlsWindow.Toggle();
                 ImGui::Separator();
-                if (ImGui::MenuItem("Player", nullptr, m_playerWindow.IsVisible()))
-                    m_playerWindow.Toggle();
+                if (ImGui::MenuItem("Tanks", nullptr, m_tanksWindow.IsVisible()))
+                    m_tanksWindow.Toggle();
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
                 ImGui::Separator();
@@ -271,7 +271,7 @@ namespace SmallCaliber::UI
             m_postEffectsWindow.Draw(settings.postEffects, settings.graphics.antiAliasing);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
-            m_playerWindow.Draw(balance, balanceFile);
+            m_tanksWindow.Draw(balance, balanceFile);
         }
 
         m_logWindow.Draw(settings.logWindow, logHistory);

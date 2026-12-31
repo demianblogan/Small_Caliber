@@ -786,6 +786,10 @@ what is near the picture has to be drawn.
   a direction and does not know whether a player or an enemy gives it. The hull
   drives only where it points and slows down while it turns. A direction behind
   the tank makes it drive backwards at once, without turning around.
+  A tank without an order to move holds its place, and no other one can push it away.
+- **Enemies** (`Enemy`) are the same tanks as that of the player, with numbers for every kind; only the orders come
+  from the game. A crew without a task has the component `LookingAround`: its turret rests, turns calmly to
+  another side and rests again.
 - **Aiming.** The point under the mouse is looked for at the height of the barrel
   and not on the ground: a shell flies at this height, so it hits what is seen
   under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it
@@ -919,8 +923,8 @@ what is near the picture has to be drawn.
   in a special mode. The settings of the player stay as they are.
 - `SmallCaliber.exe --measure` uses no file, see *Measuring on another computer*.
 - **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
-  window **Player** of the developer console changes `Tanks.json` while the game
-  runs. *Save* writes to the copy next to the game and, if the game runs from
+  window **Tanks** of the developer console changes `Tanks.json` while the game
+  runs, with a tab for the player and for every kind of enemy. *Save* writes to the copy next to the game and, if the game runs from
   the build folder, also to the project; *Reset* goes back to what was saved
   last.
 - Models are glTF (`.glb`), made by the scripts in `Tools/`.

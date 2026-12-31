@@ -149,7 +149,7 @@ the editor.
 | 1 | `feat/shots`          | ✅     | The look of a shot, chosen on a page with variants; firing and the flight of the shell; the flash with its light, smoke, recoil; a blast that bends grass, bushes and trees; waves on brooks, rivers and fords, from shells and from tanks that drive through; hits on everything that stays whole and on everything that breaks; bales of hay that roll; barriers that only shells can break; trying bloom |
 | 2 | `perf/forest`         | ✅     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
 | 3 | `feat/camera-zoom`    | ✅     | The player looks closer with the mouse wheel or the right stick |
-| 4 | `feat/enemy-driving`  | ⏳     | The Scout stands still, patrols or drives to a goal, goes around obstacles and never gets stuck |
+| 4 | `feat/enemy-driving`  | 🔨     | The Scout is a tank with numbers of its own; a map of where tanks can drive, and the search for a way; the Scout stands still, patrols or drives to a goal; its order and the visible route are set in the editor; tanks let each other pass, cross a bridge one by one and never get stuck |
 | 5 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
 | 6 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
 | 7 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
@@ -163,9 +163,13 @@ the editor.
 - **No health bars above enemies**: the tank itself shows its damage. The Scout has one stage (dents, soot, smoke, the
   spare wheel is gone) and dies from the second hit. The Grunt has three stages. The tank of the player
   shows its damage, too, and has a bar of its armor in the corner of the screen.
+- **Every enemy guards its own area**, so nobody can collect all tanks of a level behind them. It chases the player up to
+  30 m from its post, which is the place where it stood or its route. At the edge it stops, but fires as long as it sees the player;
+  later it drives back. It calls nobody for help. The distance is set for every tank in the editor and may be unlimited, for example
+  for waves.
 - **A shell that hits nothing** flies 20 m, falls and explodes there: in the grass, on the ground or in the water. The range is
   the same for the mouse and the gamepad.
-- The rate of fire and the speed and the range of the shell can be changed in the window **Player**.
+- The rate of fire and the speed and the range of the shell can be changed in the window **Tanks**.
 - **The look of a shot**: a shell with a tracer, a tongue of flame with two jets to the sides, a light haze, an explosion that throws up
   earth.
 - **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing

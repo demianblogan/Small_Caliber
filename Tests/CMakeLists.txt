@@ -32,6 +32,7 @@ add_executable(SmallCaliberTests
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
+    Gameplay/EnemyTests.cpp
     Gameplay/ExhaustSmokeTests.cpp
     Gameplay/FlyingDebrisTests.cpp
     Gameplay/FlyingGlowsTests.cpp

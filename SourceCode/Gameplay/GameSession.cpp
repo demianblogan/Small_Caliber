@@ -3,6 +3,7 @@
 #include "Core/Profiling/Profiler.h"
 #include "Gameplay/AimMarks.h"
 #include "Gameplay/Breakables.h"
+#include "Gameplay/Enemy.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
@@ -198,8 +199,13 @@ namespace SmallCaliber::Gameplay
         };
         registry.emplace<Player>(addTank(LevelItem{LevelItem::Kind::Player}, models.player, PlayerColor), Player{.number = 0});
         for (std::size_t index = 0; index < level.enemies.size(); ++index)
-            addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(level.enemies[index].kind)],
-                    OtherColor);
+        {
+            const EnemyKind kind = level.enemies[index].kind;
+            const entt::entity enemy =
+                addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(kind)], OtherColor);
+            registry.emplace<Enemy>(enemy, Enemy{.kind = kind});
+            registry.emplace<LookingAround>(enemy);
+        }
 
         return Content{.registry = std::move(registry), .physics = std::move(physics), .ground = std::move(*ground)};
     }
@@ -339,6 +345,9 @@ namespace SmallCaliber::Gameplay
             m_registry.replace<World::Stance>(tank);
         }
 
+        for (const auto [enemy, look] : m_registry.view<LookingAround>().each())
+            look = LookingAround{};
+
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
         m_previousTime = 0.0;
@@ -358,6 +367,7 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetBalance(const TankBalance& balance)
     {
         SetPlayerHandling(m_registry, balance.player);
+        SetEnemyHandling(m_registry, balance.enemies);
     }
 
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
@@ -455,6 +465,7 @@ namespace SmallCaliber::Gameplay
 
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
+        LookAround(m_registry, seconds, m_enemyRandom);
         TurnTurrets(m_registry, seconds);
 
         // The shells first: a new one starts at the end of the barrel.

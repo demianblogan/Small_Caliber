@@ -6,9 +6,9 @@
 
 namespace SmallCaliber::UI
 {
-    // A window of the developer console with sliders for the tank of the player. A change works at once, so it can be felt
-    // while driving. Save keeps it, Reset goes back to what was saved last.
-    class PlayerWindow
+    // A window of the developer console with sliders for the tank of the player and for every kind of enemy. A change works at
+    // once, so it can be felt while driving. Save keeps it, Reset goes back to what was saved last.
+    class TanksWindow
     {
     public:
         void Toggle() noexcept;

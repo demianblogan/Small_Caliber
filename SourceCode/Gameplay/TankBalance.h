@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/Level.h"
 #include "Gameplay/TankDriving.h"
 
 #include <glm/trigonometric.hpp>
@@ -17,6 +18,7 @@ namespace SmallCaliber::Gameplay
     struct TankBalance
     {
         TankHandling player;
+        std::array<TankHandling, EnemyNames.size()> enemies; // Found by the number of the kind
 
         [[nodiscard]] bool operator==(const TankBalance&) const = default;
     };
