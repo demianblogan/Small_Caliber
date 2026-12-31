@@ -6,6 +6,7 @@
 #include <entt/entity/registry.hpp>
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <vector>
 
 namespace SmallCaliber::Gameplay
@@ -14,6 +15,10 @@ namespace SmallCaliber::Gameplay
     struct TankGun
     {
         bool isFiring = false; // The order: a shell as soon as the gun is loaded, again and again
+
+        // The order: how far from the axis of the turret a shell reaches the ground if it hits nothing. Empty for the whole
+        // range of the shell.
+        std::optional<float> shellWay;
 
         // Until the gun is loaded, in seconds.
         float reloadLeft = 0.0f;

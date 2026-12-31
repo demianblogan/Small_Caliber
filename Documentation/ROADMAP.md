@@ -142,7 +142,7 @@ the editor.
 
 ## 0.5: First Battle 🔨
 
-**Goal:** level 1 can be played from its start to victory or defeat. Its map is ready since 0.4.
+**Goal:** level 1 can be played from its start to victory or defeat.
 
 | # | Branch                | Status | Steps                                                               |
 |---|-----------------------|--------|---------------------------------------------------------------------|
@@ -150,10 +150,12 @@ the editor.
 | 2 | `perf/forest`         | ✅     | The camp of level 1 has half the FPS of its start because of the firs: crowns without triangles that nobody sees, simple crowns for the shadows; a faster model of DLSS |
 | 3 | `feat/camera-zoom`    | ✅     | The player looks closer with the mouse wheel or the right stick |
 | 4 | `feat/enemy-driving`  | ✅     | The Scout is a tank with numbers of its own; a map of where tanks can drive, and the search for a way; the Scout stands still, patrols or drives to a goal; its order and the visible route are set in the editor; tanks let each other pass, cross a bridge one by one and never get stuck |
-| 5 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
-| 6 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
-| 7 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
-| 8 | `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
+| 5 | `feat/aim-distance`   | ✅     | A shell explodes where the player aims, with the mouse; with a stick the aim is always as far away as possible |
+| 6 | `feat/scout`          | ⏳     | The Scout notices the player, chases, fires and searches, with numbers of its own; damage and the end of a tank; the armor of the player on the screen; victory and defeat as a text and a key to start again; trying help with aiming for the gamepad |
+| 7 | `feat/level-1`        | ⏳     | Level 1 becomes longer, with new parts and models: a field of wheat, a sawmill, a larger camp |
+| 8 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
+| 9 | `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 10| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
 
 **Decided:**
 
@@ -167,8 +169,13 @@ the editor.
   30 m from its post, which is the place where it stood or its route. At the edge it stops, but fires as long as it sees the player;
   later it drives back. It calls nobody for help. The distance is set for every tank in the editor and may be unlimited, for example
   for waves.
-- **A shell that hits nothing** flies 20 m, falls and explodes there: in the grass, on the ground or in the water. The range is
-  the same for the mouse and the gamepad.
+- **A shell that hits nothing** explodes where the player aims, 4 to 20 m from the tank: in the grass, on the ground or in the
+  water. The range is the same for the mouse and the gamepad.
+- **A tank sees** far to the front and only a little to the rear, and hears shots from all sides. So a way around an enemy is
+  worth it.
+- **Level 1 becomes longer**, 280 to 300 m, so that it takes one to two minutes: a meadow to practice, a mown field of wheat
+  with one enemy, the brook, a sawmill with two enemies and the first barriers, a dense forest with a hidden path to the crate
+  and a way around behind the camp, and a larger camp with three enemies, one of them on patrol.
 - The rate of fire and the speed and the range of the shell can be changed in the window **Tanks**.
 - **The look of a shot**: a shell with a tracer, a tongue of flame with two jets to the sides, a light haze, an explosion that throws up
   earth.

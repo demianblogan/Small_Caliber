@@ -122,17 +122,38 @@ namespace SmallCaliber::Gameplay
             float endOpacity = 1.0f; // At the far end, as a part of the opacity
         };
 
-        // A piece of the line between two distances from the axis of the turret.
-        void AddLinePiece(const BarrelView& barrel, float start, float end, const LineStyle& style, const glm::vec3& color,
-                          std::vector<Renderer::Mark>& marks)
+        // Where the line goes: from the end of the barrel to the height of the aim.
+        struct LineWay
+        {
+            glm::vec3 start{0.0f};
+            glm::vec3 forward{0.0f, 0.0f, -1.0f};
+            float length = 0.0f; // Below 0 if the aim is at the barrel
+        };
+
+        LineWay FindLineWay(const BarrelView& barrel, const glm::vec3& aimPoint, float distanceToAim)
         {
             // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
-            const glm::vec3 forward(-std::sin(barrel.heading), 0.0f, -std::cos(barrel.heading));
+            const glm::vec3 direction(-std::sin(barrel.heading), 0.0f, -std::cos(barrel.heading));
+            const glm::vec2 wayToAim(aimPoint.x - barrel.position.x, aimPoint.z - barrel.position.z);
+            const float flatLength = glm::length(wayToAim) - barrel.muzzleDistance;
+            const glm::vec3 start = barrel.position + direction * barrel.muzzleDistance;
+            if (flatLength <= distanceToAim)
+                return LineWay{.start = start, .forward = direction};
+
+            const glm::vec3 way = direction * flatLength + glm::vec3(0.0f, aimPoint.y - barrel.position.y, 0.0f);
+
+            return LineWay{.start = start, .forward = glm::normalize(way), .length = glm::length(way) - distanceToAim};
+        }
+
+        // A piece of the line between two distances from its start.
+        void AddLinePiece(const LineWay& way, float start, float end, const LineStyle& style, const glm::vec3& color,
+                          std::vector<Renderer::Mark>& marks)
+        {
             Renderer::Mark piece{
-                .position = barrel.position + forward * ((start + end) * 0.5f),
-                .right = glm::vec3(-forward.z, 0.0f, forward.x),
+                .position = way.start + way.forward * ((start + end) * 0.5f),
+                .right = glm::normalize(glm::vec3(-way.forward.z, 0.0f, way.forward.x)),
                 .halfWidth = style.width * 0.5f + style.edgeWidth,
-                .up = forward,
+                .up = way.forward,
                 .halfHeight = (end - start) * 0.5f,
                 .color = glm::vec4(EdgeColor, EdgeOpacity * style.opacity),
                 .endOpacity = style.endOpacity,
@@ -144,8 +165,7 @@ namespace SmallCaliber::Gameplay
             marks.push_back(piece);
         }
 
-        void AddLine(BarrelLine line, const BarrelView& barrel, float end, const glm::vec3& color,
-                     std::vector<Renderer::Mark>& marks)
+        void AddLine(BarrelLine line, const LineWay& way, const glm::vec3& color, std::vector<Renderer::Mark>& marks)
         {
             constexpr float DashLength = 0.4f;
             constexpr float DashDistance = 0.9f; // From the start of a dash to the start of the next one
@@ -154,8 +174,8 @@ namespace SmallCaliber::Gameplay
             constexpr LineStyle Fading{
                 .width = LineWidth, .edgeWidth = LineWidth * 0.35f, .opacity = 0.9f, .endOpacity = 0.0f};
 
-            const float muzzle = barrel.muzzleDistance;
-            if (end <= muzzle)
+            const float end = way.length;
+            if (end <= 0.0f)
                 return;
 
             switch (line)
@@ -163,14 +183,14 @@ namespace SmallCaliber::Gameplay
                 case BarrelLine::None:
                     break;
                 case BarrelLine::Dotted:
-                    for (float start = muzzle + DashLength; start < end; start += DashDistance)
-                        AddLinePiece(barrel, start, std::min(start + DashLength, end), Dotted, color, marks);
+                    for (float start = DashLength; start < end; start += DashDistance)
+                        AddLinePiece(way, start, std::min(start + DashLength, end), Dotted, color, marks);
                     break;
                 case BarrelLine::Solid:
-                    AddLinePiece(barrel, muzzle, end, Solid, color, marks);
+                    AddLinePiece(way, 0.0f, end, Solid, color, marks);
                     break;
                 case BarrelLine::Fading:
-                    AddLinePiece(barrel, muzzle, end, Fading, color, marks);
+                    AddLinePiece(way, 0.0f, end, Fading, color, marks);
                     break;
             }
         }
@@ -197,7 +217,7 @@ namespace SmallCaliber::Gameplay
         // The line stops before the figure and does not cover it.
         const float distanceToAim = loadedRadius * 1.15f;
         const auto firstMark = static_cast<std::ptrdiff_t>(marks.size());
-        AddLine(settings.line, barrel, glm::distance(aimPoint, barrel.position) - distanceToAim, color, marks);
+        AddLine(settings.line, FindLineWay(barrel, aimPoint, distanceToAim), color, marks);
 
         // Only the line is in the list so far that this call has made.
         constexpr float HiddenReloading = 0.80f;

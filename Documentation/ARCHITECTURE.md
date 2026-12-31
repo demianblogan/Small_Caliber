@@ -814,10 +814,11 @@ what is near the picture has to be drawn.
   the tank finds the way there itself. At the points between it does not stop.
 - **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
   *Send Enemies*, a right click on an enemy chooses it, and one on the ground sends it there.
-- **Aiming.** The point under the mouse is looked for at the height of the barrel
-  and not on the ground: a shell flies at this height, so it hits what is seen
-  under the aim. The aim is placed anew in every frame, `TurnTurrets` follows it
-  in ticks. A turret keeps its direction in the world while the hull turns.
+- **Aiming.** `FindAim` looks for the place on the ground under the mouse. If the mouse is on something that stops
+  shells, it takes the place at the height of the barrel instead, because a shell flies at this height. `TankGun::shellWay`
+  lets the shell come down right there. If a tank stands shortly behind the aim, the shell flies on to it; the
+  direction never changes. A stick gives only the direction, and the distance is the longest one. The aim is placed anew in
+  every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
   gets a `Pose`: a matrix for every node.

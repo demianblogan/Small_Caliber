@@ -5,6 +5,7 @@
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 
+#include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <algorithm>
@@ -51,6 +52,13 @@ namespace SmallCaliber::Gameplay
                 constexpr float Gap = 0.01f; // In meters: so the shell still meets the wall
 
                 shell.position = glm::vec3(hit->position.x, axis.y, hit->position.z) - direction * Gap;
+            }
+            if (gun.shellWay.has_value())
+            {
+                constexpr float ShortestRange = 0.1f; // In meters: a barrel may reach farther than the aim
+
+                const float startWay = glm::dot(shell.position - axis, direction);
+                shell.range = std::max(*gun.shellWay - startWay, ShortestRange);
             }
             shells.Fire(shell);
             shots.push_back(Shot{.tank = tank, .muzzle = shell.position, .direction = direction});

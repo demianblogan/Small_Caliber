@@ -56,9 +56,12 @@ turret turn) is found by trying it in version 0.2, with
 sliders in the developer console. The numbers are kept in a file of the game.
 
 **The device that is touched is used**, without a setting: a stick or a button of the
-gamepad, a key, or a movement of the mouse. With a stick, the aim is always
-10 m away from the tank in the direction of the stick, and stays there when the
-stick is let go. If the camera is nearer, the aim is nearer, too, and stays in the picture.
+gamepad, a key, or a movement of the mouse.
+
+**A shell explodes where the aim is**, if nothing stops it before. The aim is at least 4 m
+and at most 20 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
+tank is up to 1.5 m behind the aim, the shell flies on and hits it. A stick gives only the
+direction: the aim is always as far away as possible, but in the picture, and stays there when the stick is let go.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
 feels direct and still has weight. A dotted line from the barrel shows where a
