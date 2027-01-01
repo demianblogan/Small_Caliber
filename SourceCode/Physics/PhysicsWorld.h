@@ -93,6 +93,10 @@ namespace SmallCaliber::Physics
         // Without a speed and a turn the thing holds its place, and no other one can push it away.
         void SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed);
 
+        // For something that nobody drives any more, like a wreck: the others can push it in the next step, but it slows them
+        // down, and a push beside its middle turns it. The ground stops it as soon as nobody pushes.
+        void LetBePushed(BodyHandle body);
+
         // Puts it there at once, standing still.
         void SetPlace(BodyHandle body, const glm::vec3& position, float heading);
 

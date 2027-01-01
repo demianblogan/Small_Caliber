@@ -3,6 +3,8 @@
 #include "Gameplay/Breakables.h"
 #include "Gameplay/PlantMotion.h"
 
+#include <utility>
+
 namespace SmallCaliber::Gameplay
 {
     namespace
@@ -22,16 +24,27 @@ namespace SmallCaliber::Gameplay
     {
         for (const auto [thing, obstacle] : registry.view<DrivingObstacle>().each())
         {
-            const bool isStanding = IsStanding(registry, thing);
-            if (isStanding == obstacle.isOnMap)
+            const bool isStanding = !obstacle.isGone && IsStanding(registry, thing);
+            if (!isStanding || !obstacle.movedShapes.empty())
+                TakeOffMap(obstacle, map);
+            if (!obstacle.movedShapes.empty())
+                obstacle.shapes = std::exchange(obstacle.movedShapes, {});
+            if (!isStanding || obstacle.isOnMap)
                 continue;
 
             for (const FootprintPart& shape : obstacle.shapes)
-                if (isStanding)
-                    map.Add(obstacle.hindrance, shape);
-                else
-                    map.Remove(obstacle.hindrance, shape);
-            obstacle.isOnMap = isStanding;
+                map.Add(obstacle.hindrance, shape);
+            obstacle.isOnMap = true;
         }
+    }
+
+    void TakeOffMap(DrivingObstacle& obstacle, DrivingMap& map)
+    {
+        if (!obstacle.isOnMap)
+            return;
+
+        for (const FootprintPart& shape : obstacle.shapes)
+            map.Remove(obstacle.hindrance, shape);
+        obstacle.isOnMap = false;
     }
 }

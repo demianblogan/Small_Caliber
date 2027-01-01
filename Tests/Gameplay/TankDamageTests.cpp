@@ -1,3 +1,4 @@
+#include "Gameplay/DrivingMap.h"
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Fires.h"
 #include "Gameplay/HullSway.h"
@@ -82,6 +83,34 @@ namespace SmallCaliber::Gameplay
                 MoveLooseParts(m_registry, m_ground, Tick);
                 PoseWrecks(m_registry, 1.0f);
                 PoseLooseParts(m_registry, 1.0f);
+            }
+        }
+
+        // A tank like the enemy that drives to -Z, to the wreck.
+        entt::entity AddPusher(float z)
+        {
+            const TankRig rig = m_registry.get<TankRig>(*m_registry.view<TankWreck>().begin());
+            const glm::vec3 position(0.0f, 0.0f, z);
+            const entt::entity tank = m_registry.create();
+            m_registry.emplace<World::Placement>(tank, World::Placement{.position = position});
+            m_registry.emplace<World::PreviousPlacement>(tank, World::PreviousPlacement{.position = position});
+            m_registry.emplace<Physics::BodyHandle>(tank,
+                                                    m_physics.AddMovingBox({.position = position, .size = rig.hullSize}));
+            m_registry.emplace<TankDrive>(tank, TankDrive{.moveDirection = glm::vec2(0.0f, 1.0f)});
+            m_registry.emplace<TankRig>(tank, rig);
+
+            return tank;
+        }
+
+        void Push(float seconds)
+        {
+            for (float time = 0.0f; time < seconds; time += Tick)
+            {
+                World::RememberPlacements(m_registry);
+                DriveTanks(m_registry, m_physics, Tick);
+                m_physics.Step(Tick);
+                MoveTanks(m_registry, m_physics, Tick);
+                MoveWrecks(m_registry, m_physics, m_ground, Tick, m_prints);
             }
         }
 
@@ -309,5 +338,88 @@ namespace SmallCaliber::Gameplay
         EXPECT_FLOAT_EQ(CalculateFireStrength(fire, 5.0f), 1.0f);
         EXPECT_NEAR(CalculateFireStrength(fire, 14.0f), 0.5f, 0.01f);
         EXPECT_FLOAT_EQ(CalculateFireStrength(fire, 20.0f), 0.0f);
+    }
+
+    TEST_F(TankDamageTests, FireAndSmokeOfAWreckAreShort)
+    {
+        for (const Fire& fire : m_registry.get<Burning>(Wreck(WreckKind::BurntOut)).fires)
+        {
+            EXPECT_NEAR(fire.delay + fire.strongTime + fire.weakTime, 3.0f, 0.01f);
+            EXPECT_LT(fire.smokeTime, 2.0f);
+        }
+    }
+
+    TEST_F(TankDamageTests, WreckIsPushedAwaySlowly)
+    {
+        const entt::entity wreck = Wreck(WreckKind::BurntOut);
+        const entt::entity pusher = AddPusher(6.0f);
+        Push(4.0f);
+
+        const World::Placement& placement = m_registry.get<World::Placement>(wreck);
+        EXPECT_LT(placement.position.z, -5.0f);
+        EXPECT_GT(placement.position.z, -18.0f);
+        const float speed =
+            m_registry.get<World::PreviousPlacement>(pusher).position.z - m_registry.get<World::Placement>(pusher).position.z;
+        const float share = speed / Tick / m_registry.get<TankDrive>(pusher).handling.maxSpeed;
+        EXPECT_GT(share, 0.30f);
+        EXPECT_LT(share, 0.55f);
+        EXPECT_FALSE(m_prints.empty());
+        EXPECT_FALSE(m_registry.get<TankWreck>(wreck).isSinking);
+
+        // It stays where nobody pushes it any more, and the others know where.
+        m_registry.get<TankDrive>(pusher).moveDirection = glm::vec2(0.0f);
+        Push(0.5f);
+        const float place = placement.position.z;
+        Push(0.5f);
+        EXPECT_NEAR(placement.position.z, place, 0.01f);
+        const DrivingObstacle& obstacle = m_registry.get<DrivingObstacle>(wreck);
+        ASSERT_FALSE(obstacle.movedShapes.empty());
+        EXPECT_NEAR(obstacle.movedShapes.front().middle.y, place, 0.5f);
+    }
+
+    TEST_F(TankDamageTests, WreckThatIsHeldSinksAndDisappears)
+    {
+        m_physics.AddObstacle({.position = glm::vec3(0.0f, 0.0f, -4.0f), .size = glm::vec2(8.0f, 1.0f)});
+        const entt::entity wreck = Wreck(WreckKind::LostTurret);
+        const entt::entity pusher = AddPusher(6.0f);
+        for (int tick = 0; tick < 600 && !m_registry.get<TankWreck>(wreck).isSinking; ++tick)
+            Push(Tick);
+        ASSERT_TRUE(m_registry.get<TankWreck>(wreck).isSinking);
+
+        // As long as it is to be seen, nobody drives into it.
+        const float place = m_registry.get<World::Placement>(pusher).position.z;
+        Push(0.8f);
+        EXPECT_LT(m_registry.get<World::Stance>(wreck).lean.height, -0.3f);
+        EXPECT_NEAR(m_registry.get<World::Placement>(pusher).position.z, place, 0.05f);
+
+        Push(3.0f);
+        EXPECT_FALSE(m_registry.valid(wreck));
+        EXPECT_LT(m_registry.get<World::Placement>(pusher).position.z, 0.0f);
+    }
+
+    TEST_F(TankDamageTests, WreckThatNobodyPushesStays)
+    {
+        m_physics.AddObstacle({.position = glm::vec3(0.0f, 0.0f, -4.0f), .size = glm::vec2(8.0f, 1.0f)});
+        const entt::entity wreck = Wreck(WreckKind::BurntOut);
+        AddPusher(6.0f);
+        Push(1.5f);
+        m_registry.view<TankDrive>().each([](TankDrive& drive) { drive.moveDirection = glm::vec2(0.0f); });
+        Push(5.0f);
+        EXPECT_FALSE(m_registry.get<TankWreck>(wreck).isSinking);
+    }
+
+    TEST_F(TankDamageTests, NothingOfAWreckIsLeftAfterANewStart)
+    {
+        DrivingMap map{std::vector<glm::vec2>{{-20.0f, -20.0f}, {20.0f, -20.0f}, {20.0f, 20.0f}, {-20.0f, 20.0f}}, {}};
+        const entt::entity wreck = Wreck(WreckKind::BurntOut);
+        UpdateDrivingMap(m_registry, map);
+        const glm::ivec2 cell = map.FindCell(glm::vec2(0.0f));
+        EXPECT_TRUE(map.IsBlockedBy(Hindrance::Wreck, cell));
+        EXPECT_FALSE(map.IsClosed(cell));
+
+        RemoveWrecks(m_registry, m_physics, map);
+        EXPECT_FALSE(m_registry.valid(wreck));
+        EXPECT_FALSE(map.IsBlockedBy(Hindrance::Wreck, cell));
+        EXPECT_FALSE(m_physics.FindHit(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(-10.0f, 0.0f, 0.0f), m_playerBody).has_value());
     }
 }

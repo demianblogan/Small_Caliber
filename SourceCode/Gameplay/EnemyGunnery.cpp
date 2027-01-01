@@ -43,7 +43,7 @@ namespace SmallCaliber::Gameplay
             constexpr float NeededGap = 1.8f; // From the middle of the wreck, in meters
 
             for (const auto [wreck, state, placement] : registry.view<const TankWreck, const World::Placement>().each())
-                if (CalculateDistanceToLine(from, to, GetFlat(placement.position)) < NeededGap)
+                if (!state.isSinking && CalculateDistanceToLine(from, to, GetFlat(placement.position)) < NeededGap)
                     return true;
 
             return false;

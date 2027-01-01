@@ -62,6 +62,8 @@ namespace SmallCaliber::Gameplay
             DriveTanks(m_registry, m_physics, TickSeconds);
             m_physics.Step(TickSeconds);
             MoveTanks(m_registry, m_physics, TickSeconds);
+            for (const Physics::BodyHandle wreck : m_wrecks)
+                m_physics.LetBePushed(wreck);
         }
 
         // Returns how many seconds the tank needs until it is there.
@@ -86,6 +88,7 @@ namespace SmallCaliber::Gameplay
         entt::registry m_registry;
         Physics::PhysicsWorld m_physics;
         std::vector<Physics::BodyHandle> m_walls;
+        std::vector<Physics::BodyHandle> m_wrecks;
         DrivingMap m_map{std::vector<glm::vec2>{{-40.0f, -40.0f}, {40.0f, -40.0f}, {40.0f, 40.0f}, {-40.0f, 40.0f}}, {}};
         float m_lostSpeed = 0.0f; // By obstacles, summed up
         float m_lowestSpeed = 0.0f;
@@ -189,5 +192,29 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(countWaiting(), 1);
         Tick();
         EXPECT_EQ(countWaiting(), 0);
+    }
+
+    TEST_F(WayDrivingTests, WreckIsPushedOnlyIfThereIsNoOtherWay)
+    {
+        const auto addWreck = [&](glm::vec2 place)
+        {
+            constexpr glm::vec2 Size(4.21f, 2.42f); // Across the way
+
+            m_map.Add(Hindrance::Wreck, FootprintPart{.middle = place, .size = Size});
+            m_wrecks.push_back(
+                m_physics.AddMovingBox(Physics::Box{.position = glm::vec3(place.x, 0.0f, place.y), .size = Size}));
+            m_physics.LetBePushed(m_wrecks.back());
+        };
+        const auto getZ = [&](std::size_t number) { return m_physics.GetState(m_wrecks[number]).position.z; };
+
+        // The first one lies on open ground, the second one in the only gap of a wall.
+        addWreck({0.0f, 15.0f});
+        addWreck({0.0f, 0.0f});
+        AddWall({-21.5f, 0.0f}, {37.0f, 2.0f});
+        AddWall({21.5f, 0.0f}, {37.0f, 2.0f});
+        Drive(AddTank({0.0f, 28.0f}, 0.0f), {0.0f, -25.0f});
+
+        EXPECT_NEAR(getZ(0), 15.0f, 0.5f);
+        EXPECT_LT(getZ(1), -2.0f);
     }
 }

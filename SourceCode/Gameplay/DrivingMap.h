@@ -21,6 +21,7 @@ namespace SmallCaliber::Gameplay
         SmallTree, // Falls, but takes a part of the speed
         Light,     // Is crushed: fences, crates, tents
         Bush,      // Hardly matters
+        Wreck,     // Can be pushed away, but slowly
     };
 
     // Where the middle of a tank can be, and how gladly it drives there: the level in small squares. The game looks for ways
@@ -65,7 +66,7 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] float GetCost(glm::ivec2 cell) const;
 
     private:
-        static constexpr std::size_t HindranceCount = 4;
+        static constexpr std::size_t HindranceCount = 5;
 
         struct Cell
         {

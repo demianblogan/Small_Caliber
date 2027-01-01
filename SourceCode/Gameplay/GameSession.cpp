@@ -391,8 +391,7 @@ namespace SmallCaliber::Gameplay
             m_physics.Remove(body);
         const auto enemies = m_registry.view<Enemy>();
         m_registry.destroy(enemies.begin(), enemies.end());
-        const auto wrecks = m_registry.view<TankWreck>();
-        m_registry.destroy(wrecks.begin(), wrecks.end());
+        RemoveWrecks(m_registry, m_physics, m_drivingMap);
         AddEnemies(m_registry, m_physics, m_models.enemies, m_enemies);
         SetBalance(m_balance);
         m_lastWreckKind.reset();

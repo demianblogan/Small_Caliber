@@ -116,6 +116,8 @@ namespace SmallCaliber::Gameplay
             cost += 4.0f;
         if (IsBlockedBy(Hindrance::Bush, cell))
             cost += 0.5f;
+        if (IsBlockedBy(Hindrance::Wreck, cell))
+            cost += 11.0f; // Only if there is hardly another way
 
         return cost;
     }

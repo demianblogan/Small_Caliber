@@ -1,13 +1,16 @@
 #include "Gameplay/TankWreck.h"
 
+#include "Core/Math/Angle.h"
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Fires.h"
+#include "Gameplay/GroundShapes.h"
 #include "Gameplay/HullSway.h"
 #include "Gameplay/LooseParts.h"
 #include "Gameplay/Props.h"
 #include "Gameplay/Solid.h"
 #include "Gameplay/TankDamage.h"
 #include "Gameplay/TankDriving.h"
+#include "Gameplay/TankStance.h"
 #include "Gameplay/TankTurret.h"
 #include "World/SceneObjects.h"
 
@@ -46,7 +49,7 @@ namespace SmallCaliber::Gameplay
         constexpr float CollapseTime = 0.45f;
         constexpr float LinkFallTime = 0.35f;
         constexpr float LinkSpreadTime = 0.75f; // From the first link to the last one
-        constexpr float BurnTime = 5.0f;        // Until the paint has burnt away
+        constexpr float BurnTime = 3.5f;        // Until the paint has burnt away
 
         glm::vec3 GetForward(float heading)
         {
@@ -223,14 +226,19 @@ namespace SmallCaliber::Gameplay
 
         void AddFire(const ArmorPlace& place, const FireSize& size, Core::RandomGenerator& random, WreckFires& fires)
         {
+            // Together with the delay. The last smoke needs about two more seconds until it has gone.
+            constexpr float FlameTime = 3.0f;
+            constexpr float SmokeTime = 1.0f;
+
+            const float strongTime = random.Generate(1.2f, 1.5f);
             fires.burning.fires.push_back(Fire{
                 .node = place.node,
                 .place = place.position,
                 .height = size.height * random.Generate(0.9f, 1.1f),
                 .radius = size.radius,
-                .strongTime = random.Generate(9.0f, 11.0f),
-                .weakTime = random.Generate(13.0f, 18.0f),
-                .smokeTime = 2.0f,
+                .strongTime = strongTime,
+                .weakTime = FlameTime - size.delay - strongTime,
+                .smokeTime = SmokeTime,
                 .delay = size.delay,
                 .seed = random.Generate(0.0f, 1.0f),
             });
@@ -301,7 +309,7 @@ namespace SmallCaliber::Gameplay
             return fires;
         }
 
-        // The way of a wreck from 0 to 1.
+        // The way of a wreck from 0 to 1. At 1 it moves no more by itself.
         float CalculateWay(const TankWreck& wreck, float age)
         {
             switch (wreck.kind)
@@ -317,9 +325,20 @@ namespace SmallCaliber::Gameplay
                     const float left = 1.0f - glm::clamp(age / (TurnOverTime + SlideTime), 0.0f, 1.0f);
                     return 1.0f - left * left;
                 }
-                default:
-                    return 0.0f;
+                case WreckKind::LostTurret:
+                case WreckKind::BurntOut:
+                    break;
             }
+
+            return 1.0f;
+        }
+
+        FootprintPart CreateFootprint(const World::Placement& placement, const TankRig& rig)
+        {
+            return FootprintPart{.middle = glm::vec2(placement.position.x, placement.position.z),
+                                 .size = rig.hullSize,
+                                 .heading = placement.heading,
+                                 .height = rig.hullSize.x * 0.5f};
         }
 
         // Where the hull is after a share of its way.
@@ -405,6 +424,117 @@ namespace SmallCaliber::Gameplay
             if (!ground.IsOnBridge(place) && ground.ReadWaterDepth(place) <= 0.0f)
                 prints.push_back(Renderer::TrackPrint{
                     .middle = place, .halfWidth = Radius, .halfLength = Radius, .burn = Burn, .seed = glm::fract(place.x)});
+        }
+
+        // The links do not run, so they smear the ground.
+        void AddDragPrints(const TankRig& rig, const World::Placement& placement, const glm::vec3& way,
+                           const World::GroundMap& ground, std::vector<Renderer::TrackPrint>& prints)
+        {
+            const glm::vec3 forward = GetForward(placement.heading);
+            const glm::vec3 right = GetRight(placement.heading);
+            for (const TankRig::Track& track : rig.tracks)
+            {
+                const glm::vec3 middle =
+                    placement.position + right * track.contact.middle.x - forward * track.contact.middle.y;
+                const glm::vec2 place(middle.x, middle.z);
+                if (!ground.IsOnBridge(place))
+                    prints.push_back(Renderer::TrackPrint{.middle = place,
+                                                          .forward = glm::vec2(forward.x, forward.z),
+                                                          .halfWidth = track.contact.size.x * 0.5f,
+                                                          .halfLength = track.contact.size.y * 0.5f,
+                                                          .direction = glm::dot(way, forward) < 0.0f ? -1.0f : 1.0f});
+            }
+        }
+
+        // The earth stays burnt where the wreck was.
+        void AddSinkingPrint(const glm::vec3& position, const World::GroundMap& ground,
+                             std::vector<Renderer::TrackPrint>& prints)
+        {
+            constexpr float Radius = 1.9f;
+            constexpr float Burn = 0.7f;
+
+            const glm::vec2 place(position.x, position.z);
+            if (!ground.IsOnBridge(place) && ground.ReadWaterDepth(place) <= 0.0f)
+                prints.push_back(Renderer::TrackPrint{
+                    .middle = place, .halfWidth = Radius, .halfLength = Radius, .burn = Burn, .seed = glm::fract(place.x)});
+        }
+
+        // Whether a tank wants to drive on, but the thing in front of it does not let it.
+        bool IsPushedByTank(const entt::registry& registry, const FootprintPart& shape)
+        {
+            constexpr float NecessaryLoss = 0.05f; // Of the speed in one tick, in meters per second
+            constexpr float Reach = 0.2f;          // In meters
+
+            for (const auto [tank, drive, rig, placement] :
+                 registry.view<const TankDrive, const TankRig, const World::Placement>().each())
+            {
+                if (drive.moveDirection == glm::vec2(0.0f) || drive.lostSpeed < NecessaryLoss)
+                    continue;
+
+                const glm::vec3 front =
+                    placement.position + GetForward(placement.heading) * (rig.hullSize.y * (drive.isReversing ? -0.5f : 0.5f));
+                for (const float side : {-0.5f, 0.0f, 0.5f})
+                {
+                    const glm::vec3 point = front + GetRight(placement.heading) * (rig.hullSize.x * side);
+                    if (CalculateDistance(glm::vec2(point.x, point.z), shape) < Reach)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Counts for how long tanks push it in vain.
+        bool IsJammed(const entt::registry& registry, const World::Placement& placement, const TankRig& rig, float seconds,
+                      TankWreck& wreck)
+        {
+            constexpr float NecessaryWay = 0.4f; // In meters
+            constexpr float Patience = 1.8f;     // In seconds: shorter than the one of a tank, see SteerAlongWays()
+
+            if (glm::distance(placement.position, wreck.jamPlace) > NecessaryWay)
+            {
+                wreck.jamPlace = placement.position;
+                wreck.jamTime = 0.0f;
+            }
+            if (IsPushedByTank(registry, CreateFootprint(placement, rig)))
+                wreck.jamTime += seconds;
+
+            return wreck.jamTime > Patience;
+        }
+
+        // Tells the others where it lies now, but not for every centimeter: they look for new ways then.
+        void UpdateObstacle(DrivingObstacle& obstacle, const World::Placement& placement, const TankRig& rig)
+        {
+            constexpr float NecessaryWay = 0.4f; // In meters
+            constexpr float NecessaryTurn = glm::radians(8.0f);
+
+            const FootprintPart shape = CreateFootprint(placement, rig);
+            const FootprintPart& known = obstacle.movedShapes.empty() ? obstacle.shapes.front() : obstacle.movedShapes.front();
+            if (glm::distance(shape.middle, known.middle) > NecessaryWay ||
+                std::abs(Core::CalculateTurn(known.heading, shape.heading)) > NecessaryTurn)
+                obstacle.movedShapes = {shape};
+        }
+
+        // Together with everything that has come off.
+        void Sink(TankWreck& wreck, World::Stance& stance, LooseParts* loose, float seconds)
+        {
+            constexpr float SinkingDuration = 2.0f; // In seconds
+            constexpr float Depth = 3.0f;           // In meters. The barrel may point up
+
+            wreck.sinkingTime += seconds;
+            const float way = std::min(wreck.sinkingTime / SinkingDuration, 1.0f);
+            wreck.depth = Depth * way * way;
+
+            const float step = wreck.depth - wreck.previousDepth;
+            stance.lean.height -= step;
+            if (loose != nullptr)
+                for (LoosePart& part : loose->parts)
+                    part.motion.position.y -= step;
+        }
+
+        bool IsBuried(const TankWreck& wreck)
+        {
+            return wreck.isSinking && wreck.depth > 0.0f && wreck.depth == wreck.previousDepth;
         }
 
         glm::mat4 CalculateLinkTransform(const TankWreck::Flight& flight, float age)
@@ -544,13 +674,9 @@ namespace SmallCaliber::Gameplay
         physics.SetPlace(body, placement.position, placement.heading);
         registry.emplace<Physics::BodyHandle>(remains, body);
         registry.emplace<Solid>(remains, Solid{.material = Material::Metal, .bodies = {body}});
-        const World::Placement rest = CalculatePlacement(wreck, 1.0f);
         registry.emplace<DrivingObstacle>(
-            remains, DrivingObstacle{.hindrance = Hindrance::Closed,
-                                     .shapes = {FootprintPart{.middle = glm::vec2(rest.position.x, rest.position.z),
-                                                              .size = rig.hullSize,
-                                                              .heading = rest.heading,
-                                                              .height = rig.hullSize.x * 0.5f}}});
+            remains,
+            DrivingObstacle{.hindrance = Hindrance::Wreck, .shapes = {CreateFootprint(CalculatePlacement(wreck, 1.0f), rig)}});
         registry.emplace<TankWreck>(remains, std::move(wreck));
         if (rig.canister.has_value())
             TearOff(registry, remains, *rig.canister,
@@ -570,46 +696,108 @@ namespace SmallCaliber::Gameplay
         constexpr float FirstBurn = 0.25f;
         constexpr float Collapse = glm::radians(2.6f); // To the side without a track
 
-        for (const auto [entity, wreck, placement, stance, appearance, rig, pose, body] :
+        std::vector<entt::entity> buried;
+        for (const auto [entity, wreck, placement, stance, appearance, rig, pose, obstacle] :
              registry
                  .view<TankWreck, World::Placement, World::Stance, World::Appearance, const TankRig, const World::Pose,
-                       const Physics::BodyHandle>()
+                       DrivingObstacle>()
                  .each())
         {
+            const bool wasMovingItself = CalculateWay(wreck, wreck.age) < 1.0f;
             wreck.previousAge = wreck.age;
             wreck.age += seconds;
-            appearance.burn = glm::mix(FirstBurn, MaxBurn, glm::smoothstep(0.0f, BurnTime, wreck.age));
-
-            const float way = CalculateWay(wreck, wreck.age);
+            wreck.previousDepth = wreck.depth;
             stance.previousLean = stance.lean;
-            if (const World::Placement next = CalculatePlacement(wreck, way);
-                next.position != placement.position || next.heading != placement.heading)
-            {
-                placement.position = next.position;
-                placement.heading = next.heading;
-                physics.SetPlace(body, placement.position, placement.heading);
-            }
+            appearance.burn = glm::mix(FirstBurn, MaxBurn, glm::smoothstep(0.0f, BurnTime, wreck.age));
             if (wreck.turret.has_value() && wreck.previousAge < FlightTime && wreck.age >= FlightTime)
                 AddTurretPrint(*wreck.turret, ground, prints);
+
+            if (wreck.isSinking)
+            {
+                constexpr float LowDepth = 1.3f; // In meters. Tanks drive over what is still to be seen
+
+                Sink(wreck, stance, registry.try_get<LooseParts>(entity), seconds);
+                if (const Physics::BodyHandle* body = registry.try_get<Physics::BodyHandle>(entity);
+                    body != nullptr && wreck.depth > LowDepth)
+                {
+                    physics.Remove(*body);
+                    registry.remove<Physics::BodyHandle, Solid>(entity);
+                }
+                if (IsBuried(wreck) && !obstacle.isOnMap)
+                    buried.push_back(entity);
+                continue;
+            }
+
+            const Physics::BodyHandle body = registry.get<Physics::BodyHandle>(entity);
+            bool isPushed = false;
+            if (wasMovingItself)
+            {
+                placement = CalculatePlacement(wreck, CalculateWay(wreck, wreck.age));
+                physics.SetPlace(body, placement.position, placement.heading);
+            }
+            else
+            {
+                constexpr float SmallestWay = 0.0005f; // In meters
+                constexpr float SmallestTurn = 0.0005f;
+
+                const Physics::BodyState state = physics.GetState(body);
+                const glm::vec3 place(state.position.x, placement.position.y, state.position.z);
+                const glm::vec3 pushedWay = place - placement.position;
+                isPushed = glm::length(pushedWay) > SmallestWay ||
+                           std::abs(Core::CalculateTurn(placement.heading, state.heading)) > SmallestTurn;
+                if (isPushed)
+                {
+                    placement.position = place;
+                    placement.heading = state.heading;
+                    AddDragPrints(rig, placement, pushedWay, ground, prints);
+                    UpdateObstacle(obstacle, placement, rig);
+                }
+                physics.LetBePushed(body);
+                if (IsJammed(registry, placement, rig, seconds, wreck))
+                {
+                    AddSinkingPrint(placement.position, ground, prints);
+                    wreck.isSinking = true;
+                    obstacle.isGone = true;
+                    physics.SetPlace(body, placement.position, placement.heading);
+                    continue;
+                }
+            }
+
             switch (wreck.kind)
             {
                 case WreckKind::TurnedOver:
-                    if (wreck.age < TurnOverTime + RockingTime)
+                    if (isPushed || wreck.age < TurnOverTime + RockingTime)
                         stance.lean = CalculateTurnOver(wreck, rig, pose.nodeTransforms,
                                                         ReadGround(ground, placement.position), wreck.age);
                     break;
                 case WreckKind::BrokenTrack:
                 {
                     const float side = wreck.brokenSide == LeftSide ? 1.0f : -1.0f;
-                    stance.lean = wreck.lean;
+                    stance.lean = CalculateTankLean(rig, placement, ground);
                     stance.lean.roll += Collapse * side * CalculateFall(wreck.age / LinkSpreadTime);
                     break;
                 }
                 case WreckKind::LostTurret:
                 case WreckKind::BurntOut:
+                    if (isPushed)
+                        stance.lean = CalculateTankLean(rig, placement, ground);
                     break;
             }
         }
+        registry.destroy(buried.begin(), buried.end());
+    }
+
+    void RemoveWrecks(entt::registry& registry, Physics::PhysicsWorld& physics, DrivingMap& map)
+    {
+        std::vector<entt::entity> wrecks;
+        for (const auto [entity, wreck, obstacle] : registry.view<const TankWreck, DrivingObstacle>().each())
+        {
+            wrecks.push_back(entity);
+            TakeOffMap(obstacle, map);
+            if (const Physics::BodyHandle* body = registry.try_get<Physics::BodyHandle>(entity); body != nullptr)
+                physics.Remove(*body);
+        }
+        registry.destroy(wrecks.begin(), wrecks.end());
     }
 
     void PoseWrecks(entt::registry& registry, float interpolationFactor)
@@ -619,8 +807,10 @@ namespace SmallCaliber::Gameplay
             const float age = glm::mix(wreck.previousAge, wreck.age, interpolationFactor);
             PoseHull(wreck, rig, age, pose.nodeTransforms);
 
-            // These lie in the world, wherever the hull goes. They are roots of the model.
-            const glm::mat4 toModel = glm::inverse(World::CalculateTransform(registry, entity, interpolationFactor));
+            // These lie in the world, wherever the hull goes, but sink together with it. They are roots of the model.
+            const float depth = glm::mix(wreck.previousDepth, wreck.depth, interpolationFactor);
+            const glm::mat4 toModel = glm::inverse(World::CalculateTransform(registry, entity, interpolationFactor)) *
+                                      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -depth, 0.0f));
             if (wreck.turret.has_value())
                 pose.nodeTransforms[rig.turret] = toModel * CalculateTurretTransform(*wreck.turret, age);
             for (std::size_t number = 0; number < wreck.links.size(); ++number)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
+#include "Gameplay/DrivingMap.h"
 #include "Gameplay/FlyingShells.h"
 #include "Gameplay/TankRig.h"
 #include "Physics/PhysicsWorld.h"
@@ -30,7 +31,9 @@ namespace SmallCaliber::Gameplay
     };
 
     // A component of what is left of a tank. Tanks and shells are stopped by its hull, but not by a turret that has come off.
-    // Its movement depends on nothing but its age: whoever stands in its way is pushed aside.
+    // At first its movement depends on nothing but its age: whoever stands in its way is pushed aside. Then it stays there
+    // until the level ends, but tanks can push it away. If that does not work because something holds it, it sinks into the
+    // ground, so no wreck ever closes a way.
     struct TankWreck
     {
         WreckKind kind = WreckKind::BurntOut;
@@ -64,6 +67,15 @@ namespace SmallCaliber::Gameplay
         std::size_t brokenSide = LeftSide;
         std::vector<Flight> links; // In their order on the ground, from the front on
         std::vector<std::size_t> linkNodes;
+
+        // Where it hardly moves although tanks push it, and for how many seconds they have done so.
+        glm::vec3 jamPlace{0.0f};
+        float jamTime = 0.0f;
+
+        bool isSinking = false; // Nobody can push it then, and it stops the others until it is low enough
+        float sinkingTime = 0.0f;
+        float depth = 0.0f; // In meters
+        float previousDepth = 0.0f;
     };
 
     // Which ends are possible for the tank: a turret flies off only if the model shows what is below it, a tank that stands
@@ -76,9 +88,13 @@ namespace SmallCaliber::Gameplay
     entt::entity WreckTank(entt::registry& registry, Physics::PhysicsWorld& physics, entt::entity tank, const ShellHit& hit,
                            WreckKind kind, const World::GroundMap& ground, Core::RandomGenerator& random);
 
-    // One tick. A turret that falls onto the ground leaves a print.
+    // One tick, after the step of the physics. A turret that falls onto the ground leaves a print, and so does a wreck that is
+    // pushed over the ground or sinks into it.
     void MoveWrecks(entt::registry& registry, Physics::PhysicsWorld& physics, const World::GroundMap& ground, float seconds,
                     std::vector<Renderer::TrackPrint>& prints);
+
+    // For a new start of the level.
+    void RemoveWrecks(entt::registry& registry, Physics::PhysicsWorld& physics, DrivingMap& map);
 
     void PoseWrecks(entt::registry& registry, float interpolationFactor);
 }
