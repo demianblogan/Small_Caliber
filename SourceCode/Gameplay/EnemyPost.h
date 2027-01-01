@@ -4,6 +4,7 @@
 
 #include <glm/vec2.hpp>
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -14,6 +15,7 @@ namespace SmallCaliber::Gameplay
     {
         std::vector<glm::vec2> line; // See CollectPost()
         bool isPursuitEndless = false;
+        std::optional<float> heading; // Who stands there looks to this side, see World::Placement
     };
 
     // The place of an enemy, the points along the route of its patrol, or the end of its way.

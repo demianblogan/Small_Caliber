@@ -216,8 +216,11 @@ namespace SmallCaliber::Gameplay
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
             registry.emplace<EnemyGunner>(enemy);
-            registry.emplace<EnemyPost>(enemy, EnemyPost{.line = CollectPost(level.enemies[index]),
-                                                         .isPursuitEndless = level.enemies[index].isPursuitEndless});
+            EnemyPost& post =
+                registry.emplace<EnemyPost>(enemy, EnemyPost{.line = CollectPost(level.enemies[index]),
+                                                             .isPursuitEndless = level.enemies[index].isPursuitEndless});
+            if (level.enemies[index].order == EnemyOrder::Stand)
+                post.heading = registry.get<World::Placement>(enemy).heading;
             if (level.enemies[index].order != EnemyOrder::Stand)
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
         }
@@ -380,7 +383,7 @@ namespace SmallCaliber::Gameplay
             senses = EnemySenses{.ranges = senses.ranges};
         for (const auto [enemy, gunner] : m_registry.view<EnemyGunner>().each())
             gunner = EnemyGunner{};
-        m_registry.clear<Chasing, WayDriving, PassageClaim>();
+        m_registry.clear<Chasing, TurningBack, WayDriving, PassageClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
 

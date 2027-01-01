@@ -39,6 +39,7 @@ namespace SmallCaliber::Gameplay
         {
             senses.suspiciousPlace = place;
             senses.attentionLeft = AttentionTime;
+            senses.isSearching = false;
         }
 
         bool IsNoticed(const EnemySenses& senses, const Physics::PhysicsWorld& physics, const glm::vec3& eye, float heading,
@@ -88,6 +89,7 @@ namespace SmallCaliber::Gameplay
             if (senses.isPlayerNoticed)
             {
                 senses.isPlayerKnown = true;
+                senses.isSearching = false;
                 senses.suspiciousPlace = noticedPlace;
                 senses.attentionLeft = AttentionTime;
             }
@@ -98,10 +100,11 @@ namespace SmallCaliber::Gameplay
                 {
                     senses.suspiciousPlace.reset();
                     senses.isPlayerKnown = false;
+                    senses.isSearching = false;
                 }
             }
 
-            if (senses.suspiciousPlace.has_value())
+            if (senses.suspiciousPlace.has_value() && !senses.isSearching)
                 turret.aimPoint = senses.suspiciousPlace;
         }
     }
@@ -149,8 +152,7 @@ namespace SmallCaliber::Gameplay
                 if (enemyBody == hit.body)
                 {
                     senses.isPlayerKnown = true;
-                    senses.suspiciousPlace = placement.position;
-                    senses.attentionLeft = AttentionTime;
+                    NoticeNoise(senses, placement.position);
                 }
         }
     }

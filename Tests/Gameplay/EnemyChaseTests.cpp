@@ -13,6 +13,7 @@
 #include "World/Components.h"
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
@@ -171,38 +172,78 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(glm::distance(GetPlace(front), glm::vec2(0.0f, -6.0f)), 1.0f);
     }
 
-    TEST_F(EnemyChaseTests, WhoForgetsThePlayerGoesBack)
+    TEST_F(EnemyChaseTests, WhoLosesThePlayerSearchesAndGoesBack)
     {
         const entt::entity standing = AddEnemy(EnemyPlace{.place = {-10.0f, 0.0f}});
         const entt::entity patrol =
             AddEnemy(EnemyPlace{.place = {10.0f, 0.0f}, .order = EnemyOrder::Patrol, .route = {{10.0f, 20.0f}}});
-        m_registry.get<TankTurret>(standing).aimPoint = glm::vec3(0.0f, 0.0f, -15.0f);
+        m_registry.get<EnemyPost>(standing).heading = glm::radians(40.0f);
         PutPlayer({-8.0f, -16.0f});
         Run(4.0f);
         ASSERT_TRUE(m_registry.all_of<Chasing>(standing));
 
-        PutPlayer({0.0f, -58.0f});
+        // To the place where the player was seen last, with the turret turning there.
+        PutPlayer({50.0f, 50.0f});
+        Run(4.0f);
+        EXPECT_TRUE(m_registry.get<EnemySenses>(standing).isSearching);
+        EXPECT_LT(glm::distance(GetPlace(standing), glm::vec2(-8.0f, -16.0f)), 2.5f);
+
         Run(12.0f);
         EXPECT_FALSE(m_registry.all_of<Chasing>(standing));
+        EXPECT_FALSE(m_registry.all_of<TurningBack>(standing));
         EXPECT_LT(glm::distance(GetPlace(standing), glm::vec2(-10.0f, 0.0f)), 1.0f);
+        EXPECT_NEAR(m_registry.get<World::Placement>(standing).heading, glm::radians(40.0f), 0.05f);
 
         const glm::vec2 before = GetPlace(patrol);
         Run(2.0f);
         EXPECT_GT(glm::distance(GetPlace(patrol), before), 1.0f);
     }
 
-    TEST_F(EnemyChaseTests, EnemyComesAfterAHitButNotAfterANoise)
+    TEST_F(EnemyChaseTests, TankThatStandsLooksAfterANoiseNearItsPost)
+    {
+        PutPlayer({50.0f, 50.0f});
+        const entt::entity standing = AddEnemy(EnemyPlace{});
+        const entt::entity patrol =
+            AddEnemy(EnemyPlace{.place = {12.0f, 0.0f}, .order = EnemyOrder::Patrol, .route = {{12.0f, 20.0f}}});
+        HearShot(m_registry, glm::vec3(0.0f, 0.0f, -24.0f));
+        float farthest = 0.0f;
+        for (int second = 0; second < 7; ++second)
+        {
+            Run(1.0f);
+            farthest = std::max(farthest, glm::length(GetPlace(standing)));
+        }
+
+        EXPECT_GT(farthest, 12.5f);
+        EXPECT_LT(farthest, 15.5f);
+        EXPECT_TRUE(m_registry.get<EnemySenses>(standing).isSearching);
+        EXPECT_FALSE(m_registry.all_of<Chasing>(patrol));
+        EXPECT_GT(GetPlace(patrol).y, 2.0f);
+
+        Run(10.0f);
+        EXPECT_LT(glm::length(GetPlace(standing)), 1.0f);
+    }
+
+    TEST_F(EnemyChaseTests, WhoIsHitComesAlsoFromFartherAway)
     {
         PutPlayer({0.0f, -28.0f});
         const entt::entity enemy = AddEnemy(EnemyPlace{});
-        HearShot(m_registry, glm::vec3(0.0f, 0.0f, -24.0f));
-        Run(2.0f);
-        EXPECT_LT(glm::length(GetPlace(enemy)), 0.1f);
-
         FeelHit(m_registry, ShellHit{.body = m_registry.get<Physics::BodyHandle>(enemy),
                                      .shooter = m_registry.get<Physics::BodyHandle>(m_player)});
         Run(5.0f);
+
         EXPECT_TRUE(m_registry.get<EnemySenses>(enemy).isPlayerNoticed);
         EXPECT_LT(GetDistance(enemy), 10.5f);
+    }
+
+    TEST_F(EnemyChaseTests, NobodySearchesForeverIfThePlaceCannotBeReached)
+    {
+        PutPlayer({50.0f, 50.0f});
+        m_map.Add(Hindrance::Closed, FootprintPart{.middle = {0.0f, -10.0f}, .size = {120.0f, 4.0f}});
+        const entt::entity enemy = AddEnemy(EnemyPlace{});
+        HearShot(m_registry, glm::vec3(0.0f, 0.0f, -14.0f));
+        Run(20.0f);
+
+        EXPECT_FALSE(m_registry.all_of<Chasing>(enemy));
+        EXPECT_LT(glm::length(GetPlace(enemy)), 1.0f);
     }
 }

@@ -23,6 +23,9 @@ namespace SmallCaliber::Gameplay
         // after a while.
         std::optional<glm::vec3> suspiciousPlace;
         float attentionLeft = 0.0f; // In seconds
+
+        // The tank is at this place, and nobody is there: the turret quickly looks around, see LookAround().
+        bool isSearching = false;
     };
 
     // One tick: all enemies look for the players and listen to their engines. A turret turns to the suspicious place. Called

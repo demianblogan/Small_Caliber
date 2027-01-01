@@ -34,7 +34,8 @@ namespace SmallCaliber::Gameplay
     void SetEnemyHandling(entt::registry& registry, std::span<const TankHandling> handlings);
     void SetEnemyRanges(entt::registry& registry, std::span<const EnemyRanges> ranges, const SenseConditions& conditions);
 
-    // One tick for the turrets of all who are LookingAround. Who has noticed something waits until it is forgotten. Called
+    // One tick for the turrets of all who are LookingAround. Who has noticed something waits until it is forgotten, but
+    // who searches for the player looks around much faster. Called
     // before TurnTurrets().
     void LookAround(entt::registry& registry, float seconds, Core::RandomGenerator& random);
 }

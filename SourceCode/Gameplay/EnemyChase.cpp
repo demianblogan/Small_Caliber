@@ -1,5 +1,6 @@
 #include "Gameplay/EnemyChase.h"
 
+#include "Core/Math/Angle.h"
 #include "Gameplay/Enemy.h"
 #include "Gameplay/EnemyGunnery.h"
 #include "Gameplay/EnemyOrders.h"
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <optional>
 
 namespace SmallCaliber::Gameplay
@@ -44,20 +46,21 @@ namespace SmallCaliber::Gameplay
             return map.IsOnMap(cell) && !map.IsClosed(cell);
         }
 
-        bool IsAllowed(const EnemyPost& post, float pursuitRadius, glm::vec2 place)
+        // The radius is how far from its post the enemy may go.
+        bool IsAllowed(const EnemyPost& post, float radius, glm::vec2 place)
         {
-            return post.isPursuitEndless || glm::distance(FindNearestPoint(post.line, place), place) <= pursuitRadius;
+            return glm::distance(FindNearestPoint(post.line, place), place) <= radius;
         }
 
         // The place itself, or the nearest one to which the enemy may go.
-        glm::vec2 StayNearPost(const EnemyPost& post, float pursuitRadius, glm::vec2 place)
+        glm::vec2 StayNearPost(const EnemyPost& post, float radius, glm::vec2 place)
         {
-            if (IsAllowed(post, pursuitRadius, place))
+            if (IsAllowed(post, radius, place))
                 return place;
 
             const glm::vec2 home = FindNearestPoint(post.line, place);
 
-            return home + glm::normalize(place - home) * pursuitRadius;
+            return home + glm::normalize(place - home) * radius;
         }
 
         // Straight ahead if the player can be seen from there. Otherwise the way around whatever is between them leads to the
@@ -177,18 +180,66 @@ namespace SmallCaliber::Gameplay
                 ResumeRoute(registry, tank);
             else
                 registry.emplace<WayDriving>(tank, WayDriving{.goal = post.line.front()});
+            if (post.heading.has_value())
+                registry.emplace_or_replace<TurningBack>(tank, TurningBack{.heading = *post.heading});
+        }
+
+        // On the spot, after the tank has arrived.
+        void TurnBack(entt::registry& registry, entt::entity tank, float heading)
+        {
+            constexpr float Tolerance = glm::radians(1.0f);
+            constexpr float LargestTurn = glm::radians(89.0f); // To the back it would drive backwards
+            constexpr float Creeping = 0.01f;                  // The hull turns at full speed, but hardly drives
+
+            TankDrive& drive = registry.get<TankDrive>(tank);
+            const float turn = Core::CalculateTurn(heading, registry.get<TurningBack>(tank).heading);
+            if (std::abs(turn) < Tolerance)
+            {
+                drive.moveDirection = glm::vec2(0.0f);
+                registry.remove<TurningBack>(tank);
+                return;
+            }
+
+            const float wantedHeading = heading + std::clamp(turn, -LargestTurn, LargestTurn);
+            drive.moveDirection = glm::vec2(-std::sin(wantedHeading), std::cos(wantedHeading)) * Creeping;
+        }
+
+        // Nobody is seen. Returns whether the tank is at the place where the player or a noise was, or as near as it can get.
+        bool DriveToLastPlace(entt::registry& registry, entt::entity tank, Chasing& chasing, glm::vec2 place, glm::vec2 goal)
+        {
+            const bool isDriving = registry.all_of<WayDriving>(tank);
+            const bool wasThere = !isDriving && glm::distance(goal, chasing.goal) < SameGoalDistance;
+            if (wasThere || glm::distance(place, goal) < SameGoalDistance)
+                return true;
+
+            DriveTo(registry, tank, chasing, goal);
+
+            return false;
+        }
+
+        // Who stands has nothing else to do. A patrol would come there sooner or later.
+        bool LooksAfterNoises(const entt::registry& registry, entt::entity tank)
+        {
+            const RouteDriving* const route = registry.try_get<const RouteDriving>(tank);
+
+            return route == nullptr || route->isFinished;
         }
     }
 
     void ChasePlayers(entt::registry& registry, const Physics::PhysicsWorld& physics, const DrivingMap& map, float seconds)
     {
         for (const auto [tank, senses, post, placement, drive] :
-             registry.view<const EnemySenses, const EnemyPost, const World::Placement, TankDrive>().each())
+             registry.view<EnemySenses, const EnemyPost, const World::Placement, TankDrive>().each())
         {
-            if (!senses.isPlayerKnown || !senses.suspiciousPlace.has_value())
+            const bool hasReason =
+                senses.suspiciousPlace.has_value() &&
+                (senses.isPlayerKnown || registry.all_of<Chasing>(tank) || LooksAfterNoises(registry, tank));
+            if (!hasReason)
             {
                 if (registry.all_of<Chasing>(tank))
                     GoBack(registry, tank, post);
+                else if (registry.all_of<TurningBack>(tank) && !registry.all_of<WayDriving>(tank))
+                    TurnBack(registry, tank, placement.heading);
                 continue;
             }
             if (!registry.all_of<Chasing>(tank))
@@ -196,6 +247,7 @@ namespace SmallCaliber::Gameplay
                 constexpr float LongAgo = 10.0f; // So the first order comes at once
 
                 Stop(registry, tank);
+                registry.remove<TurningBack>(tank);
                 registry.emplace<Chasing>(tank, Chasing{.timeSinceOrder = LongAgo});
             }
 
@@ -211,9 +263,36 @@ namespace SmallCaliber::Gameplay
 
             const glm::vec2 place(placement.position.x, placement.position.z);
             const glm::vec2 target(senses.suspiciousPlace->x, senses.suspiciousPlace->z);
-            const float pursuitRadius = senses.ranges.pursuitRadius;
+            const float pursuitRadius =
+                post.isPursuitEndless ? std::numeric_limits<float>::max() : senses.ranges.pursuitRadius;
+            if (!senses.isPlayerNoticed)
+            {
+                constexpr float SearchTime = 5.0f;  // In seconds
+                constexpr float LongestWay = 20.0f; // In seconds. Then it gives up, for example behind a tank that stands
+
+                chasing.isBackingOff = false;
+                if (chasing.lastPlace != *senses.suspiciousPlace)
+                {
+                    chasing.lastPlace = *senses.suspiciousPlace;
+                    chasing.timeWithoutNews = 0.0f;
+                }
+                chasing.timeWithoutNews += seconds;
+
+                const float radius = senses.isPlayerKnown ? pursuitRadius : senses.ranges.postRadius;
+                if (senses.isSearching || chasing.timeWithoutNews > LongestWay)
+                {
+                    Stop(registry, tank);
+                    continue;
+                }
+
+                // The crew does not forget what it is driving for.
+                senses.attentionLeft = SearchTime;
+                senses.isSearching = DriveToLastPlace(registry, tank, chasing, place, StayNearPost(post, radius, target));
+                continue;
+            }
+
             const float distance = glm::distance(place, target);
-            const bool isInReach = senses.isPlayerNoticed && distance <= (isDriving ? WantedDistance : LongestDistance) &&
+            const bool isInReach = distance <= (isDriving ? WantedDistance : LongestDistance) &&
                                    physics.IsSightFree(placement.position, *senses.suspiciousPlace);
             if (!isInReach)
             {
