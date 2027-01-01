@@ -108,4 +108,21 @@ namespace SmallCaliber::Gameplay
             senses.attentionLeft = AttentionTime;
         }
     }
+
+    void FeelHit(entt::registry& registry, const ShellHit& hit)
+    {
+        for (const auto [player, number, body, placement] :
+             registry.view<const Player, const Physics::BodyHandle, const World::Placement>().each())
+        {
+            if (body != hit.shooter)
+                continue;
+
+            for (const auto [enemy, senses, enemyBody] : registry.view<EnemySenses, const Physics::BodyHandle>().each())
+                if (enemyBody == hit.body)
+                {
+                    senses.suspiciousPlace = placement.position;
+                    senses.attentionLeft = AttentionTime;
+                }
+        }
+    }
 }

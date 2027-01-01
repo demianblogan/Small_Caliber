@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gameplay/EnemyRanges.h"
+#include "Gameplay/FlyingShells.h"
 #include "Physics/PhysicsWorld.h"
 
 #include <entt/entity/registry.hpp>
@@ -29,4 +30,8 @@ namespace SmallCaliber::Gameplay
 
     // A player has fired at this place. Who already notices a player pays no attention to it.
     void HearShot(entt::registry& registry, const glm::vec3& place);
+
+    // A shell has hit something. If it was an enemy and a player has fired, the crew knows at once where this player is, no
+    // matter how far away.
+    void FeelHit(entt::registry& registry, const ShellHit& hit);
 }

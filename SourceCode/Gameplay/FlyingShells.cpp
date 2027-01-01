@@ -70,11 +70,13 @@ namespace SmallCaliber::Gameplay
                 hits.push_back(ShellHit{.position = FindPlace(shell, entry.way),
                                         .direction = shell.direction,
                                         .side = hit->side,
-                                        .body = hit->body});
+                                        .body = hit->body,
+                                        .shooter = shell.shooter});
             }
             else if (entry.isOver)
             {
-                hits.push_back(ShellHit{.position = FindPlace(shell, entry.way), .direction = shell.direction});
+                hits.push_back(
+                    ShellHit{.position = FindPlace(shell, entry.way), .direction = shell.direction, .shooter = shell.shooter});
             }
         }
 

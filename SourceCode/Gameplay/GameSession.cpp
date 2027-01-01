@@ -5,6 +5,7 @@
 #include "Gameplay/Breakables.h"
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Enemy.h"
+#include "Gameplay/EnemyGunnery.h"
 #include "Gameplay/EnemyOrders.h"
 #include "Gameplay/EnemySenses.h"
 #include "Gameplay/ExhaustSmoke.h"
@@ -212,6 +213,7 @@ namespace SmallCaliber::Gameplay
             registry.emplace<Enemy>(enemy, Enemy{.kind = kind, .ownRanges = level.enemies[index].ownRanges});
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
+            registry.emplace<EnemyGunner>(enemy);
             if (level.enemies[index].order != EnemyOrder::Stand)
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
         }
@@ -372,6 +374,8 @@ namespace SmallCaliber::Gameplay
             look = LookingAround{};
         for (const auto [enemy, senses] : m_registry.view<EnemySenses>().each())
             senses = EnemySenses{.ranges = senses.ranges};
+        for (const auto [enemy, gunner] : m_registry.view<EnemyGunner>().each())
+            gunner = EnemyGunner{};
         m_registry.clear<WayDriving, PassageClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
@@ -576,6 +580,7 @@ namespace SmallCaliber::Gameplay
         LookAround(m_registry, seconds, m_enemyRandom);
         NoticePlayers(m_registry, m_physics, seconds);
         TurnTurrets(m_registry, seconds);
+        OrderEnemyFire(m_registry, m_physics, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
         const std::vector<ShellHit> hits = m_shells.Update(m_physics, seconds);
@@ -591,6 +596,7 @@ namespace SmallCaliber::Gameplay
         for (const ShellHit& hit : hits)
         {
             AddShellImpact(m_registry, hit, m_ground, impactEffects);
+            FeelHit(m_registry, hit);
             HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
             FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
         }

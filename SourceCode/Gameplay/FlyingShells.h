@@ -28,6 +28,7 @@ namespace SmallCaliber::Gameplay
         glm::vec3 direction{0.0f, 0.0f, -1.0f}; // Of the shell, along the ground, with the length 1
         glm::vec3 side{0.0f, 1.0f, 0.0f};       // Where the side that was hit looks
         Physics::BodyHandle body;               // Empty if it was the ground
+        Physics::BodyHandle shooter;
     };
 
     // How far a shell has got in one tick.

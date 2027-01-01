@@ -125,4 +125,21 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(m_registry.get<TankTurret>(m_enemy).aimPoint, place);
         EXPECT_FALSE(GetSenses().isPlayerNoticed);
     }
+
+    TEST_F(EnemySensesTests, WhoIsHitByAPlayerKnowsWhereItIs)
+    {
+        const Physics::BodyHandle enemyBody{1};
+        const Physics::BodyHandle playerBody{2};
+        const Physics::BodyHandle otherBody{3};
+        m_registry.emplace<Physics::BodyHandle>(m_enemy, enemyBody);
+        m_registry.emplace<Physics::BodyHandle>(m_player, playerBody);
+        ASSERT_FALSE(IsNoticedAt(0.0f, 50.0f));
+
+        FeelHit(m_registry, ShellHit{.body = otherBody, .shooter = playerBody});
+        FeelHit(m_registry, ShellHit{.body = enemyBody, .shooter = otherBody});
+        EXPECT_FALSE(GetSenses().suspiciousPlace.has_value());
+
+        FeelHit(m_registry, ShellHit{.body = enemyBody, .shooter = playerBody});
+        EXPECT_EQ(GetSenses().suspiciousPlace, glm::vec3(0.0f, 0.0f, 50.0f));
+    }
 }
