@@ -38,7 +38,7 @@
         {"kind": "ReachPlace", "title": "Reach the Scout camp", "place": [3, -122], "radius": 7},
         {"kind": "ReachPlace", "title": "Find the supply crate", "is_additional": true, "place": [36.2, -87], "radius": 5.5}
     ],
-    "star_seconds": 180,
+    "star_seconds": 90,
     "roads": [
         {"width": 4.4, "has_grass_strip": false, "points": [[0, 30], [-2, 14], [2, -5], [0, -28]]},
         {"width": 4.4, "has_grass_strip": false, "points": [[1, -96], [1, -112], [3, -122]]},

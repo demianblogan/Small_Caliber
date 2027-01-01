@@ -1,5 +1,7 @@
+#include "Gameplay/Breakables.h"
 #include "Gameplay/Enemy.h"
 #include "Gameplay/Player.h"
+#include "Gameplay/Solid.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
@@ -10,6 +12,7 @@
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <optional>
 
 namespace SmallCaliber::Gameplay
@@ -66,9 +69,17 @@ namespace SmallCaliber::Gameplay
             ApplyControls(m_registry, 0, Input::TankControls{.aimPlace = glm::vec2(0.0f)});
         }
 
-        void MoveStick(const glm::vec2& stick)
+        // And waits until the turret has followed.
+        void MoveStick(const glm::vec2& stick, float seconds = 2.0f)
         {
+            constexpr float TickTime = 1.0f / 60.0f;
+
             ApplyControls(m_registry, 0, Input::TankControls{.aimDirection = stick});
+            for (float time = 0.0f; time < seconds; time += TickTime)
+            {
+                AimTurrets(m_registry, m_physics, m_camera, 1.5f);
+                TurnTurrets(m_registry, TickTime);
+            }
         }
 
         [[nodiscard]] PlayerAim Find() const
@@ -152,6 +163,42 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(glm::distance(Find().point, glm::vec3(20.0f, 0.0f, 0.0f)), 0.0f, 1e-3f);
     }
 
+    TEST_F(PlayerAimTests, StickTurnsTheTurretAndTheAimStaysAtTheBarrel)
+    {
+        MoveStick(glm::vec2(1.0f, 0.0f), 0.1f);
+        const float heading = m_registry.get<TankTurret>(m_tank).heading;
+        EXPECT_LT(heading, glm::radians(-20.0f));
+        EXPECT_GT(heading, glm::radians(-40.0f)); // 360 degrees in a second
+        EXPECT_NEAR(std::atan2(-Find().point.x, -Find().point.z), heading, 1e-3f);
+
+        // A thumb that trembles moves the barrel less than itself.
+        MoveStick(glm::vec2(0.0f, 1.0f));
+        MoveStick(glm::vec2(0.1f, 1.0f), 0.05f);
+        EXPECT_GT(m_registry.get<TankTurret>(m_tank).heading, -0.05f);
+    }
+
+    TEST_F(PlayerAimTests, StickAimsAtTheBarrierInFrontOfTheTankUnlessAnEnemyIsBehindIt)
+    {
+        const entt::entity barrier = m_registry.create();
+        const Physics::BodyHandle body =
+            m_physics.AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -3.5f), .size = glm::vec2(5.0f, 1.0f)},
+                                  Physics::ObstacleHeight::Cover);
+        m_registry.emplace<Solid>(barrier, Solid{.bodies = {body}});
+        m_registry.emplace<Breakable>(barrier).breakage.hitsToBreak = 2;
+        MoveStick(glm::vec2(0.0f, 1.0f));
+        EXPECT_NEAR(Find().shellWay, 3.2f, 0.01f);
+
+        const entt::entity enemy = m_registry.create();
+        m_registry.emplace<Enemy>(enemy);
+        m_registry.emplace<World::Placement>(enemy, World::Placement{.position = glm::vec3(0.0f, 0.0f, -12.0f)});
+        EXPECT_NEAR(Find().shellWay, 20.0f, 1e-3f);
+        m_registry.destroy(enemy);
+
+        // A fence is no barrier.
+        m_registry.get<Breakable>(barrier).breakage.hitsToBreak = 0;
+        EXPECT_NEAR(Find().shellWay, 20.0f, 1e-3f);
+    }
+
     TEST_F(PlayerAimTests, AimOfTheStickStaysInThePicture)
     {
         m_camera.position = glm::vec3(0.0f, 30.0f, 1.0f);
@@ -175,23 +222,30 @@ namespace SmallCaliber::Gameplay
         MoveStick(stick);
         EXPECT_NEAR(getMiss(), stick.x, 1e-3f);
         SetAimAssist(m_registry, true);
+        MoveStick(stick);
         EXPECT_LT(getMiss(), stick.x * 0.7f);
 
         LookAt(glm::vec3(stick.x * 12.0f, 0.0f, -12.0f));
         EXPECT_NEAR(getMiss(), stick.x, 1e-3f);
     }
 
-    TEST_F(PlayerAimTests, HullGetsTheHeadingOfTheAimOnlyWhileThePlayerWantsIt)
+    TEST(PlayerTests, HullTurnsRoundToTheWayOnlyWhileThePlayerWantsIt)
     {
-        const entt::entity tank = m_registry.view<Player>().front();
-        LookAt(m_registry.get<World::Placement>(tank).position + glm::vec3(-10.0f, 0.0f, 0.0f)); // To the left
-        m_registry.get<Player>(tank).isTurningToAim = true;
-        AimTurrets(m_registry, m_physics, m_camera, 16.0f / 9.0f);
-        EXPECT_NEAR(m_registry.get<TankDrive>(tank).orderedHeading.value_or(0.0f), glm::radians(90.0f), 0.01f);
+        entt::registry registry;
+        const entt::entity tank = AddPlayer(registry, 0, glm::vec3(0.0f));
+        const TankDrive& drive = registry.get<TankDrive>(tank);
+        const glm::vec2 left(-1.0f, 0.0f);
 
-        m_registry.get<Player>(tank).isTurningToAim = false;
-        AimTurrets(m_registry, m_physics, m_camera, 16.0f / 9.0f);
-        EXPECT_FALSE(m_registry.get<TankDrive>(tank).orderedHeading.has_value());
+        // Where the player aims does not matter.
+        ApplyControls(
+            registry, 0,
+            Input::TankControls{.moveDirection = left, .aimDirection = glm::vec2(0.0f, 1.0f), .isTurningRound = true});
+        EXPECT_NEAR(drive.orderedHeading.value_or(0.0f), glm::radians(90.0f), 1e-4f);
+
+        ApplyControls(registry, 0, Input::TankControls{.moveDirection = left});
+        EXPECT_FALSE(drive.orderedHeading.has_value());
+        ApplyControls(registry, 0, Input::TankControls{.isTurningRound = true}); // The tank stands still
+        EXPECT_FALSE(drive.orderedHeading.has_value());
     }
 
     TEST(PlayerTests, CameraLooksToTheEdgeWhereThePlayerAims)

@@ -25,8 +25,7 @@ namespace SmallCaliber::Gameplay
 
         float stickTilt = 0.0f; // Of the stick that aims, from 0 to 1
 
-        bool isTurningToAim = false; // The hull turns to the aim as long as the player wants it
-        bool isAimAssisted = false;  // Only with a stick, see AssistAim()
+        bool isAimAssisted = false; // Only with a stick, see AssistAim()
     };
 
     // To which side of the screen the camera moves so that the player sees more of what they aim at: +X is right, +Y is up,
@@ -34,7 +33,8 @@ namespace SmallCaliber::Gameplay
     // two players: they share the picture.
     [[nodiscard]] glm::vec2 FindLook(const entt::registry& registry);
 
-    // What a player aims at.
+    // What a player aims at. The mouse shows the place to which the turret turns. A stick turns the turret itself, and the aim
+    // is where the barrel points.
     struct PlayerAim
     {
         glm::vec3 point{0.0f};
@@ -47,8 +47,10 @@ namespace SmallCaliber::Gameplay
 
     // What the player of this tank aims at: a place on the ground, or a thing at the height of the barrel. It is not nearer
     // than 4 m and not farther than the range of the shell; with a stick it is always as far away as possible, but in the
-    // picture. An aim shortly before a tank goes on to its hull, but never changes its direction. The camera is the one that
-    // the player sees. The factor says how much of the time between the last two ticks has passed, see Core::FixedTimestep.
+    // picture. Right behind a barrier it is the barrier itself, unless an enemy is there, too: otherwise the shells would fly
+    // over what the player has to destroy. An aim shortly before a tank goes on to its hull, but never changes its direction.
+    // The camera is the one that the player sees. The factor says how much of the time between the last two ticks has passed,
+    // see Core::FixedTimestep.
     [[nodiscard]] PlayerAim FindAim(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity tank,
                                     const Renderer::Camera& camera, float aspectRatio, float interpolationFactor);
 

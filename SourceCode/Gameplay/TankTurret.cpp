@@ -31,7 +31,10 @@ namespace SmallCaliber::Gameplay
 
             // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
             const float turn = Core::CalculateTurn(turret.heading, std::atan2(-way.x, -way.y));
-            const float maxTurn = drive.handling.turretTurnSpeed * seconds;
+            float speed = drive.handling.turretTurnSpeed;
+            if (turret.softness.has_value())
+                speed = std::min(speed, std::abs(turn) * *turret.softness);
+            const float maxTurn = speed * seconds;
             turret.heading = Core::CalculateTurn(0.0f, turret.heading + std::clamp(turn, -maxTurn, maxTurn));
         }
     }

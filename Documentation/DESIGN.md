@@ -47,7 +47,7 @@ up to a limit, beyond which they cannot drive apart.
 | Drive         | `W` `A` `S` `D`     | Left stick    |
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
-| Turn to aim   | `Space`, held       | Left trigger, held |
+| Turn round    | `Space`, held       | Left trigger, held |
 | Missions      | `Tab`               | D-pad up      |
 
 The keys and the stick give a **direction on the screen**, not "forward" and
@@ -55,8 +55,9 @@ The keys and the stick give a **direction on the screen**, not "forward" and
 the tank drives. The stick allows any direction through 360° and also driving slowly. Driving
 diagonally is not faster.
 
-A tank that is sent to the side of its rear drives backwards, which is slower. While **Turn to aim** is held, the front of
-the hull turns to the cross, also on the way, so the player decides when the tank turns round.
+A tank that is sent to the side of its rear drives backwards, which is slower. While **Turn round** is held, the front of
+the hull turns to where the tank drives, without stopping, so the player decides when to drive forwards again. Without an
+order to drive nothing happens.
 
 **Every action can be changed** in the settings of the game and may have a
 second, alternative button. The table shows the values at the first start.
@@ -72,10 +73,13 @@ gamepad, a key, or a movement of the mouse.
 and at most 20 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
 tank is up to 1.5 m behind the aim, the shell flies on and hits it. A stick gives only the
 direction: the aim is always as far away as possible, but in the picture, and stays there when the stick is let go.
+Right behind sandbags, logs or planks, where only shells clear the way, the stick aims at them, but as soon as an enemy is in
+that direction the shells fly over them, as over every cover.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
 feels direct and still has weight. A dotted line from the barrel shows where a
-shot would go now.
+shot would go now. **The stick turns the turret itself**: the cross stays at the barrel and is as fast as the turret, which
+slows down softly before it points where the stick does.
 
 **The aim tells what a shot would do.** It is a white cross that faces the screen. When a shot would hit an enemy now,
 because the barrel points at it and nothing is between, the cross turns red with a white edge and four red corners close

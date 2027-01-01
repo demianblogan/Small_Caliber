@@ -46,8 +46,8 @@ behind them. From 0.6 on, the weather decides how strong the wind is. The blast 
 explosion bends it from 0.5 on, together with the shots.
 
 **Help with aiming (0.5).** A stick gives only a direction, so hitting a
-distant tank with it is harder than with the mouse. The help is weak: only with a
-gamepad, only when an enemy is within 5° of the aim, never through walls and without
+distant tank with it is harder than with the mouse. The help works only
+with a gamepad, up to about 1.5 m beside the hull of an enemy, never through walls and without
 aiming ahead of a moving tank. The player can turn it off in Gameplay.
 
 ## 0.1: Foundation ✅

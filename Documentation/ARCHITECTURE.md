@@ -855,10 +855,12 @@ what is near the picture has to be drawn.
 - **Aiming.** `FindAim` looks for the place on the ground under the mouse. If the mouse is on something that stops
   shells, it takes the place at the height of the barrel instead, because a shell flies at this height. `TankGun::shellWay`
   lets the shell come down right there. If a tank stands shortly behind the aim, the shell flies on to it; the
-  direction never changes. A stick gives only the direction, and the distance is the longest one. Within 5° of an enemy that
-  can be seen, `AssistAim` slows the aim of a stick down and pulls it a little to the enemy, but not ahead of a moving one.
-  It is a function of the direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. The aim is placed anew in
-  every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
+  direction never changes. A stick gives only the direction, and the distance is the longest one. The turret
+  turns to the direction of the stick, softly at the end (`TankTurret::softness`), and the aim is where the barrel points. Up to
+  3 m beside an enemy that can be seen, `AssistAim` slows the direction down and pulls it to the enemy. Between a moving enemy
+  and the place where a shell would meet it there is no pull, so it does not disturb who aims ahead. It is a function of the
+  direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. Right before a barrier
+  the stick aims at the barrier unless `IsEnemyAhead` finds somebody. The aim is placed anew in every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
 - **Target and hits.** `UpdateTargetLocks` follows the way of a shell after every tick: if it ends at an enemy, the component
   `TargetLock` grows on the player and on the enemy, and `AddAimMarks` and `AddTargetCorners` turn it into the red cross and
   the corners. `HitSigns` remembers the last hits of the players with their time, `AddHitCross` and `DrawDamageNumbers`

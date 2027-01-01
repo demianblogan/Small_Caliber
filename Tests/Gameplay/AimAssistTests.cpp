@@ -5,6 +5,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "World/Components.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -37,8 +38,8 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] float Assist(float stick) const
         {
             const float heading = glm::radians(stick);
-            const glm::vec3 direction = AssistAim(m_registry, m_physics, m_player,
-                                                  glm::vec3(-std::sin(heading), 0.0f, -std::cos(heading)), 20.0f, 1.0f);
+            const glm::vec3 direction =
+                AssistAim(m_registry, m_physics, m_player, glm::vec3(-std::sin(heading), 0.0f, -std::cos(heading)), 20.0f);
 
             return stick + glm::degrees(Core::CalculateTurn(heading, std::atan2(-direction.x, -direction.z)));
         }
@@ -61,7 +62,8 @@ namespace SmallCaliber::Gameplay
         EXPECT_LT(Assist(2.0f), 1.3f);
         EXPECT_GT(Assist(2.0f), 0.5f);
         EXPECT_NEAR(Assist(-2.0f), -Assist(2.0f), 0.01f);
-        EXPECT_NEAR(Assist(6.0f), 6.0f, 0.01f);
+        EXPECT_LT(Assist(8.0f), 6.0f); // 0.5 m beside its hull
+        EXPECT_NEAR(Assist(15.0f), 15.0f, 0.01f);
     }
 
     TEST_F(AimAssistTests, AimNeverJumpsOrTurnsBackWhileTheStickTurns)
@@ -80,12 +82,27 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    TEST_F(AimAssistTests, ThereIsNoHelpWhereThePlayerAimsAheadOfAnEnemy)
+    TEST_F(AimAssistTests, AimAheadOfAnEnemyIsNotDisturbed)
     {
-        m_registry.get<TankDrive>(AddEnemy(glm::vec3(0.0f, 0.0f, -12.0f))).speed = 5.0f;
+        const entt::entity enemy = AddEnemy(glm::vec3(0.0f, 0.0f, -12.0f));
+        m_registry.get<TankDrive>(enemy).speed = 6.0f;
+        m_registry.get<World::Placement>(enemy).heading = glm::radians(90.0f); // To the left
 
+        // A shell would meet it at 8.5 degrees.
         EXPECT_NEAR(Assist(0.0f), 0.0f, 0.01f);
-        EXPECT_NEAR(Assist(7.0f), 7.0f, 0.01f); // There a shell would meet it
+        EXPECT_NEAR(Assist(4.0f), 4.0f, 0.01f);
+        EXPECT_NEAR(Assist(8.0f), 8.0f, 0.01f);
+        EXPECT_LT(Assist(12.0f), 11.0f);
+        EXPECT_GT(Assist(-4.0f), -3.0f);
+    }
+
+    TEST_F(AimAssistTests, EnemyIsAheadAlsoBesideItsHull)
+    {
+        AddEnemy(glm::vec3(0.0f, 0.0f, -12.0f));
+
+        EXPECT_TRUE(IsEnemyAhead(m_registry, m_physics, m_player, glm::normalize(glm::vec3(0.2f, 0.0f, -1.0f)), 20.0f));
+        EXPECT_FALSE(IsEnemyAhead(m_registry, m_physics, m_player, glm::normalize(glm::vec3(1.0f, 0.0f, -1.0f)), 20.0f));
+        EXPECT_FALSE(IsEnemyAhead(m_registry, m_physics, m_player, glm::vec3(0.0f, 0.0f, -1.0f), 10.0f));
     }
 
     TEST_F(AimAssistTests, EnemyBehindAWallOrTooFarAwayDoesNotCount)
