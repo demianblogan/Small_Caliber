@@ -156,4 +156,10 @@ namespace SmallCaliber::Gameplay
                 }
         }
     }
+
+    void ForgetPlayers(entt::registry& registry)
+    {
+        for (const auto [enemy, senses] : registry.view<EnemySenses>().each())
+            senses = EnemySenses{.ranges = senses.ranges};
+    }
 }

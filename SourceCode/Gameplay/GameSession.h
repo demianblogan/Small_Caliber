@@ -14,6 +14,7 @@
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
 #include "Gameplay/ShockWaves.h"
+#include "Gameplay/StartPlace.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
@@ -136,6 +137,16 @@ namespace SmallCaliber::Gameplay
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
+        // From FullPlayerHealth down to 0, when the tank of the first player is destroyed. A few seconds later the level
+        // begins again.
+        [[nodiscard]] float GetPlayerHealth() const;
+
+        // Since the start of the level, between the last two ticks.
+        [[nodiscard]] double GetTime(float interpolationFactor) const noexcept;
+
+        // For measurements, which must not end with the tank. Shells still hit it, but do no harm.
+        void SetPlayerInvulnerable(bool isInvulnerable) noexcept;
+
         // See World::LevelCamera.
         void ZoomCamera(float notches) noexcept;
         void ToggleCameraZoom() noexcept;
@@ -184,12 +195,18 @@ namespace SmallCaliber::Gameplay
                                                                                const Level& level, Models& models,
                                                                                const World::GroundMap* shownGround);
 
+        static void AddPlayer(entt::registry& registry, Physics::PhysicsWorld& physics, const TankModel& model,
+                              const StartPlace& start);
+
         // In the order of the level.
         static void AddEnemies(entt::registry& registry, Physics::PhysicsWorld& physics, std::span<const TankModel> models,
                                std::span<const EnemyPlace> places);
 
         // Explodes, and a wreck takes its place.
         void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
+
+        // Where the players are. After their end, where the last of them was.
+        [[nodiscard]] glm::vec3 FindPlayers() const;
 
         GameSession(Models models, Content content, const Level& level, float aspectRatio);
 
@@ -202,9 +219,13 @@ namespace SmallCaliber::Gameplay
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
+        StartPlace m_playerStart;
         std::vector<EnemyPlace> m_enemies; // As the level has them
         TankBalance m_balance;
         std::optional<WreckKind> m_lastWreckKind;
+        glm::vec3 m_lastPlayerPlace{0.0f};        // Where a player was destroyed
+        std::optional<float> m_secondsToNewStart; // Only when no player is left
+        bool m_isPlayerInvulnerable = false;
         SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;

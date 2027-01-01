@@ -907,10 +907,16 @@ what is near the picture has to be drawn.
   `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
   and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
   ground tells the material.
-- **Damage** (`DamageTank`): a shell of the player takes health from an enemy (`TankDamage`); enemies do not hurt each
-  other, and the player cannot be hurt yet. `FindArmorPlace` looks for the triangle of the armor that was hit, where a
-  `HitMark` stays: the shader bends the metal inwards and blackens it (`Damage.hlsli`). Wheels and other parts fly off from
-  their own places (`LooseParts`) and lie where they fall. A tank that is hurt badly drives slower.
+- **Damage** (`DamageTank`): players and enemies take health from each other (`TankDamage`), but never from their own
+  side. About half of the hits go to the hull and the others to the turret. `FindArmorPlace` looks for the triangle of
+  the armor that was hit, where a `HitMark` stays: the shader bends the metal inwards and blackens it
+  (`Damage.hlsli`). Wheels and other parts fly off from their own places (`LooseParts`) and lie where they fall. A
+  tank that is hurt badly drives slower. The player has 100 health and becomes slow at 30. The tank of the player
+  keeps its parts, and its holes burn and smoke only for a moment, or nobody could see where its turret looks. After
+  its end the enemies go back to their posts (`ForgetPlayers`), and 4 seconds later the level begins again.
+- **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
+  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. The bar is drawn with
+  the shapes of Dear ImGui behind the windows of the tools.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.

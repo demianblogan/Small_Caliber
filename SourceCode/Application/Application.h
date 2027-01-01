@@ -23,6 +23,7 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "Renderer/SceneLight.h"
+#include "UI/ArmorBarMotion.h"
 #include "UI/DeveloperConsole.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
@@ -132,6 +133,8 @@ namespace SmallCaliber
         Input::Binding m_zoomBinding{.primary = Input::GamepadButton::RightStick}; // Besides the wheel of the mouse
         Input::PressDetector m_zoomPress;
 
+        UI::ArmorBarMotion m_armorBarMotion;
+        ImFont* m_numberFont = nullptr; // Belongs to m_debugInterface
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};

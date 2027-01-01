@@ -113,6 +113,7 @@ add_executable(SmallCaliberTests
     Renderer/VisibilityTests.cpp
     Renderer/WaterDataTests.cpp
     Renderer/WindTests.cpp
+    UI/ArmorBarMotionTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/SettingsFileTests.cpp

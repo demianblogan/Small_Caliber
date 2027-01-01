@@ -221,10 +221,7 @@ namespace SmallCaliber::Gameplay
         if (!ground.has_value())
             return std::unexpected(ground.error());
 
-        const entt::entity player =
-            AddTank(registry, physics, models.player.handle, models.player.rig, LevelItem{LevelItem::Kind::Player},
-                    PlayerColor, CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees));
-        registry.emplace<Player>(player, Player{.number = 0});
+        AddPlayer(registry, physics, models.player, CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees));
         AddEnemies(registry, physics, models.enemies, level.enemies);
 
         std::vector<glm::vec2> border;
@@ -238,6 +235,15 @@ namespace SmallCaliber::Gameplay
                        .physics = std::move(physics),
                        .ground = std::move(*ground),
                        .drivingMap = std::move(drivingMap)};
+    }
+
+    void GameSession::AddPlayer(entt::registry& registry, Physics::PhysicsWorld& physics, const TankModel& model,
+                                const StartPlace& start)
+    {
+        const entt::entity player =
+            AddTank(registry, physics, model.handle, model.rig, LevelItem{LevelItem::Kind::Player}, PlayerColor, start);
+        registry.emplace<Player>(player, Player{.number = 0});
+        registry.emplace<TankDamage>(player, CreatePlayerDamage());
     }
 
     void GameSession::AddEnemies(entt::registry& registry, Physics::PhysicsWorld& physics, std::span<const TankModel> models,
@@ -272,6 +278,7 @@ namespace SmallCaliber::Gameplay
         , m_drivingMap(std::move(content.drivingMap))
         , m_light(level.light)
         , m_border(level.border)
+        , m_playerStart(CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees))
         , m_enemies(level.enemies)
         , m_senseConditions(level.senseConditions)
         , m_levelSize(CalculateLevelSize(level))
@@ -386,16 +393,19 @@ namespace SmallCaliber::Gameplay
 
     void GameSession::Restart(float aspectRatio)
     {
-        // Some of the enemies may be wrecks, so all of them are made anew.
-        for (const auto [tank, enemy, body] : m_registry.view<const Enemy, const Physics::BodyHandle>().each())
-            m_physics.Remove(body);
-        const auto enemies = m_registry.view<Enemy>();
-        m_registry.destroy(enemies.begin(), enemies.end());
+        // Some of the tanks may be wrecks, so all of them are made anew.
         RemoveWrecks(m_registry, m_physics, m_drivingMap);
+        for (const auto [tank, damage, body] : m_registry.view<const TankDamage, const Physics::BodyHandle>().each())
+            m_physics.Remove(body);
+        const auto tanks = m_registry.view<TankDamage>();
+        m_registry.destroy(tanks.begin(), tanks.end());
+        AddPlayer(m_registry, m_physics, m_models.player, m_playerStart);
         AddEnemies(m_registry, m_physics, m_models.enemies, m_enemies);
         SetBalance(m_balance);
         m_lastWreckKind.reset();
+        m_secondsToNewStart.reset();
 
+        // The tanks that cannot be destroyed are still the old ones, see HeavyScene.h.
         for (const auto& [tank, start, body, tracks, drive] :
              m_registry.view<const StartPlace, const Physics::BodyHandle, TankTracks, TankDrive>().each())
         {
@@ -481,9 +491,33 @@ namespace SmallCaliber::Gameplay
 
     glm::vec2 GameSession::GetPlayerPlace() const
     {
-        const glm::vec3 middle = FindMiddleOfPlayers(m_registry);
+        const glm::vec3 middle = FindPlayers();
 
         return glm::vec2(middle.x, middle.z);
+    }
+
+    glm::vec3 GameSession::FindPlayers() const
+    {
+        return m_registry.view<const Player>().empty() ? m_lastPlayerPlace : FindMiddleOfPlayers(m_registry);
+    }
+
+    float GameSession::GetPlayerHealth() const
+    {
+        for (const auto [tank, player, damage] : m_registry.view<const Player, const TankDamage>().each())
+            if (player.number == 0)
+                return damage.health;
+
+        return 0.0f;
+    }
+
+    double GameSession::GetTime(float interpolationFactor) const noexcept
+    {
+        return glm::mix(m_previousTime, m_time, double{interpolationFactor});
+    }
+
+    void GameSession::SetPlayerInvulnerable(bool isInvulnerable) noexcept
+    {
+        m_isPlayerInvulnerable = isInvulnerable;
     }
 
     std::vector<GameSession::EnemyDriving> GameSession::GetEnemyDriving() const
@@ -575,6 +609,13 @@ namespace SmallCaliber::Gameplay
     {
         PROFILE_ZONE("Tick");
 
+        if (m_secondsToNewStart.has_value())
+        {
+            *m_secondsToNewStart -= seconds;
+            if (*m_secondsToNewStart <= 0.0f)
+                Restart(aspectRatio);
+        }
+
         m_previousTime = m_time;
         m_time += double{seconds};
 
@@ -615,7 +656,7 @@ namespace SmallCaliber::Gameplay
             m_ticksToMapUpdate = TicksBetweenMapUpdates;
         }
 
-        m_camera.Update(FindMiddleOfPlayers(m_registry), aspectRatio, seconds);
+        m_camera.Update(FindPlayers(), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
         // Last, because the point under the mouse moves together with the camera.
@@ -645,6 +686,8 @@ namespace SmallCaliber::Gameplay
             HearExplosion(m_registry, hit);
             HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
             FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
+            if (m_isPlayerInvulnerable && m_registry.view<const Player>().contains(FindSolid(m_registry, hit.body)))
+                continue;
             if (const entt::entity destroyed = DamageTank(m_registry, hit, m_effectRandom); destroyed != entt::null)
                 DestroyTank(destroyed, hit, impactEffects);
         }
@@ -668,15 +711,26 @@ namespace SmallCaliber::Gameplay
         m_lastWreckKind = kinds[std::min(number, kinds.size() - 1)];
 
         const glm::vec3 position = m_registry.get<World::Placement>(tank).position;
+        const bool isPlayer = m_registry.all_of<Player>(tank);
+        if (isPlayer)
+            m_lastPlayerPlace = position;
         AddTankExplosion(position, m_registry.get<World::Appearance>(tank).paintColor, m_ground, effects);
         WreckTank(m_registry, m_physics, tank, hit, *m_lastWreckKind, m_ground, m_effectRandom);
+
+        // Long enough to see what has happened.
+        constexpr float TimeToNewStart = 4.0f; // In seconds
+        if (isPlayer && m_registry.view<const Player>().empty())
+        {
+            m_secondsToNewStart = TimeToNewStart;
+            ForgetPlayers(m_registry);
+        }
 
         if (m_isCameraShakeOn)
         {
             // In meters per second, next to the tank and far away from it.
             constexpr float NearSpeed = 4.0f;
             constexpr float Reach = 22.0f; // In meters
-            const float distance = glm::distance(position, FindMiddleOfPlayers(m_registry));
+            const float distance = glm::distance(position, FindPlayers());
             m_camera.Push(hit.direction * (NearSpeed * std::max(1.0f - distance / Reach, 0.0f)));
         }
     }
@@ -692,7 +746,7 @@ namespace SmallCaliber::Gameplay
     {
         PROFILE_ZONE("Update scene");
 
-        scene.time = glm::mix(m_previousTime, m_time, double{interpolationFactor});
+        scene.time = GetTime(interpolationFactor);
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseAllTanks(m_registry, interpolationFactor);
         PosePlants(m_registry, interpolationFactor);
@@ -709,6 +763,8 @@ namespace SmallCaliber::Gameplay
         std::vector<glm::vec3> playerPositions;
         for (const entt::entity tank : m_registry.view<const Player>())
             playerPositions.push_back(World::InterpolatePlacement(m_registry, tank, interpolationFactor).position);
+        if (playerPositions.empty())
+            playerPositions.push_back(m_lastPlayerPlace);
 
         // The old list goes back and keeps its memory.
         scene.newTrackPrints.clear();

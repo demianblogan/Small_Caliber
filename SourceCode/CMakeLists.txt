@@ -404,6 +404,10 @@ add_library(SmallCaliberCore STATIC
     Renderer/Wind.cpp
     Renderer/Wind.h
 
+    UI/ArmorBar.cpp
+    UI/ArmorBar.h
+    UI/ArmorBarMotion.cpp
+    UI/ArmorBarMotion.h
     UI/ControlSettings.cpp
     UI/ControlSettings.h
     UI/ControlsWindow.cpp

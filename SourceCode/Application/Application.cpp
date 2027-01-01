@@ -13,6 +13,7 @@
 #include "Platform/ProcessorName.h"
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
+#include "UI/ArmorBar.h"
 #include "World/LevelCamera.h"
 
 #include <glm/vec2.hpp>
@@ -196,6 +197,7 @@ namespace SmallCaliber
         , m_levels(std::move(levels))
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
+        , m_numberFont(m_debugInterface.LoadFont("TekturBold.ttf"))
         , m_isEditorAvailable(isEditorAvailable)
         , m_measuringRun(std::move(measuringRun))
         , m_isTakingPicture(isTakingPicture)
@@ -449,6 +451,7 @@ namespace SmallCaliber
             Log::Write(LogCategory::Core, LogLevel::Info, "Measuring: {}", step.name);
             m_gameSession.Restart(aspectRatio);
         }
+        m_gameSession.SetPlayerInvulnerable(true); // Every mode has to be measured in the same way
     }
 
     void Application::FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize)
@@ -519,8 +522,13 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
+        m_armorBarMotion.Update(m_gameSession.GetPlayerHealth(),
+                                m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor()));
         if (!m_editor.IsEditing())
+        {
+            UI::DrawArmorBar(m_armorBarMotion, m_numberFont);
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);
+        }
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }
