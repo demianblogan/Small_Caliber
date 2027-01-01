@@ -176,6 +176,7 @@ namespace SmallCaliber::UI
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
             ReadFlag(object, "is_aim_assist_on", settings.isAimAssistOn);
             ReadFlag(object, "is_camera_shake_on", settings.isCameraShakeOn);
+            ReadNumberInRange(object, "camera_look_percent", 0, 100, settings.cameraLook);
         }
 
         void ReadControlSettings(const JSON& object, ControlSettings& settings)
@@ -264,6 +265,7 @@ namespace SmallCaliber::UI
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
                  {"is_aim_assist_on", settings.gameplay.isAimAssistOn},
                  {"is_camera_shake_on", settings.gameplay.isCameraShakeOn},
+                 {"camera_look_percent", settings.gameplay.cameraLook},
              }},
             {"controls",
              {

@@ -274,9 +274,10 @@ namespace SmallCaliber::Gameplay
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
             registry.emplace<EnemyGunner>(enemy);
-            EnemyPost& post = registry.emplace<EnemyPost>(
-                enemy, EnemyPost{.line = CollectPost(place), .isPursuitEndless = place.isPursuitEndless});
-            if (place.order == EnemyOrder::Stand)
+            EnemyPost& post = registry.emplace<EnemyPost>(enemy, EnemyPost{.line = CollectPost(place),
+                                                                           .isPursuitEndless = place.isPursuitEndless,
+                                                                           .isHolding = place.order == EnemyOrder::Hold});
+            if (!NeedsRoute(place.order))
                 post.heading = registry.get<World::Placement>(enemy).heading;
             else
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(place));
@@ -483,6 +484,11 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetCameraShake(bool isOn) noexcept
     {
         m_isCameraShakeOn = isOn;
+    }
+
+    void GameSession::SetCameraLook(float share) noexcept
+    {
+        m_cameraLook = share;
     }
 
     void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
@@ -701,6 +707,7 @@ namespace SmallCaliber::Gameplay
             m_ticksToMapUpdate = TicksBetweenMapUpdates;
         }
 
+        m_camera.Look(FindLook(m_registry) * m_cameraLook);
         m_camera.Update(FindPlayers(), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
@@ -713,6 +720,7 @@ namespace SmallCaliber::Gameplay
             NoticePlayers(m_registry, m_physics, seconds);
         TurnTurrets(m_registry, seconds);
         UpdateTargetLocks(m_registry, m_physics, seconds);
+        LetSeenEnemiesFire(m_registry, m_camera.GetWidestView(aspectRatio), aspectRatio);
         OrderEnemyFire(m_registry, m_physics, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
@@ -748,6 +756,7 @@ namespace SmallCaliber::Gameplay
             {
                 ++m_counts.shots;
                 HearShot(m_registry, shot.muzzle);
+                LetEnemiesFireBack(m_registry, shot.muzzle);
                 if (m_isCameraShakeOn)
                     m_camera.Kick(-shot.direction);
             }

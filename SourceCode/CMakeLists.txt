@@ -125,6 +125,7 @@ add_library(SmallCaliberCore STATIC
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
     Gameplay/Breakables.h
+    Gameplay/Cover.cpp
     Gameplay/DrivingMap.cpp
     Gameplay/DrivingMap.h
     Gameplay/DrivingObstacle.cpp

@@ -62,7 +62,7 @@ namespace SmallCaliber::Gameplay
 
             const glm::vec3 from = shell.position + shell.direction * entry.previousWay;
             const glm::vec3 to = shell.position + shell.direction * entry.way;
-            if (const std::optional<Physics::Hit> hit = physics.FindHit(from, to, shell.shooter))
+            if (const std::optional<Physics::Hit> hit = physics.FindHit(from, to, shell.passedBodies))
             {
                 entry.way =
                     std::clamp(glm::dot(hit->position - shell.position, shell.direction), entry.previousWay, entry.way);

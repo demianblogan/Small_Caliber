@@ -105,6 +105,12 @@ namespace SmallCaliber::Gameplay
             }
         }
 
+        bool IsFence(PropKind kind)
+        {
+            return kind == PropKind::RailFence || kind == PropKind::RailFencePost || kind == PropKind::PicketFence ||
+                   kind == PropKind::PicketFencePost;
+        }
+
         // Shells fly over what lies on the ground, and through reeds.
         bool CanBeShot(PropKind kind)
         {
@@ -115,12 +121,15 @@ namespace SmallCaliber::Gameplay
         {
             // A barrel is a little higher, but a shell that flew closely over sandbags would look as if it had missed them.
             constexpr float MinCoverHeight = 1.2f; // In meters
+            constexpr float MaxCoverHeight = 1.7f; // The turret of a tank still looks over it
 
             std::vector<Physics::BodyHandle> bodies;
             for (const FootprintPart& part : PlaceFootprint(place))
             {
-                const Physics::ObstacleHeight height =
-                    part.height >= MinCoverHeight ? Physics::ObstacleHeight::High : Physics::ObstacleHeight::Low;
+                const bool isCover = IsBarrier(place.kind) && part.height <= MaxCoverHeight;
+                const Physics::ObstacleHeight height = part.height < MinCoverHeight ? Physics::ObstacleHeight::Low
+                                                       : isCover                    ? Physics::ObstacleHeight::Cover
+                                                                                    : Physics::ObstacleHeight::High;
                 const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
                 if (part.radius > 0.0f)
                     bodies.push_back(physics.AddRoundObstacle(position, part.radius, height));
@@ -324,7 +333,8 @@ namespace SmallCaliber::Gameplay
                     prop, CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
                 if (const std::optional<Physics::Box> target = FindTarget(thing, registry.get<World::Placement>(prop));
                     target.has_value() && !IsBarrier(place.kind) && CanBeShot(place.kind))
-                    bodies.push_back(physics.AddTarget(*target));
+                    bodies.push_back(physics.AddTarget(*target, IsFence(place.kind) ? Physics::ObstacleHeight::Cover
+                                                                                    : Physics::ObstacleHeight::High));
             }
             if (!bodies.empty())
                 registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});

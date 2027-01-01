@@ -1,12 +1,14 @@
 #include "Gameplay/Player.h"
 
 #include "Gameplay/AimAssist.h"
+#include "Gameplay/Cover.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 #include "World/SceneObjects.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
@@ -87,6 +89,8 @@ namespace SmallCaliber::Gameplay
 
             drive.moveDirection = controls.moveDirection;
             gun.isFiring = controls.isFiring;
+            player.isTurningToAim = controls.isTurningToAim;
+            player.stickTilt = std::min(glm::length(controls.aimDirection), 1.0f);
 
             if (glm::length(controls.aimDirection) > 0.0f)
             {
@@ -99,6 +103,23 @@ namespace SmallCaliber::Gameplay
             }
             player.aimPlace = controls.aimPlace;
         }
+    }
+
+    glm::vec2 FindLook(const entt::registry& registry)
+    {
+        // Of the way from the middle to the edge of the picture. In between, the camera moves softly.
+        constexpr float CalmShare = 0.35f;
+        constexpr float FullShare = 0.95f;
+
+        const auto players = registry.view<const Player>();
+        if (players.size() != 1)
+            return glm::vec2(0.0f);
+
+        const Player& player = registry.get<Player>(players.front());
+        if (!player.aimPlace.has_value())
+            return player.aimDirection * player.stickTilt;
+
+        return glm::sign(*player.aimPlace) * glm::smoothstep(CalmShare, FullShare, glm::abs(*player.aimPlace));
     }
 
     PlayerAim FindAim(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity tank,
@@ -149,7 +170,8 @@ namespace SmallCaliber::Gameplay
         constexpr float WayOfTarget = 3.0f; // Longer than the way a tank gets away while the shell flies
         const glm::vec3 axis = position + glm::vec3(0.0f, barrelHeight, 0.0f);
         const glm::vec3 end = axis + direction * std::min(distance + Reach, range);
-        const std::optional<Physics::Hit> hit = physics.FindHit(axis, end, ignoredBody);
+        const std::optional<Physics::Hit> hit =
+            physics.FindHit(axis, end, FindPassedBodies(physics, ignoredBody, axis, direction, distance));
         if (hit.has_value() && IsTank(registry, hit->body))
         {
             const float hitDistance = glm::dot(hit->position - axis, direction);
@@ -169,6 +191,14 @@ namespace SmallCaliber::Gameplay
             const PlayerAim aim = FindAim(registry, physics, tank, camera, aspectRatio, 1.0f);
             turret.aimPoint = aim.point;
             gun.shellWay = aim.shellWay;
+
+            TankDrive& drive = registry.get<TankDrive>(tank);
+            drive.orderedHeading.reset();
+            if (player.isTurningToAim)
+            {
+                const glm::vec3 way = aim.point - registry.get<World::Placement>(tank).position;
+                drive.orderedHeading = std::atan2(-way.x, -way.z);
+            }
         }
     }
 

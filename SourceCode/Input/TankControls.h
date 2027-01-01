@@ -25,6 +25,7 @@ namespace SmallCaliber::Input
         glm::vec2 aimDirection{0.0f};
 
         bool isFiring = false;
+        bool isTurningToAim = false; // The front of the hull, and not only the turret
     };
 
     // Which buttons do what. These are the values at the first start of the game, the player may change them all.
@@ -36,6 +37,8 @@ namespace SmallCaliber::Input
         Binding moveRight{.primary = Key::D, .alternative = std::nullopt};
         Binding fire{.primary = MouseButton::Left, .alternative = std::nullopt};
         Binding fireWithGamepad{.primary = GamepadButton::RightTrigger, .alternative = std::nullopt};
+        Binding turnToAim{.primary = Key::Space, .alternative = std::nullopt};
+        Binding turnToAimWithGamepad{.primary = GamepadButton::LeftTrigger, .alternative = std::nullopt};
     };
 
     // For the keyboard and the mouse. The size of the window is in pixels, like the place of the mouse.

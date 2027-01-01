@@ -181,6 +181,42 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(getMiss(), stick.x, 1e-3f);
     }
 
+    TEST_F(PlayerAimTests, HullGetsTheHeadingOfTheAimOnlyWhileThePlayerWantsIt)
+    {
+        const entt::entity tank = m_registry.view<Player>().front();
+        LookAt(m_registry.get<World::Placement>(tank).position + glm::vec3(-10.0f, 0.0f, 0.0f)); // To the left
+        m_registry.get<Player>(tank).isTurningToAim = true;
+        AimTurrets(m_registry, m_physics, m_camera, 16.0f / 9.0f);
+        EXPECT_NEAR(m_registry.get<TankDrive>(tank).orderedHeading.value_or(0.0f), glm::radians(90.0f), 0.01f);
+
+        m_registry.get<Player>(tank).isTurningToAim = false;
+        AimTurrets(m_registry, m_physics, m_camera, 16.0f / 9.0f);
+        EXPECT_FALSE(m_registry.get<TankDrive>(tank).orderedHeading.has_value());
+    }
+
+    TEST(PlayerTests, CameraLooksToTheEdgeWhereThePlayerAims)
+    {
+        entt::registry registry;
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.0f));
+        AddPlayer(registry, 0, glm::vec3(0.0f));
+
+        ApplyControls(registry, 0, Input::TankControls{.aimPlace = glm::vec2(0.3f, -0.3f)});
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.0f));
+        ApplyControls(registry, 0, Input::TankControls{.aimPlace = glm::vec2(0.0f, -1.0f)});
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.0f, -1.0f));
+
+        // A stick that is let go brings the tank back to the middle.
+        ApplyControls(registry, 0, Input::TankControls{.aimDirection = glm::vec2(0.5f, 0.0f)});
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.5f, 0.0f));
+        ApplyControls(registry, 0, Input::TankControls{});
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.0f));
+
+        // Two players share the picture.
+        AddPlayer(registry, 1, glm::vec3(0.0f));
+        ApplyControls(registry, 0, Input::TankControls{.aimPlace = glm::vec2(1.0f)});
+        EXPECT_EQ(FindLook(registry), glm::vec2(0.0f));
+    }
+
     TEST(PlayerTests, AimStaysAtTheBarrelWhenTheGamepadTakesOver)
     {
         entt::registry registry;

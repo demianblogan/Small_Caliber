@@ -1,5 +1,6 @@
 #include "Gameplay/TargetLock.h"
 
+#include "Gameplay/Cover.h"
 #include "Gameplay/Enemy.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/Solid.h"
@@ -33,8 +34,9 @@ namespace SmallCaliber::Gameplay
             // The same way that the shell takes, see FireGuns(). The heading is 0 when the barrel points to -Z.
             const glm::vec3 axis = placement.position + glm::vec3(0.0f, rig.muzzleHeight, 0.0f);
             const glm::vec3 direction(-std::sin(turret.heading), 0.0f, -std::cos(turret.heading));
-            const glm::vec3 end = axis + direction * gun.shellWay.value_or(drive.handling.shellRange);
-            const std::optional<Physics::Hit> hit = physics.FindHit(axis, end, body);
+            const float way = gun.shellWay.value_or(drive.handling.shellRange);
+            const std::optional<Physics::Hit> hit =
+                physics.FindHit(axis, axis + direction * way, FindPassedBodies(physics, body, axis, direction, way));
             if (!hit.has_value())
                 continue;
 

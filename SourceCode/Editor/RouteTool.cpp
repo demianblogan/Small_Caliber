@@ -163,7 +163,7 @@ namespace SmallCaliber::Editor
         // A click on the tank itself closes the circle.
         constexpr float TankRadius = 1.8f; // In meters
         const bool isAtTank = glm::distance(m_mouseOnGround, enemy.place) < TankRadius;
-        const EnemyOrder order = enemy.order == EnemyOrder::Stand ? m_newOrder : enemy.order;
+        const EnemyOrder order = Gameplay::NeedsRoute(enemy.order) ? enemy.order : m_newOrder;
         if (!isAtTank)
             AddRoutePoint(enemy, m_mouseOnGround, order);
         else if (order == EnemyOrder::Patrol && enemy.route.size() >= 2)
@@ -311,8 +311,8 @@ namespace SmallCaliber::Editor
             const char* name;
         };
 
-        constexpr std::array Orders{OrderText{EnemyOrder::Stand, "Stand"}, OrderText{EnemyOrder::Patrol, "Patrol"},
-                                    OrderText{EnemyOrder::DriveTo, "Drive to"}};
+        constexpr std::array Orders{OrderText{EnemyOrder::Stand, "Stand"}, OrderText{EnemyOrder::Hold, "Hold"},
+                                    OrderText{EnemyOrder::Patrol, "Patrol"}, OrderText{EnemyOrder::DriveTo, "Drive to"}};
 
         ImGui::SeparatorText("Order");
         bool isChanged = false;
@@ -325,7 +325,7 @@ namespace SmallCaliber::Editor
             if (!DrawChoice(text.name, text.order == shownOrder) || text.order == shownOrder)
                 continue;
 
-            if (text.order != EnemyOrder::Stand && enemy.route.empty())
+            if (Gameplay::NeedsRoute(text.order) && enemy.route.empty())
             {
                 // The level gets the order together with the first point: a file cannot hold one without a route.
                 m_newOrder = text.order;
@@ -337,7 +337,9 @@ namespace SmallCaliber::Editor
             isChanged = enemy.order != text.order;
             SetOrder(enemy, text.order);
         }
-        if (shownOrder == EnemyOrder::Stand)
+        if (shownOrder == EnemyOrder::Hold)
+            ImGui::TextWrapped("It never leaves its place, also not in a fight.");
+        if (!Gameplay::NeedsRoute(shownOrder))
             return isChanged;
 
         if (shownOrder == EnemyOrder::Patrol)

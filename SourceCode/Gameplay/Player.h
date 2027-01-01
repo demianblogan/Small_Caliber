@@ -23,8 +23,16 @@ namespace SmallCaliber::Gameplay
         std::optional<glm::vec2> aimPlace;
         glm::vec2 aimDirection{0.0f, 1.0f};
 
-        bool isAimAssisted = false; // Only with a stick, see AssistAim()
+        float stickTilt = 0.0f; // Of the stick that aims, from 0 to 1
+
+        bool isTurningToAim = false; // The hull turns to the aim as long as the player wants it
+        bool isAimAssisted = false;  // Only with a stick, see AssistAim()
     };
+
+    // To which side of the screen the camera moves so that the player sees more of what they aim at: +X is right, +Y is up,
+    // from -1 to 1. Zero as long as the mouse is around the middle of the picture or the stick is let go. Also if there are
+    // two players: they share the picture.
+    [[nodiscard]] glm::vec2 FindLook(const entt::registry& registry);
 
     // What a player aims at.
     struct PlayerAim

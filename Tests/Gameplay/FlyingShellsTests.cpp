@@ -15,7 +15,7 @@ namespace SmallCaliber::Gameplay
         constexpr float Height = 1.5f;
 
         // Flies to -Z.
-        constexpr Shell TestShell{.position = glm::vec3(0.0f, Height, 0.0f), .speed = 30.0f, .range = 20.0f};
+        const Shell TestShell{.position = glm::vec3(0.0f, Height, 0.0f), .speed = 30.0f, .range = 20.0f};
 
         Renderer::Scene Collect(const FlyingShells& shells, float interpolationFactor = 1.0f)
         {

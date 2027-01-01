@@ -6,6 +6,8 @@
 #include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 
+#include <optional>
+
 namespace SmallCaliber::Gameplay
 {
     // How a tank drives and fires. Every kind of tank has its own numbers. The game takes them from a file, see TankBalance.
@@ -40,6 +42,10 @@ namespace SmallCaliber::Gameplay
         // The order: where to drive on the screen, +X is right, +Y is up. The length is 1, or 0 to stop. A stick of a gamepad
         // gives lengths between them, for driving slowly.
         glm::vec2 moveDirection{0.0f};
+
+        // Where the front has to point, see World::Placement. The tank turns there on the spot, or while it drives: then it
+        // goes forward or back along its hull, whatever brings it to the ordered side. Empty: the hull follows the direction.
+        std::optional<float> orderedHeading;
 
         // In meters per second, negative when the tank drives backwards.
         float speed = 0.0f;

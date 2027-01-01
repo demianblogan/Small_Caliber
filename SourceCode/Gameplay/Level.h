@@ -59,10 +59,16 @@ namespace SmallCaliber::Gameplay
         Stand,
         Patrol,
         DriveTo, // Along its route, and there it stays
+        Hold,    // Like Stand, but it never leaves its place, also not in a fight: it only turns its turret
     };
 
     // In the order of EnemyOrder.
-    inline constexpr std::array<std::string_view, 3> EnemyOrderNames{"Stand", "Patrol", "DriveTo"};
+    inline constexpr std::array<std::string_view, 4> EnemyOrderNames{"Stand", "Patrol", "DriveTo", "Hold"};
+
+    [[nodiscard]] constexpr bool NeedsRoute(EnemyOrder order) noexcept
+    {
+        return order == EnemyOrder::Patrol || order == EnemyOrder::DriveTo;
+    }
 
     struct EnemyPlace
     {

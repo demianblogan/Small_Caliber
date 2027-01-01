@@ -808,7 +808,10 @@ what is near the picture has to be drawn.
   Senses of Enemies* in the console draws all this.
 - **How enemies fire** (`OrderEnemyFire`): half a second after a crew has noticed the player, it fires as soon as the barrel
   points to the player and the gun is loaded. It aims at the place where the player is now, so who keeps moving is hard to
-  hit. Nobody fires if a high obstacle, a wreck or another enemy is in the way, but a fence does not stop the crew.
+  hit. Nobody fires if a high obstacle, a wreck or another enemy is in the way, but a fence or sandbags do not stop the crew.
+- **Cover** (`ObstacleHeight::Cover`): barriers up to 1.7 m, so sandbags, logs and planks, and fences. Everybody sees over them, and they
+  catch shells until they break. But a shell of a tank flies through the cover right in front of it (`FindPassedBodies`:
+  up to 4 m from its middle), so one can fight from behind it. Who aims at its own cover hits it.
 - **How enemies chase** (`ChasePlayers`): who has noticed the player or was hit drives up to about 10 m and stops there to
   fire. It drives on when the player gets away or hides, backs off when the player comes nearer than 6 m, and goes aside if
   another enemy is in its line of fire. It only gets goals inside the pursuit radius around its post (`EnemyPost`): its
@@ -838,7 +841,8 @@ what is near the picture has to be drawn.
   it, and who waits longest is next. If a tank stands on the only way, an enemy waits in front of it; a patrol turns to its
   next point after 8 seconds. Who does not get ahead for 2 seconds drives back, or forward if that does not help, and searches
   again.
-- **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
+- **Orders** come from the level file: an enemy stands (as usual), patrols, drives to a place or holds its place. Who
+  holds it never leaves it, also not in a fight, and only turns its turret. A patrol goes round if its
   route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
   the tank finds the way there itself. At the points between it does not stop.
 - **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
@@ -1003,7 +1007,7 @@ what is near the picture has to be drawn.
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
-  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
+  closes the way. The orders of enemies are `Stand`, `Hold`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
   `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
@@ -1167,7 +1171,7 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
   and rocks of it (`TakeGrovesApart`), at the same places.
 - **The order of an enemy** is chosen in the window of the selected tank (`RouteTool`, a part of `SelectTool`): *Stand*,
-  *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
+  *Hold*, *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
   Points are pulled with the mouse, a double click on the line makes a new one, and Del removes one. The line is the real way of
   the tank, searched by `FindWay`; a point that it cannot reach is red, and the check of the level reports it, too.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the

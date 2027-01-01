@@ -28,6 +28,11 @@ level. The camera follows the tank softly and stops at the edge of the level. A
 level that fits on the screen therefore has a camera that stands still: small
 first levels and large later ones need no different rules.
 
+**The camera looks where the player aims.** Because of the tilt it shows 18 m above the tank,
+but only 12.6 m below it, less than a Scout sees. When the cross comes near the edge of the
+picture, or the right stick is pushed, the camera moves softly to that side: up to 7 m down,
+3 m up and 4 m to the sides. It can be weakened or switched off, and is off for two players.
+
 **The player can come nearer**, down to 23 m, with the mouse wheel or by pressing the right
 stick, which switches between the two ends. Nobody sees more than 46 m, so the zoom is a
 matter of taste and no advantage.
@@ -42,12 +47,16 @@ up to a limit, beyond which they cannot drive apart.
 | Drive         | `W` `A` `S` `D`     | Left stick    |
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
+| Turn to aim   | `Space`, held       | Left trigger, held |
 | Missions      | `Tab`               | D-pad up      |
 
 The keys and the stick give a **direction on the screen**, not "forward" and
 "turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
 the tank drives. The stick allows any direction through 360° and also driving slowly. Driving
 diagonally is not faster.
+
+A tank that is sent to the side of its rear drives backwards, which is slower. While **Turn to aim** is held, the front of
+the hull turns to the cross, also on the way, so the player decides when the tank turns round.
 
 **Every action can be changed** in the settings of the game and may have a
 second, alternative button. The table shows the values at the first start.

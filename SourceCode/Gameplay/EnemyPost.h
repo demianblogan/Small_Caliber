@@ -15,6 +15,7 @@ namespace SmallCaliber::Gameplay
     {
         std::vector<glm::vec2> line; // See CollectPost()
         bool isPursuitEndless = false;
+        bool isHolding = false;       // It never leaves its place, see EnemyOrder::Hold
         std::optional<float> heading; // Who stands there looks to this side, see World::Placement
     };
 

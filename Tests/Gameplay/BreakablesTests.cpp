@@ -226,7 +226,8 @@ namespace SmallCaliber::Gameplay
         std::optional<Physics::Hit> Shoot(float height = 1.46f)
         {
             const glm::vec3 direction(0.0f, 0.0f, -1.0f);
-            const std::optional<Physics::Hit> found = m_physics.FindHit(glm::vec3(0.0f), direction * 20.0f, {});
+            const std::optional<Physics::Hit> found =
+                m_physics.FindHit(glm::vec3(0.0f), direction * 20.0f, Physics::BodyHandle{});
             if (found.has_value())
                 HitThings(m_registry, m_physics,
                           ShellHit{.position = found->position + glm::vec3(0.0f, height, 0.0f),
@@ -351,7 +352,7 @@ namespace SmallCaliber::Gameplay
 
         // Shells meet it where it is now.
         const std::optional<Physics::Hit> hit =
-            m_physics.FindHit(bale.position + glm::vec3(4.0f, 0.0f, 0.0f), bale.position, {});
+            m_physics.FindHit(bale.position + glm::vec3(4.0f, 0.0f, 0.0f), bale.position, Physics::BodyHandle{});
         ASSERT_TRUE(hit.has_value());
         EXPECT_NEAR(hit->position.x, bale.position.x + 0.8f, 0.2f);
     }

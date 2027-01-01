@@ -23,7 +23,7 @@ namespace SmallCaliber::Editor
 
     void AddRoutePoint(EnemyPlace& enemy, glm::vec2 place, EnemyOrder order)
     {
-        if (enemy.order == EnemyOrder::Stand)
+        if (!Gameplay::NeedsRoute(enemy.order))
             enemy.order = order;
         enemy.route.push_back(RoundPlace(place));
     }
@@ -61,7 +61,7 @@ namespace SmallCaliber::Editor
     void SetOrder(EnemyPlace& enemy, EnemyOrder order)
     {
         enemy.order = order;
-        if (order == EnemyOrder::Stand)
+        if (!Gameplay::NeedsRoute(order))
             enemy.route.clear();
         if (order != EnemyOrder::Patrol)
             enemy.isRouteClosed = false;

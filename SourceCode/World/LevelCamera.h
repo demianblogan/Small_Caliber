@@ -3,6 +3,7 @@
 #include "Renderer/Camera.h"
 
 #include <glm/trigonometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 namespace SmallCaliber::World
@@ -30,6 +31,14 @@ namespace SmallCaliber::World
 
         // The camera comes closer to its target by two thirds in this time, in seconds.
         float followTime = 0.15f;
+
+        // How far the middle of the picture moves towards the place where the player looks, in meters at the widest view. The
+        // tilted camera shows 18 m above the tank, 12.6 m below it and 23 m at the sides, so it moves down the most: a player
+        // who looks there sees as far as a Scout does.
+        float lookUp = 3.0f;
+        float lookDown = 7.0f;
+        float lookSide = 4.0f;
+        float lookTime = 0.25f; // For two thirds of the way, in seconds
 
         // How many meters of the landscape behind the edge of the level are shown.
         float visibleBorder = 4.0f;
@@ -64,6 +73,10 @@ namespace SmallCaliber::World
         // Jumps to the point, for the start of a level. The zoom stays as the player has chosen it.
         void Reset(const glm::vec3& point, float aspectRatio);
 
+        // Moves the picture softly to this side of the screen, until another side is given: +X is right, +Y is up, from -1 to
+        // 1. Zero brings the point back to the middle.
+        void Look(const glm::vec2& side) noexcept;
+
         // Follows the point for one tick.
         void Update(const glm::vec3& point, float aspectRatio, float seconds);
 
@@ -80,6 +93,9 @@ namespace SmallCaliber::World
 
         // The same without the kick. What the player aims at must not move with it.
         [[nodiscard]] Renderer::Camera GetSteadyCamera(float aspectRatio, float interpolationFactor) const;
+
+        // What the player would see with the widest view, whatever zoom they have chosen.
+        [[nodiscard]] Renderer::Camera GetWidestView(float aspectRatio) const;
 
     private:
         // The settings with the width of the ground that is seen while the camera comes nearer or goes away.
@@ -102,6 +118,9 @@ namespace SmallCaliber::World
         // The points on the ground in the middle of the picture after the last two ticks.
         glm::vec3 m_previousTarget{0.0f};
         glm::vec3 m_target{0.0f};
+
+        glm::vec2 m_wantedLook{0.0f}; // See Look()
+        glm::vec2 m_look{0.0f};
 
         // How far a blow has thrown the camera from there. It may look a little over the edge of the level.
         glm::vec3 m_push{0.0f};

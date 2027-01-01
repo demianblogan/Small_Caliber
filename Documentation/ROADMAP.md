@@ -183,7 +183,7 @@ the editor.
 - **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing
   splinters of steel and flakes of paint. Water splashes up, and its surface makes waves and becomes calm again.
 - **Barriers**, at first logs and sandbags, stop a tank. They catch shells and fall apart after the second hit,
-  then the way is free.
+  then the way is free. Who is close behind one fires over it.
 - **A bale of hay rolls** when a tank hits it, loses straw and comes to rest. A shell tears it apart.
 
 **Starting values, to be tried in the game:**

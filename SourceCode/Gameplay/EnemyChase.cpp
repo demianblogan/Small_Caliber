@@ -231,6 +231,9 @@ namespace SmallCaliber::Gameplay
         for (const auto [tank, senses, post, placement, drive] :
              registry.view<EnemySenses, const EnemyPost, const World::Placement, TankDrive>().each())
         {
+            if (post.isHolding)
+                continue;
+
             const bool hasReason =
                 senses.suspiciousPlace.has_value() &&
                 (senses.isPlayerKnown || registry.all_of<Chasing>(tank) || LooksAfterNoises(registry, tank));

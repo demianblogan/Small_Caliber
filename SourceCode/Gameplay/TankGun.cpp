@@ -1,5 +1,6 @@
 #include "Gameplay/TankGun.h"
 
+#include "Gameplay/Cover.h"
 #include "Gameplay/TankDriving.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
@@ -40,14 +41,16 @@ namespace SmallCaliber::Gameplay
             // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
             const glm::vec3 axis = placement.position + glm::vec3(0.0f, rig.muzzleHeight, 0.0f);
             const glm::vec3 direction(-std::sin(turret.heading), 0.0f, -std::cos(turret.heading));
+            const float longestWay = gun.shellWay.value_or(rig.muzzleDistance + drive.handling.shellRange);
             Shell shell{.position = axis + direction * rig.muzzleDistance,
                         .direction = direction,
                         .speed = drive.handling.shellSpeed,
                         .range = drive.handling.shellRange,
-                        .shooter = body};
+                        .shooter = body,
+                        .passedBodies = FindPassedBodies(physics, body, axis, direction, longestWay)};
 
             // The barrel reaches into walls and other tanks. Then the shell must not begin behind them.
-            if (const std::optional<Physics::Hit> hit = physics.FindHit(axis, shell.position, body))
+            if (const std::optional<Physics::Hit> hit = physics.FindHit(axis, shell.position, shell.passedBodies))
             {
                 constexpr float Gap = 0.01f; // In meters: so the shell still meets the wall
 

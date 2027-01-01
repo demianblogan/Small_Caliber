@@ -43,6 +43,7 @@ namespace SmallCaliber::Input
             .aimPlace = FindPlaceInPicture(devices.mouse.GetPosition(), windowSize),
             .aimDirection = glm::vec2(0.0f),
             .isFiring = devices.IsHeld(bindings.fire),
+            .isTurningToAim = devices.IsHeld(bindings.turnToAim),
         };
     }
 
@@ -53,6 +54,7 @@ namespace SmallCaliber::Input
             .aimPlace = std::nullopt,
             .aimDirection = ApplyDeadZone(devices.gamepad.rightStick, deadZones.right),
             .isFiring = devices.IsHeld(bindings.fireWithGamepad),
+            .isTurningToAim = devices.IsHeld(bindings.turnToAimWithGamepad),
         };
     }
 }

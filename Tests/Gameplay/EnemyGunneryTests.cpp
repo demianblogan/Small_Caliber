@@ -27,7 +27,7 @@ namespace SmallCaliber::Gameplay
             m_registry.emplace<TankDrive>(m_enemy).handling.shellRange = 20.0f;
             m_registry.emplace<TankTurret>(m_enemy);
             m_registry.emplace<TankGun>(m_enemy);
-            m_registry.emplace<EnemyGunner>(m_enemy);
+            m_registry.emplace<EnemyGunner>(m_enemy).mayFire = true;
             m_registry.emplace<EnemySenses>(m_enemy);
             SetPlayer(glm::vec3(0.0f, 0.0f, -12.0f));
         }
@@ -75,6 +75,43 @@ namespace SmallCaliber::Gameplay
         EXPECT_FALSE(IsFiringAfter(0.3f));
     }
 
+    TEST_F(EnemyGunneryTests, ScoutOutsideThePictureDoesNotBeginTheFight)
+    {
+        const auto look = [&](const glm::vec3& target)
+        {
+            const Renderer::Camera camera{.position = target + glm::vec3(0.0f, 36.0f, 20.0f), .target = target};
+            LetSeenEnemiesFire(m_registry, camera, 16.0f / 9.0f);
+        };
+        const auto forget = [&]
+        {
+            m_registry.get<EnemySenses>(m_enemy) = EnemySenses{.ranges = EnemyRanges{.shotRadius = 20.0f}};
+            EXPECT_FALSE(IsFiringAfter(0.1f));
+            SetPlayer(glm::vec3(0.0f, 0.0f, -12.0f));
+        };
+
+        forget();
+        look(glm::vec3(0.0f, 0.0f, -60.0f));
+        EXPECT_FALSE(IsFiringAfter(2.0f));
+
+        // Seen once, it goes on. But it needs its moment.
+        look(glm::vec3(0.0f));
+        EXPECT_FALSE(IsFiringAfter(0.3f));
+        look(glm::vec3(0.0f, 0.0f, -60.0f));
+        EXPECT_TRUE(IsFiringAfter(0.4f));
+
+        // The player has fired.
+        forget();
+        LetEnemiesFireBack(m_registry, glm::vec3(0.0f, 0.0f, -30.0f)); // Too far away to be heard
+        EXPECT_FALSE(IsFiringAfter(1.0f));
+        LetEnemiesFireBack(m_registry, glm::vec3(0.0f, 0.0f, -12.0f));
+        EXPECT_TRUE(IsFiringAfter(1.0f));
+
+        // Other kinds fire from everywhere.
+        forget();
+        m_registry.get<Enemy>(m_enemy).kind = EnemyKind::Grunt;
+        EXPECT_TRUE(IsFiringAfter(1.0f));
+    }
+
     TEST_F(EnemyGunneryTests, CrewWaitsForTheTurret)
     {
         TankTurret& turret = m_registry.get<TankTurret>(m_enemy);
@@ -103,6 +140,14 @@ namespace SmallCaliber::Gameplay
 
         m_physics.AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -7.0f), .size = size});
         EXPECT_FALSE(IsFiringAfter(0.1f));
+    }
+
+    TEST_F(EnemyGunneryTests, CrewFiresAtWhoHidesBehindSandbags)
+    {
+        m_physics.AddObstacle(Physics::Box{.position = glm::vec3(0.0f, 0.0f, -9.0f), .size = glm::vec2(4.0f, 0.5f)},
+                              Physics::ObstacleHeight::Cover);
+
+        EXPECT_TRUE(IsFiringAfter(1.0f));
     }
 
     TEST_F(EnemyGunneryTests, NobodyFiresAtAFriend)
