@@ -13,6 +13,11 @@
 #include "Platform/ProcessorName.h"
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
+#include "UI/ArmorBar.h"
+#include "UI/DamageNumbers.h"
+#include "UI/EnemyBars.h"
+#include "UI/LevelReport.h"
+#include "UI/MissionNote.h"
 #include "World/LevelCamera.h"
 
 #include <glm/vec2.hpp>
@@ -20,8 +25,13 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <format>
+#include <optional>
+#include <span>
+#include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber
 {
@@ -196,6 +206,8 @@ namespace SmallCaliber
         , m_levels(std::move(levels))
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
+        , m_numberFont(m_debugInterface.LoadFont("TekturBold.ttf"))
+        , m_handwriting(m_debugInterface.LoadFont("PangolinRegular.ttf"))
         , m_isEditorAvailable(isEditorAvailable)
         , m_measuringRun(std::move(measuringRun))
         , m_isTakingPicture(isTakingPicture)
@@ -231,13 +243,13 @@ namespace SmallCaliber
             if (m_measuringRun.has_value())
                 PrepareMeasuredFrame(aspectRatio);
             else if (!m_isTakingPicture && !m_editor.IsEditing())
-                m_gameSession.SetControls(ReadControls());
+                m_gameSession.SetControls(FindReportAge().has_value() ? Input::TankControls{} : ReadControls());
             const int tickCount =
                 m_fixedTimestep.Advance(m_measuringRun.has_value() ? m_fixedTimestep.GetTickDuration() : frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
 
-            m_gameSession.SetAimSettings(m_settings.gameplay.aim);
+            m_gameSession.SetAimSize(static_cast<float>(m_settings.gameplay.aimSize) / 100.0f);
             m_gameSession.SetAimAssist(m_settings.gameplay.isAimAssistOn);
             m_gameSession.SetCameraShake(m_settings.gameplay.isCameraShakeOn);
             m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible || m_isTakingPicture ||
@@ -264,7 +276,11 @@ namespace SmallCaliber
             else if (m_isTakingPicture)
                 PreparePictureOfLevel(aspectRatio);
             else
+            {
+                if (FindReportAge().has_value())
+                    m_scene.marks.clear(); // Nobody aims any more
                 UpdateInterface(pictureSize, aspectRatio);
+            }
             UpdatePointer();
             if (!m_console.IsChanging())
                 m_settingsFile.SaveIfChanged(m_settings);
@@ -302,6 +318,24 @@ namespace SmallCaliber
         const Platform::WindowSize size = m_window.GetSizeInPixels();
 
         return Input::ReadTankControls(m_inputDevices, m_tankBindings, glm::vec2(size.width, size.height));
+    }
+
+    std::optional<float> Application::FindReportAge() const
+    {
+        if (m_measuringRun.has_value() || m_isTakingPicture || m_editor.IsEditing())
+            return std::nullopt;
+
+        return UI::FindLevelReportAge(m_gameSession.GetResult(),
+                                      m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor()));
+    }
+
+    std::string Application::GetLevelTitle() const
+    {
+        const std::vector<std::string>& campaign = m_levels.catalog.campaign;
+        const auto level = std::ranges::find(campaign, m_levels.current);
+
+        return level != campaign.end() ? std::format("Level {}: {}", level - campaign.begin() + 1, m_levels.level.title)
+                                       : m_levels.level.title;
     }
 
     void Application::UpdateZoom()
@@ -401,7 +435,8 @@ namespace SmallCaliber
             Log::Write(LogCategory::Gameplay, LogLevel::Debug, "The level was built again in {} ms",
                        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
         }
-        if (m_editor.TakeRestart())
+        const bool isRestartWanted = std::exchange(m_isRestartWanted, false);
+        if (m_editor.TakeRestart() || m_console.TakeRestart() || isRestartWanted)
             m_gameSession.Restart(aspectRatio);
         if (m_editor.IsOpen())
             m_levels.current = m_editor.GetLevelName();
@@ -449,6 +484,7 @@ namespace SmallCaliber
             Log::Write(LogCategory::Core, LogLevel::Info, "Measuring: {}", step.name);
             m_gameSession.Restart(aspectRatio);
         }
+        m_gameSession.SetPlayerInvulnerable(true); // Every mode has to be measured in the same way
     }
 
     void Application::FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize)
@@ -497,7 +533,7 @@ namespace SmallCaliber
 
     void Application::UpdatePointer()
     {
-        const bool isAiming = !m_editor.IsEditing();
+        const bool isAiming = !m_editor.IsEditing() && !FindReportAge().has_value();
         m_window.KeepPointerInside(isAiming && !m_console.IsVisible());
         if (isAiming && m_window.HasFocus())
             m_debugInterface.HidePointer();
@@ -519,8 +555,30 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
+        const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
+        m_enemyBarsMotion.Update(m_gameSession.FindHurtEnemies(m_scene.camera, m_fixedTimestep.GetInterpolationFactor()),
+                                 levelTime);
+        m_armorBarMotion.Update(m_gameSession.GetPlayerHealth(), levelTime);
+        const std::span<const Gameplay::MissionState> example = m_console.GetExampleMissions();
+        m_missionNoteMotion.Update(example.empty() ? m_gameSession.GetMissions() : example, levelTime);
+        if (m_missionPress.Update(m_inputDevices.IsHeld(m_missionBinding)) && !m_editor.IsEditing())
+            m_missionNoteMotion.Toggle();
         if (!m_editor.IsEditing())
+        {
+            if (m_settings.gameplay.areEnemyBarsShown)
+                UI::DrawEnemyBars(m_enemyBarsMotion, levelTime, m_scene.camera, aspectRatio);
+            if (m_settings.gameplay.areDamageNumbersShown)
+                UI::DrawDamageNumbers(m_gameSession.GetHitSigns(), levelTime, m_scene.camera, aspectRatio, m_numberFont);
+            UI::DrawArmorBar(m_armorBarMotion, m_numberFont);
+            UI::DrawMissionNote(m_missionNoteMotion, m_handwriting, m_numberFont);
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);
+        }
+        if (const std::optional<float> reportAge = FindReportAge(); reportAge.has_value())
+        {
+            if (UI::DrawLevelReport(*m_gameSession.GetResult(), m_gameSession.GetMissions(), GetLevelTitle(), *reportAge,
+                                    m_handwriting, m_numberFont))
+                m_isRestartWanted = true;
+        }
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }

@@ -79,6 +79,30 @@ namespace SmallCaliber::Gameplay
         bool isPursuitEndless = false;        // It chases the player over the whole level
     };
 
+    enum class MissionKind
+    {
+        DestroyEnemies,
+        ReachPlace, // A main mission of this kind counts only when those before it are done
+    };
+
+    // In the order of MissionKind.
+    inline constexpr std::array<std::string_view, 2> MissionNames{"DestroyEnemies", "ReachPlace"};
+
+    // What the player has to do. A level is won with all main missions; an additional one only brings an advantage.
+    struct Mission
+    {
+        MissionKind kind = MissionKind::DestroyEnemies;
+        std::string title;
+        bool isAdditional = false;
+        bool isHidden = false; // The player learns of it when the missions before it are done
+
+        std::optional<EnemyKind> enemy; // For DestroyEnemies. Empty: all of them
+
+        // For ReachPlace.
+        glm::vec2 place{0.0f};
+        float radius = 5.0f;
+    };
+
     // A road of earth along a smooth curve through the points.
     struct Road
     {
@@ -168,6 +192,8 @@ namespace SmallCaliber::Gameplay
         float playerHeadingInDegrees = 0.0f;
         std::vector<EnemyPlace> enemies;
         SenseConditions senseConditions;
+        std::vector<Mission> missions;
+        std::optional<int> starSeconds; // Who wins the level in this time gets a star
 
         std::vector<Road> roads;
         std::vector<GroundPatch> patches;

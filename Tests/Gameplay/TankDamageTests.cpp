@@ -154,6 +154,36 @@ namespace SmallCaliber::Gameplay
         EXPECT_FALSE(m_registry.all_of<World::HitMarks>(m_tank));
     }
 
+    TEST_F(TankDamageTests, TenShellsOfEnemiesDestroyThePlayer)
+    {
+        m_registry.remove<Player>(m_player);
+        m_registry.emplace<Player>(m_tank, Player{.number = 0});
+        m_registry.replace<TankDamage>(m_tank, CreatePlayerDamage());
+        const TankDrive& drive = m_registry.get<TankDrive>(m_tank);
+
+        for (int hit = 1; hit <= 6; ++hit)
+            EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == entt::null);
+        EXPECT_FLOAT_EQ(m_registry.get<TankDamage>(m_tank).health, 40.0f);
+        EXPECT_FLOAT_EQ(drive.damageSpeedShare, 1.0f);
+
+        EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == entt::null);
+        EXPECT_LT(drive.damageSpeedShare, 0.7f); // 30 are left
+        EXPECT_FALSE(m_registry.all_of<LooseParts>(m_tank));
+
+        EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == entt::null);
+        EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == entt::null);
+        EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == m_tank);
+    }
+
+    TEST_F(TankDamageTests, PlayersDoNotHurtEachOther)
+    {
+        m_registry.emplace<Player>(m_tank, Player{.number = 1});
+        m_registry.replace<TankDamage>(m_tank, CreatePlayerDamage());
+
+        EXPECT_TRUE(DamageTank(m_registry, m_hit, m_random) == entt::null);
+        EXPECT_FLOAT_EQ(m_registry.get<TankDamage>(m_tank).health, FullPlayerHealth);
+    }
+
     TEST_F(TankDamageTests, MarkIsOnTheArmorAtTheSideThatWasHit)
     {
         (void)DamageTank(m_registry, m_hit, m_random);
@@ -163,6 +193,25 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(marks.front().position.x, 0.2f);
         EXPECT_NEAR(marks.front().position.z, 0.2f, 0.25f);
         EXPECT_EQ(m_registry.get<Burning>(m_tank).fires.size(), 1);
+    }
+
+    TEST_F(TankDamageTests, MarksAreOnTheHullAndOnTheTurret)
+    {
+        constexpr int HitCount = 60;
+
+        const TankRig& rig = m_registry.get<TankRig>(m_tank);
+        int hullCount = 0;
+        for (int hit = 0; hit < HitCount; ++hit)
+        {
+            m_registry.replace<TankDamage>(m_tank, CreateTankDamage(EnemyKind::Scout));
+            (void)DamageTank(m_registry, m_hit, m_random);
+            const Renderer::HitMark& mark = m_registry.get<World::HitMarks>(m_tank).marks.back();
+            hullCount += mark.node == rig.hull ? 1 : 0;
+            EXPECT_GT(mark.position.x, 0.2f); // At the side from which the shell came
+        }
+
+        EXPECT_GT(hullCount, HitCount / 3);
+        EXPECT_LT(hullCount, HitCount * 3 / 4);
     }
 
     TEST_F(TankDamageTests, FirstHitTearsOffTwoWheelsThatComeToRestOnTheGround)

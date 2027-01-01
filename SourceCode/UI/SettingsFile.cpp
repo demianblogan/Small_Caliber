@@ -164,18 +164,15 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
             ReadFlag(object, "is_vignette_on", settings.isVignetteOn);
             ReadFlag(object, "is_bloom_on", settings.isBloomOn);
+            ReadFlag(object, "is_chromatic_aberration_on", settings.isChromaticAberrationOn);
         }
 
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
         {
-            using Gameplay::AimSettings;
-
-            AimSettings& aim = settings.aim;
-            ReadEnum(object, "aim_shape", Gameplay::AimShapeNames, aim.shape);
-            ReadEnum(object, "aim_position", Gameplay::AimPositionNames, aim.position);
-            ReadEnum(object, "aim_color", Gameplay::AimColorNames, aim.color);
-            ReadNumberInRange(object, "aim_size_percent", AimSettings::MinSize, AimSettings::MaxSize, aim.size);
-            ReadEnum(object, "barrel_line", Gameplay::BarrelLineNames, aim.line);
+            ReadNumberInRange(object, "aim_size_percent", GameplaySettings::MinAimSize, GameplaySettings::MaxAimSize,
+                              settings.aimSize);
+            ReadFlag(object, "are_damage_numbers_shown", settings.areDamageNumbersShown);
+            ReadFlag(object, "are_enemy_bars_shown", settings.areEnemyBarsShown);
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
             ReadFlag(object, "is_aim_assist_on", settings.isAimAssistOn);
             ReadFlag(object, "is_camera_shake_on", settings.isCameraShakeOn);
@@ -224,7 +221,6 @@ namespace SmallCaliber::UI
     {
         const DisplaySettings& display = settings.display;
         const GraphicsSettings& graphics = settings.graphics;
-        const Gameplay::AimSettings& aim = settings.gameplay.aim;
         const LogWindowSettings& logWindow = settings.logWindow;
         const JSON root{
             {"display",
@@ -258,14 +254,13 @@ namespace SmallCaliber::UI
                  {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
                  {"is_vignette_on", settings.postEffects.isVignetteOn},
                  {"is_bloom_on", settings.postEffects.isBloomOn},
+                 {"is_chromatic_aberration_on", settings.postEffects.isChromaticAberrationOn},
              }},
             {"gameplay",
              {
-                 {"aim_shape", Gameplay::AimShapeNames[static_cast<std::size_t>(aim.shape)]},
-                 {"aim_position", Gameplay::AimPositionNames[static_cast<std::size_t>(aim.position)]},
-                 {"aim_color", Gameplay::AimColorNames[static_cast<std::size_t>(aim.color)]},
-                 {"aim_size_percent", aim.size},
-                 {"barrel_line", Gameplay::BarrelLineNames[static_cast<std::size_t>(aim.line)]},
+                 {"aim_size_percent", settings.gameplay.aimSize},
+                 {"are_damage_numbers_shown", settings.gameplay.areDamageNumbersShown},
+                 {"are_enemy_bars_shown", settings.gameplay.areEnemyBarsShown},
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
                  {"is_aim_assist_on", settings.gameplay.isAimAssistOn},
                  {"is_camera_shake_on", settings.gameplay.isCameraShakeOn},

@@ -37,14 +37,17 @@ namespace SmallCaliber::Renderer
         // one, no matter how bright it is.
         bool isBloomOn = true;
 
+        // Whether red and blue drift apart for a moment when the player is hit. Some people do not like it.
+        bool isChromaticAberrationOn = true;
+
         bool operator==(const PostEffectSettings&) const = default;
     };
 
     // The part of their light that the corners of the picture lose.
     inline constexpr float VignetteStrength = 0.9f;
 
-    // The part of the spread light that is added to the picture. With 0.40 the middle of an explosion was only a bright spot.
-    inline constexpr float BloomStrength = 0.15f;
+    // How far red and blue move away from green in the corners at the strongest shock, as a part of the size of the picture.
+    inline constexpr float AberrationStrength = 0.007f;
 
     // Without anti-aliasing the picture is sharp enough, and sharpening would only show the steps at the edges more clearly.
     // So the chosen value is kept, but not used: 0.

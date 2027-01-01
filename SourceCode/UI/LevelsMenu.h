@@ -18,9 +18,13 @@ namespace SmallCaliber::UI
         // The level that was chosen since the last call, if there is one.
         [[nodiscard]] std::optional<std::string> TakeChoice() noexcept;
 
+        // True once after the player wants to begin the current level again, without reading its file.
+        [[nodiscard]] bool TakeRestart() noexcept;
+
     private:
         void DrawLevel(const std::string& label, const std::string& name, std::string_view currentLevel);
 
         std::optional<std::string> m_choice;
+        bool m_isRestartWanted = false;
     };
 }

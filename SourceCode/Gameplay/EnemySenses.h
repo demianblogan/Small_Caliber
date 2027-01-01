@@ -42,4 +42,7 @@ namespace SmallCaliber::Gameplay
     // A shell has hit something. If it was an enemy and a player has fired, the crew knows at once where this player is, no
     // matter how far away.
     void FeelHit(entt::registry& registry, const ShellHit& hit);
+
+    // No player is left, so nobody looks for one any more: the enemies go back to their posts and routes.
+    void ForgetPlayers(entt::registry& registry);
 }

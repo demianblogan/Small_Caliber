@@ -42,6 +42,7 @@ up to a limit, beyond which they cannot drive apart.
 | Drive         | `W` `A` `S` `D`     | Left stick    |
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
+| Missions      | `Tab`               | D-pad up      |
 
 The keys and the stick give a **direction on the screen**, not "forward" and
 "turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
@@ -67,16 +68,12 @@ The aim follows the mouse at once, the turret follows the aim a little later: th
 feels direct and still has weight. A dotted line from the barrel shows where a
 shot would go now.
 
-**The look of the aim is a matter of taste**, so the player chooses it in the
-Gameplay settings:
-
-| Setting            | At the first start | Other choices                    |
-|--------------------|--------------------|----------------------------------|
-| Shape              | Cross              | Ring, sight, corners             |
-| Position           | Flat               | Facing the screen                |
-| Color              | White              | Green, yellow, orange, red, blue |
-| Size               | 100%               | 50% to 200%                      |
-| Line of the barrel | Dotted             | Solid, fading, none              |
+**The aim tells what a shot would do.** It is a white cross that faces the screen. When a shot would hit an enemy now,
+because the barrel points at it and nothing is between, the cross turns red with a white edge and four red corners close
+around the enemy. When a shell hits, a slanting cross jumps out of the aim, and the lost health flies up beside the enemy.
+If the enemy is destroyed, both are red and stay longer. A small bar above an enemy that was hit shows how many more shells it
+needs: one cell is one shell, and the last one blinks. The player can change the size of the aim from 50% to 200% and turn the
+numbers and the bars off.
 
 The settings also decide whether the tape at the edge of the level is always
 visible, and whether the aim of a gamepad slows down a little at enemies.
@@ -202,12 +199,22 @@ player sees how many enemies are left, the number of the wave and the time until
 fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
 tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
 
+**The missions are on a note of paper.** At the start of a level it is large at the top, then it flies into the corner and
+hides behind the left edge. Two bookmarks stay there: a red one for the main missions and a smaller blue one for the
+additional ones, with one cell for each mission. The note looks out for a moment when something has changed. A mission that
+the player learns of later is written while they watch.
+
+**At the end of a level comes a report**, on paper like the note: a stamp with VICTORY or DEFEAT, the main and the additional
+missions, the time, the destroyed enemies, the accuracy and the hits that the player has taken. The time that is needed for a
+star stands beside the time of the player. The buttons are *Main Menu*, *Restart* and, after a victory, *Continue*. So far only
+*Restart* works, and it has no key on purpose.
+
 ## Stars and skins
 
 Every level can be finished with three stars, which are shown where a level is chosen:
 
 1. The player was not hit once. Perhaps too hard for the large levels; it has to be tried.
-2. The level was finished quickly.
+2. The level was finished quickly. Every level has its own time for this, and the report shows it.
 3. The extra task of the level, which the briefing names.
 
 Five levels with all stars give a **skin**. It changes only the paint of the tank, while an upgrade

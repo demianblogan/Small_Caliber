@@ -23,7 +23,10 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
 #include "Renderer/SceneLight.h"
+#include "UI/ArmorBarMotion.h"
 #include "UI/DeveloperConsole.h"
+#include "UI/EnemyBarsMotion.h"
+#include "UI/MissionNoteMotion.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
 #include "UI/SettingsFile.h"
@@ -67,6 +70,12 @@ namespace SmallCaliber
                     Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
                     Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
                     bool isEditorAvailable);
+
+        // For how many seconds the report at the end of the level has been shown. Empty while there is none.
+        [[nodiscard]] std::optional<float> FindReportAge() const;
+
+        // Such as "Level 1: The Scouts". Levels that do not belong to the campaign have no number.
+        [[nodiscard]] std::string GetLevelTitle() const;
 
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
@@ -132,6 +141,14 @@ namespace SmallCaliber
         Input::Binding m_zoomBinding{.primary = Input::GamepadButton::RightStick}; // Besides the wheel of the mouse
         Input::PressDetector m_zoomPress;
 
+        UI::ArmorBarMotion m_armorBarMotion;
+        UI::EnemyBarsMotion m_enemyBarsMotion;
+        UI::MissionNoteMotion m_missionNoteMotion;
+        Input::Binding m_missionBinding{.primary = Input::Key::Tab, .alternative = Input::GamepadButton::DirectionUp};
+        Input::PressDetector m_missionPress;
+        bool m_isRestartWanted = false; // At the beginning of the next frame
+        ImFont* m_numberFont = nullptr; // Both belong to m_debugInterface
+        ImFont* m_handwriting = nullptr;
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};

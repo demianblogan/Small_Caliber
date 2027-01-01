@@ -314,8 +314,12 @@ namespace SmallCaliber::Renderer
         float sharpness = 0.0f;
         float vignette = 0.0f;
 
-        // A place in the descriptor heap, or NoBloom, and which part of this light is added.
+        // A place in the descriptor heap, or NoBloom.
         std::uint32_t bloomTexture = NoBloom;
-        float bloom = 0.0f;
+
+        // Only for a moment after a hit: how dark the edges become, from 0 to 1, and how far the colors drift apart in the
+        // corners, see AberrationStrength. Two numbers of 16 bits, because there is no room for more, see
+        // glm::packHalf2x16().
+        std::uint32_t shock = 0;
     };
 }

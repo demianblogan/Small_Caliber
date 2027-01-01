@@ -70,7 +70,8 @@ namespace SmallCaliber::UI
             // The changes are saved by themselves, so there is only a way back. Gray if nothing is changed.
             // The others are chosen in the menu and stay as they are.
             const Renderer::PostEffectSettings defaults{.isVignetteOn = settings.isVignetteOn,
-                                                        .isBloomOn = settings.isBloomOn};
+                                                        .isBloomOn = settings.isBloomOn,
+                                                        .isChromaticAberrationOn = settings.isChromaticAberrationOn};
             ImGui::BeginDisabled(settings == defaults);
             if (ImGui::Button("Reset to Defaults"))
                 settings = defaults;

@@ -196,6 +196,7 @@ namespace SmallCaliber::UI
 
             ImGui::MenuItem("Vignette", nullptr, &settings.isVignetteOn);
             ImGui::MenuItem("Bloom", nullptr, &settings.isBloomOn);
+            ImGui::MenuItem("Chromatic Aberration at Hits", nullptr, &settings.isChromaticAberrationOn);
             if (ImGui::MenuItem("Tone Curve and Sharpening", nullptr, window.IsVisible()))
                 window.Toggle();
 
@@ -270,6 +271,8 @@ namespace SmallCaliber::UI
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
                 ImGui::Separator();
+                m_missionsMenu.Draw();
+                ImGui::Separator();
                 if (isEditorOpen.has_value())
                 {
                     if (ImGui::MenuItem("Editor", nullptr, *isEditorOpen))
@@ -288,12 +291,23 @@ namespace SmallCaliber::UI
             m_tanksWindow.Draw(balance, balanceFile);
         }
 
+        m_missionsMenu.Update(ImGui::GetIO().DeltaTime);
         m_logWindow.Draw(settings.logWindow, logHistory);
     }
 
     std::optional<std::string> DeveloperConsole::TakeChosenLevel() noexcept
     {
         return m_levelsMenu.TakeChoice();
+    }
+
+    bool DeveloperConsole::TakeRestart() noexcept
+    {
+        return m_levelsMenu.TakeRestart();
+    }
+
+    std::span<const Gameplay::MissionState> DeveloperConsole::GetExampleMissions() const noexcept
+    {
+        return m_missionsMenu.GetExample();
     }
 
     bool DeveloperConsole::TakeEditorSwitch() noexcept

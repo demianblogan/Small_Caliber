@@ -11,11 +11,13 @@
 #include "UI/LevelsMenu.h"
 #include "UI/LightingWindow.h"
 #include "UI/LogWindow.h"
+#include "UI/MissionsMenu.h"
 #include "UI/PostEffectsWindow.h"
 #include "UI/Settings.h"
 #include "UI/TanksWindow.h"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -45,6 +47,12 @@ namespace SmallCaliber::UI
         // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
         [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
 
+        // True once after "Restart Current Level" was chosen there.
+        [[nodiscard]] bool TakeRestart() noexcept;
+
+        // Shown instead of the missions of the level. Empty if the menu Missions does not ask for it.
+        [[nodiscard]] std::span<const Gameplay::MissionState> GetExampleMissions() const noexcept;
+
         // What was chosen in the menu Driving.
         [[nodiscard]] const DrivingViewSettings& GetDrivingView() const noexcept;
 
@@ -55,6 +63,7 @@ namespace SmallCaliber::UI
         bool m_isVisible = false;
         bool m_isEditorSwitched = false;
         LevelsMenu m_levelsMenu;
+        MissionsMenu m_missionsMenu;
         LightingWindow m_lightingWindow;
         PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;

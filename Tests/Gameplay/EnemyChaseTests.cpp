@@ -199,6 +199,24 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(glm::distance(GetPlace(patrol), before), 1.0f);
     }
 
+    TEST_F(EnemyChaseTests, EnemiesGoBackWhenThePlayerIsDestroyed)
+    {
+        const entt::entity enemy = AddEnemy(EnemyPlace{});
+        Run(3.0f);
+        const glm::vec2 end = GetPlace(m_player);
+        const float distance = glm::distance(GetPlace(enemy), end);
+        ASSERT_GT(glm::length(GetPlace(enemy)), 2.0f);
+
+        m_registry.remove<Player>(m_player);
+        ForgetPlayers(m_registry);
+        Run(1.5f);
+        EXPECT_FALSE(m_registry.all_of<Chasing>(enemy));
+        EXPECT_GT(glm::distance(GetPlace(enemy), end), distance);
+
+        Run(5.0f);
+        EXPECT_LT(glm::length(GetPlace(enemy)), 1.5f);
+    }
+
     TEST_F(EnemyChaseTests, TankThatStandsLooksAfterANoiseNearItsPost)
     {
         PutPlayer({50.0f, 50.0f});

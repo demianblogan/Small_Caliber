@@ -1,19 +1,23 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
-#include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/DrivingMap.h"
 #include "Gameplay/EnemyRanges.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
+#include "Gameplay/HitShock.h"
+#include "Gameplay/HitSigns.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
+#include "Gameplay/LevelResult.h"
+#include "Gameplay/Missions.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
 #include "Gameplay/ShockWaves.h"
+#include "Gameplay/StartPlace.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
@@ -63,7 +67,7 @@ namespace SmallCaliber::Gameplay
 
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
-        void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetAimSize(float size) noexcept; // 1 is the usual one
         void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
@@ -136,6 +140,37 @@ namespace SmallCaliber::Gameplay
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
+        // From FullPlayerHealth down to 0, when the tank of the first player is destroyed.
+        [[nodiscard]] float GetPlayerHealth() const;
+
+        // In the order of the level.
+        [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
+
+        // Empty until the level is won or lost. Then the battle goes on without an end: nobody harms the players any more, and
+        // the missions stay as they are.
+        [[nodiscard]] const std::optional<LevelResult>& GetResult() const noexcept;
+
+        // An enemy that has lost health and is not destroyed.
+        struct HurtEnemy
+        {
+            std::uint32_t id = 0;  // Of this enemy alone, until the level begins again
+            glm::vec3 place{0.0f}; // Above the tank, between the corners that show a target
+            float health = 0.0f;
+            float fullHealth = 0.0f;
+        };
+
+        // As the camera sees them between the last two ticks.
+        [[nodiscard]] std::vector<HurtEnemy> FindHurtEnemies(const Renderer::Camera& camera, float interpolationFactor) const;
+
+        // The last hits of the players.
+        [[nodiscard]] std::span<const HitSign> GetHitSigns() const noexcept;
+
+        // Since the start of the level, between the last two ticks.
+        [[nodiscard]] double GetTime(float interpolationFactor) const noexcept;
+
+        // For measurements, which must not end with the tank. Shells still hit it, but do no harm.
+        void SetPlayerInvulnerable(bool isInvulnerable) noexcept;
+
         // See World::LevelCamera.
         void ZoomCamera(float notches) noexcept;
         void ToggleCameraZoom() noexcept;
@@ -184,12 +219,24 @@ namespace SmallCaliber::Gameplay
                                                                                const Level& level, Models& models,
                                                                                const World::GroundMap* shownGround);
 
+        static void AddPlayer(entt::registry& registry, Physics::PhysicsWorld& physics, const TankModel& model,
+                              const StartPlace& start);
+
         // In the order of the level.
         static void AddEnemies(entt::registry& registry, Physics::PhysicsWorld& physics, std::span<const TankModel> models,
                                std::span<const EnemyPlace> places);
 
         // Explodes, and a wreck takes its place.
         void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
+
+        // Takes the health of a tank, and everything that follows from it.
+        void TakeDamage(const ShellHit& hit, ImpactEffects& effects);
+
+        // A player has lost health.
+        void ShakePlayer(const glm::vec3& direction, float lostHealth);
+
+        // Where the players are. After their end, where the last of them was.
+        [[nodiscard]] glm::vec3 FindPlayers() const;
 
         GameSession(Models models, Content content, const Level& level, float aspectRatio);
 
@@ -202,13 +249,21 @@ namespace SmallCaliber::Gameplay
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
+        StartPlace m_playerStart;
         std::vector<EnemyPlace> m_enemies; // As the level has them
+        std::vector<Mission> m_missions;
+        std::vector<MissionState> m_missionStates; // In the same order
+        std::optional<int> m_starSeconds;
+        BattleCounts m_counts;
+        std::optional<LevelResult> m_result;
         TankBalance m_balance;
         std::optional<WreckKind> m_lastWreckKind;
+        glm::vec3 m_lastPlayerPlace{0.0f}; // Where a player was destroyed
+        bool m_isPlayerInvulnerable = false;
         SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
-        AimSettings m_aimSettings;
+        float m_aimSize = 1.0f;
         bool m_isCameraShakeOn = true;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
@@ -224,6 +279,8 @@ namespace SmallCaliber::Gameplay
         FlyingGlows m_glows;
         ShockWaves m_shockWaves;
         WaterMotion m_waterMotion;
+        HitShock m_hitShock;
+        HitSigns m_hitSigns;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

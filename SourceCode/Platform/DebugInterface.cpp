@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstring>
 #include <expected>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -23,22 +24,20 @@ namespace SmallCaliber::Platform
         // The height of a line of text in pixels at a scale of 100%.
         constexpr float FontSize = 16.0f;
 
-        // Without the file the tools still work, with the font that is built into the library.
-        void LoadFont()
+        ImFont* LoadFontFile(std::string_view fileName)
         {
             const std::expected<std::vector<std::byte>, std::string> file =
-                ReadBinaryFile(GetExecutableDirectory() / "Assets" / "Fonts" / "JetBrainsMonoRegular.ttf");
+                ReadBinaryFile(GetExecutableDirectory() / "Assets" / "Fonts" / fileName);
             if (!file.has_value())
             {
-                Log::Write(LogCategory::Platform, LogLevel::Warning, "The font of the console is not loaded: {}",
-                           file.error());
-                return;
+                Log::Write(LogCategory::Platform, LogLevel::Warning, "A font is not loaded: {}", file.error());
+                return nullptr;
             }
 
             // The library reads the letters from this memory when they are first needed, and frees it at the end.
             void* data = ImGui::MemAlloc(file->size());
             std::memcpy(data, file->data(), file->size());
-            ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data, static_cast<int>(file->size()), FontSize);
+            return ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data, static_cast<int>(file->size()), FontSize);
         }
 
         // The library is blue by default. Its blue colors become green and a little darker, so that white text on them stays
@@ -82,7 +81,7 @@ namespace SmallCaliber::Platform
 
         // By default the library writes the places of its windows into the current directory.
         ImGui::GetIO().IniFilename = nullptr;
-        LoadFont();
+        LoadFontFile("JetBrainsMonoRegular.ttf"); // Without it the tools still work, with the font of the library
 
         if (!ImGui_ImplSDL3_InitForD3D(window.GetSDLWindow()))
         {
@@ -139,6 +138,11 @@ namespace SmallCaliber::Platform
         }
 
         ImGui::NewFrame();
+    }
+
+    ImFont* DebugInterface::LoadFont(std::string_view fileName) const
+    {
+        return LoadFontFile(fileName);
     }
 
     void DebugInterface::HidePointer() const

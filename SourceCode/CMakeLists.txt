@@ -121,7 +121,6 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimAssist.h
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
-    Gameplay/AimSettings.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
@@ -163,6 +162,10 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Groves.h
     Gameplay/HeavyScene.cpp
     Gameplay/HeavyScene.h
+    Gameplay/HitShock.cpp
+    Gameplay/HitShock.h
+    Gameplay/HitSigns.cpp
+    Gameplay/HitSigns.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h
@@ -178,8 +181,12 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelFile.h
     Gameplay/LevelItems.cpp
     Gameplay/LevelItems.h
+    Gameplay/LevelResult.cpp
+    Gameplay/LevelResult.h
     Gameplay/LooseParts.cpp
     Gameplay/LooseParts.h
+    Gameplay/Missions.cpp
+    Gameplay/Missions.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/MuzzleBlast.cpp
@@ -230,6 +237,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TankWreck.cpp
     Gameplay/TankWreck.h
+    Gameplay/TargetLock.cpp
+    Gameplay/TargetLock.h
     Gameplay/TrackEffects.cpp
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
@@ -404,19 +413,33 @@ add_library(SmallCaliberCore STATIC
     Renderer/Wind.cpp
     Renderer/Wind.h
 
+    UI/ArmorBar.cpp
+    UI/ArmorBar.h
+    UI/ArmorBarMotion.cpp
+    UI/ArmorBarMotion.h
     UI/ControlSettings.cpp
     UI/ControlSettings.h
     UI/ControlsWindow.cpp
     UI/ControlsWindow.h
+    UI/DamageNumbers.cpp
+    UI/DamageNumbers.h
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
     UI/DrivingViewSettings.h
+    UI/EnemyBars.cpp
+    UI/EnemyBars.h
+    UI/EnemyBarsMotion.cpp
+    UI/EnemyBarsMotion.h
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
     UI/GraphicsSettings.h
+    UI/LevelReport.cpp
+    UI/LevelReport.h
+    UI/LevelReportLayout.cpp
+    UI/LevelReportLayout.h
     UI/LevelsMenu.cpp
     UI/LevelsMenu.h
     UI/LightControls.cpp
@@ -425,12 +448,24 @@ add_library(SmallCaliberCore STATIC
     UI/LightingWindow.h
     UI/LogWindow.cpp
     UI/LogWindow.h
+    UI/MissionNote.cpp
+    UI/MissionNote.h
+    UI/MissionNoteLayout.cpp
+    UI/MissionNoteLayout.h
+    UI/MissionNoteMotion.cpp
+    UI/MissionNoteMotion.h
+    UI/MissionsMenu.cpp
+    UI/MissionsMenu.h
+    UI/PaperShapes.cpp
+    UI/PaperShapes.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
     UI/TanksWindow.cpp
     UI/TanksWindow.h
     UI/PostEffectsWindow.cpp
     UI/PostEffectsWindow.h
+    UI/ScreenShapes.cpp
+    UI/ScreenShapes.h
     UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h

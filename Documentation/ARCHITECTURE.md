@@ -368,6 +368,12 @@ could be measured. The aim and the interface are drawn later, so neither changes
 **Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
 slider in the window that opens there.
 
+**When the player is hit**, `HitShock` jumps up at once and fades away in less than a second. Then the same pass makes
+the edges darker and moves red and blue apart, more and more towards the corners, while the middle stays clear. The camera
+is pushed in the direction of the shell. A usual shell of 10 gives about two thirds of the full strength. The darkness belongs to
+the switch **Vignette**, the colors have their own, **Chromatic Aberration at Hits**, and the push belongs to **Camera
+Shake**. The two strengths share one value of 32 bits, because the root signature is full: Direct3D allows 64 values.
+
 **Bloom.** Usually everything that is brighter than some limit glows, but then white flowers and the sun
 on the water would do it, too. Here the `Glow`s are drawn once more, alone, into a picture with only 270 rows, and
 compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
@@ -839,6 +845,14 @@ what is near the picture has to be drawn.
   can be seen, `AssistAim` slows the aim of a stick down and pulls it a little to the enemy, but not ahead of a moving one.
   It is a function of the direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. The aim is placed anew in
   every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
+- **Target and hits.** `UpdateTargetLocks` follows the way of a shell after every tick: if it ends at an enemy, the component
+  `TargetLock` grows on the player and on the enemy, and `AddAimMarks` and `AddTargetCorners` turn it into the red cross and
+  the corners. `HitSigns` remembers the last hits of the players with their time, `AddHitCross` and `DrawDamageNumbers`
+  calculate from their age what is seen. **Gameplay → Damage Numbers** switches the numbers off.
+- **The armor of the enemies.** `EnemyBarsMotion` compares the health of all hurt enemies with the one of the last frame and
+  remembers every loss with its time, and `DrawEnemyBars` calculates from it how the cells break. The bar stands between the
+  upper corners of the frame that shows a target (`FindFrameTop`), so both look like one thing. **Gameplay → Enemy Armor Bars**
+  switches the bars off.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
   gets a `Pose`: a matrix for every node.
@@ -907,10 +921,33 @@ what is near the picture has to be drawn.
   `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
   and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
   ground tells the material.
-- **Damage** (`DamageTank`): a shell of the player takes health from an enemy (`TankDamage`); enemies do not hurt each
-  other, and the player cannot be hurt yet. `FindArmorPlace` looks for the triangle of the armor that was hit, where a
-  `HitMark` stays: the shader bends the metal inwards and blackens it (`Damage.hlsli`). Wheels and other parts fly off from
-  their own places (`LooseParts`) and lie where they fall. A tank that is hurt badly drives slower.
+- **Damage** (`DamageTank`): players and enemies take health from each other (`TankDamage`), but never from their own
+  side. About half of the hits go to the hull and the others to the turret. `FindArmorPlace` looks for the triangle of
+  the armor that was hit, where a `HitMark` stays: the shader bends the metal inwards and blackens it
+  (`Damage.hlsli`). Wheels and other parts fly off from their own places (`LooseParts`) and lie where they fall. A
+  tank that is hurt badly drives slower. The player has 100 health and becomes slow at 30. The tank of the player
+  keeps its parts, and its holes burn and smoke only for a moment, or nobody could see where its turret looks. After
+  its end the enemies go back to their posts (`ForgetPlayers`).
+- **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
+  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. When the tank is
+  destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with the shapes of Dear ImGui
+  behind the windows of the tools.
+- **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
+  (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
+  mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
+  will need them.
+- **The note with the missions** has three parts in `UI`: `MissionNoteMotion` decides when it comes out and when a change is
+  written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
+  `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
+  turned as a whole. **Missions → Show Example** in the developer console shows every kind of mission without a level.
+- **The end of a level.** `FindOutcome` looks after every tick whether all main missions are done or no player is left.
+  Then `GameSession` keeps a `LevelResult` with the time and the `BattleCounts` that nothing changes any more: the missions
+  stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
+- **The report at the end of a level** (`DrawLevelReport`) comes 2 seconds later, and nobody can drive or shoot then. Like the
+  note, it is laid out by a part that needs no window (`LevelReportLayout`) and shares its paper, pens and letters with the
+  note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie
+  over plain letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and
+  only if it began there, so nobody restarts by accident while firing.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
@@ -945,6 +982,11 @@ what is near the picture has to be drawn.
       {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
       {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
   ],
+  "missions": [
+      {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
+      {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7}
+  ],
+  "star_seconds": 120,
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -954,7 +996,9 @@ what is near the picture has to be drawn.
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
   closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
-  `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
+  Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
+  `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
+  no such star. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the

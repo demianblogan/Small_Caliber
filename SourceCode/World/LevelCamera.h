@@ -72,8 +72,8 @@ namespace SmallCaliber::World
         void Push(const glm::vec3& lostVelocity);
 
         // One short push in this direction along the ground, with the length 1, and back again: the recoil of a gun. It moves
-        // the picture equally far with every zoom.
-        void Kick(const glm::vec3& direction);
+        // the picture equally far with every zoom. A hit by a shell is stronger than 1.
+        void Kick(const glm::vec3& direction, float strength = 1.0f);
 
         // The factor says how much of the time between the last two ticks has passed, see Core::FixedTimestep.
         [[nodiscard]] Renderer::Camera GetCamera(float aspectRatio, float interpolationFactor) const;

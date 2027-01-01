@@ -28,7 +28,7 @@ next*. It is reviewed after every release.
 | 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; the sounds of the battle; the editor gets a better look and becomes easier to understand |
 | 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
-| 0.8     | Winter        | 💭     | Levels 11 to 15; the screen with the results of a level, three stars |
+| 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
 | 0.10    | Fifth Place   | 💭     | Levels 21 to 25                                                |
 | 0.11    | Finale        | 💭     | Levels 26 to 30, the end of the story; achievements            |
@@ -162,7 +162,8 @@ the editor.
 - **Bonuses wait for their levels in 0.6**: armor for level 2, the shield for level 5. The crate with supplies
   of level 1 waits, too, because its reward belongs to level 2.
 - Barrels and other things explode when a level needs it.
-- **No health bars above enemies**: the tank itself shows its damage. The Scout has one stage (dents, soot, smoke, the
+- **An enemy that was hit has a small bar of its armor**, one cell for every shell that it needs; the player can switch
+  these bars off. The tank itself shows its damage, too. The Scout has one stage (dents, soot, smoke, the
   spare wheel is gone) and dies from the second hit. The Grunt has three stages. The tank of the player
   shows its damage, too, and has a bar of its armor in the corner of the screen.
 - **Every enemy guards its own area**, so nobody can collect all tanks of a level behind them. It chases the player up to

@@ -47,12 +47,16 @@ add_executable(SmallCaliberTests
     Gameplay/FlyingShellsTests.cpp
     Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
+    Gameplay/HitShockTests.cpp
+    Gameplay/HitSignsTests.cpp
     Gameplay/HullSwayTests.cpp
     Gameplay/LevelBuildingTests.cpp
     Gameplay/LevelCatalogTests.cpp
     Gameplay/LevelCheckTests.cpp
     Gameplay/LevelFileTests.cpp
     Gameplay/LevelItemsTests.cpp
+    Gameplay/LevelResultTests.cpp
+    Gameplay/MissionsTests.cpp
     Gameplay/MuzzleBlastTests.cpp
     Gameplay/PlantMotionTests.cpp
     Gameplay/PlantsTests.cpp
@@ -72,6 +76,7 @@ add_executable(SmallCaliberTests
     Gameplay/TankStanceTests.cpp
     Gameplay/TankTrafficTests.cpp
     Gameplay/TankTurretTests.cpp
+    Gameplay/TargetLockTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp
     Gameplay/TumblingPieceTests.cpp
@@ -113,8 +118,13 @@ add_executable(SmallCaliberTests
     Renderer/VisibilityTests.cpp
     Renderer/WaterDataTests.cpp
     Renderer/WindTests.cpp
+    UI/ArmorBarMotionTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
+    UI/EnemyBarsMotionTests.cpp
+    UI/LevelReportTests.cpp
+    UI/MissionNoteLayoutTests.cpp
+    UI/MissionNoteMotionTests.cpp
     UI/SettingsFileTests.cpp
     World/GroundMapTests.cpp
     World/PaintedGroundTests.cpp

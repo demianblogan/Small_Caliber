@@ -33,17 +33,13 @@ namespace SmallCaliber::UI
                             .sharpness = 80,
                             .sharpnessWithDLSS = 30,
                             .isVignetteOn = false,
-                            .isBloomOn = false},
+                            .isBloomOn = false,
+                            .isChromaticAberrationOn = false},
             .gameplay =
                 {
-                    .aim =
-                        {
-                            .shape = Gameplay::AimShape::Corners,
-                            .position = Gameplay::AimPosition::FacingScreen,
-                            .color = Gameplay::AimColor::Blue,
-                            .size = 150,
-                            .line = Gameplay::BarrelLine::Fading,
-                        },
+                    .aimSize = 150,
+                    .areDamageNumbersShown = false,
+                    .areEnemyBarsShown = false,
                     .isAimAssistOn = false,
                     .isTapeAlwaysVisible = true,
                     .isCameraShakeOn = false,
@@ -123,18 +119,17 @@ namespace SmallCaliber::UI
         EXPECT_EQ(settings, expected);
     }
 
-    TEST(SettingsFileTests, WrongValuesOfTheAimAreDefault)
+    TEST(SettingsFileTests, WrongGameplayIsDefault)
     {
         const auto settings = ParseSettings(R"({"gameplay": {
-            "aim_shape": "Dot",
-            "aim_position": 1,
-            "aim_color": "Red",
+            "aim_shape": "Ring",
             "aim_size_percent": 1000,
-            "barrel_line": null,
-            "is_tape_always_visible": 1
+            "are_damage_numbers_shown": "no",
+            "is_tape_always_visible": 1,
+            "is_camera_shake_on": false
         }})");
 
-        EXPECT_EQ(settings, Settings{.gameplay = {.aim = {.color = Gameplay::AimColor::Red}}});
+        EXPECT_EQ(settings, Settings{.gameplay = {.isCameraShakeOn = false}});
     }
 
     TEST(SettingsFileTests, WrongLightingIsDefault)

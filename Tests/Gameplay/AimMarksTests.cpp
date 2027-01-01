@@ -4,6 +4,7 @@
 #include <glm/trigonometric.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -14,13 +15,13 @@ namespace SmallCaliber::Gameplay
         constexpr std::size_t CrossMarkCount = 10; // Four lines and a dot, each with its dark edge
         constexpr float Height = 1.5f;
 
-        std::vector<Renderer::Mark> CreateMarks(const glm::vec3& aimPoint, float heading, const AimSettings& settings = {},
-                                                const Renderer::Camera& camera = {}, float reloading = 0.0f)
+        std::vector<Renderer::Mark> CreateMarks(const glm::vec3& aimPoint, float heading, const AimLook& look = {},
+                                                const Renderer::Camera& camera = {})
         {
             std::vector<Renderer::Mark> marks;
             AddAimMarks(aimPoint,
                         BarrelView{.position = glm::vec3(0.0f, Height, 0.0f), .heading = heading, .muzzleDistance = 2.0f},
-                        settings, reloading, camera, marks);
+                        look, camera, marks);
 
             return marks;
         }
@@ -50,8 +51,7 @@ namespace SmallCaliber::Gameplay
 
     TEST(AimMarksTests, LineGoesDownToAnAimOnTheGround)
     {
-        const std::vector<Renderer::Mark> marks =
-            CreateMarks(glm::vec3(0.0f, 0.0f, -14.0f), 0.0f, AimSettings{.line = BarrelLine::Solid});
+        const std::vector<Renderer::Mark> marks = CreateMarks(glm::vec3(0.0f, 0.0f, -14.0f), 0.0f);
         const Renderer::Mark& line = marks.at(0);
 
         EXPECT_LT(line.up.y, 0.0f);
@@ -78,74 +78,93 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(marks.back().position, aimPoint); // The dot
     }
 
-    TEST(AimMarksTests, EverythingIsSeenFromTheFront)
-    {
-        // Otherwise the renderer would take the mark for its rear side and not draw it.
-        for (std::size_t shape = 0; shape < AimShapeNames.size(); ++shape)
-            for (const AimPosition position : {AimPosition::Flat, AimPosition::FacingScreen})
-            {
-                const AimSettings settings{.shape = static_cast<AimShape>(shape), .position = position};
-                for (const Renderer::Mark& mark : CreateMarks({3.0f, Height, 9.0f}, 2.5f, settings))
-                {
-                    EXPECT_GT(glm::cross(mark.right, mark.up).y, 0.1f);
-                    EXPECT_GT(mark.halfWidth, 0.0f);
-                    EXPECT_GT(mark.halfHeight, 0.0f);
-                }
-            }
-    }
-
-    TEST(AimMarksTests, AimCanFaceTheScreen)
+    TEST(AimMarksTests, CrossFacesTheScreenAndTheLineLiesFlat)
     {
         const Renderer::Camera camera{.position = glm::vec3(0.0f, 30.0f, 20.0f), .target = glm::vec3(0.0f)};
-        const std::vector<Renderer::Mark> marks =
-            CreateMarks({0.0f, Height, -9.0f}, 0.0f, {.position = AimPosition::FacingScreen}, camera);
+        const std::vector<Renderer::Mark> marks = CreateMarks({0.0f, Height, -9.0f}, 0.0f, {}, camera);
 
-        // The front of the figure points back to the camera, the line still lies flat.
-        const glm::vec3 front = glm::cross(marks.back().right, marks.back().up);
-        EXPECT_NEAR(glm::distance(front, glm::normalize(camera.position - camera.target)), 0.0f, 1e-4f);
-        EXPECT_NEAR(glm::cross(marks.front().right, marks.front().up).y, 1.0f, 1e-4f);
-    }
-
-    TEST(AimMarksTests, LineCanBeChosen)
-    {
-        const auto countLineMarks = [](BarrelLine line)
-        { return CreateMarks({0.0f, Height, -12.0f}, 0.0f, {.line = line}).size() - CrossMarkCount; };
-
-        EXPECT_EQ(countLineMarks(BarrelLine::None), 0);
-        EXPECT_EQ(countLineMarks(BarrelLine::Solid), 2); // The dark edge and the color
-        EXPECT_EQ(countLineMarks(BarrelLine::Fading), 2);
-        EXPECT_GT(countLineMarks(BarrelLine::Dotted), 10);
-
-        EXPECT_EQ(CreateMarks({0.0f, Height, -12.0f}, 0.0f, {.line = BarrelLine::Fading}).front().endOpacity, 0.0f);
+        // Every front has to point back to the camera: otherwise the renderer would not draw the mark.
+        const glm::vec3 toCamera = glm::normalize(camera.position - camera.target);
+        for (std::size_t index = 0; index < marks.size(); ++index)
+        {
+            const glm::vec3 front = glm::cross(marks[index].right, marks[index].up);
+            const bool isCross = index >= marks.size() - CrossMarkCount;
+            EXPECT_NEAR(glm::distance(front, isCross ? toCamera : glm::normalize(glm::vec3(0.0f, front.y, front.z))), 0.0f,
+                        1e-4f);
+            EXPECT_GT(glm::dot(front, toCamera), 0.1f);
+        }
     }
 
     TEST(AimMarksTests, CrossIsLargerAndPalerWhileTheGunIsLoaded)
     {
-        const AimSettings settings{.line = BarrelLine::None};
-        const Renderer::Mark loaded = CreateMarks(glm::vec3(0.0f), 0.0f, settings).at(CrossMarkCount / 2);
-        const Renderer::Mark fired = CreateMarks(glm::vec3(0.0f), 0.0f, settings, {}, 1.0f).at(CrossMarkCount / 2);
+        // Without a line. The first four marks are the edges of the lines, the next one is the upper line.
+        const auto findUpperLine = [](const AimLook& look) { return CreateMarks(glm::vec3(0.0f), 0.0f, look).at(4); };
+        const Renderer::Mark loaded = findUpperLine({});
+        const Renderer::Mark fired = findUpperLine({.reloading = 1.0f});
 
-        EXPECT_LT(fired.position.z, loaded.position.z); // The upper line is farther from the middle
+        EXPECT_GT(glm::length(fired.position), glm::length(loaded.position));
         EXPECT_LT(fired.color.a, loaded.color.a);
+        EXPECT_NEAR(glm::length(findUpperLine({.size = 2.0f}).position), 2.0f * glm::length(loaded.position), 1e-4f);
 
         // No line crosses the flash.
-        EXPECT_FLOAT_EQ(CreateMarks({0.0f, Height, -12.0f}, 0.0f, {}, {}, 1.0f).front().color.a, 0.0f);
+        EXPECT_FLOAT_EQ(CreateMarks({0.0f, Height, -12.0f}, 0.0f, {.reloading = 1.0f}).front().color.a, 0.0f);
     }
 
-    TEST(AimMarksTests, SizeAndColorCanBeChosen)
+    TEST(AimMarksTests, CrossTurnsRedWithAWhiteEdgeOnAnEnemy)
     {
-        // Without the line and the edge: the first of the five marks in the color is the upper line of the cross.
-        const auto findUpperEnd = [](int size)
-        {
-            const std::vector<Renderer::Mark> marks =
-                CreateMarks(glm::vec3(0.0f), 0.0f, {.color = AimColor::Red, .size = size, .line = BarrelLine::None});
-            const Renderer::Mark& mark = marks.at(CrossMarkCount / 2);
-            EXPECT_EQ(glm::vec3(mark.color), GetColor(AimColor::Red));
+        const std::vector<Renderer::Mark> free = CreateMarks(glm::vec3(0.0f), 0.0f);
+        const std::vector<Renderer::Mark> locked = CreateMarks(glm::vec3(0.0f), 0.0f, {.lockShare = 1.0f});
 
-            return -mark.position.z + mark.halfHeight;
+        EXPECT_EQ(free.back().color, glm::vec4(1.0f));
+        EXPECT_GT(locked.back().color.r, locked.back().color.g * 3.0f);
+        EXPECT_EQ(free.front().color.r, 0.0f);
+        EXPECT_EQ(locked.front().color, glm::vec4(1.0f));
+    }
+
+    TEST(AimMarksTests, CornersCloseAroundTheTarget)
+    {
+        const TargetBox target{.position = glm::vec3(5.0f, 0.0f, 2.0f), .heading = 0.4f, .size = glm::vec3(2.6f, 2.0f, 3.4f)};
+        const auto findWidth = [&target](float share)
+        {
+            std::vector<Renderer::Mark> marks;
+            AddTargetCorners(target, share, {}, marks);
+            EXPECT_EQ(marks.size(), 16); // Four corners with two strokes, each with its edge
+            float lowest = target.position.x;
+            float highest = target.position.x;
+            for (const Renderer::Mark& mark : marks)
+            {
+                lowest = std::min(lowest, mark.position.x);
+                highest = std::max(highest, mark.position.x);
+            }
+
+            return highest - lowest;
         };
 
-        EXPECT_NEAR(findUpperEnd(200) - findUpperEnd(100), 1.1f, 1e-3f);
-        EXPECT_NEAR(findUpperEnd(100) - findUpperEnd(50), 0.55f, 1e-3f);
+        EXPECT_GT(findWidth(1.0f), 2.6f);
+        EXPECT_LT(findWidth(1.0f), 5.0f);
+        EXPECT_GT(findWidth(0.1f), findWidth(1.0f) + 0.5f);
+
+        std::vector<Renderer::Mark> marks;
+        AddTargetCorners(target, 0.0f, {}, marks);
+        EXPECT_TRUE(marks.empty());
+    }
+
+    TEST(AimMarksTests, HitCrossOfADestroyedEnemyIsRedAndStaysLonger)
+    {
+        const auto create = [](float age, bool isDestroyed)
+        {
+            std::vector<Renderer::Mark> marks;
+            AddHitCross(glm::vec3(0.0f), 1.0f, age, isDestroyed, {}, marks);
+
+            return marks;
+        };
+
+        ASSERT_EQ(create(0.2f, false).size(), 8);
+        EXPECT_EQ(create(0.2f, false).back().color, glm::vec4(1.0f));
+        EXPECT_LT(create(0.2f, true).back().color.g, 0.5f);
+        EXPECT_GT(glm::length(create(0.2f, false).back().position), glm::length(create(0.0f, false).back().position));
+        EXPECT_TRUE(create(0.6f, false).empty());
+        EXPECT_FALSE(create(0.6f, true).empty());
+        EXPECT_TRUE(create(1.0f, true).empty());
     }
 }

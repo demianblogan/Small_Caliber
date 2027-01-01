@@ -47,7 +47,7 @@ them.
 
 **Enemies.** Five Scouts, the weakest tank of [ENEMIES.md](ENEMIES.md). Here they do
 not wander: each one stands still until it notices the player and then hunts as usual. The
-level is won when all five are destroyed.
+level has two main missions: destroy all five, and then reach the camp.
 
 **Map.** 70 × 150 m, about 1.5 × 5 screens. The player starts at the bottom and moves up;
 the higher, the denser the forest. From the bottom to the top:
