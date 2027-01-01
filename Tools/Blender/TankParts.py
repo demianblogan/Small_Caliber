@@ -7,7 +7,7 @@ import tempfile
 
 from mathutils import Matrix
 from ModelBuilder import ClearScene, FinishNodes, Node, PlaceObjects
-from SurfaceBaker import Surface, SurfaceBaker
+from SurfaceBaker import Detail, Surface, SurfaceBaker, Wear
 
 TRACK_PITCH = 0.13  # From one link to the next
 
@@ -15,7 +15,10 @@ TRACK_PITCH = 0.13  # From one link to the next
 class Materials:
     def __init__(self):
         rust = (0.170, 0.062, 0.018)
+        self.details = []
         self.paint = Surface("Paint", paint=0.85, roughness=0.26, bare=(0.300, 0.300, 0.310), chips=1.0, mud=1.0)
+        self.castPaint = Surface("PaintCast", paint=0.85, roughness=0.28, bare=(0.300, 0.300, 0.310), chips=1.0, mud=1.0,
+                                 cast=True)
         self.darkPaint = Surface("PaintDark", paint=0.40, roughness=0.42, bare=(0.260, 0.260, 0.270), chips=0.8, mud=1.0)
         self.steel = Surface("Steel", (0.055, 0.058, 0.065), roughness=0.42, metalness=0.8, bare=(0.300, 0.300, 0.310),
                              chips=0.7, stains=rust, mud=0.6)
@@ -33,6 +36,17 @@ class Materials:
         self.burntBrass = Surface("BurntBrass", (0.120, 0.074, 0.026), roughness=0.60, metalness=0.6,
                                   stains=(0.020, 0.017, 0.015))
         self.white = Surface("Marking", (0.780, 0.780, 0.760), roughness=0.60, chips=0.5, bare=None, mud=0.3)
+
+
+    def GetSurfaces(self):
+        return [item for item in vars(self).values() if isinstance(item, Surface)]
+
+    def AddDetail(self, kind, *points, radius=0.0, mirrored=False):
+        """A line of joints, welds or bolts through these points of the model, or one rubbed place."""
+        for start, end in zip(points, points[1:] or points):
+            self.details.append(Detail(kind, start, end, radius))
+            if mirrored:
+                self.details.append(Detail(kind, (-start[0], *start[1:]), (-end[0], *end[1:]), radius))
 
 
 def FindTrackPath(circles, offset):
@@ -218,7 +232,7 @@ def SaveTank(make, path, isDraft):
 
     objects = FinishNodes(nodes + links)
     textures = tempfile.mkdtemp()  # The model file takes a copy of them
-    baker = SurfaceBaker(list(objects.values()), list(vars(materials).values()), textures, 1.0, isDraft)
+    baker = SurfaceBaker(list(objects.values()), materials.GetSurfaces(), materials.details, textures, Wear(), isDraft)
     baker.Bake(name)
 
     linkObjects = [objects.pop(link.name) for link in links]

@@ -54,7 +54,7 @@ def MakeFirstTank(m):
     turret.Lathe((0, 0, -0.01), (0, 0, 1), [(0, 0.70), (0.06, 0.70)], m.steel, 32)
     turret.Solid(Mirror([(0.34, 0.80, 0.05), (0.76, 0.30, 0.05), (0.76, -0.42, 0.05), (0.46, -0.86, 0.05),
                          (0.30, 0.52, 0.50), (0.58, 0.18, 0.50), (0.58, -0.40, 0.50), (0.38, -0.76, 0.50),
-                         (0.32, 0.72, 0.34)]), m.paint, 0.025)
+                         (0.32, 0.72, 0.34)]), m.castPaint, 0.025)
     turret.Box((0, -0.98, 0.29), (0.74, 0.34, 0.30), m.darkPaint, bevel=0.02)
     turret.Lathe((-0.40, -0.98, 0.51), (1, 0, 0), [(0, 0.09), (0.80, 0.09)], m.canvas, 14, 0.02)
     for x in (-0.24, 0.24):
@@ -75,6 +75,32 @@ def MakeFirstTank(m):
     gun.Lathe((0, 0.3, 0), (0, 1, 0), [(0, 0.066), (0.55, 0.066), (0.56, 0.054), (1.18, 0.050)], m.paint, 16)
     gun.Lathe((0, 1.46, 0), (0, 1, 0), [(0, 0.075), (0.16, 0.075), (0.162, 0.040), (0.10, 0.036)], m.steel, 16)
     gun.Rod((0.19, 0.08, 0.02), (0.19, 0.42, 0.02), 0.022, m.steel)
+    # The plates of the hull.
+    TOP = 1.20
+    for y in (-1.74, -0.84):
+        m.AddDetail("Joint", (-0.90, y, TOP), (0.90, y, TOP))
+    m.AddDetail("Joint", (0.62, -0.84, TOP), (0.62, 0.70, TOP), mirrored=True)
+    m.AddDetail("Weld", (-0.90, 0.735, TOP), (0.90, 0.735, TOP))
+    m.AddDetail("Bolts", front.At(-0.72, 0.84), front.At(0.72, 0.84))
+    m.AddDetail("Joint", front.At(0, 0.80), front.At(0, 1.50))
+    m.AddDetail("Bolts", front.At(0.74, 0.95), front.At(0.70, 1.75), mirrored=True)
+    for y in (-1.15, -0.10, 0.45):
+        m.AddDetail("Joint", (1.10, y, 0.86), (0.92, y, TOP), mirrored=True)
+    m.AddDetail("Bolts", (0.945, -1.72, 1.153), (0.945, 0.60, 1.153), mirrored=True)
+
+    # The turret: its roof is welded in.
+    def At(x, y, z): return (x, y - 0.02, z + 1.20)
+    roof = [(0.27, 0.48), (0.545, 0.165), (0.545, -0.385), (0.36, -0.725)]
+    m.AddDetail("Weld", *(At(x, y, 0.50) for x, y in roof), mirrored=True)
+    m.AddDetail("Weld", At(-0.27, 0.48, 0.50), At(0.27, 0.48, 0.50))
+    m.AddDetail("Weld", At(-0.36, -0.725, 0.50), At(0.36, -0.725, 0.50))
+    m.AddDetail("Joint", At(-0.545, 0.0, 0.50), At(-0.02, 0.0, 0.50))
+    m.AddDetail("Bolts", At(0.72, 0.24, 0.13), At(0.72, -0.38, 0.13), mirrored=True)
+    for x, y, radius in ((0.25, -0.28, 0.40), (-0.27, -0.40, 0.33)):
+        m.AddDetail("Rubbed", At(x, y, 0.52), radius=radius)
+    for x in (0.42, -0.42):
+        m.AddDetail("Rubbed", front.At(x, 1.02), radius=0.32)
+    m.AddDetail("Rubbed", (0.80, 0.35, TOP), radius=0.34)  # The way up to the turret
     return nodes, wheels + ends, TRACK_X, TRACK_WIDTH
 
 
