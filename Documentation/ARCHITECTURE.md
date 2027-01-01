@@ -884,10 +884,12 @@ what is near the picture has to be drawn.
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
   Shells fell small trees, too (`FellTrees`). They fly through bushes, which sway and lose leaves (`BrushPlants`).
-- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, carts, nets, a lookout) are no obstacles.
+- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, hay carts, nets, a lookout,
+  the shed and the bench of a sawmill) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
-  corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
+  corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A long
+  one that lands on its end topples over the way it leans. A `RollingBarrel` falls
   on its side and rolls; under a tank it becomes flat. Tents, nets and reeds collapse.
   A `RollingBale` of hay rolls in front of the tank. Rocks, trees and barriers stop it, light things break and slow it
   down, bushes lie down below it, and other bales get a push. A shell turns it into a heap that is hidden inside the
@@ -911,8 +913,9 @@ what is near the picture has to be drawn.
   raises columns of spray and waves. Nothing comes back to the game.
 - **What shells break.** Tanks do not collide with light things, but shells do: `PhysicsWorld::AddTarget` adds a box that only
   rays find. `HitThings` breaks what was hit and light things within 1.2 m. The heavier a part is, the less it flies.
-- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags) are obstacles and breakable at the same time. The first hit throws
-  down the highest log or sack, the second one opens the way. Their logs and sacks are nodes that share a few meshes
+- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags, stacks of planks, a cart with logs) are obstacles and
+  breakable at the same time. The first hit throws down the highest log, sack or plank, the second one opens the way; the
+  cart falls apart at the first one. Their logs and sacks are nodes that share a few meshes
   (`MeshCopy` in PaletteModel.py), so the video card draws all of them at once. For the check of a level they do not close a way.
 - **Recoil of the camera.** `LevelCamera::Kick` pushes the picture away from the shot for a moment, about 10 pixels in Full HD.
   The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera Shake** switches it off, and the

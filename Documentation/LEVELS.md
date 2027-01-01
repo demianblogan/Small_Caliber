@@ -72,6 +72,9 @@ sight of 18 m is a starting value.
 mushrooms in the forest; boxes with shells, a table with a radio, a camouflage net and a wooden lookout for the camp.
 The crate with supplies lies beside its orange and white parachute.
 
+**The sawmill:** a shed with a roof of boards; in front of it a bench with a big saw, its red engine and a heap of sawdust;
+a stack of planks, which is cover until the second shell hits it; a cart with logs, which falls apart at the first one.
+
 ### Level 2: the answer ✅
 
 <img src="Images/Levels/Level2.svg" width="560" alt="Map of level 2: our camp at the bottom and three ways up, the middle one through mud and brooks">

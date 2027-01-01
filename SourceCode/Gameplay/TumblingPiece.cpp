@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace SmallCaliber::Gameplay
 {
     namespace
     {
         constexpr int CornerCount = 8;
+        constexpr float Gravity = 9.8f;
 
         glm::vec3 FindCorner(const TumblingPiece& piece, const glm::mat3& axes, int corner)
         {
@@ -86,6 +88,41 @@ namespace SmallCaliber::Gameplay
             return depth;
         }
 
+        // Of the fastest corner. A long board that turns around its long axis hardly moves, however fast it turns.
+        float CalculateSpeed(const TumblingPiece& piece)
+        {
+            const glm::mat3 axes = glm::mat3_cast(piece.rotation);
+            float speed = 0.0f;
+            for (int corner = 0; corner < CornerCount; ++corner)
+                speed = std::max(speed, glm::length(piece.velocity + glm::cross(piece.spin, FindCorner(piece, axes, corner))));
+
+            return speed;
+        }
+
+        // For a long piece that stands on its end: how to change its spin in a second so that it falls the way it leans. By
+        // itself it would stand for seconds, or for ever. Nothing for all others.
+        std::optional<glm::vec3> FindTopple(const TumblingPiece& piece)
+        {
+            constexpr float MinLengthShare = 4.0f; // How much longer than wide it is
+            constexpr float MinUprightShare = 0.5f;
+            constexpr float Strength = 1.5f; // More than 1 throws over what stands firmly
+
+            const glm::vec3& size = piece.halfSize;
+            const int longest = size.x > size.y ? (size.x > size.z ? 0 : 2) : (size.y > size.z ? 1 : 2);
+            const float width = std::max(size[(longest + 1) % 3], size[(longest + 2) % 3]);
+            const glm::mat3 axes = glm::mat3_cast(piece.rotation);
+            const glm::vec3 top = axes[longest].y < 0.0f ? -axes[longest] : axes[longest];
+            if (size[longest] < width * MinLengthShare || top.y < MinUprightShare)
+                return std::nullopt;
+
+            constexpr float MinLean = 0.001f;
+            const glm::vec3 lean(top.x, 0.0f, top.z);
+            const glm::vec3 direction = glm::length(lean) > MinLean ? glm::normalize(lean) : glm::vec3(1.0f, 0.0f, 0.0f);
+            const float inertia = size[longest] * size[longest] / 3.0f; // For a mass of 1
+
+            return glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), direction) * (Strength * Gravity * width / inertia);
+        }
+
         void Turn(TumblingPiece& piece, float seconds)
         {
             const float angle = glm::length(piece.spin) * seconds;
@@ -96,12 +133,11 @@ namespace SmallCaliber::Gameplay
 
     void Tumble(TumblingPiece& piece, float floorHeight, float seconds)
     {
-        constexpr int StepCount = 2; // More steps in a tick keep long boards from trembling
-        constexpr float Gravity = 9.8f;
+        constexpr int StepCount = 2;          // More steps in a tick keep long boards from trembling
         constexpr float GroundDamping = 3.0f; // Earth and grass take the last speed away
         constexpr float MaxLiftSpeed = 1.5f;  // In meters per second
         constexpr float LiftShare = 0.2f;     // Of the depth, in every step
-        constexpr float CalmSpeed = 0.25f;    // In meters per second, for the ends of the piece too
+        constexpr float CalmSpeed = 0.25f;    // In meters per second
         constexpr float TimeToRest = 0.3f;    // In seconds
 
         if (piece.isResting)
@@ -109,6 +145,7 @@ namespace SmallCaliber::Gameplay
 
         const float stepTime = seconds / StepCount;
         bool isOnFloor = false;
+        bool isStanding = false;
         for (int step = 0; step < StepCount; ++step)
         {
             piece.velocity.y -= Gravity * stepTime;
@@ -116,17 +153,23 @@ namespace SmallCaliber::Gameplay
             if (depth > 0.0f)
             {
                 isOnFloor = true;
-                const float damping = std::exp(-GroundDamping * stepTime);
-                piece.velocity *= damping;
-                piece.spin *= damping;
+                const std::optional<glm::vec3> topple = FindTopple(piece);
+                isStanding = topple.has_value();
+                if (isStanding)
+                    piece.spin += *topple * stepTime;
+                else
+                {
+                    const float damping = std::exp(-GroundDamping * stepTime);
+                    piece.velocity *= damping;
+                    piece.spin *= damping;
+                }
                 piece.position.y += std::min(depth * LiftShare, MaxLiftSpeed * stepTime);
             }
             piece.position += piece.velocity * stepTime;
             Turn(piece, stepTime);
         }
 
-        const float speed = glm::length(piece.velocity) + glm::length(piece.spin) * glm::length(piece.halfSize);
-        piece.calmTime = isOnFloor && speed < CalmSpeed ? piece.calmTime + seconds : 0.0f;
+        piece.calmTime = isOnFloor && !isStanding && CalculateSpeed(piece) < CalmSpeed ? piece.calmTime + seconds : 0.0f;
         piece.isResting = piece.calmTime >= TimeToRest;
     }
 }

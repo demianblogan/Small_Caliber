@@ -412,7 +412,7 @@ namespace SmallCaliber::Gameplay
     TEST_F(BreakablePropTests, OneShellBreaksLightThings)
     {
         for (const PropKind kind : {PropKind::Crate, PropKind::Barrel, PropKind::RidgeTent, PropKind::RailFence,
-                                    PropKind::HayCart, PropKind::Lookout})
+                                    PropKind::HayCart, PropKind::Lookout, PropKind::SawShed, PropKind::SawBench})
         {
             const entt::entity thing = AddThing(kind);
             ASSERT_TRUE(Shoot().has_value()) << PropNames[std::to_underlying(kind)];
@@ -449,7 +449,8 @@ namespace SmallCaliber::Gameplay
 
     TEST_F(BreakablePropTests, SecondShellOpensABarrier)
     {
-        for (const PropKind kind : {PropKind::LogPile, PropKind::ThickLogs, PropKind::SandbagWall, PropKind::SandbagArc})
+        for (const PropKind kind :
+             {PropKind::LogPile, PropKind::ThickLogs, PropKind::SandbagWall, PropKind::SandbagArc, PropKind::PlankStack})
         {
             const entt::entity barrier = AddThing(kind);
             const Breakable& thing = m_registry.get<Breakable>(barrier);
@@ -475,6 +476,19 @@ namespace SmallCaliber::Gameplay
             m_registry.clear();
             m_physics = Physics::PhysicsWorld();
         }
+    }
+
+    TEST_F(BreakablePropTests, LogCartStopsATankUntilOneShellHitsIt)
+    {
+        EXPECT_FALSE(std::ranges::any_of(Crush(PropKind::LogCart, 4.0f).pieces, &Breakable::Piece::isLoose));
+
+        // Without the tank, which would be in the way of the shell.
+        m_registry.clear();
+        m_physics = Physics::PhysicsWorld();
+        const entt::entity cart = AddThing(PropKind::LogCart);
+        ASSERT_TRUE(Shoot().has_value());
+        EXPECT_TRUE(std::ranges::all_of(m_registry.get<Breakable>(cart).pieces, &Breakable::Piece::isLoose));
+        EXPECT_FALSE(m_physics.FindObstacle(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -20.0f)).has_value());
     }
 
     TEST_F(BreakablePropTests, TankDoesNotBreakABarrier)

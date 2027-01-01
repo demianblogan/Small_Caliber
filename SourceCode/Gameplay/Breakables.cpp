@@ -52,6 +52,7 @@ namespace SmallCaliber::Gameplay
                 std::pair{std::string_view("Tent"), Soft},         std::pair{std::string_view("Net"), Soft},
                 std::pair{std::string_view("Parachute"), Soft},    std::pair{std::string_view("Reeds"), Soft},
                 std::pair{std::string_view("Ash"), Fixed},         std::pair{std::string_view("Heap"), Heap},
+                std::pair{std::string_view("Sawdust"), Fixed},
             };
 
             for (const auto& [beginning, kind] : Kinds)

@@ -25,6 +25,7 @@ namespace SmallCaliber::Gameplay
         std::optional<Breakage> GetBreakage(PropKind kind)
         {
             constexpr glm::vec3 Wood(0.42f, 0.25f, 0.11f);
+            constexpr glm::vec3 FreshWood(0.64f, 0.44f, 0.21f);
             constexpr glm::vec3 WhiteWood(0.66f, 0.62f, 0.54f);
             constexpr glm::vec3 Straw(0.50f, 0.32f, 0.07f);
 
@@ -44,6 +45,14 @@ namespace SmallCaliber::Gameplay
                 case PropKind::LogPile:
                 case PropKind::ThickLogs:
                     return Breakage{.splinterColor = Wood, .splinterCount = 2, .hitsToBreak = 2};
+                case PropKind::PlankStack:
+                    return Breakage{.splinterColor = FreshWood, .splinterCount = 1, .hitsToBreak = 2};
+                case PropKind::LogCart: // Too heavy for a tank, but its wheels are weak
+                    return Breakage{.splinterColor = Wood, .splinterCount = 3, .hitsToBreak = 1};
+                case PropKind::SawShed:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 1};
+                case PropKind::SawBench:
+                    return Breakage{.splinterColor = FreshWood, .splinterCount = 2};
                 case PropKind::SandbagWall:
                 case PropKind::SandbagArc:
                     return Breakage{.hitsToBreak = 2};
@@ -160,6 +169,9 @@ namespace SmallCaliber::Gameplay
         static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f), .height = 1.48f}};
         static constexpr std::array ThickLogs{
             FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f), .height = 1.60f}};
+        static constexpr std::array PlankStack{FootprintPart{.size = glm::vec2(4.1f, 1.6f), .height = 1.25f}};
+        static constexpr std::array LogCart{
+            FootprintPart{.middle = glm::vec2(0.0f, -0.1f), .size = glm::vec2(2.1f, 5.0f), .height = 2.04f}};
         static constexpr std::array Stump{FootprintPart{.radius = 0.50f, .height = 0.85f}};
         static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f), .height = 1.27f}};
         static constexpr std::array WoodenBridge{
@@ -201,6 +213,10 @@ namespace SmallCaliber::Gameplay
                 return LogPile;
             case PropKind::ThickLogs:
                 return ThickLogs;
+            case PropKind::PlankStack:
+                return PlankStack;
+            case PropKind::LogCart:
+                return LogCart;
             case PropKind::Stump:
             case PropKind::StumpWithAxe:
                 return Stump;
