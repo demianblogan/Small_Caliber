@@ -182,6 +182,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelItems.h
     Gameplay/LooseParts.cpp
     Gameplay/LooseParts.h
+    Gameplay/Missions.cpp
+    Gameplay/Missions.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/MuzzleBlast.cpp
@@ -431,12 +433,22 @@ add_library(SmallCaliberCore STATIC
     UI/LightingWindow.h
     UI/LogWindow.cpp
     UI/LogWindow.h
+    UI/MissionNote.cpp
+    UI/MissionNote.h
+    UI/MissionNoteLayout.cpp
+    UI/MissionNoteLayout.h
+    UI/MissionNoteMotion.cpp
+    UI/MissionNoteMotion.h
+    UI/MissionsMenu.cpp
+    UI/MissionsMenu.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
     UI/TanksWindow.cpp
     UI/TanksWindow.h
     UI/PostEffectsWindow.cpp
     UI/PostEffectsWindow.h
+    UI/ScreenShapes.cpp
+    UI/ScreenShapes.h
     UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h

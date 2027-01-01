@@ -42,6 +42,7 @@ up to a limit, beyond which they cannot drive apart.
 | Drive         | `W` `A` `S` `D`     | Left stick    |
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
+| Missions      | `Tab`               | D-pad up      |
 
 The keys and the stick give a **direction on the screen**, not "forward" and
 "turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
@@ -201,6 +202,11 @@ player sees how many enemies are left, the number of the wave and the time until
 **Every level has an extra task.** It gives a star and makes the next level easier: more bonuses, more time or
 fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
 tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
+
+**The missions are on a note of paper.** At the start of a level it is large at the top, then it flies into the corner and
+hides behind the left edge. Two bookmarks stay there: a red one for the main missions and a smaller blue one for the
+additional ones, with one cell for each mission. The note looks out for a moment when something has changed. A mission that
+the player learns of later is written while they watch.
 
 ## Stars and skins
 

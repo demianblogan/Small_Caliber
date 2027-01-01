@@ -923,6 +923,14 @@ what is near the picture has to be drawn.
 - **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
   `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. The bar is drawn with
   the shapes of Dear ImGui behind the windows of the tools.
+- **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
+  (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
+  mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
+  will need them.
+- **The note with the missions** has three parts in `UI`: `MissionNoteMotion` decides when it comes out and when a change is
+  written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
+  `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
+  turned as a whole. **Missions → Show Example** in the developer console shows every kind of mission without a level.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
@@ -957,6 +965,10 @@ what is near the picture has to be drawn.
       {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
       {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
   ],
+  "missions": [
+      {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
+      {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7}
+  ],
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -966,7 +978,8 @@ what is near the picture has to be drawn.
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
   closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
-  `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
+  Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
+  `"is_additional"` puts it below the dashed line. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the

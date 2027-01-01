@@ -43,6 +43,7 @@ namespace SmallCaliber::Gameplay
         constexpr Range ScaleRange{MinThingScale, MaxThingScale};
         constexpr Range WidthRange{0.5f, 50.0f};
         constexpr Range RadiusRange{MinEllipseRadius, MaxEllipseRadius};
+        constexpr Range MissionRadiusRange{1.0f, 50.0f};
         constexpr Range BlockSizeRange{MinBlockSize, MaxBlockSize};
         constexpr Range ColorRange{0.0f, 1.0f};
         constexpr Range BrightnessRange{0.0f, 100.0f};
@@ -150,6 +151,26 @@ namespace SmallCaliber::Gameplay
             }
             if (enemy.isPursuitEndless)
                 object["is_pursuit_endless"] = true;
+
+            return object;
+        }
+
+        JSON ConvertMission(const Mission& mission)
+        {
+            JSON object;
+            object["kind"] = MissionNames[static_cast<std::size_t>(mission.kind)];
+            object["title"] = mission.title;
+            if (mission.isAdditional)
+                object["is_additional"] = true;
+            if (mission.isHidden)
+                object["is_hidden"] = true;
+            if (mission.enemy.has_value())
+                object["enemy"] = EnemyNames[static_cast<std::size_t>(*mission.enemy)];
+            if (mission.kind == MissionKind::ReachPlace)
+            {
+                object["place"] = ConvertPoint(mission.place);
+                object["radius"] = ConvertNumber(mission.radius);
+            }
 
             return object;
         }
@@ -638,6 +659,38 @@ namespace SmallCaliber::Gameplay
             return enemy;
         }
 
+        Mission ReadMission(LevelReader& reader, const JSON& object)
+        {
+            Mission mission{
+                .kind = reader.ReadKind<MissionKind>(object, MissionNames),
+                .title = reader.ReadText(object, "title"),
+                .isAdditional = reader.ReadFlagOr(object, "is_additional", false),
+                .isHidden = reader.ReadFlagOr(object, "is_hidden", false),
+            };
+            if (mission.title.empty())
+                reader.Report(object, "a mission needs a \"title\"");
+
+            if (mission.kind == MissionKind::ReachPlace)
+            {
+                reader.CheckKeys(object, {"kind", "title", "is_additional", "is_hidden", "place", "radius"});
+                mission.place = reader.ReadPoint(object, "place", PlaceRange);
+                mission.radius = reader.ReadNumber(object, "radius", MissionRadiusRange);
+                return mission;
+            }
+
+            reader.CheckKeys(object, {"kind", "title", "is_additional", "is_hidden", "enemy"});
+            if (reader.Find(object, "enemy") != nullptr)
+            {
+                const std::string name = reader.ReadText(object, "enemy");
+                const std::optional<std::size_t> enemy = LevelReader::FindName(name, EnemyNames);
+                if (!enemy.has_value())
+                    reader.Report(object, std::format("there is no enemy \"{}\"", name));
+                mission.enemy = static_cast<EnemyKind>(enemy.value_or(0));
+            }
+
+            return mission;
+        }
+
         Road ReadRoad(LevelReader& reader, const JSON& object)
         {
             reader.CheckKeys(object, {"width", "has_grass_strip", "points"});
@@ -759,7 +812,7 @@ namespace SmallCaliber::Gameplay
         Level ReadLevel(LevelReader& reader, const JSON& root)
         {
             reader.CheckKeys(root, {"title", "light", "border", "player", "sight_percent", "hearing_percent", "enemies",
-                                    "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
+                                    "missions", "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
 
             Level level;
             level.title = reader.ReadText(root, "title");
@@ -780,6 +833,7 @@ namespace SmallCaliber::Gameplay
             const auto readInto = [&](std::string_view key, auto& items, const auto& read)
             { reader.ReadList(root, key, [&](const JSON& item) { items.push_back(read(reader, item)); }); };
             readInto("enemies", level.enemies, ReadEnemy);
+            readInto("missions", level.missions, ReadMission);
             readInto("roads", level.roads, ReadRoad);
             readInto("patches", level.patches, ReadPatch);
             readInto("streams", level.streams, ReadStream);
@@ -842,6 +896,7 @@ namespace SmallCaliber::Gameplay
                 root[key] = std::move(list);
         };
         writeUnlessEmpty("enemies", ConvertList(level.enemies, ConvertEnemy));
+        writeUnlessEmpty("missions", ConvertList(level.missions, ConvertMission));
         writeUnlessEmpty("roads", ConvertList(level.roads, ConvertRoad));
         writeUnlessEmpty("patches", ConvertList(level.patches, ConvertPatch));
         writeUnlessEmpty("streams", ConvertList(level.streams, ConvertStream));

@@ -25,6 +25,7 @@
 #include "Renderer/SceneLight.h"
 #include "UI/ArmorBarMotion.h"
 #include "UI/DeveloperConsole.h"
+#include "UI/MissionNoteMotion.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
 #include "UI/SettingsFile.h"
@@ -134,7 +135,11 @@ namespace SmallCaliber
         Input::PressDetector m_zoomPress;
 
         UI::ArmorBarMotion m_armorBarMotion;
-        ImFont* m_numberFont = nullptr; // Belongs to m_debugInterface
+        UI::MissionNoteMotion m_missionNoteMotion;
+        Input::Binding m_missionBinding{.primary = Input::Key::Tab, .alternative = Input::GamepadButton::DirectionUp};
+        Input::PressDetector m_missionPress;
+        ImFont* m_numberFont = nullptr; // Both belong to m_debugInterface
+        ImFont* m_handwriting = nullptr;
         UI::PerformanceView m_performanceView;
         UI::DeveloperConsole m_console;
         Input::Binding m_consoleBinding{.primary = Input::Key::F1};

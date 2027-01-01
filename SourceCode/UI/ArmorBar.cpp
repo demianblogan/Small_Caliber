@@ -1,7 +1,8 @@
 #include "UI/ArmorBar.h"
 
+#include "UI/ScreenShapes.h"
+
 #include <glm/common.hpp>
-#include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
@@ -22,12 +23,10 @@ namespace SmallCaliber::UI
     namespace
     {
         using Motion = ArmorBarMotion;
+        using namespace Screen;
 
         constexpr float BarWidth = Motion::CellPitch * Motion::CellCount - (Motion::CellPitch - Motion::CellWidth);
         constexpr float FrameWidth = 6.0f;
-
-        constexpr glm::vec3 White(1.0f);
-        constexpr glm::vec3 Black(0.0f);
 
         // Colors as they are on the screen.
         struct Tone
@@ -38,87 +37,8 @@ namespace SmallCaliber::UI
             glm::vec3 number;
         };
 
-        constexpr glm::vec3 FromBytes(int red, int green, int blue)
-        {
-            return glm::vec3(static_cast<float>(red), static_cast<float>(green), static_cast<float>(blue)) / 255.0f;
-        }
-
         constexpr Tone Blue{FromBytes(124, 200, 255), FromBytes(23, 99, 224), FromBytes(10, 47, 134), FromBytes(18, 80, 192)};
         constexpr Tone Red{FromBytes(255, 154, 122), FromBytes(239, 61, 34), FromBytes(142, 22, 6), FromBytes(212, 42, 16)};
-
-        ImU32 ToColor(const glm::vec3& color, float alpha = 1.0f)
-        {
-            return ImGui::ColorConvertFloat4ToU32(ImVec4(color.r, color.g, color.b, alpha));
-        }
-
-        // Turns and resizes what is drawn around a point, and brings it onto the screen.
-        struct View
-        {
-            glm::vec2 origin{0.0f}; // On the screen
-            float scale = 1.0f;
-            float angle = 0.0f; // In radians, clockwise
-
-            [[nodiscard]] glm::vec2 Show(glm::vec2 place) const
-            {
-                const float cosine = std::cos(angle);
-                const float sine = std::sin(angle);
-
-                return origin + scale * glm::vec2(place.x * cosine - place.y * sine, place.x * sine + place.y * cosine);
-            }
-
-            // The same with another middle, seen from this one.
-            [[nodiscard]] View Move(glm::vec2 place, float growth = 1.0f, float turn = 0.0f) const
-            {
-                return View{.origin = Show(place), .scale = scale * growth, .angle = angle + turn};
-            }
-        };
-
-        ImVec2 ToVector(glm::vec2 place)
-        {
-            return ImVec2(place.x, place.y);
-        }
-
-        // Dear ImGui can draw rounded shapes only in one color, so the colors of their corners are changed afterwards. The
-        // smooth edge keeps its transparency.
-        class Gradient
-        {
-        public:
-            explicit Gradient(ImDrawList& list)
-                : m_list(&list)
-                , m_firstVertex(list.VtxBuffer.Size)
-            {}
-
-            // Both places are on the screen.
-            void Paint(glm::vec2 start, const glm::vec3& startColor, glm::vec2 end, const glm::vec3& endColor) const
-            {
-                const glm::vec2 way = end - start;
-                for (int index = m_firstVertex; index < m_list->VtxBuffer.Size; ++index)
-                {
-                    ImDrawVert& vertex = m_list->VtxBuffer[index];
-                    const glm::vec2 place(vertex.pos.x, vertex.pos.y);
-                    const float share = std::clamp(glm::dot(place - start, way) / glm::dot(way, way), 0.0f, 1.0f);
-                    const ImU32 color = ToColor(glm::mix(startColor, endColor, share), 0.0f);
-                    vertex.col = (vertex.col & IM_COL32_A_MASK) | (color & ~IM_COL32_A_MASK);
-                }
-            }
-
-        private:
-            ImDrawList* m_list;
-            int m_firstVertex;
-        };
-
-        void FillRectangle(ImDrawList& list, const View& view, glm::vec2 corner, glm::vec2 size, float radius, ImU32 color)
-        {
-            list.AddRectFilled(ToVector(view.Show(corner)), ToVector(view.Show(corner + size)), color, radius * view.scale);
-        }
-
-        void FillPolygon(ImDrawList& list, const View& view, std::span<const glm::vec2> corners, ImU32 color)
-        {
-            std::vector<ImVec2> places;
-            for (const glm::vec2 corner : corners)
-                places.push_back(ToVector(view.Show(corner)));
-            list.AddConvexPolyFilled(places.data(), static_cast<int>(places.size()), color);
-        }
 
         // Corners in the order of the clock, as Dear ImGui needs them for smooth edges.
         std::array<glm::vec2, 8> CreateOctagon(float halfSize, float halfEdge)

@@ -280,6 +280,8 @@ namespace SmallCaliber::Gameplay
         , m_border(level.border)
         , m_playerStart(CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees))
         , m_enemies(level.enemies)
+        , m_missions(level.missions)
+        , m_missionStates(StartMissions(level.missions, level.enemies))
         , m_senseConditions(level.senseConditions)
         , m_levelSize(CalculateLevelSize(level))
         , m_camera(World::ViewSettings{}, m_levelSize)
@@ -402,6 +404,7 @@ namespace SmallCaliber::Gameplay
         AddPlayer(m_registry, m_physics, m_models.player, m_playerStart);
         AddEnemies(m_registry, m_physics, m_models.enemies, m_enemies);
         SetBalance(m_balance);
+        m_missionStates = StartMissions(m_missions, m_enemies);
         m_lastWreckKind.reset();
         m_secondsToNewStart.reset();
 
@@ -509,6 +512,11 @@ namespace SmallCaliber::Gameplay
                 return damage.health;
 
         return 0.0f;
+    }
+
+    std::span<const MissionState> GameSession::GetMissions() const noexcept
+    {
+        return m_missionStates;
     }
 
     double GameSession::GetTime(float interpolationFactor) const noexcept
@@ -707,6 +715,7 @@ namespace SmallCaliber::Gameplay
                     m_camera.Kick(-shot.direction);
             }
         }
+        UpdateMissions(m_missions, m_registry, m_missionStates);
     }
 
     void GameSession::DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects)

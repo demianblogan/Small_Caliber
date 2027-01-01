@@ -14,6 +14,7 @@
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 #include "UI/ArmorBar.h"
+#include "UI/MissionNote.h"
 #include "World/LevelCamera.h"
 
 #include <glm/vec2.hpp>
@@ -21,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -198,6 +200,7 @@ namespace SmallCaliber
         , m_gameSession(std::move(gameSession))
         , m_light(m_gameSession.GetLevelLight())
         , m_numberFont(m_debugInterface.LoadFont("TekturBold.ttf"))
+        , m_handwriting(m_debugInterface.LoadFont("PangolinRegular.ttf"))
         , m_isEditorAvailable(isEditorAvailable)
         , m_measuringRun(std::move(measuringRun))
         , m_isTakingPicture(isTakingPicture)
@@ -522,11 +525,16 @@ namespace SmallCaliber
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
-        m_armorBarMotion.Update(m_gameSession.GetPlayerHealth(),
-                                m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor()));
+        const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
+        m_armorBarMotion.Update(m_gameSession.GetPlayerHealth(), levelTime);
+        const std::span<const Gameplay::MissionState> example = m_console.GetExampleMissions();
+        m_missionNoteMotion.Update(example.empty() ? m_gameSession.GetMissions() : example, levelTime);
+        if (m_missionPress.Update(m_inputDevices.IsHeld(m_missionBinding)) && !m_editor.IsEditing())
+            m_missionNoteMotion.Toggle();
         if (!m_editor.IsEditing())
         {
             UI::DrawArmorBar(m_armorBarMotion, m_numberFont);
+            UI::DrawMissionNote(m_missionNoteMotion, m_handwriting, m_numberFont);
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);
         }
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console

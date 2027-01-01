@@ -56,6 +56,11 @@ namespace SmallCaliber::Gameplay
         },
         {"kind": "Grunt", "place": [0, -30], "order": "Patrol", "route": [[10, -30], [10, -20]], "is_route_closed": true}
     ],
+    "missions": [
+        {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
+        {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7.5},
+        {"kind": "DestroyEnemies", "title": "Destroy everybody", "is_additional": true}
+    ],
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
     "patches": [{"kind": "Dirt", "place": [5, 5], "radii": [6, 4]}],
     "streams": [
@@ -126,6 +131,16 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(level->enemies[1].order, EnemyOrder::Patrol);
         EXPECT_EQ(level->enemies[1].route, (std::vector<glm::vec2>{{10.0f, -30.0f}, {10.0f, -20.0f}}));
         EXPECT_TRUE(level->enemies[1].isRouteClosed);
+        ASSERT_EQ(level->missions.size(), 3u);
+        EXPECT_EQ(level->missions[0].enemy, EnemyKind::Scout);
+        EXPECT_FALSE(level->missions[0].isAdditional);
+        EXPECT_EQ(level->missions[1].kind, MissionKind::ReachPlace);
+        EXPECT_EQ(level->missions[1].title, "Reach the camp");
+        EXPECT_TRUE(level->missions[1].isHidden);
+        EXPECT_EQ(level->missions[1].place, glm::vec2(3.0f, -30.0f));
+        EXPECT_FLOAT_EQ(level->missions[1].radius, 7.5f);
+        EXPECT_TRUE(level->missions[2].isAdditional);
+        EXPECT_FALSE(level->missions[2].enemy.has_value());
         ASSERT_EQ(level->roads.size(), 1u);
         EXPECT_EQ(level->roads[0].points[1], glm::vec2(2.5f, 0.0f));
         ASSERT_EQ(level->patches.size(), 1u);
@@ -196,6 +211,14 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(GetError(Change("\"order\": \"Patrol\", ", "")).find("needs the \"order\""), std::string::npos);
         EXPECT_NE(GetError(Change("[[10, -30], [10, -20]]", "[]")).find("at least one point"), std::string::npos);
         EXPECT_NE(GetError(Change("\"Patrol\"", "\"DriveTo\"")).find("only the route of a patrol"), std::string::npos);
+    }
+
+    TEST(LevelFileTests, MistakesInMissionsAreReported)
+    {
+        EXPECT_NE(GetError(Change("\"Destroy all Scouts\"", "\"\"")), "");
+        EXPECT_NE(GetError(Change("\"enemy\": \"Scout\"", "\"enemy\": \"Scot\"")), "");
+        EXPECT_NE(GetError(Change(", \"radius\": 7.5", "")), "");
+        EXPECT_NE(GetError(Change("\"is_additional\": true", "\"radius\": 5")), "");
     }
 
     TEST(LevelFileTests, TextThatIsNotALevelIsReported)

@@ -12,6 +12,7 @@
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
+#include "Gameplay/Missions.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
 #include "Gameplay/ShockWaves.h"
@@ -142,6 +143,9 @@ namespace SmallCaliber::Gameplay
         // begins again.
         [[nodiscard]] float GetPlayerHealth() const;
 
+        // In the order of the level.
+        [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
+
         // Since the start of the level, between the last two ticks.
         [[nodiscard]] double GetTime(float interpolationFactor) const noexcept;
 
@@ -225,6 +229,8 @@ namespace SmallCaliber::Gameplay
         std::vector<BorderCorner> m_border;
         StartPlace m_playerStart;
         std::vector<EnemyPlace> m_enemies; // As the level has them
+        std::vector<Mission> m_missions;
+        std::vector<MissionState> m_missionStates; // In the same order
         TankBalance m_balance;
         std::optional<WreckKind> m_lastWreckKind;
         glm::vec3 m_lastPlayerPlace{0.0f};        // Where a player was destroyed

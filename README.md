@@ -53,6 +53,7 @@ console.
 | Aim the turret  | Mouse              | Right stick |
 | Fire            | Left mouse button  | Right trigger |
 | Zoom            | Mouse wheel        | Press the right stick |
+| Missions        | Tab                | Up on the D-pad |
 | Window / screen | Alt+Enter          |             |
 
 ## 📸 Screenshots
