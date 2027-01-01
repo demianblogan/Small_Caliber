@@ -1,4 +1,4 @@
-# Makes the models of the game again: Assets/Models/*.glb. Baking the textures takes a few minutes.
+# Makes the models of the game again: Assets/Models/*.glb. Baking takes about six minutes for a tank.
 #
 #   powershell -ExecutionPolicy Bypass -File Tools/Blender/MakeModels.ps1 [-Tanks <names>] [-Draft]
 #       [-Blender <path of blender.exe>]

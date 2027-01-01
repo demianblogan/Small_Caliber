@@ -136,7 +136,7 @@ def MakeScout(m):
     turret = Node("Turret")
     turret.Lathe((0, 0, -0.01), (0, 0, 1), [(0, 0.90), (0.06, 0.90)], m.steel, 36)
     turret.Lathe((0, 0, 0.04), (0, 0, 1), [(0, 0.94), (0.12, 0.95), (0.26, 0.88), (0.40, 0.74), (0.50, 0.56), (0.56, 0.34),
-                                           (0.57, 0.20)], m.paint, 36)
+                                           (0.57, 0.20)], m.castPaint, 36)
     turret.Lathe((0.30, -0.22, 0.51), (0, 0, 1), [(0, 0.24), (0.07, 0.24)], m.rubber, 20)  # The dark hole under the hatch
     hatch = Node("Hatch", (0.30, -0.49, 0.56), "Turret")  # Opens around its hinge
     Hatch(hatch, m, (0, 0.27, -0.05), 0.27, 0.09)
@@ -157,7 +157,22 @@ def MakeScout(m):
     for node in ofTurret:
         node.Scale(0.66)
     turret.origin = (0, -0.14, 1.02)
-    return ScaleTank(1.28, nodes + [inside, spareWheel, canister] + ofTurret, wheels + ends, TRACK_X, TRACK_WIDTH)
+
+    FACTOR = 1.28
+    def At(x, y, z): return tuple(FACTOR * value for value in (x, y, z))
+    def OnFront(x, y): return At(*front.At(x, y))
+    for y in (-0.90, 0.10):
+        m.AddDetail("Joint", At(0.70, y, 0.72), At(0.58, y, TOP), mirrored=True)
+    m.AddDetail("Weld", At(-0.57, -0.79, TOP), At(0.57, -0.79, TOP))
+    m.AddDetail("Joint", OnFront(0.30, 0.50), OnFront(0.30, 1.44), mirrored=True)
+    m.AddDetail("Bolts", OnFront(0.49, 0.56), OnFront(0.46, 1.42), mirrored=True)
+    m.AddDetail("Bolts", At(0.666, -1.30, 0.805), At(0.666, 0.62, 0.805), mirrored=True)
+
+    # The ball is cast of two halves.
+    def OnTurret(x, y, z): return At(0.66 * x, 0.66 * y - 0.14, 0.66 * z + 1.02)
+    m.AddDetail("Ring", OnTurret(0, 0, 0.30), radius=0.88 * 0.66 * FACTOR)
+    m.AddDetail("Rubbed", OnTurret(0.30, -0.22, 0.58), radius=0.38)
+    return ScaleTank(FACTOR, nodes + [inside, spareWheel, canister] + ofTurret, wheels + ends, TRACK_X, TRACK_WIDTH)
 
 
 # An ordinary tank, a little larger than that of the player: a square turret on a wide hull with drums at the back.
@@ -230,7 +245,27 @@ def MakeGrunt(m):
     for y in (1.38, 1.58):  # A brake with two rings
         gun.Lathe((0, y, 0), (0, 1, 0), [(0, 0.09), (0.02, 0.158), (0.12, 0.158), (0.14, 0.09)], m.steel, 16)
     gun.Lathe((0, 1.70, 0), (0, 1, 0), [(0, 0.135), (0.05, 0.135), (0.052, 0.072), (0, 0.063)], m.steel, 16)
-    return ScaleTank(0.94, nodes, wheels + ends, TRACK_X, TRACK_WIDTH)
+
+    FACTOR = 0.94
+    def At(x, y, z): return tuple(FACTOR * value for value in (x, y, z))
+    def OnFront(x, y): return At(*front.At(x, y))
+    m.AddDetail("Joint", OnFront(-0.08, 1.02), OnFront(-0.08, 1.72))
+    m.AddDetail("Bolts", OnFront(0.81, 1.10), OnFront(0.77, 2.20), mirrored=True)
+    m.AddDetail("Bolts", OnFront(-0.66, 2.06), OnFront(0.66, 2.06))
+    m.AddDetail("Joint", At(-0.93, -1.30, 1.34), At(0.93, -1.30, 1.34))
+    for y in (-1.85, -0.90, 0.02, 1.15):
+        m.AddDetail("Joint", At(0.85, y, 0.99), At(1.37, y, 0.99), mirrored=True)
+
+    def OnTurret(x, y, z): return At(x, y + 0.02, z + 1.34)
+    m.AddDetail("Joint", OnTurret(-0.88, 0.12, TOP), OnTurret(0.88, 0.12, TOP))
+    for y in (-0.855, 0.795):
+        m.AddDetail("Weld", OnTurret(-0.86, y, TOP), OnTurret(0.86, y, TOP))
+    m.AddDetail("Bolts", OnTurret(0.942, -0.84, 0.15), OnTurret(0.942, 0.82, 0.15), mirrored=True)
+    m.AddDetail("Bolts", OnTurret(0.46, 0.907, 0.15), OnTurret(0.86, 0.907, 0.15), mirrored=True)
+    m.AddDetail("Rubbed", OnTurret(-0.42, -0.38, TOP), radius=0.44)
+    m.AddDetail("Rubbed", OnTurret(0.40, -0.36, TOP), radius=0.40)
+    m.AddDetail("Rubbed", OnFront(-0.42, 1.24), radius=0.34)
+    return ScaleTank(FACTOR, nodes, wheels + ends, TRACK_X, TRACK_WIDTH)
 
 
 TANKS = {"Scout": MakeScout, "Grunt": MakeGrunt}

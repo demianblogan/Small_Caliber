@@ -90,7 +90,7 @@ The camera looks from above, never turns and is far from every object. So:
   |---------|-------------------------------------------------|-----------------|
   | Color   | Everything that is not paint: metal, mud, cloth | Amount of paint |
   | Surface | Occlusion, roughness, metalness                 | Not used        |
-  | Normal  | Chips, dents, cloth                             | Not used        |
+  | Normal  | Joints, welds, bolts, chips, cast metal, cloth  | Not used        |
 
   Their sides are powers of two, because the build compresses them in blocks of 4 × 4
   pixels.
@@ -100,6 +100,10 @@ The camera looks from above, never turns and is far from every object. So:
 - **Tanks are as vivid as the landscape.** The first paint had the colors of real metal and mud and looked
   dull on the meadow. Now the colors of the players are bright, metal, mud and canvas are more saturated and
   lighter than real ones, the paint has a slight gloss, and plates that look up are lighter than the sides.
+- **Tanks look as if they are in service:** neither new nor wrecks. Wear has clear borders, because soft spots looked like
+  clouds on the paint: chips down to the metal along edges, a few thin scratches, polished paint around hatches, mud on wheels
+  and tracks. Joints of plates, weld seams and rows of bolts are in the textures; each tank lists its own with `AddDetail`.
+  Turrets that are cast are a little uneven, plates are smooth: tiny bumps glitter on glossy paint.
 - The ground is made by `Tools/Textures/MakeGroundTextures.py`, blade by blade, from random numbers. Its
   materials were chosen on a page with variants: a summer meadow with clover, dry blades and small
   flowers, dark earth with stones, and golden sand with ripples of the wind.

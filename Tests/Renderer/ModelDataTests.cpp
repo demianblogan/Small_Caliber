@@ -84,7 +84,7 @@ namespace SmallCaliber::Renderer
         }
 
         EXPECT_EQ(tank->colorTexture.levels.front().width, 2048);
-        EXPECT_EQ(tank->normalTexture.levels.front().width, 1024);
+        EXPECT_EQ(tank->normalTexture.levels.front().width, 2048);
     }
 
     // Compression may change nothing but the textures.
