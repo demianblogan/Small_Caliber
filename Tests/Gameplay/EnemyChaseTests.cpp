@@ -55,9 +55,10 @@ namespace SmallCaliber::Gameplay
             const entt::entity tank = AddTank(enemy.place);
             m_registry.emplace<Enemy>(tank);
             m_registry.emplace<EnemySenses>(tank).ranges = EnemyRanges{.sightRadius = 18.0f, .pursuitRadius = 30.0f};
-            m_registry.emplace<EnemyPost>(tank,
-                                          EnemyPost{.line = CollectPost(enemy), .isPursuitEndless = enemy.isPursuitEndless});
-            if (enemy.order != EnemyOrder::Stand)
+            m_registry.emplace<EnemyPost>(tank, EnemyPost{.line = CollectPost(enemy),
+                                                          .isPursuitEndless = enemy.isPursuitEndless,
+                                                          .isHolding = enemy.order == EnemyOrder::Hold});
+            if (NeedsRoute(enemy.order))
                 m_registry.emplace<RouteDriving>(tank, CreateRouteDriving(enemy));
 
             return tank;
@@ -101,6 +102,19 @@ namespace SmallCaliber::Gameplay
         DrivingMap m_map{std::vector<glm::vec2>{{-60.0f, -60.0f}, {60.0f, -60.0f}, {60.0f, 60.0f}, {-60.0f, 60.0f}}, {}};
         entt::entity m_player = entt::null;
     };
+
+    TEST_F(EnemyChaseTests, WhoHoldsItsPlaceNeverLeavesIt)
+    {
+        const entt::entity enemy = AddEnemy(EnemyPlace{.order = EnemyOrder::Hold});
+        Run(3.0f);
+        EXPECT_TRUE(m_registry.get<EnemySenses>(enemy).isPlayerNoticed);
+        PutPlayer({0.0f, -5.0f}); // The others would back off
+        Run(2.0f);
+        PutPlayer({0.0f, -40.0f}); // Gone
+        Run(8.0f);
+
+        EXPECT_LT(glm::length(GetPlace(enemy)), 0.01f);
+    }
 
     TEST_F(EnemyChaseTests, EnemyComesNearAndStops)
     {

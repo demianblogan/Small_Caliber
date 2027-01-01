@@ -19,6 +19,7 @@ namespace SmallCaliber::Gameplay
         float speed = 40.0f;
         float range = 20.0f; // How far it flies if it hits nothing
         Physics::BodyHandle shooter;
+        std::vector<Physics::BodyHandle> passedBodies; // It flies through them, see FindPassedBodies()
     };
 
     // Where a shell has ended in this tick.

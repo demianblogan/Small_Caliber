@@ -32,6 +32,7 @@ namespace SmallCaliber::Editor
             {"Forest",
              {PropKind::LogPile, PropKind::ThickLogs, PropKind::Stump, PropKind::StumpWithAxe, PropKind::FallenTrunk,
               PropKind::Mushrooms}},
+            {"Sawmill", {PropKind::SawShed, PropKind::SawBench, PropKind::PlankStack, PropKind::LogCart}},
             {"Camp",
              {PropKind::ArmyTent, PropKind::RidgeTent, PropKind::SandbagWall, PropKind::SandbagArc, PropKind::Crate,
               PropKind::Barrel, PropKind::BlueBarrel, PropKind::Campfire, PropKind::AmmoBoxes, PropKind::RadioTable,

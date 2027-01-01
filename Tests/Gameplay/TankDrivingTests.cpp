@@ -95,6 +95,32 @@ namespace SmallCaliber::Gameplay
         entt::entity m_tank = entt::null;
     };
 
+    TEST_F(TankDrivingTests, HullTurnsToTheOrderedHeadingOnTheSpot)
+    {
+        GetDrive().orderedHeading = QuarterTurn;
+        Drive(glm::vec2(0.0f), 180);
+
+        EXPECT_NEAR(GetPlacement().heading, QuarterTurn, Tolerance);
+        EXPECT_LT(glm::length(GetPlacement().position), Tolerance);
+    }
+
+    TEST_F(TankDrivingTests, WhoDrivesBackwardsTurnsRoundOnTheWay)
+    {
+        Drive(Down, 60);
+        EXPECT_TRUE(GetDrive().isReversing);
+
+        GetDrive().orderedHeading = QuarterTurn * 2.0f;
+        Drive(Down, 240);
+        EXPECT_FALSE(GetDrive().isReversing);
+        EXPECT_NEAR(GetDrive().speed, GetDrive().handling.maxSpeed, Tolerance);
+        EXPECT_GT(GetPlacement().position.z, 0.0f); // Still down on the screen
+
+        // Without the order it goes on forwards.
+        GetDrive().orderedHeading.reset();
+        Drive(Down, 30);
+        EXPECT_FALSE(GetDrive().isReversing);
+    }
+
     TEST_F(TankDrivingTests, DrivesWhereTheKeysPointOnTheScreen)
     {
         for (const glm::vec2& direction : {Up, Left, Right, glm::normalize(Up + Right)})

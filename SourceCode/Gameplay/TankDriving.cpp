@@ -38,6 +38,18 @@ namespace SmallCaliber::Gameplay
         float TurnHull(TankDrive& drive, float& heading, float seconds)
         {
             const float orderedPart = std::min(glm::length(drive.moveDirection), 1.0f);
+            if (drive.orderedHeading.has_value())
+            {
+                const float maxTurn = drive.handling.turnSpeed * seconds;
+                heading += std::clamp(Core::CalculateTurn(heading, *drive.orderedHeading), -maxTurn, maxTurn);
+
+                // Negative if the order leads to the side of the rear.
+                const float way = glm::dot(drive.moveDirection, glm::vec2(-std::sin(heading), std::cos(heading)));
+                drive.isReversing = way < 0.0f;
+                const float speed = drive.isReversing ? drive.handling.reverseSpeed : drive.handling.maxSpeed;
+
+                return speed * drive.groundSpeedShare * drive.damageSpeedShare * std::clamp(way, -1.0f, 1.0f);
+            }
             if (orderedPart == 0.0f)
                 return 0.0f;
 

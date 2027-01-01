@@ -21,7 +21,8 @@ namespace SmallCaliber::Physics
     // Whether something that flies as high as a barrel gets over an obstacle.
     enum class ObstacleHeight
     {
-        Low, // A stump, the bank of deep water
+        Low,   // A stump, the bank of deep water
+        Cover, // Sandbags: a shell hits them, but a crew sees over them, and who is close to them fires over them
         High,
     };
 
@@ -69,8 +70,9 @@ namespace SmallCaliber::Physics
         // The same, but round, like the trunk of a tree. The radius is in meters.
         BodyHandle AddRoundObstacle(const glm::vec3& position, float radius, ObstacleHeight height = ObstacleHeight::High);
 
-        // Something light that only shells meet. Whatever drives gets through it as if it was not there.
-        BodyHandle AddTarget(const Box& box);
+        // Something light that only shells meet. Whatever drives gets through it as if it was not there. With the height Cover
+        // it is found by FindCover().
+        BodyHandle AddTarget(const Box& box, ObstacleHeight height = ObstacleHeight::High);
 
         // A low one with any shape: the points X and Z of a closed line around it, at least four.
         void AddOutline(std::span<const glm::vec2> points);
@@ -116,6 +118,11 @@ namespace SmallCaliber::Physics
         // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
         // box or a target, but not the one that has fired.
         [[nodiscard]] std::optional<Hit> FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const;
+        [[nodiscard]] std::optional<Hit> FindHit(const glm::vec3& from, const glm::vec3& to,
+                                                 std::span<const BodyHandle> ignored) const;
+
+        // Everything of the height Cover on this way, in any order.
+        [[nodiscard]] std::vector<Hit> FindCover(const glm::vec3& from, const glm::vec3& to) const;
 
     private:
         std::uint32_t m_world = 0; // The number that Box2D gave to its world, 0 if there is none

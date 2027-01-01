@@ -26,7 +26,7 @@ next*. It is reviewed after every release.
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
 | 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; the sounds of the battle; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
@@ -46,8 +46,8 @@ behind them. From 0.6 on, the weather decides how strong the wind is. The blast 
 explosion bends it from 0.5 on, together with the shots.
 
 **Help with aiming (0.5).** A stick gives only a direction, so hitting a
-distant tank with it is harder than with the mouse. The help is weak: only with a
-gamepad, only when an enemy is within 5° of the aim, never through walls and without
+distant tank with it is harder than with the mouse. The help works only
+with a gamepad, up to about 1.5 m beside the hull of an enemy, never through walls and without
 aiming ahead of a moving tank. The player can turn it off in Gameplay.
 
 ## 0.1: Foundation ✅
@@ -151,8 +151,8 @@ the editor.
 | 4 | `feat/enemy-driving`  | ✅     | The Scout is a tank with numbers of its own; a map of where tanks can drive, and the search for a way; the Scout stands still, patrols or drives to a goal; its order and the visible route are set in the editor; tanks let each other pass, cross a bridge one by one and never get stuck |
 | 5 | `feat/aim-distance`   | ✅     | A shell explodes where the player aims, with the mouse; with a stick the aim is always as far away as possible |
 | 6 | `feat/scout`          | ✅     | The enemies see far to the front, hear engines and shots; all distances can be set and seen in the editor, for a level, too; the Scout fires, chases, drives around its friends, looks after a noise, searches and returns; damage at the place of the hit and the end of a tank; wrecks that tanks push away; help with aiming for the gamepad |
-| 7 | `feat/hud`            | ⏳     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
-| 8 | `feat/level-1`        | ⏳     | Level 1 becomes longer, with new parts and models: a field of wheat, a sawmill, a larger camp |
+| 7 | `feat/hud`            | ✅     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
+| 8 | `feat/level-1`        | ✅     | Level 1 is 300 m long: a field of wheat, a sawmill that can be destroyed, barriers, a dense forest with a hidden path and a way around, a larger camp; firing from behind cover; the hull turns to its way; the camera looks where the player aims; light at the places to reach; the crate with supplies can be taken; with a gamepad the stick turns the turret, and the help with aiming is stronger |
 | 9 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
 | 10| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
 | 11| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
@@ -160,7 +160,7 @@ the editor.
 **Decided:**
 
 - **Bonuses wait for their levels in 0.6**: armor for level 2, the shield for level 5. The crate with supplies
-  of level 1 waits, too, because its reward belongs to level 2.
+  of level 1 can be found already, but its reward belongs to level 2 and waits, too.
 - Barrels and other things explode when a level needs it.
 - **An enemy that was hit has a small bar of its armor**, one cell for every shell that it needs; the player can switch
   these bars off. The tank itself shows its damage, too. The Scout has one stage (dents, soot, smoke, the
@@ -170,7 +170,7 @@ the editor.
   30 m from its post, which is the place where it stood or its route. At the edge it stops, but fires as long as it sees the player;
   later it drives back. It calls nobody for help. The distance is set for every tank in the editor and may be unlimited, for example
   for waves.
-- **A shell that hits nothing** explodes where the player aims, 4 to 20 m from the tank: in the grass, on the ground or in the
+- **A shell that hits nothing** explodes where the player aims, 4 to 25 m from the tank: in the grass, on the ground or in the
   water. The range is the same for the mouse and the gamepad.
 - **A tank sees** far to the front and only a little to the rear, and hears shots from all sides. So a way around an enemy is
   worth it.
@@ -183,7 +183,7 @@ the editor.
 - **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing
   splinters of steel and flakes of paint. Water splashes up, and its surface makes waves and becomes calm again.
 - **Barriers**, at first logs and sandbags, stop a tank. They catch shells and fall apart after the second hit,
-  then the way is free.
+  then the way is free. Who is close behind one fires over it.
 - **A bale of hay rolls** when a tank hits it, loses straw and comes to rest. A shell tears it apart.
 
 **Starting values, to be tried in the game:**

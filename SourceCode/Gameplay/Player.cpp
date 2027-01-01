@@ -1,12 +1,16 @@
 #include "Gameplay/Player.h"
 
 #include "Gameplay/AimAssist.h"
+#include "Gameplay/Breakables.h"
+#include "Gameplay/Cover.h"
+#include "Gameplay/Solid.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 #include "World/SceneObjects.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
@@ -23,9 +27,11 @@ namespace SmallCaliber::Gameplay
         constexpr float ShortestAim = 4.0f; // In meters: nearer than this, a tank would fire at its own tracks
 
         // The heading is 0 when the barrel points to -Z and grows counter-clockwise.
-        glm::vec3 FindBarrelDirection(const TankTurret& turret)
+        glm::vec3 FindBarrelDirection(const TankTurret& turret, float interpolationFactor = 1.0f)
         {
-            return glm::vec3(-std::sin(turret.heading), 0.0f, -std::cos(turret.heading));
+            const float heading = InterpolateHeading(turret, interpolationFactor);
+
+            return glm::vec3(-std::sin(heading), 0.0f, -std::cos(heading));
         }
 
         // How far one can go from a point in this direction and is still in the picture.
@@ -68,6 +74,41 @@ namespace SmallCaliber::Gameplay
             return isOnThing ? high : low;
         }
 
+        // The nearest thing in front of the tank that its shells would pass as its cover, although only shells clear the way
+        // there. Fences do not count: a tank drives through them.
+        std::optional<float> FindWayToBarrier(const entt::registry& registry, const Physics::PhysicsWorld& physics,
+                                              const glm::vec3& axis, const glm::vec3& direction)
+        {
+            std::optional<float> nearest;
+            for (const Physics::Hit& hit : physics.FindCover(axis, axis + direction * LongestWayToCover))
+            {
+                const entt::entity entity = FindSolid(registry, hit.body);
+                const Breakable* const thing = entity != entt::null ? registry.try_get<const Breakable>(entity) : nullptr;
+                const float way = glm::dot(hit.position - axis, direction);
+                if (thing != nullptr && thing->breakage.hitsToBreak > 0 && way < nearest.value_or(LongestWayToCover))
+                    nearest = way;
+            }
+
+            return nearest;
+        }
+
+        // Where the turret has to turn for the stick.
+        glm::vec3 FindStickDirection(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity tank,
+                                     const Renderer::Camera& camera, float aspectRatio)
+        {
+            const Player& player = registry.get<Player>(tank);
+            const glm::vec3 direction(player.aimDirection.x, 0.0f, -player.aimDirection.y); // Up on the screen is -Z
+            if (!player.isAimAssisted)
+                return direction;
+
+            glm::vec3 position = registry.get<World::Placement>(tank).position;
+            position.y = 0.0f;
+            const float longestWay = std::min(registry.get<TankDrive>(tank).handling.shellRange,
+                                              FindWayToEdge(position, direction, camera, aspectRatio));
+
+            return AssistAim(registry, physics, tank, direction, longestWay);
+        }
+
         bool IsTank(const entt::registry& registry, Physics::BodyHandle body)
         {
             const auto tanks = registry.view<const TankDrive, const Physics::BodyHandle>();
@@ -86,7 +127,11 @@ namespace SmallCaliber::Gameplay
                 continue;
 
             drive.moveDirection = controls.moveDirection;
+            drive.orderedHeading.reset();
+            if (controls.isTurningRound && glm::length(controls.moveDirection) > 0.0f)
+                drive.orderedHeading = std::atan2(-controls.moveDirection.x, controls.moveDirection.y);
             gun.isFiring = controls.isFiring;
+            player.stickTilt = std::min(glm::length(controls.aimDirection), 1.0f);
 
             if (glm::length(controls.aimDirection) > 0.0f)
             {
@@ -99,6 +144,23 @@ namespace SmallCaliber::Gameplay
             }
             player.aimPlace = controls.aimPlace;
         }
+    }
+
+    glm::vec2 FindLook(const entt::registry& registry)
+    {
+        // Of the way from the middle to the edge of the picture. In between, the camera moves softly.
+        constexpr float CalmShare = 0.35f;
+        constexpr float FullShare = 0.95f;
+
+        const auto players = registry.view<const Player>();
+        if (players.size() != 1)
+            return glm::vec2(0.0f);
+
+        const Player& player = registry.get<Player>(players.front());
+        if (!player.aimPlace.has_value())
+            return player.aimDirection * player.stickTilt;
+
+        return glm::sign(*player.aimPlace) * glm::smoothstep(CalmShare, FullShare, glm::abs(*player.aimPlace));
     }
 
     PlayerAim FindAim(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity tank,
@@ -114,7 +176,8 @@ namespace SmallCaliber::Gameplay
         glm::vec3 position = World::InterpolatePlacement(registry, tank, interpolationFactor).position;
         position.y = 0.0f;
 
-        glm::vec3 direction(player.aimDirection.x, 0.0f, -player.aimDirection.y); // Up on the screen is -Z
+        const glm::vec3 axis = position + glm::vec3(0.0f, barrelHeight, 0.0f);
+        glm::vec3 direction = FindBarrelDirection(registry.get<TankTurret>(tank), interpolationFactor);
         float distance = 0.0f;
         float height = 0.0f;
         if (player.aimPlace.has_value())
@@ -127,29 +190,31 @@ namespace SmallCaliber::Gameplay
 
             // Right on the tank there is no direction.
             constexpr float ShortestWay = 0.01f;
-            direction = wayLength > ShortestWay ? way / wayLength : FindBarrelDirection(registry.get<TankTurret>(tank));
+            direction = wayLength > ShortestWay ? way / wayLength : direction;
             if (distance == wayLength)
                 height = place.y;
         }
         else
         {
             // To set the distance with the tilt of a stick is tiresome, so it is always the longest one.
-            float wayToEdge = FindWayToEdge(position, direction, camera, aspectRatio);
-            if (player.isAimAssisted)
+            distance = std::max(std::min(range, FindWayToEdge(position, direction, camera, aspectRatio)), ShortestAim);
+
+            const std::optional<float> wayToBarrier = FindWayToBarrier(registry, physics, axis, direction);
+            if (wayToBarrier.has_value() && !IsEnemyAhead(registry, physics, tank, direction, range))
             {
-                direction = AssistAim(registry, physics, tank, direction, std::min(range, wayToEdge), interpolationFactor);
-                wayToEdge = FindWayToEdge(position, direction, camera, aspectRatio);
+                constexpr float Depth = 0.2f; // In meters, so that the shell meets it
+                distance = *wayToBarrier + Depth;
+                height = barrelHeight;
             }
-            distance = std::max(std::min(range, wayToEdge), ShortestAim);
         }
         PlayerAim aim{.point = position + direction * distance + glm::vec3(0.0f, height, 0.0f), .shellWay = distance};
 
         // It would be annoying if a shell fell to the ground one step before a tank.
         constexpr float Reach = 1.5f;       // In meters
         constexpr float WayOfTarget = 3.0f; // Longer than the way a tank gets away while the shell flies
-        const glm::vec3 axis = position + glm::vec3(0.0f, barrelHeight, 0.0f);
         const glm::vec3 end = axis + direction * std::min(distance + Reach, range);
-        const std::optional<Physics::Hit> hit = physics.FindHit(axis, end, ignoredBody);
+        const std::optional<Physics::Hit> hit =
+            physics.FindHit(axis, end, FindPassedBodies(physics, ignoredBody, axis, direction, distance));
         if (hit.has_value() && IsTank(registry, hit->body))
         {
             const float hitDistance = glm::dot(hit->position - axis, direction);
@@ -168,7 +233,17 @@ namespace SmallCaliber::Gameplay
         {
             const PlayerAim aim = FindAim(registry, physics, tank, camera, aspectRatio, 1.0f);
             turret.aimPoint = aim.point;
+            turret.softness.reset();
             gun.shellWay = aim.shellWay;
+            if (!player.aimPlace.has_value())
+            {
+                constexpr float AimDistance = 10.0f; // In meters. Only the direction matters
+                constexpr float Softness = 9.0f;     // Full speed from 40 degrees on
+
+                turret.aimPoint = registry.get<World::Placement>(tank).position +
+                                  FindStickDirection(registry, physics, tank, camera, aspectRatio) * AimDistance;
+                turret.softness = Softness;
+            }
         }
     }
 

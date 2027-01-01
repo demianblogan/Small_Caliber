@@ -34,6 +34,7 @@ add_executable(SmallCaliberTests
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
+    Gameplay/CoverTests.cpp
     Gameplay/DrivingMapTests.cpp
     Gameplay/EnemyChaseTests.cpp
     Gameplay/EnemyGunneryTests.cpp
@@ -56,6 +57,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelFileTests.cpp
     Gameplay/LevelItemsTests.cpp
     Gameplay/LevelResultTests.cpp
+    Gameplay/MissionSignsTests.cpp
     Gameplay/MissionsTests.cpp
     Gameplay/MuzzleBlastTests.cpp
     Gameplay/PlantMotionTests.cpp

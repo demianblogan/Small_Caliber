@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/AntiAliasing.h"
+#include "Renderer/Beacon.h"
 #include "Renderer/Camera.h"
 #include "Renderer/DLSSPreset.h"
 #include "Renderer/DebrisPiece.h"
@@ -110,6 +111,7 @@ namespace SmallCaliber::Renderer
         // Drawn after the puffs, in any order.
         std::vector<Flame> flames;
         std::vector<Glow> glows;
+        std::vector<Beacon> beacons;
 
         // Light everything around them. Only the first MaxLampCount ones are shown, see ShaderConstants.h.
         std::vector<Lamp> lamps;

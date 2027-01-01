@@ -1,5 +1,6 @@
 #include "Gameplay/Props.h"
 
+#include "Gameplay/MissionSigns.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Solid.h"
 #include "World/Components.h"
@@ -25,6 +26,7 @@ namespace SmallCaliber::Gameplay
         std::optional<Breakage> GetBreakage(PropKind kind)
         {
             constexpr glm::vec3 Wood(0.42f, 0.25f, 0.11f);
+            constexpr glm::vec3 FreshWood(0.64f, 0.44f, 0.21f);
             constexpr glm::vec3 WhiteWood(0.66f, 0.62f, 0.54f);
             constexpr glm::vec3 Straw(0.50f, 0.32f, 0.07f);
 
@@ -44,6 +46,14 @@ namespace SmallCaliber::Gameplay
                 case PropKind::LogPile:
                 case PropKind::ThickLogs:
                     return Breakage{.splinterColor = Wood, .splinterCount = 2, .hitsToBreak = 2};
+                case PropKind::PlankStack:
+                    return Breakage{.splinterColor = FreshWood, .splinterCount = 1, .hitsToBreak = 2};
+                case PropKind::LogCart: // Too heavy for a tank, but its wheels are weak
+                    return Breakage{.splinterColor = Wood, .splinterCount = 3, .hitsToBreak = 1};
+                case PropKind::SawShed:
+                    return Breakage{.splinterColor = Wood, .splinterCount = 1};
+                case PropKind::SawBench:
+                    return Breakage{.splinterColor = FreshWood, .splinterCount = 2};
                 case PropKind::SandbagWall:
                 case PropKind::SandbagArc:
                     return Breakage{.hitsToBreak = 2};
@@ -96,6 +106,12 @@ namespace SmallCaliber::Gameplay
             }
         }
 
+        bool IsFence(PropKind kind)
+        {
+            return kind == PropKind::RailFence || kind == PropKind::RailFencePost || kind == PropKind::PicketFence ||
+                   kind == PropKind::PicketFencePost;
+        }
+
         // Shells fly over what lies on the ground, and through reeds.
         bool CanBeShot(PropKind kind)
         {
@@ -106,12 +122,15 @@ namespace SmallCaliber::Gameplay
         {
             // A barrel is a little higher, but a shell that flew closely over sandbags would look as if it had missed them.
             constexpr float MinCoverHeight = 1.2f; // In meters
+            constexpr float MaxCoverHeight = 1.7f; // The turret of a tank still looks over it
 
             std::vector<Physics::BodyHandle> bodies;
             for (const FootprintPart& part : PlaceFootprint(place))
             {
-                const Physics::ObstacleHeight height =
-                    part.height >= MinCoverHeight ? Physics::ObstacleHeight::High : Physics::ObstacleHeight::Low;
+                const bool isCover = IsBarrier(place.kind) && part.height <= MaxCoverHeight;
+                const Physics::ObstacleHeight height = part.height < MinCoverHeight ? Physics::ObstacleHeight::Low
+                                                       : isCover                    ? Physics::ObstacleHeight::Cover
+                                                                                    : Physics::ObstacleHeight::High;
                 const glm::vec3 position(part.middle.x, 0.0f, part.middle.y);
                 if (part.radius > 0.0f)
                     bodies.push_back(physics.AddRoundObstacle(position, part.radius, height));
@@ -160,6 +179,9 @@ namespace SmallCaliber::Gameplay
         static constexpr std::array LogPile{FootprintPart{.size = glm::vec2(2.4f, 4.1f), .height = 1.48f}};
         static constexpr std::array ThickLogs{
             FootprintPart{.middle = glm::vec2(0.5f, 0.0f), .size = glm::vec2(3.7f, 4.6f), .height = 1.60f}};
+        static constexpr std::array PlankStack{FootprintPart{.size = glm::vec2(4.1f, 1.6f), .height = 1.25f}};
+        static constexpr std::array LogCart{
+            FootprintPart{.middle = glm::vec2(0.0f, -0.1f), .size = glm::vec2(2.1f, 5.0f), .height = 2.04f}};
         static constexpr std::array Stump{FootprintPart{.radius = 0.50f, .height = 0.85f}};
         static constexpr std::array SandbagWall{FootprintPart{.size = glm::vec2(5.4f, 0.55f), .height = 1.27f}};
         static constexpr std::array WoodenBridge{
@@ -201,6 +223,10 @@ namespace SmallCaliber::Gameplay
                 return LogPile;
             case PropKind::ThickLogs:
                 return ThickLogs;
+            case PropKind::PlankStack:
+                return PlankStack;
+            case PropKind::LogCart:
+                return LogCart;
             case PropKind::Stump:
             case PropKind::StumpWithAxe:
                 return Stump;
@@ -308,8 +334,11 @@ namespace SmallCaliber::Gameplay
                     prop, CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
                 if (const std::optional<Physics::Box> target = FindTarget(thing, registry.get<World::Placement>(prop));
                     target.has_value() && !IsBarrier(place.kind) && CanBeShot(place.kind))
-                    bodies.push_back(physics.AddTarget(*target));
+                    bodies.push_back(physics.AddTarget(*target, IsFence(place.kind) ? Physics::ObstacleHeight::Cover
+                                                                                    : Physics::ObstacleHeight::High));
             }
+            if (place.kind == PropKind::SupplyCrate)
+                registry.emplace<SupplyCrate>(prop); // Its box is the first node of the model
             if (!bodies.empty())
                 registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
         }

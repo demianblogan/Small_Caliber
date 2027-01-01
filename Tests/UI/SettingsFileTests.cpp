@@ -43,6 +43,7 @@ namespace SmallCaliber::UI
                     .isAimAssistOn = false,
                     .isTapeAlwaysVisible = true,
                     .isCameraShakeOn = false,
+                    .cameraLook = 40,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
             .logWindow =

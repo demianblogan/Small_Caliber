@@ -11,8 +11,10 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -67,6 +69,25 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    void LetSeenEnemiesFire(entt::registry& registry, const Renderer::Camera& camera, float aspectRatio)
+    {
+        const glm::mat4 matrix = Renderer::CalculateViewProjection(camera, aspectRatio);
+        for (const auto [tank, gunner, placement] : registry.view<EnemyGunner, const World::Placement>().each())
+        {
+            const glm::vec4 place = matrix * glm::vec4(placement.position, 1.0f);
+            if (std::max(std::abs(place.x), std::abs(place.y)) <= place.w)
+                gunner.mayFire = true;
+        }
+    }
+
+    void LetEnemiesFireBack(entt::registry& registry, const glm::vec3& place)
+    {
+        for (const auto [tank, gunner, senses, placement] :
+             registry.view<EnemyGunner, const EnemySenses, const World::Placement>().each())
+            if (glm::distance(GetFlat(placement.position), GetFlat(place)) <= senses.ranges.shotRadius)
+                gunner.mayFire = true;
+    }
+
     bool IsFireLineFree(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity shooter,
                         glm::vec2 place, glm::vec2 target)
     {
@@ -85,16 +106,16 @@ namespace SmallCaliber::Gameplay
         constexpr float ReactionTime = 0.5f; // In seconds
         constexpr float LargestMiss = 0.4f;  // How far beside the middle of the player the barrel may point, in meters
 
-        for (const auto [tank, gunner, senses, gun, drive, rig, turret, placement] :
+        for (const auto [tank, enemy, gunner, senses, gun, drive, rig, turret, placement] :
              registry
-                 .view<EnemyGunner, const EnemySenses, TankGun, const TankDrive, const TankRig, const TankTurret,
+                 .view<const Enemy, EnemyGunner, const EnemySenses, TankGun, const TankDrive, const TankRig, const TankTurret,
                        const World::Placement>()
                  .each())
         {
             gun.isFiring = false;
             if (!senses.suspiciousPlace.has_value())
-                gunner.timeWithPlayer = 0.0f;
-            if (!senses.isPlayerNoticed)
+                gunner = EnemyGunner{};
+            if (!senses.isPlayerNoticed || (enemy.kind == EnemyKind::Scout && !gunner.mayFire))
                 continue;
 
             gunner.timeWithPlayer += seconds;

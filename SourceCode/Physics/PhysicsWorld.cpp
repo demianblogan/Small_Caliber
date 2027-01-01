@@ -17,12 +17,16 @@ namespace SmallCaliber::Physics
         constexpr std::uint64_t MovingCategory = 2;
         constexpr std::uint64_t LowCategory = 4;
         constexpr std::uint64_t TargetCategory = 8;
+        constexpr std::uint64_t CoverCategory = 16;
+        constexpr std::uint64_t LightCoverCategory = 32; // A target like a fence
 
         b2ShapeDef CreateObstacleDefinition(ObstacleHeight height)
         {
             b2ShapeDef definition = b2DefaultShapeDef();
             if (height == ObstacleHeight::Low)
                 definition.filter.categoryBits = LowCategory;
+            if (height == ObstacleHeight::Cover)
+                definition.filter.categoryBits = CoverCategory;
 
             return definition;
         }
@@ -152,11 +156,11 @@ namespace SmallCaliber::Physics
         return BodyHandle{b2StoreBodyId(body)};
     }
 
-    BodyHandle PhysicsWorld::AddTarget(const Box& box)
+    BodyHandle PhysicsWorld::AddTarget(const Box& box, ObstacleHeight height)
     {
         const b2BodyId body = AddBody(m_world, box, b2_staticBody);
         b2ShapeDef definition = b2DefaultShapeDef();
-        definition.filter.categoryBits = TargetCategory;
+        definition.filter.categoryBits = height == ObstacleHeight::Cover ? LightCoverCategory : TargetCategory;
         definition.filter.maskBits = b2DefaultQueryFilter().categoryBits; // So only rays find it
         const b2Polygon shape = b2MakeBox(box.size.x * 0.5f, box.size.y * 0.5f);
         b2CreatePolygonShape(body, &definition, &shape);
@@ -260,7 +264,7 @@ namespace SmallCaliber::Physics
     std::optional<glm::vec3> PhysicsWorld::FindObstacle(const glm::vec3& from, const glm::vec3& to) const
     {
         b2QueryFilter filter = b2DefaultQueryFilter();
-        filter.maskBits = ~(MovingCategory | TargetCategory);
+        filter.maskBits = ~(MovingCategory | TargetCategory | LightCoverCategory);
         const b2RayResult result = b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter);
         if (!result.hit)
             return std::nullopt;
@@ -271,16 +275,22 @@ namespace SmallCaliber::Physics
     bool PhysicsWorld::IsSightFree(const glm::vec3& from, const glm::vec3& to) const
     {
         b2QueryFilter filter = b2DefaultQueryFilter();
-        filter.maskBits = ~(LowCategory | MovingCategory | TargetCategory);
+        filter.maskBits = ~(LowCategory | CoverCategory | MovingCategory | TargetCategory | LightCoverCategory);
 
         return !b2World_CastRayClosest(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter).hit;
     }
 
     std::optional<Hit> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to, BodyHandle ignored) const
     {
+        return FindHit(from, to, std::span(&ignored, 1));
+    }
+
+    std::optional<Hit> PhysicsWorld::FindHit(const glm::vec3& from, const glm::vec3& to,
+                                             std::span<const BodyHandle> ignored) const
+    {
         struct Search
         {
-            std::uint64_t ignoredBody = 0;
+            std::span<const BodyHandle> ignored;
             std::optional<Hit> nearest;
         };
 
@@ -289,7 +299,7 @@ namespace SmallCaliber::Physics
         {
             Search& search = *static_cast<Search*>(context);
             const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
-            if (body == search.ignoredBody)
+            if (std::ranges::contains(search.ignored, BodyHandle{body}))
                 return -1.0f;
 
             search.nearest = Hit{.position = FromBox2D(point), .side = FromBox2D(normal), .body = BodyHandle{body}};
@@ -297,11 +307,31 @@ namespace SmallCaliber::Physics
             return share;
         };
 
-        Search search{.ignoredBody = ignored.value, .nearest = std::nullopt};
+        Search search{.ignored = ignored, .nearest = std::nullopt};
         b2QueryFilter filter = b2DefaultQueryFilter();
         filter.maskBits = ~LowCategory;
         b2World_CastRay(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter, examine, &search);
 
         return search.nearest;
+    }
+
+    std::vector<Hit> PhysicsWorld::FindCover(const glm::vec3& from, const glm::vec3& to) const
+    {
+        // The answer 1 tells Box2D to go on with the whole way.
+        const auto collect = [](b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float, void* context)
+        {
+            static_cast<std::vector<Hit>*>(context)->push_back(Hit{.position = FromBox2D(point),
+                                                                   .side = FromBox2D(normal),
+                                                                   .body = BodyHandle{b2StoreBodyId(b2Shape_GetBody(shape))}});
+
+            return 1.0f;
+        };
+
+        std::vector<Hit> hits;
+        b2QueryFilter filter = b2DefaultQueryFilter();
+        filter.maskBits = CoverCategory | LightCoverCategory;
+        b2World_CastRay(b2LoadWorldId(m_world), ToBox2D(from), ToBox2D(to - from), filter, collect, &hits);
+
+        return hits;
     }
 }

@@ -6,7 +6,7 @@
 # Every thing is a .glb file. A fence is put together from sections of 2 m; each has a post at its left end, and a single post
 # closes the row. Every part that flies away when a tank breaks a thing is a node of its own. The game reads from the name
 # what happens to it: Post, Stone, Log, Shaft and Mushroom only when the hull itself touches them, Barrel and Bale roll, Heap is hidden in the Bale, Hay, Tent,
-# Net, Parachute and Reeds are pressed flat, Ash stays, and all others fly away together. See
+# Net, Parachute and Reeds are pressed flat, Ash and Sawdust stay, and all others fly away together. See
 # SourceCode/Gameplay/Breakables.cpp.
 #
 # Needs numpy; Blender brings a Python with it, see MakeProps.ps1. Z is up here, lengths are in meters.
@@ -1194,6 +1194,153 @@ def MakeShell():
     return Palette((.75, .42, .14), (.62, .20, .06)), {"Shell": shell}
 
 
+SAWMILL_COLORS = Palette((.185, .110, .060), (.640, .440, .215), (.420, .255, .110), (.285, .190, .110), (.330, .350, .370),
+                         (.740, .520, .220), (.450, .050, .025), (.050, .052, .056))
+SAWDUST, ENAMEL, IRON = range(5, 8)  # After the colors of the logs
+
+
+def AddLyingBoards(nodes, random, name, start, size, counts, gap):
+    """Layers of boards along X with thin strips between them, so that the air dries the wood."""
+    LENGTH, WIDTH, THICKNESS = size
+    x, y, z = start
+    for layer in range(counts[1]):
+        height = z + layer * (THICKNESS + 0.05) + THICKNESS / 2
+        for index in range(counts[0]):
+            across = y + (index - (counts[0] - 1) / 2) * (WIDTH + gap)
+            length = LENGTH * random.uniform(0.95, 1.02)
+            AddBoardNode(nodes, f"{name}{len(nodes) + 1}", (x + random.uniform(-0.07, 0.07), across, height),
+                         (length, WIDTH, THICKNESS), FRESH_WOOD, random.uniform(0.80, 1.16),
+                         MakeTurn(random.normal() * 0.006))
+        if layer + 1 < counts[1]:
+            for along in (-0.36, 0, 0.36):
+                AddBoardNode(nodes, f"Strip{len(nodes) + 1}", (x + along * LENGTH, y, height + THICKNESS / 2 + 0.025),
+                             (0.08, counts[0] * (WIDTH + gap), 0.05), RING, 0.9)
+
+
+def MakePlankStack():
+    """Fresh boards that dry in the yard of the sawmill. The topmost ones lie across."""
+    random, nodes = numpy.random.default_rng(81), {}
+    for along in (-1.3, 1.3):
+        AddBoardNode(nodes, f"Beam{len(nodes) + 1}", (along, 0, 0.08), (0.18, 1.7, 0.16), GREY_WOOD, 0.9)
+    AddLyingBoards(nodes, random, "Board", (0, 0, 0.16), (4.0, 0.27, 0.10), (5, 6), 0.03)
+    for index, (x, y, turn) in enumerate(((0.1, 0.2, 0.16), (-0.2, -0.32, -0.10))):
+        AddBoardNode(nodes, f"Top{index + 1}", (x, y, 1.14 + index * 0.02), (3.9, 0.27, 0.09), FRESH_WOOD, 1.2, MakeTurn(turn))
+    AddBoardNode(nodes, "Leaning", (0.5, -0.98, 0.50), (3.6, 0.25, 0.08), FRESH_WOOD, 1.1, MakeTurn(0.05, 0, 1.05))
+    return SAWMILL_COLORS, nodes
+
+
+def MakeLogCart():
+    """A long cart with three thick logs between its stakes. No horse is there, so its pole lies on the ground."""
+    random, nodes = numpy.random.default_rng(82), {}
+    AXLES, RADIUS = (-1.45, 1.45), 0.52
+    for axle, y in enumerate(AXLES):
+        AddRodNode(nodes, f"Axle{axle + 1}", (-0.98, y, RADIUS), (0.98, y, RADIUS), 0.07, IRON, 1.0)
+        AddBoardNode(nodes, f"Bunk{axle + 1}", (0, y, RADIUS + 0.20), (1.66, 0.24, 0.24), GREY_WOOD, 1.0)
+        for side in (-1, 1):
+            nodes[f"Wheel{axle * 2 + (side + 3) // 2}"] = MakeCartWheel((side * 1.0, y, RADIUS), RADIUS, RING, IRON)
+            stake = PropMesh()
+            stake.AddBoard((side * 0.83, y, RADIUS + 0.62), (0.10, 0.12, 0.95), RING, 1.1, side * 0.10)
+            stake.AddBoard((side * 0.80, y, RADIUS + 0.28), (0.14, 0.16, 0.06), IRON, 1.2, side * 0.10)
+            nodes[f"Stake{axle * 2 + (side + 3) // 2}"] = stake
+    AddRodNode(nodes, "Spine", (0, -1.9, RADIUS + 0.03), (0, 1.9, RADIUS + 0.03), 0.07, GREY_WOOD, 0.9)
+    AddRodNode(nodes, "Pole", (0, -1.7, RADIUS), (0.12, -3.9, 0.06), 0.055, RING, 1.1)
+    AddRodNode(nodes, "PoleBar", (-0.32, -3.55, 0.17), (0.54, -3.52, 0.17), 0.035, GREY_WOOD, 1.0)
+    for index, (x, z, radius, length) in enumerate(((-0.37, 1.15, 0.35, 4.9), (0.37, 1.13, 0.33, 5.2), (0.01, 1.72, 0.32, 4.6))):
+        nodes[f"Log{index + 1}"] = MeshCopy(MakeLogs(random, 1, length, radius)[0], MakeTurn(random.normal() * 0.012),
+                                            numpy.array((x, 0.1, z)))
+    return SAWMILL_COLORS, nodes
+
+
+def MakeSawBlade(middle, radius):
+    """Upright along X, with its axle along Y."""
+    blade, TEETH = PropMesh(), 26
+    x, y, z = middle
+    blade.AddRound((x, y - 0.025, z), [(0, 0), (radius, 0), (radius, 0.05), (0, 0.05)], STEEL, 1.6, (0, 1, 0), 32)
+    for tooth in range(TEETH):
+        angle = 2 * math.pi * tooth / TEETH
+        points = [(x + math.cos(angle + turn) * reach, y - 0.02, z + math.sin(angle + turn) * reach)
+                  for turn, reach in ((0, radius * 0.97), (0.20, radius * 0.97), (0.20, radius * 1.13))]
+        blade.AddPlate(points, (x, y + 1, z), STEEL, 1.9, 0.04)
+    blade.AddRound((x, y - 0.09, z), [(0, 0), (0.15, 0), (0.15, 0.18), (0, 0.18)], IRON, 1.2, (0, 1, 0), 14)
+    return blade
+
+
+def MakeSawdust(random, middle, radii, height):
+    heap = PropMesh()
+
+    def FindPoint(out, around):
+        angle = around * 2 * math.pi
+        reach = out * (1 + 0.10 * math.sin(angle * 3 + 1) + 0.06 * math.sin(angle * 5))
+        return (middle[0] + math.cos(angle) * radii[0] * reach, middle[1] + math.sin(angle) * radii[1] * reach,
+                middle[2] + height * (0.5 + 0.5 * math.cos(math.pi * out)) * (1 + 0.1 * math.sin(angle * 2)) - 0.01)
+
+    heap.AddCloth(FindPoint, numpy.array(middle) - (0, 0, 3), SAWDUST, 1.0, random, (9, 26))
+    return heap
+
+
+def MakeSawShed():
+    """A roof on six posts with dry boards under it."""
+    random, nodes = numpy.random.default_rng(83), {}
+    FRONT, BACK, HIGH, LOW, WIDTH, COUNT = -2.5, 2.5, 3.3, 2.35, 9.0, 24
+    SLOPE = -math.atan2(HIGH - LOW, BACK - FRONT)
+
+    def FindHeight(y):
+        return HIGH + (LOW - HIGH) * (y - FRONT) / (BACK - FRONT)
+
+    for x in (-4.0, 0, 4.0):
+        for y in (-2.15, 2.1):
+            top = FindHeight(y) - 0.16
+            AddBoardNode(nodes, f"Pillar{len(nodes) + 1}", (x, y, top / 2), (0.22, 0.22, top), GREY_WOOD,
+                         random.uniform(0.85, 1.1))
+    for index, y in enumerate((-2.15, 0, 2.1)):
+        AddBoardNode(nodes, f"Beam{index + 1}", (0, y, FindHeight(y) - 0.11), (WIDTH, 0.18, 0.18), RING, 0.95)
+    for index in range(COUNT):  # Every second board lies on its neighbours
+        isNew, isShort = index in (5, 15, 16), index == 19
+        y = 0.6 if isShort else 0
+        middle = ((index - (COUNT - 1) / 2) * WIDTH / COUNT, y + random.uniform(-0.07, 0.07),
+                  FindHeight(y) + 0.03 + 0.055 * (index % 2))
+        AddBoardNode(nodes, f"Roof{index + 1}", middle, (WIDTH / COUNT + 0.07, 3.9 if isShort else 5.6, 0.06),
+                     FRESH_WOOD if isNew else GREY_WOOD, 0.95 if isNew else random.uniform(0.82, 1.22),
+                     MakeTurn(random.normal() * 0.008, 0, SLOPE))
+    AddLyingBoards(nodes, random, "Board", (-2.1, 0.9, 0.05), (3.0, 0.30, 0.12), (4, 3), 0.03)
+    return SAWMILL_COLORS, nodes
+
+
+def MakeSawBench():
+    """The saw stands under the open sky, or nobody would see it from above. The log comes from the left, boards leave on the
+    right."""
+    random, nodes = numpy.random.default_rng(85), {}
+    TABLE, BLADE = 0.72, (0.45, 0, 1.05)
+    for side in (-1, 1):
+        AddBoardNode(nodes, f"Rail{(side + 3) // 2}", (0, side * 0.42, TABLE), (10.4, 0.16, 0.18), GREY_WOOD, 1.1)
+    for index, x in enumerate((-4.8, -2.9, -1.0, 1.2, 3.0, 4.8)):
+        trestle = PropMesh()
+        trestle.AddBoard((x, 0, TABLE - 0.14), (0.16, 1.25, 0.12), RING, 0.9)
+        for side in (-1, 1):
+            trestle.AddBoard((x, side * 0.52, 0.30), (0.13, 0.13, 0.64), RING, 0.85)
+        nodes[f"Trestle{index + 1}"] = trestle
+    for index, x in enumerate((1.9, 2.6, 3.7, 4.4)):
+        AddRodNode(nodes, f"Roller{index + 1}", (x, -0.42, TABLE + 0.07), (x, 0.42, TABLE + 0.07), 0.06, IRON, 1.6)
+    # Not called a log: it would stay in the air when a tank breaks the bench far from its middle.
+    nodes["Timber"] = MeshCopy(MakeLogs(random, 1, 4.6, 0.38)[0], MakeTurn(math.pi / 2), numpy.array((-2.45, 0, TABLE + 0.45)))
+    for index, side in enumerate((-1, 1)):
+        AddBoardNode(nodes, f"Board{index + 1}", (3.15, side * 0.18, TABLE + 0.18), (3.6, 0.28, 0.11), FRESH_WOOD, 1.15,
+                     MakeTurn(side * 0.03))
+    nodes["Blade"] = MakeSawBlade(BLADE, 0.72)
+
+    # It turns the blade.
+    engine, (x, y, z) = PropMesh(), (BLADE[0], 1.35, BLADE[2])
+    engine.AddBoard((x, y, 0.12), (1.5, 0.95, 0.24), GREY_WOOD, 0.8)
+    engine.AddBoard((x + 0.1, y, 0.68), (1.05, 0.62, 0.90), ENAMEL, 1.1, cut=0.05)
+    engine.AddRound((x - 0.2, y, 1.12), [(0, 0), (0.16, 0), (0.16, 0.20), (0.07, 0.24), (0.07, 0.55), (0, 0.55)], IRON, 1.3,
+                    sides=12)
+    engine.AddRound((x, y - 0.46, z), [(0, 0), (0.34, 0), (0.34, 0.13), (0, 0.13)], IRON, 1.5, (0, 1, 0), 20)
+    nodes["Engine"] = engine
+    AddRodNode(nodes, "Axle", (x, 0, z), (x, y - 0.4, z), 0.05, STEEL, 1.2)
+    nodes["Sawdust"] = MakeSawdust(random, (0.9, -1.25, 0), (1.35, 0.85), 0.45)
+    return SAWMILL_COLORS, nodes
+
+
 PROPS = {
     "Boulder": MakeBoulder,
     "FlatBoulder": MakeFlatBoulder,
@@ -1226,6 +1373,10 @@ PROPS = {
     "Lookout": MakeLookout,
     "SupplyCrate": MakeSupplyCrate,
     "Shell": MakeShell,
+    "SawShed": MakeSawShed,
+    "SawBench": MakeSawBench,
+    "PlankStack": MakePlankStack,
+    "LogCart": MakeLogCart,
 }
 
 

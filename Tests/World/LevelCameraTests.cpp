@@ -244,6 +244,52 @@ namespace SmallCaliber::World
         EXPECT_NEAR(glm::distance(middle.target - middle.position, corner.target - corner.position), 0.0f, Tolerance);
     }
 
+    TEST(LevelCameraTests, LookingDownShowsAsMuchAsAScoutSees)
+    {
+        constexpr LevelSize HugeLevel{.width = 300.0f, .depth = 300.0f};
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide, HugeLevel);
+        const auto look = [&](const glm::vec2& side)
+        {
+            camera.Look(side);
+            for (int tick = 0; tick < 180; ++tick)
+                camera.Update(glm::vec3(0.0f), Wide, TickSeconds);
+        };
+        EXPECT_LT(FindGroundPoint(camera, Wide, {0.0f, -1.0f}).z, 13.0f);
+
+        look({0.0f, -1.0f});
+        EXPECT_GT(FindGroundPoint(camera, Wide, {0.0f, -1.0f}).z, 19.0f);
+        EXPECT_LT(FindPlaceInPicture(camera.GetCamera(Wide, 1.0f), Wide, glm::vec3(0.0f)).y, 0.8f); // The tank is still seen
+
+        look({1.0f, 1.0f});
+        EXPECT_NEAR(camera.GetCamera(Wide, 1.0f).target.x, ViewSettings{}.lookSide, Tolerance);
+        EXPECT_NEAR(camera.GetCamera(Wide, 1.0f).target.z, -ViewSettings{}.lookUp, Tolerance);
+
+        look({0.0f, 0.0f});
+        EXPECT_NEAR(glm::length(camera.GetCamera(Wide, 1.0f).target), 0.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, LookStopsAtTheEdgeOfTheLevel)
+    {
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f, 0.0f, 30.0f), Wide);
+        const glm::vec3 target = camera.GetCamera(Wide, 1.0f).target;
+        camera.Look({0.0f, -1.0f});
+        for (int tick = 0; tick < 180; ++tick)
+            camera.Update(glm::vec3(0.0f, 0.0f, 30.0f), Wide, TickSeconds);
+
+        EXPECT_NEAR(glm::distance(camera.GetCamera(Wide, 1.0f).target, target), 0.0f, Tolerance);
+    }
+
+    TEST(LevelCameraTests, WidestViewDoesNotDependOnTheZoom)
+    {
+        LevelCamera camera = CreateCameraAt(glm::vec3(0.0f), Wide);
+        const Renderer::Camera wide = camera.GetWidestView(Wide);
+        camera.ToggleZoom();
+        camera.Reset(glm::vec3(0.0f), Wide);
+
+        EXPECT_NEAR(glm::distance(camera.GetWidestView(Wide).position, wide.position), 0.0f, Tolerance);
+        EXPECT_LT(camera.GetCamera(Wide, 1.0f).position.y, wide.position.y * 0.6f);
+    }
+
     TEST(OverviewCameraTests, ShowsTheWholeLevel)
     {
         constexpr LevelSize DeepLevel{.width = 40.0f, .depth = 500.0f};

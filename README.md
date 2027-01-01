@@ -52,6 +52,7 @@ console.
 | Drive           | W, A, S, D         | Left stick  |
 | Aim the turret  | Mouse              | Right stick |
 | Fire            | Left mouse button  | Right trigger |
+| Turn to aim     | Space, held        | Left trigger, held |
 | Zoom            | Mouse wheel        | Press the right stick |
 | Missions        | Tab                | Up on the D-pad |
 | Window / screen | Alt+Enter          |             |

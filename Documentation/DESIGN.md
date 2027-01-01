@@ -28,6 +28,11 @@ level. The camera follows the tank softly and stops at the edge of the level. A
 level that fits on the screen therefore has a camera that stands still: small
 first levels and large later ones need no different rules.
 
+**The camera looks where the player aims.** Because of the tilt it shows 18 m above the tank,
+but only 12.6 m below it, less than a Scout sees. When the cross comes near the edge of the
+picture, or the right stick is pushed, the camera moves softly to that side: up to 7 m down,
+3 m up and 4 m to the sides. It can be weakened or switched off, and is off for two players.
+
 **The player can come nearer**, down to 23 m, with the mouse wheel or by pressing the right
 stick, which switches between the two ends. Nobody sees more than 46 m, so the zoom is a
 matter of taste and no advantage.
@@ -42,12 +47,17 @@ up to a limit, beyond which they cannot drive apart.
 | Drive         | `W` `A` `S` `D`     | Left stick    |
 | Aim           | Mouse               | Right stick   |
 | Fire          | Left mouse button   | Right trigger |
+| Turn round    | `Space`, held       | Left trigger, held |
 | Missions      | `Tab`               | D-pad up      |
 
 The keys and the stick give a **direction on the screen**, not "forward" and
 "turn": `W` drives up, `D` right, `W`+`D` diagonally, and the hull turns to where
 the tank drives. The stick allows any direction through 360° and also driving slowly. Driving
 diagonally is not faster.
+
+A tank that is sent to the side of its rear drives backwards, which is slower. While **Turn round** is held, the front of
+the hull turns to where the tank drives, without stopping, so the player decides when to drive forwards again. Without an
+order to drive nothing happens.
 
 **Every action can be changed** in the settings of the game and may have a
 second, alternative button. The table shows the values at the first start.
@@ -60,13 +70,16 @@ sliders in the developer console. The numbers are kept in a file of the game.
 gamepad, a key, or a movement of the mouse.
 
 **A shell explodes where the aim is**, if nothing stops it before. The aim is at least 4 m
-and at most 20 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
+and at most 25 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
 tank is up to 1.5 m behind the aim, the shell flies on and hits it. A stick gives only the
 direction: the aim is always as far away as possible, but in the picture, and stays there when the stick is let go.
+Right behind sandbags, logs or planks, where only shells clear the way, the stick aims at them, but as soon as an enemy is in
+that direction the shells fly over them, as over every cover.
 
 The aim follows the mouse at once, the turret follows the aim a little later: this
 feels direct and still has weight. A dotted line from the barrel shows where a
-shot would go now.
+shot would go now. **The stick turns the turret itself**: the cross stays at the barrel and is as fast as the turret, which
+slows down softly before it points where the stick does.
 
 **The aim tells what a shot would do.** It is a white cross that faces the screen. When a shot would hit an enemy now,
 because the barrel points at it and nothing is between, the cross turns red with a white edge and four red corners close
@@ -198,6 +211,11 @@ player sees how many enemies are left, the number of the wave and the time until
 **Every level has an extra task.** It gives a star and makes the next level easier: more bonuses, more time or
 fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
 tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
+
+**Green is where to go, yellow is what to take.** A place that only has to be reached is a glowing green circle, and a second
+ring rises from it again and again and is gone at once in the air. When the player drives in, rings fly up and a column of
+light flashes. A thing to take has a yellow outline from the start of the level; it flies into the tank, and the tank shines.
+A place where the player has to stay for a while will look different.
 
 **The missions are on a note of paper.** At the start of a level it is large at the top, then it flies into the corner and
 hides behind the left edge. Two bookmarks stay there: a red one for the main missions and a smaller blue one for the

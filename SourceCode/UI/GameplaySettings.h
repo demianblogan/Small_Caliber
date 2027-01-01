@@ -25,6 +25,9 @@ namespace SmallCaliber::UI
         // Whether shots and blows push the camera for a moment. Some people get sick from it.
         bool isCameraShakeOn = true;
 
+        // How far the camera moves towards the aim at the edge of the picture, in percent. At 0 the tank stays in the middle.
+        int cameraLook = 100;
+
         bool operator==(const GameplaySettings&) const = default;
     };
 }

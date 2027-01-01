@@ -13,6 +13,7 @@
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/LevelResult.h"
+#include "Gameplay/MissionSigns.h"
 #include "Gameplay/Missions.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
@@ -70,6 +71,7 @@ namespace SmallCaliber::Gameplay
         void SetAimSize(float size) noexcept; // 1 is the usual one
         void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
+        void SetCameraLook(float share) noexcept; // How far the camera follows the aim: from 0 to 1
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
         // The light that the designer of the level has chosen.
@@ -253,6 +255,7 @@ namespace SmallCaliber::Gameplay
         std::vector<EnemyPlace> m_enemies; // As the level has them
         std::vector<Mission> m_missions;
         std::vector<MissionState> m_missionStates; // In the same order
+        MissionSigns m_missionSigns;
         std::optional<int> m_starSeconds;
         BattleCounts m_counts;
         std::optional<LevelResult> m_result;
@@ -265,6 +268,7 @@ namespace SmallCaliber::Gameplay
         World::LevelCamera m_camera;
         float m_aimSize = 1.0f;
         bool m_isCameraShakeOn = true;
+        float m_cameraLook = 1.0f; // See SetCameraLook()
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
         // Since the start of the level at the last two ticks, in seconds.

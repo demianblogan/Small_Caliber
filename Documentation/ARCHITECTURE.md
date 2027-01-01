@@ -425,6 +425,11 @@ tiles once in a frame and writes it into a buffer. The passes for the depth and 
 `GrassShape.hlsli` builds the vertices. When every vertex calculated its whole blade by itself, a frame with the TAA took
 0.6 ms longer, and 0.1 to 0.3 ms without anti-aliasing.
 
+**Stubble** is what is left on a field after the harvest. It is no kind of ground of its own: the alpha of the map says
+which share of the meadow is a field. There the ground is earth covered with straw, and the same compute shader puts the
+blades into rows and makes them short, stiff and golden. A field has as many blades as a meadow, and tracks and shells
+press and burn it in the same way.
+
 Tried for the grass and left out:
 
 - Leaving out single blades beside the picture and on bare ground, on the video card with an indirect draw: the search
@@ -482,6 +487,11 @@ Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and spar
 A glow does not light the things around it, a `Lamp` does: a point without shadows that every surface, the grass, the
 water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
 the newest first. Without a lamp the loop in the shaders ends at once.
+
+**Light that is no part of the world** (`Beacon`) shows the player where to go and what to take. One shader draws three
+kinds: a soft ring at any height, a piece of a round wall of light, and the outline of a box. The outline needs no second
+drawing of the thing: from every side a box has three pairs of parallel edges, so the pixel shader knows the distance to
+them. Grass does not cover this light, because its depth is a little nearer to the camera than its place.
 
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
@@ -803,7 +813,10 @@ what is near the picture has to be drawn.
   Senses of Enemies* in the console draws all this.
 - **How enemies fire** (`OrderEnemyFire`): half a second after a crew has noticed the player, it fires as soon as the barrel
   points to the player and the gun is loaded. It aims at the place where the player is now, so who keeps moving is hard to
-  hit. Nobody fires if a high obstacle, a wreck or another enemy is in the way, but a fence does not stop the crew.
+  hit. Nobody fires if a high obstacle, a wreck or another enemy is in the way, but a fence or sandbags do not stop the crew.
+- **Cover** (`ObstacleHeight::Cover`): barriers up to 1.7 m, so sandbags, logs and planks, and fences. Everybody sees over them, and they
+  catch shells until they break. But a shell of a tank flies through the cover right in front of it (`FindPassedBodies`:
+  up to 4 m from its middle), so one can fight from behind it. Who aims at its own cover hits it.
 - **How enemies chase** (`ChasePlayers`): who has noticed the player or was hit drives up to about 10 m and stops there to
   fire. It drives on when the player gets away or hides, backs off when the player comes nearer than 6 m, and goes aside if
   another enemy is in its line of fire. It only gets goals inside the pursuit radius around its post (`EnemyPost`): its
@@ -833,7 +846,8 @@ what is near the picture has to be drawn.
   it, and who waits longest is next. If a tank stands on the only way, an enemy waits in front of it; a patrol turns to its
   next point after 8 seconds. Who does not get ahead for 2 seconds drives back, or forward if that does not help, and searches
   again.
-- **Orders** come from the level file: an enemy stands (as usual), patrols or drives to a place. A patrol goes round if its
+- **Orders** come from the level file: an enemy stands (as usual), patrols, drives to a place or holds its place. Who
+  holds it never leaves it, also not in a fight, and only turns its turret. A patrol goes round if its
   route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
   the tank finds the way there itself. At the points between it does not stop.
 - **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
@@ -841,10 +855,12 @@ what is near the picture has to be drawn.
 - **Aiming.** `FindAim` looks for the place on the ground under the mouse. If the mouse is on something that stops
   shells, it takes the place at the height of the barrel instead, because a shell flies at this height. `TankGun::shellWay`
   lets the shell come down right there. If a tank stands shortly behind the aim, the shell flies on to it; the
-  direction never changes. A stick gives only the direction, and the distance is the longest one. Within 5° of an enemy that
-  can be seen, `AssistAim` slows the aim of a stick down and pulls it a little to the enemy, but not ahead of a moving one.
-  It is a function of the direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. The aim is placed anew in
-  every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
+  direction never changes. A stick gives only the direction, and the distance is the longest one. The turret
+  turns to the direction of the stick, softly at the end (`TankTurret::softness`), and the aim is where the barrel points. Up to
+  3 m beside an enemy that can be seen, `AssistAim` slows the direction down and pulls it to the enemy. Between a moving enemy
+  and the place where a shell would meet it there is no pull, so it does not disturb who aims ahead. It is a function of the
+  direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. Right before a barrier
+  the stick aims at the barrier unless `IsEnemyAhead` finds somebody. The aim is placed anew in every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
 - **Target and hits.** `UpdateTargetLocks` follows the way of a shell after every tick: if it ends at an enemy, the component
   `TargetLock` grows on the player and on the enemy, and `AddAimMarks` and `AddTargetCorners` turn it into the red cross and
   the corners. `HitSigns` remembers the last hits of the players with their time, `AddHitCross` and `DrawDamageNumbers`
@@ -884,10 +900,12 @@ what is near the picture has to be drawn.
   against a tree (`LevelCamera::Push`): like a passenger it drifts on, a little past the tank, and softly comes back.
   The crown of a big tree that stands between a tank and the camera fades (`FadeCrowns`), its trunk and its shadow stay.
   Shells fell small trees, too (`FellTrees`). They fly through bushes, which sway and lose leaves (`BrushPlants`).
-- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, carts, nets, a lookout) are no obstacles.
+- **Light things** (`Breakable`: fences, crates, barrels, hay, small tents, signposts, campfires, hay carts, nets, a lookout,
+  the shed and the bench of a sawmill) are no obstacles.
   `BreakThings` compares the hulls with every one of them. The model has a node for every part, and the name of the
   node tells what happens to it. Boards fly away as `TumblingPiece`s, small rigid boxes that hit the ground with their
-  corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A `RollingBarrel` falls
+  corners, bounce off obstacles (`PhysicsWorld::FindObstacle`) and stay where they come to rest. A long
+  one that lands on its end topples over the way it leans. A `RollingBarrel` falls
   on its side and rolls; under a tank it becomes flat. Tents, nets and reeds collapse.
   A `RollingBale` of hay rolls in front of the tank. Rocks, trees and barriers stop it, light things break and slow it
   down, bushes lie down below it, and other bales get a push. A shell turns it into a heap that is hidden inside the
@@ -911,8 +929,9 @@ what is near the picture has to be drawn.
   raises columns of spray and waves. Nothing comes back to the game.
 - **What shells break.** Tanks do not collide with light things, but shells do: `PhysicsWorld::AddTarget` adds a box that only
   rays find. `HitThings` breaks what was hit and light things within 1.2 m. The heavier a part is, the less it flies.
-- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags) are obstacles and breakable at the same time. The first hit throws
-  down the highest log or sack, the second one opens the way. Their logs and sacks are nodes that share a few meshes
+- **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags, stacks of planks, a cart with logs) are obstacles and
+  breakable at the same time. The first hit throws down the highest log, sack or plank, the second one opens the way; the
+  cart falls apart at the first one. Their logs and sacks are nodes that share a few meshes
   (`MeshCopy` in PaletteModel.py), so the video card draws all of them at once. For the check of a level they do not close a way.
 - **Recoil of the camera.** `LevelCamera::Kick` pushes the picture away from the shot for a moment, about 10 pixels in Full HD.
   The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera Shake** switches it off, and the
@@ -936,6 +955,11 @@ what is near the picture has to be drawn.
   (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
   will need them.
+- **The light at a place to reach** (`MissionSigns`) needs nothing in the level file but the mission. The place is a green
+  circle as long as it counts to come there, and a column of light flashes when a player has come. If a supply crate lies
+  inside of the radius, the crate has a yellow outline instead and flies into the tank, while the parachute stays. An
+  explosion may throw the crate away before, and the outline goes with it. The report comes two seconds after the end of a
+  level, so the column of light is seen to its end.
 - **The note with the missions** has three parts in `UI`: `MissionNoteMotion` decides when it comes out and when a change is
   written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
   `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
@@ -974,7 +998,8 @@ what is near the picture has to be drawn.
 - **Painted ground** (`World::PaintedGround`) is a picture beside the level, `LevelGround.png`, with 4 pixels per
   meter and its middle at the origin. Red is earth, green is sand, blue is meadow, and where it is black, nothing is
   painted. The game lays the patches of the file first, then this picture, then roads, then water. Black edges are cut
-  off, and a level without paint has no picture. The example shows a part of `Level.json`:
+  off, and a level without paint has no picture. Alpha is stubble, but the other way round: an opaque picture has none.
+  The example shows a part of `Level.json`:
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
@@ -994,7 +1019,7 @@ what is near the picture has to be drawn.
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
-  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
+  closes the way. The orders of enemies are `Stand`, `Hold`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
   `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
@@ -1158,7 +1183,7 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
   and rocks of it (`TakeGrovesApart`), at the same places.
 - **The order of an enemy** is chosen in the window of the selected tank (`RouteTool`, a part of `SelectTool`): *Stand*,
-  *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
+  *Hold*, *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
   Points are pulled with the mouse, a double click on the line makes a new one, and Del removes one. The line is the real way of
   the tank, searched by `FindWay`; a point that it cannot reach is red, and the check of the level reports it, too.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the

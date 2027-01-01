@@ -65,4 +65,18 @@ namespace SmallCaliber::Gameplay
 
         EXPECT_GT(post.position.y, Floor);
     }
+
+    TEST(TumblingPieceTests, LongPieceDoesNotStayOnItsEnd)
+    {
+        // A post of a shed, which stands firmly, and a long board from its roof.
+        for (const glm::vec3 halfSize : {glm::vec3(0.11f, 1.5f, 0.11f), glm::vec3(0.22f, 2.8f, 0.03f)})
+        {
+            TumblingPiece piece{.halfSize = halfSize, .position = glm::vec3(0.0f, halfSize.y, 0.0f)};
+            for (int tick = 0; tick < 300 && !piece.isResting; ++tick)
+                Tumble(piece, 0.0f, TickTime);
+
+            EXPECT_TRUE(piece.isResting);
+            EXPECT_LT(piece.position.y, 0.3f);
+        }
+    }
 }

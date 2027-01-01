@@ -9,12 +9,13 @@
 
 namespace SmallCaliber::Editor
 {
-    // In the order of the colors in the picture, see World::PaintedGround.
+    // In the order of the channels in the picture, see World::PaintedGround.
     enum class GroundMaterial
     {
         Dirt,
         Sand,
         Meadow,
+        Stubble,
     };
 
     enum class BrushShape

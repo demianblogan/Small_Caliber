@@ -122,7 +122,8 @@ The camera looks from above, never turns and is far from every object. So:
   a crown.
 - Rocks, fences, the things of level 1 (logs, stumps, sandbags, tents, crates, barrels, hay, a signpost, a
   campfire, a hay cart, reeds, a fallen trunk, mushrooms, boxes with shells, a table with a radio, a camouflage net, a
-  lookout, a supply crate with its parachute) and the wooden bridge are made by `Tools/Props/MakeProps.py` in the same way, with a
+  lookout, a supply crate with its parachute, and for its sawmill a shed, a bench with a saw and its engine,
+  a stack of planks and a cart with logs) and the wooden bridge are made by `Tools/Props/MakeProps.py` in the same way, with a
   palette. On the summer meadow there are grey boulders with a cap of moss, fences of wooden rails for pastures and white pickets for gardens. A fence is
   put together from sections of 2 m, and its lowest rail is above the grass, or nobody would see it.
   Rocks have textures of their own instead of the palette (`RockSurface.py`): chipped stone with few cracks, and thick moss

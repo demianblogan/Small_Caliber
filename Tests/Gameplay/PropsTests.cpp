@@ -40,11 +40,11 @@ namespace SmallCaliber::Gameplay
                 ASSERT_NEAR(glm::dot(vertex.normal, glm::vec3(vertex.tangent)), 0.0f, 0.001f);
             }
 
-        // On the ground or a little in it. Only a campfire is lower than the grass and needs bare earth, and only a lookout is
-        // higher than a tank.
+        // On the ground or a little in it. Only a campfire is lower than the grass and needs bare earth, and only a lookout
+        // and a shed are higher than a tank.
         EXPECT_LE(lowest, 0.02f);
         EXPECT_GT(highest, GetParam() == "Campfire" ? 0.4f : 0.8f);
-        EXPECT_LT(highest, GetParam() == "Lookout" ? 5.6f : 2.7f);
+        EXPECT_LT(highest, GetParam() == "Lookout" ? 5.6f : GetParam() == "SawShed" ? 3.6f : 2.7f);
     }
 
     INSTANTIATE_TEST_SUITE_P(AllKinds, PropModelTests, testing::ValuesIn(PropNames),
@@ -93,6 +93,9 @@ namespace SmallCaliber::Gameplay
         EXPECT_NEAR(drive(PropKind::ArmyTent), 6.0f - 1.0f - 2.7f, 0.1f);
         EXPECT_NEAR(drive(PropKind::SandbagArc), 6.0f - 1.0f - 0.9f - 0.275f, 0.1f); // Its front looks to the box
         EXPECT_NEAR(drive(PropKind::FallenTrunk), 6.0f - 1.0f - 0.425f, 0.1f);
+        EXPECT_NEAR(drive(PropKind::PlankStack), 6.0f - 1.0f - 0.8f, 0.1f);
+        EXPECT_NEAR(drive(PropKind::LogCart), 6.0f - 1.0f - 2.4f, 0.1f);
+        EXPECT_NEAR(drive(PropKind::SawShed), 12.0f, 0.1f);
         EXPECT_NEAR(drive(PropKind::Crate), 12.0f, 0.1f);
         EXPECT_NEAR(drive(PropKind::RailFence), 12.0f, 0.1f);
     }

@@ -252,6 +252,9 @@ namespace SmallCaliber
             m_gameSession.SetAimSize(static_cast<float>(m_settings.gameplay.aimSize) / 100.0f);
             m_gameSession.SetAimAssist(m_settings.gameplay.isAimAssistOn);
             m_gameSession.SetCameraShake(m_settings.gameplay.isCameraShakeOn);
+            // While measuring, the picture stays the same as in the measurements of older versions.
+            m_gameSession.SetCameraLook(
+                m_measuringRun.has_value() ? 0.0f : static_cast<float>(m_settings.gameplay.cameraLook) / 100.0f);
             m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible || m_isTakingPicture ||
                                                     m_editor.IsEditing()
                                                 ? Gameplay::TapeVisibility::Always

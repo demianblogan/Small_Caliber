@@ -125,6 +125,7 @@ add_library(SmallCaliberCore STATIC
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
     Gameplay/Breakables.h
+    Gameplay/Cover.cpp
     Gameplay/DrivingMap.cpp
     Gameplay/DrivingMap.h
     Gameplay/DrivingObstacle.cpp
@@ -185,6 +186,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelResult.h
     Gameplay/LooseParts.cpp
     Gameplay/LooseParts.h
+    Gameplay/MissionSigns.cpp
+    Gameplay/MissionSigns.h
     Gameplay/Missions.cpp
     Gameplay/Missions.h
     Gameplay/ModelLoading.cpp
@@ -319,6 +322,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/DirectXError.h
     Renderer/DrawList.cpp
     Renderer/DrawList.h
+    Renderer/Beacon.h
     Renderer/Flame.h
     Renderer/FlameNoise.cpp
     Renderer/FlameNoise.h
@@ -522,6 +526,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/BloomBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Debris.hlsl
+    Renderer/Shaders/Beacon.hlsl
     Renderer/Shaders/Flame.hlsl
     Renderer/Shaders/FlameBloom.hlsl
     Renderer/Shaders/Glow.hlsl

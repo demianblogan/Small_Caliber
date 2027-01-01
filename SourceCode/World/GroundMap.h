@@ -21,6 +21,7 @@ namespace SmallCaliber::World
     {
         float dirt = 0.0f;
         float sand = 0.0f;
+        float stubble = 0.0f; // What is left on a field after the harvest. Only painted by hand
     };
 
     // A bridge that is a little higher in its middle. Lengths are in meters.
@@ -84,7 +85,8 @@ namespace SmallCaliber::World
         // Lets the water flow around a round thing. Nothing happens if there is no water at the place, or on a part.
         void AddWaterStone(glm::vec2 place, float radius);
 
-        // Red is the amount of earth, green the amount of sand, blue the depth, see Renderer::MaxGroundDepth. The first row
+        // Red is the amount of earth, green the amount of sand, blue the depth, see Renderer::MaxGroundDepth, and alpha
+        // says how much of the rest is stubble. The first row
         // lies at the smallest Z.
         [[nodiscard]] const Renderer::ImageData& GetImage() const noexcept;
 

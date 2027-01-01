@@ -29,6 +29,8 @@ namespace SmallCaliber::UI
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
             ImGui::SliderInt("Aim Size", &settings.aimSize, GameplaySettings::MinAimSize, GameplaySettings::MaxAimSize, "%d%%",
                              ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
+            ImGui::SliderInt("Camera Follows Aim", &settings.cameraLook, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
             ImGui::Checkbox("Damage Numbers", &settings.areDamageNumbersShown);
             ImGui::Checkbox("Enemy Armor Bars", &settings.areEnemyBarsShown);
             ImGui::Checkbox("Gamepad Aim Assist", &settings.isAimAssistOn);

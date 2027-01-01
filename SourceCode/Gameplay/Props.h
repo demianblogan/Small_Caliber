@@ -69,15 +69,21 @@ namespace SmallCaliber::Gameplay
 
         // Has come down for the player.
         SupplyCrate,
+
+        // A sawmill
+        SawShed,
+        SawBench,
+        PlankStack,
+        LogCart,
     };
 
     // In the order of PropKind: the names of the files in Assets/Models.
-    inline constexpr std::array<std::string_view, 30> PropNames{
-        "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost",
-        "LogPile",   "ThickLogs",   "Stump",        "StumpWithAxe",  "SandbagWall", "SandbagArc",
-        "RidgeTent", "ArmyTent",    "Crate",        "Barrel",        "BlueBarrel",  "Campfire",
-        "HayBale",   "Signpost",    "WoodenBridge", "HayCart",       "Reeds",       "FallenTrunk",
-        "Mushrooms", "AmmoBoxes",   "RadioTable",   "CamouflageNet", "Lookout",     "SupplyCrate"};
+    inline constexpr std::array<std::string_view, 34> PropNames{
+        "Boulder",   "FlatBoulder", "RailFence",    "RailFencePost", "PicketFence", "PicketFencePost", "LogPile",
+        "ThickLogs", "Stump",       "StumpWithAxe", "SandbagWall",   "SandbagArc",  "RidgeTent",       "ArmyTent",
+        "Crate",     "Barrel",      "BlueBarrel",   "Campfire",      "HayBale",     "Signpost",        "WoodenBridge",
+        "HayCart",   "Reeds",       "FallenTrunk",  "Mushrooms",     "AmmoBoxes",   "RadioTable",      "CamouflageNet",
+        "Lookout",   "SupplyCrate", "SawShed",      "SawBench",      "PlankStack",  "LogCart"};
 
     // Found by the number of the kind.
     struct PropModels

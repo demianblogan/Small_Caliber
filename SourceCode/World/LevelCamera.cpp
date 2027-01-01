@@ -108,23 +108,35 @@ namespace SmallCaliber::World
     void LevelCamera::Reset(const glm::vec3& point, float aspectRatio)
     {
         m_previousWidth = m_width = m_chosenWidth;
+        m_wantedLook = m_look = glm::vec2(0.0f);
         m_target = LimitToLevel(point, aspectRatio);
         m_previousTarget = m_target;
         m_push = m_previousThrow = m_throw = m_throwSpeed = glm::vec3(0.0f);
         m_previousKick = m_kick = m_kickSpeed = glm::vec3(0.0f);
     }
 
+    void LevelCamera::Look(const glm::vec2& side) noexcept
+    {
+        m_wantedLook = glm::clamp(side, -1.0f, 1.0f);
+    }
+
     void LevelCamera::Update(const glm::vec3& point, float aspectRatio, float seconds)
     {
-        assert(m_settings.followTime > 0.0f && m_settings.zoomTime > 0.0f);
+        assert(m_settings.followTime > 0.0f && m_settings.zoomTime > 0.0f && m_settings.lookTime > 0.0f);
 
         m_previousWidth = m_width;
         m_width = glm::mix(m_width, m_chosenWidth, 1.0f - std::exp(-seconds / m_settings.zoomTime));
 
+        // A part of the picture and not of the world: who has come nearer would lose the tank otherwise. Up is -Z.
+        m_look = glm::mix(m_look, m_wantedLook, 1.0f - std::exp(-seconds / m_settings.lookTime));
+        const float reach = m_width / m_settings.visibleWidth;
+        const glm::vec3 look(m_look.x * m_settings.lookSide * reach, 0.0f,
+                             -m_look.y * (m_look.y > 0.0f ? m_settings.lookUp : m_settings.lookDown) * reach);
+
         // Limited twice: a camera that goes away faster than it follows would look over the edge of the level.
         m_previousTarget = m_target;
         const float step = 1.0f - std::exp(-seconds / m_settings.followTime);
-        m_target = LimitToLevel(glm::mix(m_target, LimitToLevel(point, aspectRatio), step), aspectRatio);
+        m_target = LimitToLevel(glm::mix(m_target, LimitToLevel(point + look, aspectRatio), step), aspectRatio);
 
         // The camera drifts after the push on a spring that does not swing, while the push itself fades away. So it neither
         // starts nor stops with a jerk, and is hardly faster than the car was before the blow.
@@ -171,6 +183,11 @@ namespace SmallCaliber::World
     Renderer::Camera LevelCamera::GetSteadyCamera(float aspectRatio, float interpolationFactor) const
     {
         return CreateView(glm::vec3(0.0f), aspectRatio, interpolationFactor);
+    }
+
+    Renderer::Camera LevelCamera::GetWidestView(float aspectRatio) const
+    {
+        return CreateLevelView(m_settings, m_target, CalculateViewDistance(m_settings), aspectRatio);
     }
 
     Renderer::Camera LevelCamera::CreateView(const glm::vec3& shift, float aspectRatio, float interpolationFactor) const

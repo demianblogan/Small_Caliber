@@ -274,9 +274,10 @@ namespace SmallCaliber::Gameplay
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
             registry.emplace<EnemyGunner>(enemy);
-            EnemyPost& post = registry.emplace<EnemyPost>(
-                enemy, EnemyPost{.line = CollectPost(place), .isPursuitEndless = place.isPursuitEndless});
-            if (place.order == EnemyOrder::Stand)
+            EnemyPost& post = registry.emplace<EnemyPost>(enemy, EnemyPost{.line = CollectPost(place),
+                                                                           .isPursuitEndless = place.isPursuitEndless,
+                                                                           .isHolding = place.order == EnemyOrder::Hold});
+            if (!NeedsRoute(place.order))
                 post.heading = registry.get<World::Placement>(enemy).heading;
             else
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(place));
@@ -295,6 +296,7 @@ namespace SmallCaliber::Gameplay
         , m_enemies(level.enemies)
         , m_missions(level.missions)
         , m_missionStates(StartMissions(level.missions, level.enemies))
+        , m_missionSigns(level.missions, m_registry, m_ground)
         , m_starSeconds(level.starSeconds)
         , m_counts{.enemies = static_cast<int>(level.enemies.size())}
         , m_senseConditions(level.senseConditions)
@@ -445,6 +447,7 @@ namespace SmallCaliber::Gameplay
 
         ResetPlants(m_registry, m_physics);
         ResetBreakables(m_registry, m_physics);
+        m_missionSigns.Reset(m_registry, m_physics);
         UpdateDrivingMap(m_registry, m_drivingMap);
         m_previousTime = 0.0;
         m_time = 0.0;
@@ -483,6 +486,11 @@ namespace SmallCaliber::Gameplay
     void GameSession::SetCameraShake(bool isOn) noexcept
     {
         m_isCameraShakeOn = isOn;
+    }
+
+    void GameSession::SetCameraLook(float share) noexcept
+    {
+        m_cameraLook = share;
     }
 
     void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
@@ -701,6 +709,7 @@ namespace SmallCaliber::Gameplay
             m_ticksToMapUpdate = TicksBetweenMapUpdates;
         }
 
+        m_camera.Look(FindLook(m_registry) * m_cameraLook);
         m_camera.Update(FindPlayers(), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 
@@ -713,6 +722,7 @@ namespace SmallCaliber::Gameplay
             NoticePlayers(m_registry, m_physics, seconds);
         TurnTurrets(m_registry, seconds);
         UpdateTargetLocks(m_registry, m_physics, seconds);
+        LetSeenEnemiesFire(m_registry, m_camera.GetWidestView(aspectRatio), aspectRatio);
         OrderEnemyFire(m_registry, m_physics, seconds);
 
         // The shells first: a new one starts at the end of the barrel.
@@ -748,10 +758,12 @@ namespace SmallCaliber::Gameplay
             {
                 ++m_counts.shots;
                 HearShot(m_registry, shot.muzzle);
+                LetEnemiesFireBack(m_registry, shot.muzzle);
                 if (m_isCameraShakeOn)
                     m_camera.Kick(-shot.direction);
             }
         }
+        m_missionSigns.Update(m_missionStates, m_registry, m_physics, seconds, m_effectRandom, m_glows);
         if (m_result.has_value())
             return;
 
@@ -847,10 +859,12 @@ namespace SmallCaliber::Gameplay
         PoseAllTanks(m_registry, interpolationFactor);
         PosePlants(m_registry, interpolationFactor);
         PoseBreakables(m_registry, interpolationFactor);
+        m_missionSigns.Pose(m_registry, interpolationFactor);
         World::CollectSceneObjects(m_registry, interpolationFactor, scene);
         scene.glows.clear();
         m_shells.Collect(m_models.shell, interpolationFactor, scene);
         m_glows.Collect(interpolationFactor, scene);
+        m_missionSigns.Collect(m_registry, interpolationFactor, scene);
         CollectFires(m_registry, interpolationFactor, scene);
         m_shockWaves.Collect(interpolationFactor, scene);
         m_waterMotion.Take(scene);

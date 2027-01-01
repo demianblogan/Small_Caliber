@@ -140,7 +140,8 @@ namespace SmallCaliber::Gameplay
             if (enemy.order != EnemyOrder::Stand)
             {
                 object["order"] = EnemyOrderNames[static_cast<std::size_t>(enemy.order)];
-                object["route"] = ConvertPoints(enemy.route);
+                if (NeedsRoute(enemy.order))
+                    object["route"] = ConvertPoints(enemy.route);
                 if (enemy.isRouteClosed)
                     object["is_route_closed"] = true;
             }
@@ -651,9 +652,9 @@ namespace SmallCaliber::Gameplay
             reader.ReadList(object, "route", [&](const JSON& item)
                             { enemy.route.push_back(reader.ConvertToPoint(item, "route", PlaceRange)); });
 
-            if (enemy.order == EnemyOrder::Stand && !enemy.route.empty())
+            if (!NeedsRoute(enemy.order) && !enemy.route.empty())
                 reader.Report(object, "a tank with a \"route\" needs the \"order\" Patrol or DriveTo");
-            if (enemy.order != EnemyOrder::Stand && enemy.route.empty())
+            if (NeedsRoute(enemy.order) && enemy.route.empty())
                 reader.Report(object, "this order needs a \"route\" with at least one point");
             if (enemy.order != EnemyOrder::Patrol && enemy.isRouteClosed)
                 reader.Report(object, "only the route of a patrol can be closed");
@@ -871,7 +872,7 @@ namespace SmallCaliber::Gameplay
                 return std::unexpected(std::format("{}: the width and the height have to be even and at most {} pixels",
                                                    Core::ConvertToUTF8(path), MaxSize));
 
-            return World::CreatePaintedGround(*image);
+            return World::CreatePaintedGround(World::InvertStubble(*image));
         }
     }
 
@@ -973,7 +974,7 @@ namespace SmallCaliber::Gameplay
     {
         const std::filesystem::path path = GetPaintedGroundPath(levelPath);
         if (paintedGround != nullptr)
-            return Renderer::EncodeImage(*paintedGround)
+            return Renderer::EncodeImage(World::InvertStubble(*paintedGround))
                 .and_then([&path](const std::vector<std::byte>& file) { return Core::WriteBinaryFile(path, file); });
 
         std::error_code error;

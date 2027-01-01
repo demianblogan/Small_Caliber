@@ -34,7 +34,11 @@ Every tank finds its way in the same manner; the kinds differ only in their tact
 - Tanks do not push each other away: whoever stands still holds its place. Only wrecks are pushed.
 - Tanks let each other pass. Five of them cross a bridge that is wide enough for one, one after another.
 - The level says what a tank does until it notices the player: stand still and turn the turret now and then, patrol along
-  a way, or drive to a place.
+  a way, or drive to a place. A tank may also get the order to hold its place: then it never leaves it.
+- Behind sandbags, logs, planks or a fence a tank fires over them, while the shells of the others hit them until they break. This is
+  the same for the player.
+- A Scout does not fire the first shot from outside the picture: only when the player can see it or has fired. It turns and
+  drives there nevertheless. Each kind has its own rule: artillery is meant to fire from outside the picture.
 
 ## Shared behavior: hunting
 
