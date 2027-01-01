@@ -44,6 +44,7 @@ namespace SmallCaliber::UI
                             .size = 150,
                             .line = Gameplay::BarrelLine::Fading,
                         },
+                    .isAimAssistOn = false,
                     .isTapeAlwaysVisible = true,
                     .isCameraShakeOn = false,
                 },

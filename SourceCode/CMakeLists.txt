@@ -117,6 +117,8 @@ add_library(SmallCaliberCore STATIC
     Editor/ThingCatalog.cpp
     Editor/ThingCatalog.h
 
+    Gameplay/AimAssist.cpp
+    Gameplay/AimAssist.h
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
     Gameplay/AimSettings.h

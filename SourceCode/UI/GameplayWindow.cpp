@@ -101,6 +101,7 @@ namespace SmallCaliber::UI
         {
             DrawAimSettings(settings.aim);
             ImGui::Separator();
+            ImGui::Checkbox("Gamepad Aim Assist", &settings.isAimAssistOn);
             ImGui::Checkbox("Always Show Border Tape", &settings.isTapeAlwaysVisible);
             ImGui::Checkbox("Camera Shake", &settings.isCameraShakeOn);
             ImGui::Separator();

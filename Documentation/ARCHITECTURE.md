@@ -797,7 +797,7 @@ what is near the picture has to be drawn.
   Senses of Enemies* in the console draws all this.
 - **How enemies fire** (`OrderEnemyFire`): half a second after a crew has noticed the player, it fires as soon as the barrel
   points to the player and the gun is loaded. It aims at the place where the player is now, so who keeps moving is hard to
-  hit. Nobody fires if a high obstacle or another enemy is in the way, but a fence does not stop the crew.
+  hit. Nobody fires if a high obstacle, a wreck or another enemy is in the way, but a fence does not stop the crew.
 - **How enemies chase** (`ChasePlayers`): who has noticed the player or was hit drives up to about 10 m and stops there to
   fire. It drives on when the player gets away or hides, backs off when the player comes nearer than 6 m, and goes aside if
   another enemy is in its line of fire. It only gets goals inside the pursuit radius around its post (`EnemyPost`): its
@@ -835,7 +835,9 @@ what is near the picture has to be drawn.
 - **Aiming.** `FindAim` looks for the place on the ground under the mouse. If the mouse is on something that stops
   shells, it takes the place at the height of the barrel instead, because a shell flies at this height. `TankGun::shellWay`
   lets the shell come down right there. If a tank stands shortly behind the aim, the shell flies on to it; the
-  direction never changes. A stick gives only the direction, and the distance is the longest one. The aim is placed anew in
+  direction never changes. A stick gives only the direction, and the distance is the longest one. Within 5° of an enemy that
+  can be seen, `AssistAim` slows the aim of a stick down and pulls it a little to the enemy, but not ahead of a moving one.
+  It is a function of the direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. The aim is placed anew in
   every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
@@ -885,13 +887,14 @@ what is near the picture has to be drawn.
   `FireGuns` returns the shots of the tick, and `AddMuzzleBlast` makes of each what is seen: flames, sparks, a lamp for a
   tenth of a second, a haze of smoke and a kick for the springs of the hull (`HullSway`). The barrel slides back in the
   model only (`CalculateBarrelShift`); shells always start at the place of the resting barrel.
-- **Shock waves.** `ShockWaves` holds the rings of blasts that run over the ground. They only move what is seen: the shaders
+- **Shock waves.** `ShockWaves` holds the blasts that run over the ground: rings of explosions, and cones in front of a
+  barrel. They only move what is seen: the shaders
   bend grass, leaves and reeds with them (`ShockWave.hlsli`), and `PushPlants` gives trees and bushes a push when the ring
   reaches them. The renderer gets a time of beginning instead of an age, so the same list serves this picture and the last
   one, which the motion vectors need. At most 4 blasts are shown, the newest first.
 - **What pushes the water.** `WaterMotion` collects the pushes of every tick for `WaterSurface`: a track lifts the water
-  in front of the hull and leaves a hollow behind it, and a shot presses many small dents under the end of the barrel. Nothing
-  comes back to the game.
+  in front of the hull and leaves a hollow behind it, and a shot tears the water open in front of the barrel. A tank that blows up in the water
+  raises columns of spray and waves. Nothing comes back to the game.
 - **What shells break.** Tanks do not collide with light things, but shells do: `PhysicsWorld::AddTarget` adds a box that only
   rays find. `HitThings` breaks what was hit and light things within 1.2 m. The heavier a part is, the less it flies.
 - **Barriers** (`IsBarrier`: piles of logs, walls and arcs of sandbags) are obstacles and breakable at the same time. The first hit throws
@@ -903,7 +906,21 @@ what is near the picture has to be drawn.
 - **Hits.** `FlyingShells::Update()` returns where shells have ended in this tick. The physics only knows bodies; the component
   `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
   and a blast are the same everywhere, but what flies away belongs to the `Material`. If nothing was in the way, the map of the
-  ground tells the material. So far a hit only looks: nothing is damaged by it.
+  ground tells the material.
+- **Damage** (`DamageTank`): a shell of the player takes health from an enemy (`TankDamage`); enemies do not hurt each
+  other, and the player cannot be hurt yet. `FindArmorPlace` looks for the triangle of the armor that was hit, where a
+  `HitMark` stays: the shader bends the metal inwards and blackens it (`Damage.hlsli`). Wheels and other parts fly off from
+  their own places (`LooseParts`) and lie where they fall. A tank that is hurt badly drives slower.
+- **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
+  a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
+  metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
+- **The end of a tank** (`WreckTank`): an explosion hides how the tank is replaced by its wreck. There are four ends, never the
+  same twice in a row: the turret flies off, the tank burns out, it is turned over, or it loses a track and rolls on. Only those
+  are possible that fit to the hit and the speed. `MoveWrecks` calculates the movement from the age alone.
+- **Wrecks** stay until the level ends and stop shells. Tanks push them away at about 40 % of their speed
+  (`PhysicsWorld::LetBePushed`): a wreck gets no speed of its own, so the ground stops it at once. On the `DrivingMap` it costs
+  as much as a long detour, so enemies push it only if there is hardly another way. A wreck that is pushed for about
+  2 seconds and does not move sinks into the ground, so none ever closes a way.
 - **Burnt spots** are prints like those of tracks: `TrackMap` keeps them, so old ones cost nothing, however many there are.
   Its alpha channel says how much a place is burnt. It has only four steps, and pixels chosen at random hide them. There the
   ground is black and most blades of the grass are gone.

@@ -444,6 +444,11 @@ namespace SmallCaliber::Gameplay
         m_aimSettings = settings;
     }
 
+    void GameSession::SetAimAssist(bool isOn)
+    {
+        Gameplay::SetAimAssist(m_registry, isOn);
+    }
+
     void GameSession::SetCameraShake(bool isOn) noexcept
     {
         m_isCameraShakeOn = isOn;

@@ -22,6 +22,8 @@ namespace SmallCaliber::Gameplay
         // screen and with the length 1. See Input::TankControls.
         std::optional<glm::vec2> aimPlace;
         glm::vec2 aimDirection{0.0f, 1.0f};
+
+        bool isAimAssisted = false; // Only with a stick, see AssistAim()
     };
 
     // What a player aims at.
@@ -45,6 +47,9 @@ namespace SmallCaliber::Gameplay
     // Tells the turrets of all players which point to look at, and their guns how far to fire.
     void AimTurrets(entt::registry& registry, const Physics::PhysicsWorld& physics, const Renderer::Camera& camera,
                     float aspectRatio);
+
+    // Turns the help of AssistAim() on or off for all players.
+    void SetAimAssist(entt::registry& registry, bool isOn);
 
     // Gives the tanks of all players these numbers.
     void SetPlayerHandling(entt::registry& registry, const TankHandling& handling);

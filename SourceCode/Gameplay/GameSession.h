@@ -64,6 +64,7 @@ namespace SmallCaliber::Gameplay
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 

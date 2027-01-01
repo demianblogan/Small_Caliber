@@ -9,6 +9,9 @@ namespace SmallCaliber::UI
     {
         Gameplay::AimSettings aim;
 
+        // Whether the aim of a gamepad slows down at enemies. The mouse needs no help.
+        bool isAimAssistOn = true;
+
         // Otherwise the tape at the edge of the level is seen only near a player.
         bool isTapeAlwaysVisible = false;
 
