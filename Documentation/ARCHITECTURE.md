@@ -425,6 +425,11 @@ tiles once in a frame and writes it into a buffer. The passes for the depth and 
 `GrassShape.hlsli` builds the vertices. When every vertex calculated its whole blade by itself, a frame with the TAA took
 0.6 ms longer, and 0.1 to 0.3 ms without anti-aliasing.
 
+**Stubble** is what is left on a field after the harvest. It is no kind of ground of its own: the alpha of the map says
+which share of the meadow is a field. There the ground is earth covered with straw, and the same compute shader puts the
+blades into rows and makes them short, stiff and golden. A field has as many blades as a meadow, and tracks and shells
+press and burn it in the same way.
+
 Tried for the grass and left out:
 
 - Leaving out single blades beside the picture and on bare ground, on the video card with an indirect draw: the search
@@ -977,7 +982,8 @@ what is near the picture has to be drawn.
 - **Painted ground** (`World::PaintedGround`) is a picture beside the level, `LevelGround.png`, with 4 pixels per
   meter and its middle at the origin. Red is earth, green is sand, blue is meadow, and where it is black, nothing is
   painted. The game lays the patches of the file first, then this picture, then roads, then water. Black edges are cut
-  off, and a level without paint has no picture. The example shows a part of `Level.json`:
+  off, and a level without paint has no picture. Alpha is stubble, but the other way round: an opaque picture has none.
+  The example shows a part of `Level.json`:
 
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],

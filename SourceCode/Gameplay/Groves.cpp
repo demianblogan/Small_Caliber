@@ -165,7 +165,8 @@ namespace SmallCaliber::Gameplay
                                            const glm::vec2 point = place + offset * Distance;
                                            const World::GroundShares shares = ground.Read(point);
 
-                                           return shares.dirt + shares.sand < BareShare && ground.ReadHeight(point) == 0.0f;
+                                           return shares.dirt + shares.sand + shares.stubble < BareShare &&
+                                                  ground.ReadHeight(point) == 0.0f;
                                        });
         }
 

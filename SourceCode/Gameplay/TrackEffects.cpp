@@ -31,6 +31,7 @@ namespace SmallCaliber::Gameplay
         // above the others.
         constexpr std::array ShredColors{glm::vec3(0.230f, 0.340f, 0.090f), glm::vec3(0.170f, 0.290f, 0.070f),
                                          glm::vec3(0.120f, 0.230f, 0.060f)};
+        constexpr glm::vec3 StrawColor(0.560f, 0.380f, 0.130f);
 
         // Digging starts at once and stops a little later.
         void UpdateStrain(TrackEffects& effects, const TrackMovement& movement, const TankHandling& handling, float seconds)
@@ -94,9 +95,9 @@ namespace SmallCaliber::Gameplay
             // On the meadow it is seen only above the blades.
             const float startHeight = glm::mix(0.45f, 0.12f, ground.dirt + ground.sand);
             const float material = random.Generate(0.0f, 1.0f);
-            const glm::vec3& color = material < ground.sand                 ? SandClodColor
-                                     : material < ground.sand + ground.dirt ? DirtClodColor
-                                                                            : MeadowClodColor;
+            const glm::vec3& color = material < ground.sand                                  ? SandClodColor
+                                     : material < ground.sand + ground.dirt + ground.stubble ? DirtClodColor
+                                                                                             : MeadowClodColor;
             const float scale = random.Generate(0.0f, 1.0f) < LargeShare ? LargeScale : 1.0f;
 
             return FlyingPiece{
@@ -113,7 +114,8 @@ namespace SmallCaliber::Gameplay
             };
         }
 
-        FlyingPiece CreateShred(const glm::vec2& place, const glm::vec2& direction, Core::RandomGenerator& random)
+        FlyingPiece CreateShred(const glm::vec2& place, const glm::vec2& direction, bool isStraw,
+                                Core::RandomGenerator& random)
         {
             constexpr float Spread = 0.25f; // In meters
 
@@ -128,7 +130,7 @@ namespace SmallCaliber::Gameplay
                 .lifeTime = random.Generate(1.2f, 2.2f),
                 .turn = random.Generate(0.0f, 6.28f),
                 .turnSpeed = random.Generate(-7.0f, 7.0f),
-                .color = ShredColors[std::min(color, ShredColors.size() - 1)],
+                .color = isStraw ? StrawColor : ShredColors[std::min(color, ShredColors.size() - 1)],
                 .seed = random.Generate(0.0f, 1.0f),
             };
         }
@@ -137,8 +139,8 @@ namespace SmallCaliber::Gameplay
     DustKind GetDust(const World::GroundShares& ground)
     {
         const float sand = ground.sand * SandDust.amount;
-        const float dirt = ground.dirt * DirtDust.amount;
-        const float meadow = (1.0f - ground.sand - ground.dirt) * MeadowDust.amount;
+        const float dirt = (ground.dirt + ground.stubble) * DirtDust.amount; // A field is dry earth
+        const float meadow = (1.0f - ground.sand - ground.dirt - ground.stubble) * MeadowDust.amount;
         const float sum = sand + dirt + meadow;
 
         return DustKind{
@@ -216,7 +218,7 @@ namespace SmallCaliber::Gameplay
                 const float shredRate =
                     ShredsPerSecond * meadow * (speedShare * ShredSpeedShare + effects.strain * ShredStrainShare);
                 for (int count = effects.shreds[side].Release(shredRate, seconds); count > 0; --count)
-                    debris.Add(CreateShred(place, direction, random));
+                    debris.Add(CreateShred(place, direction, shares.stubble > 0.5f * meadow, random));
             }
         }
     }

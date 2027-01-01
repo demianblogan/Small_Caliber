@@ -26,6 +26,7 @@ namespace SmallCaliber::World
         constexpr std::size_t Red = 0;
         constexpr std::size_t Green = 1;
         constexpr std::size_t Blue = 2;
+        constexpr std::size_t Alpha = 3;
 
         // A number from 0 to 1 that looks random but is always the same for the same corner.
         float CalculateRandomNumber(int x, int y)
@@ -291,11 +292,18 @@ namespace SmallCaliber::World
                     [&](std::size_t pixel, glm::vec2 place)
                     {
                         const PaintShares painted = ReadPaint(paint, place);
-                        const float rest = std::max(1.0f - painted.dirt - painted.sand - painted.meadow, 0.0f);
+                        const float rest =
+                            std::max(1.0f - painted.dirt - painted.sand - painted.meadow - painted.stubble, 0.0f);
                         std::byte& earth = m_image.pixels[pixel * BytesPerPixel + Red];
                         std::byte& sand = m_image.pixels[pixel * BytesPerPixel + Green];
+                        std::byte& field = m_image.pixels[pixel * BytesPerPixel + Alpha];
+                        const float stubble = ReadShare(field) * (1.0f - std::max(ReadShare(earth), ReadShare(sand)));
                         earth = StoreShare(ReadShare(earth) * rest + painted.dirt);
                         sand = StoreShare(ReadShare(sand) * rest + painted.sand);
+
+                        // Of the meadow that is left, so a field does not turn green at the edge of earth.
+                        const float meadow = 1.0f - std::max(ReadShare(earth), ReadShare(sand));
+                        field = StoreShare(meadow > 0.0f ? std::min((stubble * rest + painted.stubble) / meadow, 1.0f) : 0.0f);
                     });
     }
 
@@ -424,7 +432,10 @@ namespace SmallCaliber::World
             BytesPerPixel;
         const float sand = ReadShare(m_image.pixels[offset + Green]);
 
-        return GroundShares{.dirt = ReadShare(m_image.pixels[offset + Red]) * (1.0f - sand), .sand = sand};
+        const float dirt = ReadShare(m_image.pixels[offset + Red]) * (1.0f - sand);
+        const float stubble = ReadShare(m_image.pixels[offset + Alpha]) * (1.0f - sand - dirt);
+
+        return GroundShares{.dirt = dirt, .sand = sand, .stubble = stubble};
     }
 
     float GroundMap::ReadHeight(glm::vec2 place) const

@@ -11,7 +11,7 @@ namespace SmallCaliber::World
 {
     namespace
     {
-        using Color = std::array<int, 3>;
+        using Color = std::array<int, 4>; // The last one is stubble
 
         // A black picture with a rectangle; the second corner does not belong to it any more.
         Renderer::ImageData CreatePicture(glm::ivec2 size, glm::ivec2 first, glm::ivec2 second, const Color& color)
@@ -71,6 +71,35 @@ namespace SmallCaliber::World
         EXPECT_FLOAT_EQ(map.Read({5.0f, 0.0f}).sand, 0.0f);
         EXPECT_FLOAT_EQ(map.Read({5.0f, 0.0f}).dirt, 1.0f);
         EXPECT_FLOAT_EQ(map.Read({15.0f, 0.0f}).sand, 1.0f); // Nothing is painted there
+    }
+
+    TEST(PaintedGroundTests, FieldStaysAFieldBesideARoad)
+    {
+        GroundMap map(glm::vec2(60.0f));
+        map.Paint(*CreatePaintedGround(CreatePicture({160, 160}, {0, 0}, {160, 160}, {0, 0, 0, 255})));
+        map.PaintRoad(std::array{glm::vec2(0.0f, -30.0f), glm::vec2(0.0f, 30.0f)}, 4.0f, false);
+
+        EXPECT_FLOAT_EQ(map.Read({10.0f, 0.0f}).stubble, 1.0f);
+        EXPECT_FLOAT_EQ(map.Read({0.0f, 0.0f}).stubble, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read({0.0f, 0.0f}).dirt, 1.0f);
+        const GroundShares edge = map.Read({2.0f, 0.0f});
+        EXPECT_NEAR(edge.dirt + edge.stubble, 1.0f, 0.02f);
+
+        // Meadow takes it away.
+        map.Paint(*CreatePaintedGround(CreatePicture({80, 80}, {40, 0}, {80, 80}, {0, 0, 255})));
+        EXPECT_FLOAT_EQ(map.Read({5.0f, 0.0f}).stubble, 0.0f);
+        EXPECT_FLOAT_EQ(map.Read({-15.0f, 0.0f}).stubble, 1.0f);
+    }
+
+    TEST(PaintedGroundTests, StubbleIsTurnedRoundInTheFile)
+    {
+        const Renderer::ImageData picture = CreatePicture({4, 4}, {0, 0}, {2, 4}, {0, 0, 0, 255});
+
+        const Renderer::ImageData file = InvertStubble(picture);
+
+        EXPECT_EQ(file.pixels[3], std::byte{0});
+        EXPECT_EQ(file.pixels[2 * 4 + 3], std::byte{255}); // An ordinary opaque pixel where there is none
+        EXPECT_EQ(InvertStubble(file), picture);
     }
 
     TEST(PaintedGroundTests, PictureMayBeLargerThanTheMap)

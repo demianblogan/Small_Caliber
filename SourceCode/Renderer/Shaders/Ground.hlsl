@@ -151,8 +151,12 @@ PixelOutput PixelMain(PixelInput input)
     const float3 spots = spotTexture.Sample(SurfaceSampler, place / SpotsLength).rgb;
 
     const Texture2D<float4> mapTexture = ResourceDescriptorHeap[Ground.mapTexture];
-    const float3 map = mapTexture.SampleLevel(MapSampler, place / Ground.mapSize + 0.5, 0.0).rgb;
-    const float3 amounts = float3(1.0 - max(map.r, map.g), map.r * (1.0 - map.g), map.g);
+    const float4 map = mapTexture.SampleLevel(MapSampler, place / Ground.mapSize + 0.5, 0.0);
+    float3 amounts = float3(1.0 - max(map.r, map.g), map.r * (1.0 - map.g), map.g);
+
+    // A field after the harvest is earth that is covered with straw. Its stubble stands where the grass would be.
+    const float field = amounts.x * map.a;
+    amounts.xy += float2(-field, field);
 
     const float2 texCoord = place / PatternLength;
     const float sharpness = exp2(Camera.textureBias);
@@ -189,6 +193,11 @@ PixelOutput PixelMain(PixelInput input)
     {
         dirt = ReadMaterial(Ground.dirtColorTexture, Ground.dirtNormalTexture, texCoord, footprint);
         dirt.color *= lerp(0.9, 1.1, spots.r);
+
+        static const float3 StrawColor = float3(0.40, 0.265, 0.095);
+        const float straw = field / amounts.y;
+        dirt.color = lerp(dirt.color, StrawColor * lerp(0.55, 1.15, dirt.height) * lerp(0.85, 1.15, spots.g), 0.9 * straw);
+        dirt.slope *= 1.0 - 0.5 * straw;
     }
     [branch] if (amounts.z > 0.0)
     {

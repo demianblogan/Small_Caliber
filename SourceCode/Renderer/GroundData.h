@@ -25,8 +25,9 @@ namespace SmallCaliber::Renderer
     // What lies where on a level.
     struct GroundLayout
     {
-        // Red is dirt, green is sand, and where there is neither, the meadow grows. Blue is how deep the ground is dug out. It
-        // is a rectangle around the origin with this size in meters. See World::GroundMap.
+        // Red is dirt, green is sand, and where there is neither, the meadow grows. Blue is how deep the ground is dug out.
+        // Alpha is the share of the meadow that is a field after the harvest. It is a rectangle around the origin with this
+        // size in meters. See World::GroundMap.
         TextureData map;
         glm::vec2 mapSize{1.0f};
 

@@ -30,7 +30,8 @@ namespace SmallCaliber::Editor
 
         constexpr std::array Materials{MaterialText{GroundMaterial::Meadow, "Meadow", IM_COL32(140, 255, 110, 255)},
                                        MaterialText{GroundMaterial::Dirt, "Dirt", IM_COL32(222, 160, 110, 255)},
-                                       MaterialText{GroundMaterial::Sand, "Sand", IM_COL32(255, 228, 140, 255)}};
+                                       MaterialText{GroundMaterial::Sand, "Sand", IM_COL32(255, 228, 140, 255)},
+                                       MaterialText{GroundMaterial::Stubble, "Stubble", IM_COL32(255, 196, 70, 255)}};
 
         void Extend(std::optional<GroundArea>& area, const std::optional<GroundArea>& other)
         {
@@ -183,7 +184,8 @@ namespace SmallCaliber::Editor
                 if (DrawChoice(Materials[index].name, m_brush.material == Materials[index].material))
                     m_brush.material = Materials[index].material;
             }
-            ImGui::TextWrapped("Roads and water stay on top. Meadow takes earth and sand away.");
+            ImGui::TextWrapped(
+                "Roads and water stay on top. Meadow takes everything else away. Stubble is a field after the harvest.");
 
             ImGui::SeparatorText("Brush");
             if (DrawChoice("Round", m_brush.shape == BrushShape::Round))

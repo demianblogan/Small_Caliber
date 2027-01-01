@@ -14,7 +14,6 @@ namespace SmallCaliber::Editor
     namespace
     {
         constexpr std::size_t BytesPerPixel = 4;
-        constexpr std::size_t ColorCount = 3;
 
         std::size_t FindPixel(const Renderer::ImageData& image, int x, int y)
         {
@@ -113,7 +112,7 @@ namespace SmallCaliber::Editor
                     continue;
 
                 m_shares[pixel] = share;
-                for (std::size_t color = 0; color < ColorCount; ++color)
+                for (std::size_t color = 0; color < BytesPerPixel; ++color)
                 {
                     const std::size_t index = pixel * BytesPerPixel + color;
                     const float value = glm::mix(static_cast<float>(std::to_integer<int>(m_before.pixels[index])),

@@ -1,7 +1,7 @@
 #include "World/PaintedGround.h"
 
 #include <glm/common.hpp>
-#include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -13,7 +13,6 @@ namespace SmallCaliber::World
     namespace
     {
         constexpr std::size_t BytesPerPixel = 4;
-        constexpr std::size_t ColorCount = 3; // The alpha means nothing
 
         std::size_t FindPixel(const Renderer::ImageData& image, int x, int y)
         {
@@ -33,7 +32,7 @@ namespace SmallCaliber::World
             for (int x = 0; x < image.width; ++x)
             {
                 const auto pixel = image.pixels.begin() + static_cast<std::ptrdiff_t>(FindPixel(image, x, y));
-                if (std::any_of(pixel, pixel + ColorCount, [](std::byte share) { return share != std::byte{0}; }))
+                if (std::any_of(pixel, pixel + BytesPerPixel, [](std::byte share) { return share != std::byte{0}; }))
                     reach = glm::max(reach, glm::max(middle - glm::ivec2(x, y), glm::ivec2(x, y) + 1 - middle));
             }
         if (reach.x == 0)
@@ -46,10 +45,16 @@ namespace SmallCaliber::World
             const auto row = image.pixels.begin() + static_cast<std::ptrdiff_t>(FindPixel(image, middle.x - reach.x, y));
             cut.pixels.insert(cut.pixels.end(), row, row + static_cast<std::ptrdiff_t>(cut.width) * BytesPerPixel);
         }
-        for (std::size_t alpha = ColorCount; alpha < cut.pixels.size(); alpha += BytesPerPixel)
-            cut.pixels[alpha] = std::byte{255};
 
         return std::make_shared<const Renderer::ImageData>(std::move(cut));
+    }
+
+    Renderer::ImageData InvertStubble(Renderer::ImageData image)
+    {
+        for (std::size_t alpha = BytesPerPixel - 1; alpha < image.pixels.size(); alpha += BytesPerPixel)
+            image.pixels[alpha] = ~image.pixels[alpha];
+
+        return image;
     }
 
     PaintShares ReadPaint(const Renderer::ImageData& image, glm::vec2 place)
@@ -57,11 +62,12 @@ namespace SmallCaliber::World
         const auto readPixel = [&image](int x, int y)
         {
             if (x < 0 || y < 0 || x >= image.width || y >= image.height)
-                return glm::vec3(0.0f);
+                return glm::vec4(0.0f);
 
             const std::byte* pixel = &image.pixels[FindPixel(image, x, y)];
 
-            return glm::vec3(std::to_integer<int>(pixel[0]), std::to_integer<int>(pixel[1]), std::to_integer<int>(pixel[2])) /
+            return glm::vec4(std::to_integer<int>(pixel[0]), std::to_integer<int>(pixel[1]), std::to_integer<int>(pixel[2]),
+                             std::to_integer<int>(pixel[3])) /
                    255.0f;
         };
 
@@ -72,10 +78,10 @@ namespace SmallCaliber::World
         const glm::vec2 corner = glm::floor(pixel);
         const glm::vec2 share = pixel - corner;
         const glm::ivec2 first = glm::ivec2(corner) + glm::ivec2(image.width, image.height) / 2;
-        const glm::vec3 color =
+        const glm::vec4 color =
             glm::mix(glm::mix(readPixel(first.x, first.y), readPixel(first.x + 1, first.y), share.x),
                      glm::mix(readPixel(first.x, first.y + 1), readPixel(first.x + 1, first.y + 1), share.x), share.y);
 
-        return PaintShares{.dirt = color.r, .sand = color.g, .meadow = color.b};
+        return PaintShares{.dirt = color.r, .sand = color.g, .meadow = color.b, .stubble = color.a};
     }
 }

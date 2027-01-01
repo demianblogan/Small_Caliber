@@ -871,7 +871,7 @@ namespace SmallCaliber::Gameplay
                 return std::unexpected(std::format("{}: the width and the height have to be even and at most {} pixels",
                                                    Core::ConvertToUTF8(path), MaxSize));
 
-            return World::CreatePaintedGround(*image);
+            return World::CreatePaintedGround(World::InvertStubble(*image));
         }
     }
 
@@ -973,7 +973,7 @@ namespace SmallCaliber::Gameplay
     {
         const std::filesystem::path path = GetPaintedGroundPath(levelPath);
         if (paintedGround != nullptr)
-            return Renderer::EncodeImage(*paintedGround)
+            return Renderer::EncodeImage(World::InvertStubble(*paintedGround))
                 .and_then([&path](const std::vector<std::byte>& file) { return Core::WriteBinaryFile(path, file); });
 
         std::error_code error;

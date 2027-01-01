@@ -733,6 +733,8 @@ namespace SmallCaliber::Gameplay
         const World::GroundShares shares = ground.Read(place);
         if (shares.sand > 0.5f)
             return Material::Sand;
+        if (shares.stubble > 0.5f)
+            return Material::Straw;
 
         return shares.dirt > 0.5f ? Material::Earth : Material::Meadow;
     }
