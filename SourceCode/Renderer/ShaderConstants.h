@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Renderer/HitMark.h"
+
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -35,6 +37,13 @@ namespace SmallCaliber::Renderer
         float windShare = 1.0f;
         float leafShift = 0.0f; // 0 for a trunk
         float blastBend = 0.0f; // See SceneObject
+
+        float burn = 0.0f; // See SceneObject
+
+        // The marks of the whole object in the buffer of marks, and which node of the model this copy is.
+        std::uint32_t firstHitMark = 0;
+        std::uint32_t hitMarkCount = 0;
+        std::uint32_t node = 0;
     };
 
     // The same for all copies that are drawn together.
@@ -95,6 +104,9 @@ namespace SmallCaliber::Renderer
     // So many lamps light a picture at once. More would make every pixel slower.
     inline constexpr std::size_t MaxLampCount = 4;
 
+    // So many holes of shells are seen at once. The ones after them in the scene are left out.
+    inline constexpr std::size_t MaxHitMarkCount = 128;
+
     // The same for the rings of explosions and shots, see ShockWave.
     inline constexpr std::size_t MaxBlastCount = 4;
 
@@ -138,6 +150,7 @@ namespace SmallCaliber::Renderer
         };
 
         std::array<Lamp, MaxLampCount> lamps;
+        std::array<HitMark, MaxHitMarkCount> hitMarks;
     };
 
     // Goes through a buffer like SkyConstants.
@@ -187,6 +200,9 @@ namespace SmallCaliber::Renderer
 
         // X and Z of the middle, the time of the wind at which it began, and the power.
         std::array<glm::vec4, MaxBlastCount> blasts;
+
+        // X and Z of where each of them blows to, see ShockWave. The rest is not used.
+        std::array<glm::vec4, MaxBlastCount> blastDirections;
     };
 
     // For drawing into the map of the tracks.
@@ -270,6 +286,9 @@ namespace SmallCaliber::Renderer
 
         // A place in the descriptor heap, or NoDepth where the video card compares the depth.
         std::uint32_t depthTexture = NoDepth;
+
+        // A place in the descriptor heap. Only for the flames, see FlameNoise.h.
+        std::uint32_t noiseTexture = 0;
     };
 
     struct BloomBlurConstants

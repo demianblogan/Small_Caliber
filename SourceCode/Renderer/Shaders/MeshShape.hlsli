@@ -31,6 +31,14 @@ struct InstanceData
 
     // The same as windBend for a blast with the strength 1.
     float blastBend;
+
+    // How much of the paint a fire has taken, from 0 to 1.
+    float burn;
+
+    // The marks of the whole object, see Damage.hlsli, and which node of the model this copy is.
+    uint firstHitMark;
+    uint hitMarkCount;
+    uint node;
 };
 
 struct BatchConstants

@@ -51,6 +51,20 @@ namespace SmallCaliber::Renderer
         }
     }
 
+    TEST(DrawListTests, CopyKnowsItsNodeAndTheMarksOfItsObject)
+    {
+        const Scene scene{.objects = {SceneObject{.model = {0}, .burn = 0.5f, .firstHitMark = 3, .hitMarkCount = 2}}};
+        DrawList drawList;
+        BuildDrawList(scene, Models, SeeAll, drawList);
+
+        ASSERT_EQ(drawList.instances.size(), 3);
+        EXPECT_EQ(drawList.instances[0].node, 0);
+        EXPECT_EQ(drawList.instances[2].node, 2);
+        EXPECT_EQ(drawList.instances[2].firstHitMark, 3);
+        EXPECT_EQ(drawList.instances[2].hitMarkCount, 2);
+        EXPECT_FLOAT_EQ(drawList.instances[2].burn, 0.5f);
+    }
+
     TEST(DrawListTests, EqualMeshesAreDrawnTogether)
     {
         const Scene scene{.objects = {SceneObject{.model = {0}}, SceneObject{.model = {1}},

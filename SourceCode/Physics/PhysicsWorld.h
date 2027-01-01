@@ -86,6 +86,9 @@ namespace SmallCaliber::Physics
         // turns it: where it points is decided by whoever drives it.
         [[nodiscard]] BodyHandle AddMovingBox(const Box& box);
 
+        // Nobody may use the handle any more.
+        void Remove(BodyHandle body);
+
         // Orders how to move in the next step. The turn is in radians per second, counter-clockwise when seen from above.
         // Without a speed and a turn the thing holds its place, and no other one can push it away.
         void SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed);

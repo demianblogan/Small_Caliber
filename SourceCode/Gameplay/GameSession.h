@@ -12,10 +12,12 @@
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
+#include "Gameplay/ShellImpact.h"
 #include "Gameplay/ShockWaves.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/TankWreck.h"
 #include "Gameplay/WaterMotion.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
@@ -34,6 +36,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -180,6 +183,13 @@ namespace SmallCaliber::Gameplay
                                                                                const Level& level, Models& models,
                                                                                const World::GroundMap* shownGround);
 
+        // In the order of the level.
+        static void AddEnemies(entt::registry& registry, Physics::PhysicsWorld& physics, std::span<const TankModel> models,
+                               std::span<const EnemyPlace> places);
+
+        // Explodes, and a wreck takes its place.
+        void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
+
         GameSession(Models models, Content content, const Level& level, float aspectRatio);
 
         Models m_models;
@@ -191,7 +201,9 @@ namespace SmallCaliber::Gameplay
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
-        std::array<EnemyRanges, EnemyNames.size()> m_usualRanges;
+        std::vector<EnemyPlace> m_enemies; // As the level has them
+        TankBalance m_balance;
+        std::optional<WreckKind> m_lastWreckKind;
         SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;

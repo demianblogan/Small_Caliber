@@ -149,30 +149,60 @@ namespace SmallCaliber::Gameplay
             }
         }
 
-        // The gases press many small dents into the water before the barrel, so that no single clean ring comes out of it.
-        void RuffleWater(const Shot& shot, const World::GroundMap& ground, Core::RandomGenerator& random,
-                         WaterMotion& waterMotion)
+        // The jet of gas runs over the water before the barrel. It is faster than the waves, so it drives one wave forward
+        // before it, like a ship, and behind the tank the water stays calm. Spray flies along with it.
+        void BlowOverWater(const Shot& shot, const World::GroundMap& ground, Core::RandomGenerator& random,
+                           WaterMotion& waterMotion, PuffCloud& puffs)
         {
-            constexpr int DentCount = 16;
-            constexpr float Length = 3.6f; // Of the ruffled place, in meters
-            constexpr float WidthShare = 0.32f;
-            constexpr float Speed = 5.0f; // In meters per second
+            constexpr int StepCount = 13;
+            constexpr int TicksPerStep = 2;
+            constexpr float FirstDistance = 0.3f; // From the end of the barrel, in meters
+            constexpr float StepLength = 0.30f;
+            constexpr float Speed = 2.3f;       // That the water gets, in meters per second
+            constexpr float WidthShare = 0.30f; // Of the distance, to each side
 
-            const glm::vec2 way(shot.direction.x, shot.direction.z);
+            const glm::vec2 way = glm::normalize(glm::vec2(shot.direction.x, shot.direction.z));
             const glm::vec2 side(-way.y, way.x);
-            for (int index = 0; index < DentCount; ++index)
+            const glm::vec2 muzzle(shot.muzzle.x, shot.muzzle.z);
+            const auto isWater = [&](glm::vec2 place)
+            { return ground.ReadWaterDepth(place) > 0.0f && !ground.IsOnBridge(place); };
+            const auto push = [&](glm::vec2 place, float radius, float speed, float foam, int step)
             {
-                const float share = (static_cast<float>(index) + random.Generate(0.0f, 1.0f)) / DentCount;
-                const float distance = Length * share;
-                const glm::vec2 place = glm::vec2(shot.muzzle.x, shot.muzzle.z) + way * distance +
-                                        side * (random.Generate(-1.0f, 1.0f) * (0.2f + distance * WidthShare));
-                if (ground.ReadWaterDepth(place) <= 0.0f || ground.IsOnBridge(place))
-                    continue;
+                if (isWater(place))
+                    waterMotion.Add({.place = place, .radius = radius, .speed = speed, .foam = foam}, step * TicksPerStep);
+            };
 
-                waterMotion.Add({.place = place,
-                                 .radius = random.Generate(0.18f, 0.38f),
-                                 .speed = -Speed * (1.0f - 0.7f * share) * random.Generate(0.5f, 1.0f),
-                                 .balance = 1.0f});
+            for (int step = 0; step < StepCount; ++step)
+            {
+                const float share = static_cast<float>(step) / StepCount;
+                const float distance = FirstDistance + StepLength * static_cast<float>(step);
+                const float strength = Speed * (1.0f - share * share) * random.Generate(0.85f, 1.15f);
+                const float halfWidth = 0.10f + distance * WidthShare;
+                const float radius = (0.17f + distance * 0.055f) * random.Generate(0.8f, 1.2f);
+                // Torn by the gas: a smooth hollow would look like glass.
+                for (const float place : {-0.85f, -0.3f, 0.3f, 0.85f})
+                {
+                    const glm::vec2 middle =
+                        muzzle + way * distance + side * (halfWidth * (place + random.Generate(-0.3f, 0.3f)));
+                    const float force = strength * random.Generate(0.3f, 1.3f);
+                    push(middle, radius, -force, 0.16f * (1.0f - share), step);
+                    push(middle + way * (radius * 1.5f), radius, force, 0.0f, step);
+                }
+
+                if (const glm::vec2 place = muzzle + way * distance; isWater(place))
+                    puffs.Add(FlyingPuff{
+                        .position = glm::vec3(place.x, 0.12f, place.y) +
+                                    glm::vec3(side.x, 0.0f, side.y) * (halfWidth * random.Generate(-1.0f, 1.0f)),
+                        .velocity =
+                            shot.direction * random.Generate(2.5f, 5.5f) + glm::vec3(0.0f, random.Generate(0.2f, 0.9f), 0.0f),
+                        .startRadius = 0.14f + 0.05f * distance,
+                        .endRadius = 0.40f + 0.12f * distance,
+                        .lifeTime = random.Generate(0.35f, 0.65f),
+                        .color = glm::vec3(0.72f, 0.84f, 0.88f),
+                        .opacity = 0.42f * (1.0f - 0.6f * share),
+                        .seed = random.Generate(0.0f, 1.0f),
+                        .delay = static_cast<float>(step * TicksPerStep) / 60.0f,
+                    });
             }
         }
     }
@@ -195,12 +225,15 @@ namespace SmallCaliber::Gameplay
             FadingLamp{.lamp = {.position = shot.muzzle + shot.direction * 0.9f, .color = LampColor}, .lifeTime = 0.12f});
         AddSmoke(shot, side, random, puffs);
 
-        constexpr float WavePower = 0.75f;
+        constexpr float WavePower = 1.15f;
         const glm::vec3 waveMiddle = shot.muzzle + shot.direction * 0.8f;
         const glm::vec2 place(waveMiddle.x, waveMiddle.z);
-        waves.Add(place, WavePower);
+
+        // The gas leaves the barrel forward, so the grass beside and behind it stands still.
+        const glm::vec2 waveDirection = glm::normalize(glm::vec2(shot.direction.x, shot.direction.z));
+        waves.AddCone(glm::vec2(shot.muzzle.x, shot.muzzle.z) - waveDirection * 0.4f, waveDirection, WavePower);
         AddDust(place, ground, random, puffs);
-        RuffleWater(shot, ground, random, waterMotion);
+        BlowOverWater(shot, ground, random, waterMotion, puffs);
 
         // The side of the hull above which the gun has fired rises.
         const float turretTurn = Core::CalculateTurn(heading, registry.get<TankTurret>(shot.tank).heading);

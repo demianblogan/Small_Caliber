@@ -50,6 +50,9 @@ namespace SmallCaliber::Gameplay
         // How much of its speed the ground leaves to the tank: 1 where it is dry, less in water.
         float groundSpeedShare = 1.0f;
 
+        // The same for the damage: 1 if the tank is whole, less if it is hurt badly, see TankDamage.
+        float damageSpeedShare = 1.0f;
+
         // The tank follows the order with its rear in front, see DriveTanks().
         bool isReversing = false;
     };

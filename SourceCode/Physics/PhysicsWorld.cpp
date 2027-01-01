@@ -207,6 +207,11 @@ namespace SmallCaliber::Physics
         return BodyHandle{b2StoreBodyId(body)};
     }
 
+    void PhysicsWorld::Remove(BodyHandle body)
+    {
+        b2DestroyBody(b2LoadBodyId(body.value));
+    }
+
     void PhysicsWorld::SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed)
     {
         const b2BodyId id = b2LoadBodyId(body.value);

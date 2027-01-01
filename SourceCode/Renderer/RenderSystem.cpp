@@ -13,6 +13,7 @@
 #include "Renderer/DirectXError.h"
 #include "Renderer/DrawList.h"
 #include "Renderer/FSRUpscaler.h"
+#include "Renderer/FlameNoise.h"
 #include "Renderer/GPUTimer.h"
 #include "Renderer/GraphicsPipeline.h"
 #include "Renderer/Grass.h"
@@ -49,6 +50,7 @@
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -127,11 +129,13 @@ namespace SmallCaliber::Renderer
             SurfaceMark,
             Debris,
             Puff,
+            Flame,
             Glow,
             TransparentMesh,
             Tape,
             TapeOverScene,
             TemporalAntiAliasing,
+            BloomFlame,
             BloomLight,
             BloomBlur,
             ToneMapping,
@@ -226,6 +230,12 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{
+                    .shaderName = "Flame",
+                    .isGlowing = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
+                GraphicsPipelineDescription{
                     .shaderName = "Glow",
                     .isGlowing = true,
                     .renderTargetFormat = SceneFormat,
@@ -251,6 +261,7 @@ namespace SmallCaliber::Renderer
                 GraphicsPipelineDescription{.shaderName = "Tape", .isTransparent = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "TemporalAntiAliasing", .renderTargetFormat = HistoryFormat},
                 // Without a depth of its own: the target is much smaller than the scene.
+                GraphicsPipelineDescription{.shaderName = "FlameBloom", .isGlowing = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "Glow", .isGlowing = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "BloomBlur", .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{.shaderName = "ToneMapping", .renderTargetFormat = SwapChain::Format},
@@ -277,16 +288,16 @@ namespace SmallCaliber::Renderer
         }
 
         // Fills the list of the shader and returns how many there are.
-        std::uint32_t WriteShockWaves(std::span<const ShockWave> waves, float time, std::span<glm::vec4> rows)
+        void WriteShockWaves(std::span<const ShockWave> waves, float time, GroundConstants& constants)
         {
-            const std::size_t count = std::min(waves.size(), rows.size());
+            const std::size_t count = std::min(waves.size(), MaxBlastCount);
             for (std::size_t index = 0; index < count; ++index)
             {
                 const ShockWave& wave = waves[index];
-                rows[index] = glm::vec4(wave.place, time - wave.age, wave.power);
+                constants.blasts[index] = glm::vec4(wave.place, time - wave.age, wave.power);
+                constants.blastDirections[index] = glm::vec4(wave.direction, 0.0f, 0.0f);
             }
-
-            return static_cast<std::uint32_t>(count);
+            constants.blastCount = static_cast<std::uint32_t>(count);
         }
 
         // Rounded up, so that the last row and column are covered, too.
@@ -308,6 +319,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer surfaceMarks;
             UploadBuffer debris;
             UploadBuffer puffs;
+            UploadBuffer flames;
             UploadBuffer glows;
             UploadBuffer tape;
             UploadBuffer sky;
@@ -365,6 +377,7 @@ namespace SmallCaliber::Renderer
         std::optional<Water> water;               // The same, empty if there is none
         std::optional<TrackMap> trackMap;         // The same
         std::optional<WaterSurface> waterSurface; // For all levels, empty only at first
+        std::optional<Texture> flameNoise;        // The same
         std::optional<WindState> lastWind;        // Of the last frame, empty before the first one
         DrawList drawList;                        // Kept between frames: it remembers where everything was
 
@@ -841,6 +854,15 @@ namespace SmallCaliber::Renderer
             DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
             bindPipeline(PipelineKind::Puff);
             DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
+            if (!scene.flames.empty())
+            {
+                bindPipeline(PipelineKind::Flame);
+                GraphicsPipeline::SetConstants(commandList.Get(),
+                                               GlowConstants{.noiseTexture = flameNoise->GetDescriptorIndex()});
+                GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+                DrawRectangles(PipelineKind::Flame, frames[frameIndex].flames, scene.flames.size(), cameraConstants);
+            }
+
             bindPipeline(PipelineKind::Glow);
             GraphicsPipeline::SetConstants(commandList.Get(), GlowConstants{});
             DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
@@ -968,10 +990,16 @@ namespace SmallCaliber::Renderer
                 {.name = "Bloom light", .colorTarget = light, .inputs = {sceneDepth}},
                 [=, this, &scene]
                 {
+                    const GlowConstants constants{.depthScale = depthScale,
+                                                  .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth),
+                                                  .noiseTexture = flameNoise->GetDescriptorIndex()};
+                    BindPipeline(PipelineKind::BloomFlame);
+                    GraphicsPipeline::SetConstants(commandList.Get(), constants);
+                    GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+                    DrawRectangles(PipelineKind::BloomFlame, frames[frameIndex].flames, scene.flames.size(), steadyCamera);
+
                     BindPipeline(PipelineKind::BloomLight);
-                    GraphicsPipeline::SetConstants(
-                        commandList.Get(),
-                        GlowConstants{.depthScale = depthScale, .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth)});
+                    GraphicsPipeline::SetConstants(commandList.Get(), constants);
                     DrawRectangles(PipelineKind::BloomLight, frames[frameIndex].glows, scene.glows.size(), steadyCamera);
                 });
 
@@ -1294,6 +1322,8 @@ namespace SmallCaliber::Renderer
                 return written;
             if (const auto written = frame.puffs.Write(device, std::as_bytes(std::span(scene.puffs))); !written.has_value())
                 return written;
+            if (const auto written = frame.flames.Write(device, std::as_bytes(std::span(scene.flames))); !written.has_value())
+                return written;
             if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(scene.glows))); !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
@@ -1314,6 +1344,7 @@ namespace SmallCaliber::Renderer
             };
             for (std::size_t index = 0; index < skyConstants.lampCount; ++index)
                 skyConstants.lamps[index] = {.position = scene.lamps[index].position, .color = scene.lamps[index].color};
+            std::ranges::copy(scene.hitMarks | std::views::take(MaxHitMarkCount), skyConstants.hitMarks.begin());
             if (const auto written = frame.sky.Write(device, std::as_bytes(std::span(&skyConstants, 1))); !written.has_value())
                 return written;
 
@@ -1325,7 +1356,7 @@ namespace SmallCaliber::Renderer
                 groundConstants =
                     ground->GetConstants(previousViewProjection, wind, lastWind.value_or(wind), trackMap->GetDescriptorIndex(),
                                          scene.isGrassVolumetric, water.has_value() ? water->GetNoiseTexture() : 0);
-                groundConstants.blastCount = WriteShockWaves(scene.blasts, wind.time, groundConstants.blasts);
+                WriteShockWaves(scene.blasts, wind.time, groundConstants);
                 if (water.has_value())
                 {
                     if (scene.isWaterErased)
@@ -1458,6 +1489,25 @@ namespace SmallCaliber::Renderer
             return std::exchange(hiddenPicture, {});
         }
 
+        std::expected<void, std::string> AddFlameNoise()
+        {
+            std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
+            if (!uploader.has_value())
+                return std::unexpected(uploader.error());
+
+            std::expected<Texture, std::string> texture = Texture::Create(
+                device.GetDevice(), *uploader, descriptorHeap, CreateFlameNoise(), ColorSpace::Linear, "Noise of the flames");
+            if (!texture.has_value())
+                return std::unexpected(texture.error());
+
+            if (const auto uploaded = uploader->Finish(commandQueue); !uploaded.has_value())
+                return std::unexpected(uploaded.error());
+
+            flameNoise = std::move(*texture);
+
+            return {};
+        }
+
         std::expected<std::uint64_t, std::string> AddInterfacePicture(ImageData image, std::string_view name)
         {
             std::expected<ResourceUploader, std::string> uploader = ResourceUploader::Create(device);
@@ -1548,6 +1598,8 @@ namespace SmallCaliber::Renderer
             return std::unexpected(waterSurface.error());
 
         state->waterSurface = std::move(*waterSurface);
+        if (const auto added = state->AddFlameNoise(); !added.has_value())
+            return std::unexpected(added.error());
 
         std::expected<std::unique_ptr<DebugInterfaceRenderer>, std::string> debugInterface =
             DebugInterfaceRenderer::Create(state->device.GetDevice(), state->commandQueue.GetQueue(), state->descriptorHeap,

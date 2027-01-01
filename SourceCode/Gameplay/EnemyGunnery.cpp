@@ -6,6 +6,7 @@
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
+#include "Gameplay/TankWreck.h"
 #include "World/Components.h"
 
 #include <glm/common.hpp>
@@ -28,20 +29,37 @@ namespace SmallCaliber::Gameplay
             return glm::vec2(place.x, place.z);
         }
 
+        float CalculateDistanceToLine(glm::vec2 from, glm::vec2 to, glm::vec2 place)
+        {
+            const glm::vec2 way = to - from;
+            const float share = glm::clamp(glm::dot(place - from, way) / glm::dot(way, way), 0.0f, 1.0f);
+
+            return glm::distance(from + way * share, place);
+        }
+
+        // The crew sees over a wreck, but its shells do not get through.
+        bool IsWreckInTheWay(const entt::registry& registry, glm::vec2 from, glm::vec2 to)
+        {
+            constexpr float NeededGap = 1.8f; // From the middle of the wreck, in meters
+
+            for (const auto [wreck, state, placement] : registry.view<const TankWreck, const World::Placement>().each())
+                if (CalculateDistanceToLine(from, to, GetFlat(placement.position)) < NeededGap)
+                    return true;
+
+            return false;
+        }
+
         // Also if it is only close to the line: it may be driving.
         bool IsFriendInTheWay(const entt::registry& registry, entt::entity shooter, glm::vec2 from, glm::vec2 to)
         {
             constexpr float NeededGap = 2.0f; // From the middle of a tank, in meters
 
-            const glm::vec2 way = to - from;
             for (const auto [other, enemy, placement] : registry.view<const Enemy, const World::Placement>().each())
             {
                 if (other == shooter)
                     continue;
 
-                const glm::vec2 place = GetFlat(placement.position);
-                const float share = glm::clamp(glm::dot(place - from, way) / glm::dot(way, way), 0.0f, 1.0f);
-                if (glm::distance(from + way * share, place) < NeededGap)
+                if (CalculateDistanceToLine(from, to, GetFlat(placement.position)) < NeededGap)
                     return true;
             }
 
@@ -59,7 +77,7 @@ namespace SmallCaliber::Gameplay
         const glm::vec2 end = place + (target - place) * ((distance + WayBehindPlayer) / distance);
 
         return physics.IsSightFree(glm::vec3(place.x, 0.0f, place.y), glm::vec3(target.x, 0.0f, target.y)) &&
-               !IsFriendInTheWay(registry, shooter, place, end);
+               !IsWreckInTheWay(registry, place, target) && !IsFriendInTheWay(registry, shooter, place, end);
     }
 
     void OrderEnemyFire(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds)

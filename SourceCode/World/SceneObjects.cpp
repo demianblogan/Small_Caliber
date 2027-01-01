@@ -42,30 +42,37 @@ namespace SmallCaliber::World
         };
     }
 
-    void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene)
+    glm::mat4 CalculateTransform(const entt::registry& registry, entt::entity entity, float interpolationFactor)
     {
         constexpr glm::vec3 RightAxis(1.0f, 0.0f, 0.0f);
         constexpr glm::vec3 VerticalAxis(0.0f, 1.0f, 0.0f);
         constexpr glm::vec3 BackwardsAxis(0.0f, 0.0f, 1.0f);
 
+        const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
+
+        // Most things only stand there.
+        glm::mat4 transform(1.0f);
+        if (registry.all_of<Stance>(entity))
+        {
+            const Lean lean = InterpolateLean(registry, entity, interpolationFactor);
+            transform = glm::translate(transform, placement.position + glm::vec3(0.0f, lean.height, 0.0f));
+            transform = glm::rotate(transform, placement.heading, VerticalAxis);
+            transform = glm::rotate(glm::rotate(transform, lean.pitch, RightAxis), lean.roll, BackwardsAxis);
+        }
+        else
+            transform = glm::rotate(glm::translate(transform, placement.position), placement.heading, VerticalAxis);
+
+        return glm::scale(transform, placement.scale);
+    }
+
+    void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene)
+    {
         scene.objects.clear();
         scene.nodeTransforms.clear();
+        scene.hitMarks.clear();
         for (const entt::entity entity : registry.view<const Placement, const Appearance>(entt::exclude<Hidden>))
         {
-            const Placement placement = InterpolatePlacement(registry, entity, interpolationFactor);
             const Appearance& appearance = registry.get<Appearance>(entity);
-
-            // Most things only stand there.
-            glm::mat4 transform(1.0f);
-            if (registry.all_of<Stance>(entity))
-            {
-                const Lean lean = InterpolateLean(registry, entity, interpolationFactor);
-                transform = glm::translate(transform, placement.position + glm::vec3(0.0f, lean.height, 0.0f));
-                transform = glm::rotate(transform, placement.heading, VerticalAxis);
-                transform = glm::rotate(glm::rotate(transform, lean.pitch, RightAxis), lean.roll, BackwardsAxis);
-            }
-            else
-                transform = glm::rotate(glm::translate(transform, placement.position), placement.heading, VerticalAxis);
 
             std::optional<std::size_t> firstNodeTransform;
             if (const Pose* pose = registry.try_get<Pose>(entity); pose != nullptr)
@@ -77,10 +84,14 @@ namespace SmallCaliber::World
             const Transparency* found = registry.try_get<Transparency>(entity);
             const Transparency transparency = found != nullptr ? *found : Transparency{};
 
+            const std::size_t firstHitMark = scene.hitMarks.size();
+            if (const HitMarks* hitMarks = registry.try_get<HitMarks>(entity); hitMarks != nullptr)
+                scene.hitMarks.append_range(hitMarks->marks);
+
             scene.objects.push_back(Renderer::SceneObject{
                 .model = appearance.model,
                 .id = entt::to_integral(entity),
-                .transform = glm::scale(transform, placement.scale),
+                .transform = CalculateTransform(registry, entity, interpolationFactor),
                 .paintColor = appearance.paintColor,
                 .isThrowingShadow = appearance.isThrowingShadow,
                 .opacity = transparency.opacity,
@@ -90,6 +101,9 @@ namespace SmallCaliber::World
                 .firstLeafNode = appearance.firstLeafNode,
                 .blastBend = appearance.blastBend,
                 .windShare = appearance.windShare,
+                .burn = appearance.burn,
+                .firstHitMark = firstHitMark,
+                .hitMarkCount = scene.hitMarks.size() - firstHitMark,
                 .firstNodeTransform = firstNodeTransform,
             });
         }

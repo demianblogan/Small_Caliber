@@ -33,6 +33,61 @@ def ScaleTank(factor, nodes, circles, trackX, trackWidth):
     return nodes, circles, trackX * factor, trackWidth * factor
 
 
+def MakeInside(m, middle, top, floor, radius):
+    """What is seen when the turret is torn off: the ring on which it has turned, and the room of the crew below it."""
+    node = Node("Inside", (0, 0, 0), "Hull")
+    node.ToothedRing((*middle, top - 0.03), radius - 0.035, radius + 0.06, 0.045, 46, 0.02, m.burntSteel)
+    for i in range(16):
+        angle = math.tau * (i + 0.5) / 16
+        Bolts(node, m, [(middle[0] + math.cos(angle) * (radius + 0.035), middle[1] + math.sin(angle) * (radius + 0.035),
+                         top + 0.013)], radius=0.012)
+    for i in range(10):  # Ribs along the wall
+        angle = math.tau * i / 10
+        node.Box((middle[0] + math.cos(angle) * radius * 0.98, middle[1] + math.sin(angle) * radius * 0.98,
+                  (top + floor) / 2), (0.03, 0.04, top - floor - 0.06), m.soot, (0, 0, math.degrees(angle)), 0)
+
+    # The shaft to the gearbox
+    x, y = middle
+    node.Rod((x, y - radius * 0.97, floor + 0.11), (x, y + radius * 0.97, floor + 0.11), 0.055, m.burntSteel, 14)
+    for along, size in ((-0.24, 0.17), (0.28, 0.14)):
+        node.Box((x, y + along, floor + 0.09), (size, 0.14, 0.15), m.soot, bevel=0.015)
+
+    # Two seats, of which only the frames and the springs are left
+    for place, turn in (((-0.25, 0.14), 8), ((0.25, -0.14), -26)):
+        sx, sy = x + place[0], y + place[1]
+        node.Rod((sx, sy, floor), (sx, sy, floor + 0.12), 0.03, m.burntSteel, 8)
+        node.Box((sx, sy, floor + 0.13), (0.23, 0.21, 0.025), m.burntSteel, (4, -5, turn), 0.006)
+        node.Box((sx, sy - 0.12, floor + 0.23), (0.21, 0.025, 0.18), m.soot, (-16, 0, turn), 0.006)
+        for i in range(3):
+            for j in range(3):
+                node.Lathe((sx + (i - 1) * 0.065, sy + (j - 1) * 0.06, floor + 0.14), (0, 0, 1), [(0, 0.022), (0.03, 0.014)],
+                           m.burntSteel, 8)
+
+    # Shells stand at the wall, and empty cases lie on the floor
+    for i in range(6):
+        angle = math.radians(150 + i * 15)
+        sx, sy = x + math.cos(angle) * radius * 0.84, y + math.sin(angle) * radius * 0.84
+        height = 0.26 if i not in (2, 3) else 0.14
+        node.Lathe((sx, sy, floor), (0, 0, 1), [(0, 0.034), (height, 0.034), (height + 0.01, 0.028), (height + 0.10, 0.006)],
+                   m.burntBrass, 10)
+    for place, turn in (((0.20, 0.25), 35), ((0.36, 0.08), 110), ((-0.10, -0.06), 160), ((0.10, -0.36), 70), ((-0.16, -0.33), 20)):
+        angle = math.radians(turn)
+        along = (math.cos(angle) * 0.08, math.sin(angle) * 0.08)
+        start = (x + place[0] - along[0], y + place[1] - along[1], floor + 0.035)
+        node.Rod(start, (x + place[0] + along[0], y + place[1] + along[1], floor + 0.035), 0.033, m.burntBrass, 10)
+
+    # Scraps and torn wires
+    for i in range(26):
+        angle, way = i * 2.4, radius * 0.9 * math.sqrt((i + 0.5) / 26)
+        size = (0.03 + 0.05 * (i * 7 % 5) / 4, 0.03 + 0.06 * (i * 3 % 4) / 3, 0.01)
+        node.Box((x + math.cos(angle) * way, y + math.sin(angle) * way, floor + 0.015), size,
+                 (m.soot, m.burntSteel)[i % 2], (i * 31 % 40 - 20, i * 17 % 40 - 20, i * 50), 0)
+    for i in range(3):
+        node.Rail([(x + 0.40 - i * 0.04, y + 0.28, top - 0.04), (x + 0.30 - i * 0.04, y + 0.30, floor + 0.26),
+                   (x + 0.36 - i * 0.04, y + 0.20, floor + 0.05)], 0.009, m.soot)
+    return node
+
+
 # The weakest enemy: as large as the tank of the player, with a round turret and a spare wheel on its back.
 def MakeScout(m):
     TRACK_X, TRACK_WIDTH = 0.76, 0.30
@@ -43,10 +98,16 @@ def MakeScout(m):
     ends = [(1.22, 0.41, 0.17), (-1.26, 0.41, 0.17)]
     MakeWheels(nodes, m, TRACK_X, TRACK_WIDTH, wheels, ends)
 
-    hull.Solid(Mirror([(0.58, -1.42, 0.75), (0.58, -1.2, 0.30), (0.58, 1.15, 0.30), (0.58, 1.52, 0.56), (0.58, 1.42, 0.75)]),
-               m.darkPaint)
-    hull.Solid(Mirror([(0.70, -1.46, 0.72), (0.70, 0.80, 0.72), (0.52, 1.50, 0.64), (0.58, -1.36, 1.02), (0.56, 0.42, 1.02)]),
-               m.paint)
+    lower = hull.Solid(Mirror([(0.58, -1.42, 0.75), (0.58, -1.2, 0.30), (0.58, 1.15, 0.30), (0.58, 1.52, 0.56),
+                               (0.58, 1.42, 0.75)]), m.darkPaint)
+    upper = hull.Solid(Mirror([(0.70, -1.46, 0.72), (0.70, 0.80, 0.72), (0.52, 1.50, 0.64), (0.58, -1.36, 1.02),
+                               (0.56, 0.42, 1.02)]), m.paint)
+
+    # The turret covers the hole.
+    MIDDLE, TOP, FLOOR, RADIUS = (0, -0.14), 1.02, 0.46, 0.50
+    for part in (lower, upper):
+        hull.Drill(part, (*MIDDLE, TOP), TOP - FLOOR, RADIUS, m.soot)
+    inside = MakeInside(m, MIDDLE, TOP, FLOOR, RADIUS)
     Fenders(hull, m, TRACK_X + 0.01, TRACK_WIDTH + 0.05, 1.16, -1.34, 0.735)
     front = Slope((1.50, 0.64), (0.42, 1.02))
     hull.Box(front.At(0, 0.92, 0.04), (0.46, 0.34, 0.08), m.paint, (front.angle, 0, 0), 0.02)
@@ -56,16 +117,18 @@ def MakeScout(m):
         Grille(hull, m, (side * 0.42, -1.08, 1.025), (0.20, 0.48), 5)
     SpareLinks(hull, m, front.At(0, 1.34, 0.03), 4, 0.18, front.angle)
 
-    # The spare wheel
-    hull.Lathe((0, -1.06, 1.02), (0, 0, 1), [(0, 0.27), (0.10, 0.27)], m.rubber, 24, 0.03)
-    hull.Lathe((0, -1.06, 1.11), (0, 0, 1), [(0, 0.19), (0.02, 0.19), (0.03, 0.15)], m.paint, 20)
-    hull.Lathe((0, -1.06, 1.13), (0, 0, 1), [(0, 0.07), (0.05, 0.05)], m.steel, 10)
+    # These can fly off, so they are nodes of their own.
+    spareWheel = Node("SpareWheel", (0, -1.06, 1.08), "Hull")
+    spareWheel.Lathe((0, 0, -0.06), (0, 0, 1), [(0, 0.27), (0.10, 0.27)], m.rubber, 24, 0.03)
+    spareWheel.Lathe((0, 0, 0.03), (0, 0, 1), [(0, 0.19), (0.02, 0.19), (0.03, 0.15)], m.paint, 20)
+    spareWheel.Lathe((0, 0, 0.05), (0, 0, 1), [(0, 0.07), (0.05, 0.05)], m.steel, 10)
+    canister = Node("Canister", (-0.76, 0.12, 0.92), "Hull")
+    JerryCan(canister, m, (0, 0, 0), (90, 0, 0))
 
     hull.Box((0.77, -0.40, 0.84), (0.26, 0.62, 0.17), m.darkPaint, bevel=0.015)
     # The game knows where this pipe ends, see SourceCode/Gameplay/GameSession.cpp.
     hull.Lathe((-0.78, -0.98, 0.86), (0, 1, 0), [(0, 0.05), (0.03, 0.085), (0.62, 0.085), (0.65, 0.05)], m.steel, 12)
     hull.Rod((-0.78, -1.0, 0.86), (-0.80, -1.42, 0.92), 0.035, m.steel)
-    JerryCan(hull, m, (-0.76, 0.12, 0.92), (90, 0, 0))
     TailLights(hull, m, 0.48, -1.47, 0.84)
     TowHooks(hull, m, 0.36, 1.48, 0.50, 1)
 
@@ -74,23 +137,27 @@ def MakeScout(m):
     turret.Lathe((0, 0, -0.01), (0, 0, 1), [(0, 0.90), (0.06, 0.90)], m.steel, 36)
     turret.Lathe((0, 0, 0.04), (0, 0, 1), [(0, 0.94), (0.12, 0.95), (0.26, 0.88), (0.40, 0.74), (0.50, 0.56), (0.56, 0.34),
                                            (0.57, 0.20)], m.paint, 36)
-    Hatch(turret, m, (0.30, -0.22, 0.51), 0.27, 0.09)
+    turret.Lathe((0.30, -0.22, 0.51), (0, 0, 1), [(0, 0.24), (0.07, 0.24)], m.rubber, 20)  # The dark hole under the hatch
+    hatch = Node("Hatch", (0.30, -0.49, 0.56), "Turret")  # Opens around its hinge
+    Hatch(hatch, m, (0, 0.27, -0.05), 0.27, 0.09)
     turret.Box((-0.34, 0.12, 0.60), (0.16, 0.18, 0.14), m.rubber)
     Chevron(turret, m, (-0.12, -0.34, 0.625), 0.36, 0.05)  # Thick, because the turret is round
     for side in (1, -1):
         turret.Rail([(side * 0.80, -0.42, 0.26), (side * 0.97, -0.46, 0.30), (side * 1.03, 0.08, 0.30),
                      (side * 0.86, 0.10, 0.26)], 0.03, m.steel)
-    Antenna(turret, m, (-0.56, -0.52, 0.40), 1.5)
+    antenna = Node("Antenna", (-0.56, -0.52, 0.40), "Turret")
+    Antenna(antenna, m, (0, 0, 0), 1.5)
 
     gun = Node("Barrel", (0, 0.80, 0.26), "Turret")
     gun.Lathe((0, -0.08, 0), (0, 1, 0), [(0, 0.30), (0.14, 0.28), (0.30, 0.17), (0.42, 0.12)], m.paint, 20)
     gun.Lathe((0, 0.30, 0), (0, 1, 0), [(0, 0.075), (1.10, 0.065)], m.paint, 16)
     gun.Lathe((0, 1.36, 0), (0, 1, 0), [(0, 0.07), (0.24, 0.13), (0.242, 0.09), (0.14, 0.05)], m.steel, 16)
 
-    for node in (turret, gun):
+    ofTurret = [turret, gun, hatch, antenna]
+    for node in ofTurret:
         node.Scale(0.66)
     turret.origin = (0, -0.14, 1.02)
-    return ScaleTank(1.28, nodes + [turret, gun], wheels + ends, TRACK_X, TRACK_WIDTH)
+    return ScaleTank(1.28, nodes + [inside, spareWheel, canister] + ofTurret, wheels + ends, TRACK_X, TRACK_WIDTH)
 
 
 # An ordinary tank, a little larger than that of the player: a square turret on a wide hull with drums at the back.

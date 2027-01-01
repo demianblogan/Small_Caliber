@@ -14,10 +14,10 @@ namespace SmallCaliber::Gameplay
     {
     public:
         // Before the pushes of a tick.
-        void StartTick() noexcept;
+        void StartTick();
 
-        // The tick of the push is filled in here.
-        void Add(Renderer::WaterPush push);
+        // The tick of the push is filled in here. With a delay it comes so many ticks later.
+        void Add(Renderer::WaterPush push, int delay = 0);
 
         // The water is calm again.
         void Clear() noexcept;
@@ -28,7 +28,14 @@ namespace SmallCaliber::Gameplay
         void Take(Renderer::Scene& scene);
 
     private:
+        struct Waiting
+        {
+            Renderer::WaterPush push;
+            int ticks = 0;
+        };
+
         std::vector<Renderer::WaterPush> m_pushes;
+        std::vector<Waiting> m_waiting;
         std::uint32_t m_tickCount = 0;
         bool m_isErased = true;
     };

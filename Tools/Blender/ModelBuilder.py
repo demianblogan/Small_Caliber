@@ -26,6 +26,7 @@ class Node:
         self.name, self.origin, self.parent = name, origin, parent
         self.parts = []
         self.copies = []  # (name, origin) of nodes that show the same mesh
+        self.drills = []
 
     def _Add(self, shape, surface, bevel, sharpAngle, bevelAngle=None):
         mesh = bpy.data.meshes.new(self.name)
@@ -47,6 +48,7 @@ class Node:
             modifier.harden_normals = True
         part.modifiers.new("Triangulate", "TRIANGULATE")  # Tangents need triangles
         self.parts.append(part)
+        return part
 
     def Solid(self, points, material, bevel=0.02):
         """The convex solid around the points: hulls, turrets, plates."""
@@ -58,7 +60,42 @@ class Node:
                   if isinstance(item, bmesh.types.BMVert)]
         bmesh.ops.delete(shape, geom=unused, context="VERTS")
         bmesh.ops.dissolve_limit(shape, angle_limit=math.radians(1), verts=shape.verts, edges=shape.edges)
-        self._Add(shape, material, bevel, 2, 12)
+        return self._Add(shape, material, bevel, 2, 12)
+
+    def Drill(self, part, center, depth, radius, material, segments=40):
+        """Makes a round hole into the top of a part. The center is the middle of its edge."""
+        x, y, z = center
+        above = 0.2
+        shape = bmesh.new()
+        bmesh.ops.create_cone(shape, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=depth + above,
+                              matrix=Matrix.Translation((x, y, z + (above - depth) / 2)))
+        mesh = bpy.data.meshes.new("Drill")
+        shape.to_mesh(mesh)
+        shape.free()
+        mesh.materials.append(material.material)
+        drill = bpy.data.objects.new("Drill", mesh)
+        bpy.context.collection.objects.link(drill)
+        modifier = part.modifiers.new("Drill", "BOOLEAN")
+        modifier.operation, modifier.object, modifier.solver = "DIFFERENCE", drill, "EXACT"
+        modifier.material_mode = "TRANSFER"
+        part.modifiers.move(len(part.modifiers) - 1, len(part.modifiers) - 2)  # Before the triangles are made
+        self.drills.append(drill)
+
+    def ToothedRing(self, center, inner, outer, height, teeth, toothDepth, material):
+        """A flat ring with teeth on its inner side."""
+        shape = bmesh.new()
+        count = teeth * 4
+        rings = []
+        for i in range(count):
+            angle = math.tau * i / count
+            radius = inner + (toothDepth if i % 4 < 2 else 0)
+            rings.append([shape.verts.new((center[0] + math.cos(angle) * r, center[1] + math.sin(angle) * r, center[2] + z))
+                          for r, z in ((radius, 0), (radius, height), (outer, height), (outer, 0))])
+        for i in range(count):
+            following = rings[(i + 1) % count]
+            for k in range(4):
+                shape.faces.new((rings[i][k], following[k], following[(k + 1) % 4], rings[i][(k + 1) % 4]))
+        self._Add(shape, material, 0, 20)
 
     def Box(self, center, size, material, rotation=(0, 0, 0), bevel=0.01):
         shape = bmesh.new()
@@ -107,7 +144,7 @@ class Node:
 
     def Scale(self, factor):
         """Makes everything larger or smaller, also the distance from the origin of the model."""
-        for part in self.parts:
+        for part in self.parts + self.drills:
             part.data.transform(Matrix.Scale(factor, 4))
             for modifier in part.modifiers:
                 if modifier.type == "BEVEL":
@@ -122,6 +159,8 @@ class Node:
             mesh = bpy.data.meshes.new_from_object(part.evaluated_get(graph))
             part.modifiers.clear()
             part.data = mesh
+        for drill in self.drills:
+            bpy.data.objects.remove(drill)
         result = JoinObjects(self.name, self.parts)
         result.location = self.origin
         if self.parent is not None:

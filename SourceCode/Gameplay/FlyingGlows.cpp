@@ -10,7 +10,8 @@ namespace SmallCaliber::Gameplay
 {
     void FlyingGlows::Add(const FlyingGlow& glow)
     {
-        m_entries.push_back(Entry{.glow = glow, .previousPosition = glow.position});
+        m_entries.push_back(
+            Entry{.glow = glow, .previousPosition = glow.position, .previousAge = -glow.delay, .age = -glow.delay});
     }
 
     void FlyingGlows::AddLamp(const FadingLamp& lamp)
@@ -25,6 +26,9 @@ namespace SmallCaliber::Gameplay
             FlyingGlow& glow = entry.glow;
             entry.previousAge = entry.age;
             entry.age += seconds;
+            if (entry.age < 0.0f)
+                continue;
+
             glow.velocity *= std::exp(-glow.airResistance * seconds);
             glow.velocity.y -= glow.fall * seconds;
             entry.previousPosition = glow.position;
@@ -60,6 +64,9 @@ namespace SmallCaliber::Gameplay
         {
             const FlyingGlow& glow = entry.glow;
             const float age = glm::mix(entry.previousAge, entry.age, interpolationFactor) / glow.lifeTime;
+            if (age < 0.0f)
+                continue;
+
             const float size = glm::mix(glow.startSize, glow.endSize, age);
 
             glm::vec3 direction = glow.direction;

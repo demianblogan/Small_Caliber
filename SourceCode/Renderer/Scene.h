@@ -5,7 +5,9 @@
 #include "Renderer/DLSSPreset.h"
 #include "Renderer/DebrisPiece.h"
 #include "Renderer/FSRPreset.h"
+#include "Renderer/Flame.h"
 #include "Renderer/Glow.h"
+#include "Renderer/HitMark.h"
 #include "Renderer/Lamp.h"
 #include "Renderer/LightingSettings.h"
 #include "Renderer/Mark.h"
@@ -72,6 +74,13 @@ namespace SmallCaliber::Renderer
         // How much of both is left, from 0 to 1: a plant that lies on the ground does not move any more.
         float windShare = 1.0f;
 
+        // How much of the paint a fire has taken, from 0 to 1.
+        float burn = 0.0f;
+
+        // What shells have left on it: a part of Scene::hitMarks.
+        std::size_t firstHitMark = 0;
+        std::size_t hitMarkCount = 0;
+
         // For a model whose parts move: where its matrices start in Scene::nodeTransforms, one for every node. Empty if the
         // nodes stay as they are in the model.
         std::optional<std::size_t> firstNodeTransform;
@@ -86,6 +95,9 @@ namespace SmallCaliber::Renderer
         // Take a point of a node to its place in the parent, in the same way as ModelNode::transform.
         std::vector<glm::mat4> nodeTransforms;
 
+        // The ones of an object stand next to each other, see SceneObject.
+        std::vector<HitMark> hitMarks;
+
         // Drawn after the objects, which can hide them.
         std::vector<DebrisPiece> debris;
 
@@ -96,6 +108,7 @@ namespace SmallCaliber::Renderer
         std::vector<Puff> puffs;
 
         // Drawn after the puffs, in any order.
+        std::vector<Flame> flames;
         std::vector<Glow> glows;
 
         // Light everything around them. Only the first MaxLampCount ones are shown, see ShaderConstants.h.

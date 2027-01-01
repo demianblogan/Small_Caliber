@@ -5,6 +5,7 @@
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
+#include "Gameplay/TankWreck.h"
 #include "World/Components.h"
 
 #include <glm/trigonometric.hpp>
@@ -117,6 +118,18 @@ namespace SmallCaliber::Gameplay
         placement.position = glm::vec3(3.0f, 0.0f, -6.0f);
         EXPECT_TRUE(IsFiringAfter(0.1f));
         placement.position = glm::vec3(0.0f, 0.0f, 4.0f);
+        EXPECT_TRUE(IsFiringAfter(0.1f));
+    }
+
+    TEST_F(EnemyGunneryTests, NobodyFiresThroughAWreck)
+    {
+        const entt::entity wreck = m_registry.create();
+        m_registry.emplace<TankWreck>(wreck);
+        World::Placement& placement = m_registry.emplace<World::Placement>(wreck);
+
+        placement.position = glm::vec3(1.0f, 0.0f, -6.0f);
+        EXPECT_FALSE(IsFiringAfter(1.0f));
+        placement.position = glm::vec3(0.0f, 0.0f, -16.0f); // Behind the player it bothers nobody
         EXPECT_TRUE(IsFiringAfter(0.1f));
     }
 }

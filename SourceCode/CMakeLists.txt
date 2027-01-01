@@ -145,6 +145,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/EnemySenses.h
     Gameplay/ExhaustSmoke.cpp
     Gameplay/ExhaustSmoke.h
+    Gameplay/Fires.cpp
+    Gameplay/Fires.h
     Gameplay/FlyingDebris.cpp
     Gameplay/FlyingDebris.h
     Gameplay/FlyingGlows.cpp
@@ -174,6 +176,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelFile.h
     Gameplay/LevelItems.cpp
     Gameplay/LevelItems.h
+    Gameplay/LooseParts.cpp
+    Gameplay/LooseParts.h
     Gameplay/ModelLoading.cpp
     Gameplay/ModelLoading.h
     Gameplay/MuzzleBlast.cpp
@@ -204,6 +208,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/SurfaceMarks.h
     Gameplay/TankBalance.cpp
     Gameplay/TankBalance.h
+    Gameplay/TankDamage.cpp
+    Gameplay/TankDamage.h
     Gameplay/TankDriving.cpp
     Gameplay/TankDriving.h
     Gameplay/TankGun.cpp
@@ -212,12 +218,16 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankHulls.h
     Gameplay/TankRig.cpp
     Gameplay/TankRig.h
+    Gameplay/TankShape.cpp
+    Gameplay/TankShape.h
     Gameplay/TankStance.cpp
     Gameplay/TankStance.h
     Gameplay/TankTraffic.cpp
     Gameplay/TankTraffic.h
     Gameplay/TankTurret.cpp
     Gameplay/TankTurret.h
+    Gameplay/TankWreck.cpp
+    Gameplay/TankWreck.h
     Gameplay/TrackEffects.cpp
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
@@ -298,6 +308,9 @@ add_library(SmallCaliberCore STATIC
     Renderer/DirectXError.h
     Renderer/DrawList.cpp
     Renderer/DrawList.h
+    Renderer/Flame.h
+    Renderer/FlameNoise.cpp
+    Renderer/FlameNoise.h
     Renderer/FSRPreset.cpp
     Renderer/FSRPreset.h
     Renderer/FSRUpscaler.cpp
@@ -319,6 +332,7 @@ add_library(SmallCaliberCore STATIC
     Renderer/GroundData.h
     Renderer/GroundPieces.cpp
     Renderer/GroundPieces.h
+    Renderer/HitMark.h
     Renderer/ImageComparison.cpp
     Renderer/ImageComparison.h
     Renderer/ImageData.cpp
@@ -471,6 +485,8 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/BloomBlur.hlsl
     Renderer/Shaders/CloudMap.hlsl
     Renderer/Shaders/Debris.hlsl
+    Renderer/Shaders/Flame.hlsl
+    Renderer/Shaders/FlameBloom.hlsl
     Renderer/Shaders/Glow.hlsl
     Renderer/Shaders/Grass.hlsl
     Renderer/Shaders/GrassMotion.hlsl
@@ -496,12 +512,15 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/GrassPlants.hlsl
         Renderer/Shaders/WaterSurface.hlsl
     SHARED
+        Renderer/Shaders/Damage.hlsli
+        Renderer/Shaders/Flame.hlsli
         Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli
         Renderer/Shaders/GroundShape.hlsli
         Renderer/Shaders/GroundSurface.hlsli
         Renderer/Shaders/Lighting.hlsli
         Renderer/Shaders/MeshShape.hlsli
+        Renderer/Shaders/Noise.hlsli
         Renderer/Shaders/Particle.hlsli
         Renderer/Shaders/ShockWave.hlsli
         Renderer/Shaders/WaterNet.hlsli

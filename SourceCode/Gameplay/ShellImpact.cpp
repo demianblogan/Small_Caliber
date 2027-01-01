@@ -435,6 +435,48 @@ namespace SmallCaliber::Gameplay
                      .balance = 1.0f});
         }
 
+        // A tank blows up in the water or beside it: columns rise around it, and the water is pressed away to all sides and
+        // closes again behind the wave.
+        void AddWaterBlast(const glm::vec3& place, const World::GroundMap& ground, ImpactEffects& effects)
+        {
+            constexpr int ColumnCount = 4;
+            constexpr float ColumnDistance = 1.9f; // In meters
+            constexpr int PushCount = 44;
+            constexpr float Reach = 2.9f;
+            constexpr int TicksToClose = 16;
+
+            Core::RandomGenerator& random = effects.random;
+            const glm::vec2 middle(place.x, place.z);
+            const auto isWater = [&](glm::vec2 point)
+            { return ground.ReadWaterDepth(point) > 0.0f && !ground.IsOnBridge(point); };
+            const float firstAngle = random.Generate(0.0f, FullTurn);
+            for (int index = 0; index < ColumnCount; ++index)
+            {
+                const float angle =
+                    firstAngle + FullTurn * (static_cast<float>(index) + random.Generate(-0.2f, 0.2f)) / ColumnCount;
+                const glm::vec2 point = middle + glm::vec2(std::cos(angle), std::sin(angle)) * ColumnDistance;
+                if (isWater(point))
+                    AddSplash(Explosion{.place = glm::vec3(point.x, Renderer::WaterHeight, point.y)}, ground, effects);
+            }
+
+            // Uneven dents that flow together to one large hole.
+            for (int index = 0; index < PushCount; ++index)
+            {
+                const float angle = random.Generate(0.0f, FullTurn);
+                const float distance = Reach * std::sqrt(random.Generate(0.0f, 1.0f));
+                const glm::vec2 point = middle + glm::vec2(std::cos(angle), std::sin(angle)) * distance;
+                if (!isWater(point))
+                    continue;
+
+                const float strength = 1.0f - 0.6f * distance / Reach;
+                const float radius = random.Generate(0.55f, 0.95f);
+                effects.waterMotion.Add(
+                    {.place = point, .radius = radius, .speed = -4.5f * strength, .foam = 0.22f * strength, .balance = 0.5f});
+                effects.waterMotion.Add({.place = point, .radius = radius, .speed = 3.0f * strength, .balance = 0.5f},
+                                        TicksToClose + static_cast<int>(random.Generate(0.0f, 8.0f)));
+            }
+        }
+
         // The hit pushes the hull over, away from where the shell has come from.
         void SwayTank(entt::registry& registry, entt::entity tank, const glm::vec3& direction)
         {
@@ -447,6 +489,237 @@ namespace SmallCaliber::Gameplay
             HullTilt& tiltSpeed = registry.get<HullSway>(tank).tiltSpeed;
             tiltSpeed.pitch -= KickSpeed * glm::dot(direction, forward) * handling.pitchSway;
             tiltSpeed.roll -= KickSpeed * glm::dot(direction, right) * handling.rollSway;
+        }
+
+        // Many burning lumps of an exploding tank. Lengths are in meters, speeds in meters per second, times in seconds.
+        struct LumpGroup
+        {
+            int count = 0;
+            float reach = 0.5f; // Around the middle
+            float speed = 1.0f;
+            float upwardSpeed = 1.0f;
+            float startSize = 0.5f;
+            glm::vec2 endSize{1.0f};
+            glm::vec2 lifeTime{0.5f};
+            float airResistance = 4.0f;
+            glm::vec2 delay{0.0f};
+        };
+
+        void AddLumps(const Explosion& explosion, const LumpGroup& group, ImpactEffects& effects)
+        {
+            Core::RandomGenerator& random = effects.random;
+            for (int index = 0; index < group.count; ++index)
+                effects.glows.Add(FlyingGlow{.kind = GlowKind::Fire,
+                                             .position = explosion.place + GenerateOffset(random, group.reach, group.reach) -
+                                                         glm::vec3(0.0f, group.reach * 0.5f, 0.0f),
+                                             .velocity = GenerateVelocity(random, explosion, group.speed, group.upwardSpeed),
+                                             .startSize = group.startSize * random.Generate(0.85f, 1.15f),
+                                             .endSize = random.Generate(group.endSize.x, group.endSize.y),
+                                             .lifeTime = random.Generate(group.lifeTime.x, group.lifeTime.y),
+                                             .airResistance = group.airResistance,
+                                             .seed = random.Generate(0.0f, 1.0f),
+                                             .delay = random.Generate(group.delay.x, group.delay.y)});
+        }
+
+        // In its first moment it hides the whole tank, which becomes a wreck behind it.
+        void AddFireball(const Explosion& explosion, ImpactEffects& effects)
+        {
+            Core::RandomGenerator& random = effects.random;
+            effects.glows.Add(FlyingGlow{.kind = GlowKind::Ball,
+                                         .position = explosion.place,
+                                         .startSize = 5.5f,
+                                         .endSize = 6.5f,
+                                         .color = glm::vec3(5.5f, 3.4f, 1.5f),
+                                         .lifeTime = 0.10f});
+            effects.glows.Add(FlyingGlow{.kind = GlowKind::Ball,
+                                         .position = explosion.place,
+                                         .startSize = 4.2f,
+                                         .endSize = 5.4f,
+                                         .color = glm::vec3(2.0f, 0.70f, 0.12f),
+                                         .opacity = 0.75f,
+                                         .lifeTime = 0.50f});
+
+            // The middle, which is large at once.
+            AddLumps(explosion,
+                     {.count = 20,
+                      .reach = 1.25f,
+                      .speed = 2.6f,
+                      .upwardSpeed = 3.0f,
+                      .startSize = 1.35f,
+                      .endSize = {1.7f, 2.3f},
+                      .lifeTime = {0.40f, 0.75f},
+                      .airResistance = 2.5f},
+                     effects);
+            // What bursts to all sides, and a low ring that runs over the ground.
+            AddLumps(explosion,
+                     {.count = 30,
+                      .reach = 0.8f,
+                      .speed = 9.0f,
+                      .upwardSpeed = 9.0f,
+                      .startSize = 0.60f,
+                      .endSize = {1.1f, 1.9f},
+                      .lifeTime = {0.40f, 0.90f}},
+                     effects);
+            AddLumps(Explosion{.place = explosion.place - glm::vec3(0.0f, 0.7f, 0.0f)},
+                     {.count = 16,
+                      .reach = 0.6f,
+                      .speed = 15.0f,
+                      .upwardSpeed = 1.0f,
+                      .startSize = 0.45f,
+                      .endSize = {0.8f, 1.2f},
+                      .lifeTime = {0.25f, 0.45f},
+                      .airResistance = 5.5f},
+                     effects);
+            // The hot gas rolls up, and the shells in the tank blow up one after the other.
+            AddLumps(Explosion{.place = explosion.place + glm::vec3(0.0f, 1.0f, 0.0f)},
+                     {.count = 16,
+                      .reach = 0.7f,
+                      .speed = 1.6f,
+                      .upwardSpeed = 9.0f,
+                      .startSize = 0.80f,
+                      .endSize = {1.4f, 2.2f},
+                      .lifeTime = {0.50f, 0.95f},
+                      .airResistance = 2.2f,
+                      .delay = {0.06f, 0.32f}},
+                     effects);
+            AddLumps(explosion,
+                     {.count = 12,
+                      .reach = 0.7f,
+                      .speed = 5.0f,
+                      .upwardSpeed = 8.0f,
+                      .startSize = 0.45f,
+                      .endSize = {0.8f, 1.4f},
+                      .lifeTime = {0.30f, 0.60f},
+                      .delay = {0.38f, 0.75f}},
+                     effects);
+
+            constexpr int SparkCount = 90;
+            for (int index = 0; index < SparkCount; ++index)
+                effects.glows.Add(FlyingGlow{.kind = GlowKind::Tail,
+                                             .position = explosion.place,
+                                             .velocity = GenerateVelocity(random, explosion, 13.0f, 12.0f),
+                                             .startSize = 0.38f,
+                                             .endSize = 0.10f,
+                                             .widthShare = 0.12f,
+                                             .color = glm::vec3(7.0f, 3.0f, 0.6f),
+                                             .lifeTime = random.Generate(0.35f, 1.1f),
+                                             .airResistance = 0.8f,
+                                             .fall = 9.0f});
+            effects.glows.AddLamp(FadingLamp{.lamp = {.position = explosion.place + glm::vec3(0.0f, 1.3f, 0.0f),
+                                                      .color = 75.0f * glm::vec3(1.0f, 0.52f, 0.18f)},
+                                             .lifeTime = 0.65f});
+        }
+
+        // Burning pieces that fly in high arcs and draw their smoke behind them.
+        void AddStreamers(const Explosion& explosion, ImpactEffects& effects)
+        {
+            constexpr int Count = 7;
+            constexpr int StepCount = 11;
+            constexpr float StepTime = 0.055f; // In seconds
+            constexpr float Fall = 11.0f;
+
+            Core::RandomGenerator& random = effects.random;
+            for (int index = 0; index < Count; ++index)
+            {
+                const float angle = (static_cast<float>(index) + random.Generate(-0.35f, 0.35f)) * FullTurn / Count;
+                const float speed = random.Generate(4.5f, 8.0f);
+                const glm::vec3 velocity(std::cos(angle) * speed, random.Generate(4.5f, 8.0f), std::sin(angle) * speed);
+                for (int step = 1; step <= StepCount; ++step)
+                {
+                    const float time = static_cast<float>(step) * StepTime;
+                    const float way = static_cast<float>(step) / static_cast<float>(StepCount);
+                    const glm::vec3 position =
+                        explosion.place + velocity * time - glm::vec3(0.0f, Fall * time * time * 0.5f, 0.0f);
+                    if (position.y < explosion.place.y - 1.0f)
+                        break;
+
+                    effects.glows.Add(FlyingGlow{.kind = GlowKind::Fire,
+                                                 .position = position,
+                                                 .velocity = velocity * 0.15f,
+                                                 .startSize = glm::mix(0.34f, 0.16f, way),
+                                                 .endSize = glm::mix(0.46f, 0.20f, way),
+                                                 .lifeTime = 0.16f,
+                                                 .seed = random.Generate(0.0f, 1.0f),
+                                                 .delay = time});
+                    effects.puffs.Add(FlyingPuff{
+                        .position = position,
+                        .velocity = velocity * 0.06f,
+                        .startRadius = glm::mix(0.26f, 0.12f, way),
+                        .endRadius = glm::mix(0.62f, 0.34f, way),
+                        .lifeTime = random.Generate(0.9f, 1.5f),
+                        .color = glm::vec3(0.060f, 0.056f, 0.053f),
+                        .opacity = glm::mix(0.62f, 0.38f, way),
+                        .seed = random.Generate(0.0f, 1.0f),
+                        .rise = 0.8f,
+                        .delay = time,
+                    });
+                }
+            }
+        }
+
+        void AddTankPieces(const Explosion& explosion, const glm::vec3& paintColor, ImpactEffects& effects)
+        {
+            AddPieces(explosion,
+                      {.kind = PieceKind::Chip,
+                       .count = 30,
+                       .radius = {0.07f, 0.17f},
+                       .speed = 6.5f,
+                       .upwardSpeed = 9.5f,
+                       .lifeTime = {1.8f, 3.2f},
+                       .color = paintColor},
+                      effects);
+            AddPieces(explosion,
+                      {.kind = PieceKind::Chip,
+                       .count = 40,
+                       .radius = {0.08f, 0.24f},
+                       .speed = 7.5f,
+                       .upwardSpeed = 10.0f,
+                       .lifeTime = {1.8f, 3.2f},
+                       .color = glm::vec3(0.090f, 0.085f, 0.085f),
+                       .heat = 1.0f},
+                      effects);
+        }
+
+        // A black cloud that follows the fire up, and a ring of dust on the ground.
+        void AddTankSmoke(const Explosion& explosion, const glm::vec3& dustColor, ImpactEffects& effects)
+        {
+            constexpr int SmokeCount = 26;
+            constexpr int DustCount = 20;
+
+            Core::RandomGenerator& random = effects.random;
+            for (int index = 0; index < SmokeCount; ++index)
+            {
+                const float scale = random.Generate(0.8f, 1.3f);
+                effects.puffs.Add(FlyingPuff{
+                    .position = explosion.place + GenerateOffset(random, 0.9f, 1.6f),
+                    .velocity = GenerateVelocity(random, explosion, 3.2f, 6.5f),
+                    .startRadius = 0.65f * scale,
+                    .endRadius = 2.0f * scale,
+                    .lifeTime = 2.6f * random.Generate(0.75f, 1.25f),
+                    .color = glm::vec3(0.050f, 0.047f, 0.045f) * random.Generate(0.85f, 1.4f),
+                    .opacity = 0.76f,
+                    .seed = random.Generate(0.0f, 1.0f),
+                    .rise = 2.2f,
+                    .delay = random.Generate(0.14f, 0.55f),
+                });
+            }
+
+            for (int index = 0; index < DustCount; ++index)
+            {
+                const float angle = (static_cast<float>(index) + random.Generate(-0.4f, 0.4f)) * FullTurn / DustCount;
+                const glm::vec3 direction(std::cos(angle), 0.0f, std::sin(angle));
+                effects.puffs.Add(FlyingPuff{
+                    .position = explosion.place + direction * 1.2f - glm::vec3(0.0f, 0.9f, 0.0f),
+                    .velocity = direction * random.Generate(8.0f, 12.0f) + glm::vec3(0.0f, random.Generate(0.3f, 1.2f), 0.0f),
+                    .startRadius = 0.35f,
+                    .endRadius = random.Generate(0.9f, 1.4f),
+                    .lifeTime = random.Generate(0.8f, 1.3f),
+                    .color = dustColor * random.Generate(0.85f, 1.1f),
+                    .opacity = 0.42f,
+                    .seed = random.Generate(0.0f, 1.0f),
+                    .delay = random.Generate(0.0f, 0.05f),
+                });
+            }
         }
     }
 
@@ -502,6 +775,35 @@ namespace SmallCaliber::Gameplay
                        .lifeTime = {1.3f, 2.4f},
                        .color = registry.get<World::Appearance>(thing).paintColor},
                       effects);
+        }
+    }
+
+    void AddTankExplosion(const glm::vec3& place, const glm::vec3& paintColor, const World::GroundMap& ground,
+                          ImpactEffects& effects)
+    {
+        constexpr float BlastPower = 2.4f;
+        constexpr float Height = 1.2f; // Of its middle, in meters
+
+        const glm::vec2 groundPlace(place.x, place.z);
+        const Explosion explosion{.place = glm::vec3(place.x, ground.ReadDrivingHeight(groundPlace) + Height, place.z)};
+        effects.waves.Add(groundPlace, BlastPower);
+        AddFireball(explosion, effects);
+        AddStreamers(explosion, effects);
+        AddTankPieces(explosion, paintColor, effects);
+        AddWaterBlast(place, ground, effects);
+
+        constexpr glm::vec3 SprayColor(0.78f, 0.86f, 0.90f);
+        const Material material = FindGroundMaterial(ground, groundPlace);
+        AddTankSmoke(explosion, material == Material::Water ? SprayColor : GetDust(ground.Read(groundPlace)).color, effects);
+
+        if (!ground.IsOnBridge(groundPlace) && material != Material::Water)
+        {
+            constexpr float SpotRadius = 2.5f;
+            effects.prints.push_back(Renderer::TrackPrint{.middle = groundPlace,
+                                                          .halfWidth = SpotRadius,
+                                                          .halfLength = SpotRadius,
+                                                          .burn = 1.0f,
+                                                          .seed = effects.random.Generate(0.0f, 1.0f)});
         }
     }
 }

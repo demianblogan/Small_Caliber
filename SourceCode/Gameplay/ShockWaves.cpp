@@ -1,6 +1,7 @@
 #include "Gameplay/ShockWaves.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -23,16 +24,30 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    float CalculateBlastPower(const RunningBlast& blast, float distance)
+    float CalculateBlastPower(const RunningBlast& blast, glm::vec2 place)
     {
-        constexpr float DistanceLoss = 0.22f; // For every meter, as in ShockWave.hlsli
+        // The same numbers are in ShockWave.hlsli.
+        constexpr float DistanceLoss = 0.22f; // For every meter
+        constexpr float ConeEdge = 0.80f;
+        constexpr float ConeCore = 0.95f;
 
-        return blast.power * std::exp(-distance * DistanceLoss);
+        const glm::vec2 way = place - blast.place;
+        const float distance = glm::length(way);
+        const bool isCone = blast.direction != glm::vec2(0.0f);
+        const float share =
+            isCone ? glm::smoothstep(ConeEdge, ConeCore, glm::dot(way, blast.direction) / std::max(distance, 0.05f)) : 1.0f;
+
+        return share * blast.power * std::exp(-distance * DistanceLoss);
     }
 
     void ShockWaves::Add(glm::vec2 place, float power)
     {
         m_blasts.push_back(RunningBlast{.place = place, .power = power});
+    }
+
+    void ShockWaves::AddCone(glm::vec2 place, glm::vec2 direction, float power)
+    {
+        m_blasts.push_back(RunningBlast{.place = place, .power = power, .direction = direction});
     }
 
     void ShockWaves::Update(float seconds)
@@ -61,8 +76,10 @@ namespace SmallCaliber::Gameplay
     {
         const auto convert = [interpolationFactor](const RunningBlast& ring)
         {
-            return Renderer::ShockWave{
-                .place = ring.place, .age = glm::mix(ring.previousAge, ring.age, interpolationFactor), .power = ring.power};
+            return Renderer::ShockWave{.place = ring.place,
+                                       .age = glm::mix(ring.previousAge, ring.age, interpolationFactor),
+                                       .power = ring.power,
+                                       .direction = ring.direction};
         };
 
         scene.blasts.assign_range(m_blasts | std::views::reverse | std::views::transform(convert));

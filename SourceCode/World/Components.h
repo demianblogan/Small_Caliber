@@ -77,5 +77,12 @@ namespace SmallCaliber::World
         std::size_t firstLeafNode = 0;
         float blastBend = 0.0f;
         float windShare = 1.0f;
+        float burn = 0.0f;
+    };
+
+    // What shells have left on a thing.
+    struct HitMarks
+    {
+        std::vector<Renderer::HitMark> marks;
     };
 }
