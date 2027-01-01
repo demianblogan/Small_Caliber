@@ -426,6 +426,10 @@ add_library(SmallCaliberCore STATIC
     UI/DisplaySettings.cpp
     UI/DisplaySettings.h
     UI/DrivingViewSettings.h
+    UI/EnemyBars.cpp
+    UI/EnemyBars.h
+    UI/EnemyBarsMotion.cpp
+    UI/EnemyBarsMotion.h
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h

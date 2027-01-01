@@ -162,7 +162,8 @@ the editor.
 - **Bonuses wait for their levels in 0.6**: armor for level 2, the shield for level 5. The crate with supplies
   of level 1 waits, too, because its reward belongs to level 2.
 - Barrels and other things explode when a level needs it.
-- **No health bars above enemies**: the tank itself shows its damage. The Scout has one stage (dents, soot, smoke, the
+- **An enemy that was hit has a small bar of its armor**, one cell for every shell that it needs; the player can switch
+  these bars off. The tank itself shows its damage, too. The Scout has one stage (dents, soot, smoke, the
   spare wheel is gone) and dies from the second hit. The Grunt has three stages. The tank of the player
   shows its damage, too, and has a bar of its armor in the corner of the screen.
 - **Every enemy guards its own area**, so nobody can collect all tanks of a level behind them. It chases the player up to

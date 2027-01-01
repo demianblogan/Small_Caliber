@@ -120,6 +120,7 @@ add_executable(SmallCaliberTests
     UI/ArmorBarMotionTests.cpp
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
+    UI/EnemyBarsMotionTests.cpp
     UI/MissionNoteLayoutTests.cpp
     UI/MissionNoteMotionTests.cpp
     UI/SettingsFileTests.cpp

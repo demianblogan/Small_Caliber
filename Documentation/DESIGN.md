@@ -71,8 +71,9 @@ shot would go now.
 **The aim tells what a shot would do.** It is a white cross that faces the screen. When a shot would hit an enemy now,
 because the barrel points at it and nothing is between, the cross turns red with a white edge and four red corners close
 around the enemy. When a shell hits, a slanting cross jumps out of the aim, and the lost health flies up beside the enemy.
-If the enemy is destroyed, both are red and stay longer. The player can change the size of the aim from 50% to 200% and turn
-the numbers off.
+If the enemy is destroyed, both are red and stay longer. A small bar above an enemy that was
+hit shows how many more shells it needs: one cell is one shell, and the last one blinks. The player can change the size of the aim from 50% to 200% and turn
+the numbers and the bars off.
 
 The settings also decide whether the tape at the edge of the level is always
 visible, and whether the aim of a gamepad slows down a little at enemies.

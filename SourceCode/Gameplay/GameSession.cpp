@@ -65,6 +65,18 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
+        TargetBox FindTargetBox(const entt::registry& registry, entt::entity tank, const TankRig& rig,
+                                float interpolationFactor)
+        {
+            constexpr float TurretHeight = 0.4f; // In meters, above the barrel
+
+            const World::Placement placement = World::InterpolatePlacement(registry, tank, interpolationFactor);
+
+            return TargetBox{.position = placement.position,
+                             .heading = placement.heading,
+                             .size = glm::vec3(rig.hullSize.x, rig.muzzleHeight + TurretHeight, rig.hullSize.y)};
+        }
+
         constexpr glm::vec3 PlayerColor(0.005f, 0.250f, 1.000f); // In linear numbers
 
         // For the tanks that nobody plays.
@@ -521,6 +533,21 @@ namespace SmallCaliber::Gameplay
         return m_missionStates;
     }
 
+    std::vector<GameSession::HurtEnemy> GameSession::FindHurtEnemies(const Renderer::Camera& camera,
+                                                                     float interpolationFactor) const
+    {
+        std::vector<HurtEnemy> enemies;
+        for (const auto [tank, enemy, damage, rig] : m_registry.view<const Enemy, const TankDamage, const TankRig>().each())
+            if (const float fullHealth = GetFullHealth(enemy.kind); damage.health < fullHealth)
+                enemies.push_back(
+                    HurtEnemy{.id = entt::to_integral(tank),
+                              .place = FindFrameTop(FindTargetBox(m_registry, tank, rig, interpolationFactor), camera),
+                              .health = damage.health,
+                              .fullHealth = fullHealth});
+
+        return enemies;
+    }
+
     std::span<const HitSign> GameSession::GetHitSigns() const noexcept
     {
         return m_hitSigns.GetAll();
@@ -836,12 +863,7 @@ namespace SmallCaliber::Gameplay
         scene.marks.clear();
         for (const auto [tank, enemy, lock, rig] : m_registry.view<const Enemy, const TargetLock, const TankRig>().each())
         {
-            constexpr float TurretHeight = 0.4f; // In meters, above the barrel
-
-            const World::Placement placement = World::InterpolatePlacement(m_registry, tank, interpolationFactor);
-            AddTargetCorners(TargetBox{.position = placement.position,
-                                       .heading = placement.heading,
-                                       .size = glm::vec3(rig.hullSize.x, rig.muzzleHeight + TurretHeight, rig.hullSize.y)},
+            AddTargetCorners(FindTargetBox(m_registry, tank, rig, interpolationFactor),
                              GetLockShare(m_registry, tank, interpolationFactor), scene.camera, scene.marks);
         }
 

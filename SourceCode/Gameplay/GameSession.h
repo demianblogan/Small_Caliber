@@ -146,6 +146,18 @@ namespace SmallCaliber::Gameplay
         // In the order of the level.
         [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
 
+        // An enemy that has lost health and is not destroyed.
+        struct HurtEnemy
+        {
+            std::uint32_t id = 0;  // Of this enemy alone, until the level begins again
+            glm::vec3 place{0.0f}; // Above the tank, between the corners that show a target
+            float health = 0.0f;
+            float fullHealth = 0.0f;
+        };
+
+        // As the camera sees them between the last two ticks.
+        [[nodiscard]] std::vector<HurtEnemy> FindHurtEnemies(const Renderer::Camera& camera, float interpolationFactor) const;
+
         // The last hits of the players.
         [[nodiscard]] std::span<const HitSign> GetHitSigns() const noexcept;
 

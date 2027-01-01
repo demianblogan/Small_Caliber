@@ -849,6 +849,10 @@ what is near the picture has to be drawn.
   `TargetLock` grows on the player and on the enemy, and `AddAimMarks` and `AddTargetCorners` turn it into the red cross and
   the corners. `HitSigns` remembers the last hits of the players with their time, `AddHitCross` and `DrawDamageNumbers`
   calculate from their age what is seen. **Gameplay → Damage Numbers** switches the numbers off.
+- **The armor of the enemies.** `EnemyBarsMotion` compares the health of all hurt enemies with the one of the last frame and
+  remembers every loss with its time, and `DrawEnemyBars` calculates from it how the cells break. The bar stands between the
+  upper corners of the frame that shows a target (`FindFrameTop`), so both look like one thing. **Gameplay → Enemy Armor Bars**
+  switches the bars off.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
   gets a `Pose`: a matrix for every node.

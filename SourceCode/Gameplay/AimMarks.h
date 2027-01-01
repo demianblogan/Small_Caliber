@@ -47,6 +47,9 @@ namespace SmallCaliber::Gameplay
         glm::vec3 size{0.0f};
     };
 
+    // The middle of the upper side of the frame that the corners make around an enemy.
+    [[nodiscard]] glm::vec3 FindFrameTop(const TargetBox& target, const Renderer::Camera& camera);
+
     // Adds four red corners around an enemy that a shell would hit now. They close around it while the share grows to 1.
     void AddTargetCorners(const TargetBox& target, float lockShare, const Renderer::Camera& camera,
                           std::vector<Renderer::Mark>& marks);

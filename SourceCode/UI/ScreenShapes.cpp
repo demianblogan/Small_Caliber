@@ -3,6 +3,8 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
+#include <glm/mat4x4.hpp>
+#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -43,6 +45,26 @@ namespace SmallCaliber::UI::Screen
     View View::Move(glm::vec2 place, float growth, float turn) const
     {
         return View{.origin = Show(place), .scale = scale * growth, .angle = angle + turn};
+    }
+
+    float CalculateScale()
+    {
+        constexpr glm::vec2 UsualSize(1920.0f, 1080.0f);
+
+        const ImVec2 size = ImGui::GetIO().DisplaySize;
+
+        return std::min(size.x / UsualSize.x, size.y / UsualSize.y);
+    }
+
+    std::optional<glm::vec2> FindPlace(const Renderer::Camera& camera, float aspectRatio, const glm::vec3& point)
+    {
+        const glm::vec4 place = Renderer::CalculateViewProjection(camera, aspectRatio) * glm::vec4(point, 1.0f);
+        if (place.w <= camera.nearDistance)
+            return std::nullopt;
+
+        const ImVec2 size = ImGui::GetIO().DisplaySize;
+
+        return (glm::vec2(place.x, -place.y) / place.w * 0.5f + 0.5f) * glm::vec2(size.x, size.y);
     }
 
     Gradient::Gradient(ImDrawList& list)

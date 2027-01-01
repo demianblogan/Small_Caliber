@@ -1,9 +1,12 @@
 #pragma once
 
+#include "Renderer/Camera.h"
+
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <imgui.h>
 
+#include <optional>
 #include <span>
 #include <string>
 
@@ -34,6 +37,13 @@ namespace SmallCaliber::UI::Screen
         // The same with another middle, seen from this one.
         [[nodiscard]] View Move(glm::vec2 place, float growth = 1.0f, float turn = 0.0f) const;
     };
+
+    // The interface is made for 1920x1080 pixels. On other screens everything has to be multiplied with this.
+    [[nodiscard]] float CalculateScale();
+
+    // Where a point of the world is on the screen, in pixels. Nothing if it is behind the camera.
+    [[nodiscard]] std::optional<glm::vec2> FindPlace(const Renderer::Camera& camera, float aspectRatio,
+                                                     const glm::vec3& point);
 
     // Dear ImGui can draw rounded shapes only in one color, so the colors of their corners are changed afterwards. The smooth
     // edge keeps its transparency.

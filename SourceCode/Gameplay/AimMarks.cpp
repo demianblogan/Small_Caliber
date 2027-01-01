@@ -97,6 +97,29 @@ namespace SmallCaliber::Gameplay
             }
         }
 
+        // Around the box as the camera sees it.
+        struct Frame
+        {
+            Sheet sheet;
+            glm::vec2 halfSize{0.0f};
+        };
+
+        Frame FindFrame(const TargetBox& target, const Renderer::Camera& camera)
+        {
+            constexpr float Gap = 0.2f; // Between the tank and the frame
+
+            Frame frame{.sheet = CreateSheet(target.position + glm::vec3(0.0f, target.size.y * 0.5f, 0.0f), camera),
+                        .halfSize = glm::vec2(Gap)};
+            const glm::vec3 boxRight(std::cos(target.heading), 0.0f, -std::sin(target.heading));
+            const glm::vec3 boxBack(std::sin(target.heading), 0.0f, std::cos(target.heading));
+            for (const glm::vec3& side :
+                 {boxRight * target.size.x, boxBack * target.size.z, glm::vec3(0.0f, target.size.y, 0.0f)})
+                frame.halfSize +=
+                    glm::abs(glm::vec2(glm::dot(side, frame.sheet.right), glm::dot(side, frame.sheet.up))) * 0.5f;
+
+            return frame;
+        }
+
         // Fast at first, then slower and slower.
         float SlowDown(float share)
         {
@@ -190,10 +213,16 @@ namespace SmallCaliber::Gameplay
         AddDot(sheet, DotRadius * radius, pen, marks);
     }
 
+    glm::vec3 FindFrameTop(const TargetBox& target, const Renderer::Camera& camera)
+    {
+        const Frame frame = FindFrame(target, camera);
+
+        return frame.sheet.middle + frame.sheet.up * frame.halfSize.y;
+    }
+
     void AddTargetCorners(const TargetBox& target, float lockShare, const Renderer::Camera& camera,
                           std::vector<Renderer::Mark>& marks)
     {
-        constexpr float Gap = 0.2f; // Between the tank and the corners
         constexpr float StrokeLength = 0.6f;
         constexpr float FarGrowth = 0.45f; // Of the corners that have just appeared
         constexpr float Width = LineWidth * 1.15f;
@@ -201,14 +230,8 @@ namespace SmallCaliber::Gameplay
         if (lockShare <= 0.0f)
             return;
 
-        // The box as the camera sees it.
-        Sheet sheet = CreateSheet(target.position + glm::vec3(0.0f, target.size.y * 0.5f, 0.0f), camera);
-        const glm::vec3 boxRight(std::cos(target.heading), 0.0f, -std::sin(target.heading));
-        const glm::vec3 boxBack(std::sin(target.heading), 0.0f, std::cos(target.heading));
-        glm::vec2 halfSize(0.0f);
-        for (const glm::vec3& side : {boxRight * target.size.x, boxBack * target.size.z, glm::vec3(0.0f, target.size.y, 0.0f)})
-            halfSize += glm::abs(glm::vec2(glm::dot(side, sheet.right), glm::dot(side, sheet.up))) * 0.5f;
-        halfSize = (halfSize + Gap) * (1.0f + FarGrowth * (1.0f - SlowDown(lockShare)));
+        const auto [sheet, closedHalfSize] = FindFrame(target, camera);
+        const glm::vec2 halfSize = closedHalfSize * (1.0f + FarGrowth * (1.0f - SlowDown(lockShare)));
 
         std::vector<Stroke> strokes;
         for (const float x : {-1.0f, 1.0f})

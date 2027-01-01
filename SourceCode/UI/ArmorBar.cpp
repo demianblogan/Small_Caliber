@@ -219,7 +219,6 @@ namespace SmallCaliber::UI
 
     void DrawArmorBar(const ArmorBarMotion& motion, ImFont* font)
     {
-        constexpr glm::vec2 ScreenSize(1920.0f, 1080.0f);
         constexpr float BottomMargin = 40.0f;
         constexpr float MiddleShift = 12.0f; // The plate is wider than the number
         constexpr float PlateHeight = (Motion::CellHeight + 2.0f * FrameWidth) * 1.35f;
@@ -235,8 +234,7 @@ namespace SmallCaliber::UI
         const float kick = std::exp(-7.0f * age) * motion.GetHitPower();
 
         const glm::vec2 screen(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
-        const float scale = std::min(screen.x / ScreenSize.x, screen.y / ScreenSize.y);
-        const View screenView{.origin = glm::vec2(screen.x * 0.5f, screen.y), .scale = scale};
+        const View screenView{.origin = glm::vec2(screen.x * 0.5f, screen.y), .scale = CalculateScale()};
         const View view = screenView.Move(glm::vec2(-BarWidth * 0.5f + MiddleShift + 6.0f * kick * std::sin(62.0f * age),
                                                     -BottomMargin - Motion::CellHeight + 3.0f * kick * std::sin(47.0f * age) +
                                                         FallWay * motion.CalculateFall()));

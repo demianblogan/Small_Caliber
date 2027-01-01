@@ -15,6 +15,7 @@
 #include "Platform/UserDirectory.h"
 #include "UI/ArmorBar.h"
 #include "UI/DamageNumbers.h"
+#include "UI/EnemyBars.h"
 #include "UI/MissionNote.h"
 #include "World/LevelCamera.h"
 
@@ -527,6 +528,8 @@ namespace SmallCaliber
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
                        m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
         const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
+        m_enemyBarsMotion.Update(m_gameSession.FindHurtEnemies(m_scene.camera, m_fixedTimestep.GetInterpolationFactor()),
+                                 levelTime);
         m_armorBarMotion.Update(m_gameSession.GetPlayerHealth(), levelTime);
         const std::span<const Gameplay::MissionState> example = m_console.GetExampleMissions();
         m_missionNoteMotion.Update(example.empty() ? m_gameSession.GetMissions() : example, levelTime);
@@ -534,6 +537,8 @@ namespace SmallCaliber
             m_missionNoteMotion.Toggle();
         if (!m_editor.IsEditing())
         {
+            if (m_settings.gameplay.areEnemyBarsShown)
+                UI::DrawEnemyBars(m_enemyBarsMotion, levelTime, m_scene.camera, aspectRatio);
             if (m_settings.gameplay.areDamageNumbersShown)
                 UI::DrawDamageNumbers(m_gameSession.GetHitSigns(), levelTime, m_scene.camera, aspectRatio, m_numberFont);
             UI::DrawArmorBar(m_armorBarMotion, m_numberFont);

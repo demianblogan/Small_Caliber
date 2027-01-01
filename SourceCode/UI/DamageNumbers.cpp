@@ -2,14 +2,13 @@
 
 #include "UI/ScreenShapes.h"
 
-#include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
-#include <glm/vec4.hpp>
 #include <imgui.h>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <optional>
 
 namespace SmallCaliber::UI
 {
@@ -18,7 +17,6 @@ namespace SmallCaliber::UI
     {
         using namespace Screen;
 
-        constexpr glm::vec2 ScreenSize(1920.0f, 1080.0f);
         constexpr glm::vec2 Start(56.0f, -62.0f); // From the enemy, beside the cross at the aim
         constexpr float RiseWay = 34.0f;
         constexpr float Height = 32.0f;
@@ -30,18 +28,14 @@ namespace SmallCaliber::UI
         constexpr float FadingTime = 0.2f;
 
         ImDrawList& list = *ImGui::GetBackgroundDrawList();
-        const glm::vec2 screen(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
-        const float scale = std::min(screen.x / ScreenSize.x, screen.y / ScreenSize.y);
-        const glm::mat4 toPicture = Renderer::CalculateViewProjection(camera, aspectRatio);
         for (const Gameplay::HitSign& sign : signs)
         {
             const float age = static_cast<float>(std::max(time - sign.time, 0.0));
-            const glm::vec4 place = toPicture * glm::vec4(sign.place, 1.0f);
-            if (age >= Life || place.w <= camera.nearDistance)
+            const std::optional<glm::vec2> place = FindPlace(camera, aspectRatio, sign.place);
+            if (age >= Life || !place.has_value())
                 continue;
 
-            const glm::vec2 share(place.x / place.w, -place.y / place.w);
-            const View view{.origin = (share * 0.5f + 0.5f) * screen, .scale = scale};
+            const View view{.origin = *place, .scale = CalculateScale()};
             const float rise = 1.0f - std::pow(1.0f - std::min(age / RiseTime, 1.0f), 3.0f);
             WriteNumber(list, view, Start - glm::vec2(0.0f, RiseWay * rise),
                         std::format("\u2212{}", static_cast<int>(std::ceil(sign.lostHealth))), Height,

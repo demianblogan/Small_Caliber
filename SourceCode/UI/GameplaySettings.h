@@ -13,6 +13,9 @@ namespace SmallCaliber::UI
         // Whether the health that a shell of the player has taken flies up beside the enemy.
         bool areDamageNumbersShown = true;
 
+        // Whether a small bar shows the armor of every enemy that was hit.
+        bool areEnemyBarsShown = true;
+
         // Whether the aim of a gamepad slows down at enemies. The mouse needs no help.
         bool isAimAssistOn = true;
 

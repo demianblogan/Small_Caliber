@@ -39,6 +39,7 @@ namespace SmallCaliber::UI
                 {
                     .aimSize = 150,
                     .areDamageNumbersShown = false,
+                    .areEnemyBarsShown = false,
                     .isAimAssistOn = false,
                     .isTapeAlwaysVisible = true,
                     .isCameraShakeOn = false,

@@ -172,6 +172,7 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "aim_size_percent", GameplaySettings::MinAimSize, GameplaySettings::MaxAimSize,
                               settings.aimSize);
             ReadFlag(object, "are_damage_numbers_shown", settings.areDamageNumbersShown);
+            ReadFlag(object, "are_enemy_bars_shown", settings.areEnemyBarsShown);
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
             ReadFlag(object, "is_aim_assist_on", settings.isAimAssistOn);
             ReadFlag(object, "is_camera_shake_on", settings.isCameraShakeOn);
@@ -259,6 +260,7 @@ namespace SmallCaliber::UI
              {
                  {"aim_size_percent", settings.gameplay.aimSize},
                  {"are_damage_numbers_shown", settings.gameplay.areDamageNumbersShown},
+                 {"are_enemy_bars_shown", settings.gameplay.areEnemyBarsShown},
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
                  {"is_aim_assist_on", settings.gameplay.isAimAssistOn},
                  {"is_camera_shake_on", settings.gameplay.isCameraShakeOn},

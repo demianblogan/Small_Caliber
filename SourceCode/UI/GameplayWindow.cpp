@@ -30,6 +30,7 @@ namespace SmallCaliber::UI
             ImGui::SliderInt("Aim Size", &settings.aimSize, GameplaySettings::MinAimSize, GameplaySettings::MaxAimSize, "%d%%",
                              ImGuiSliderFlags_AlwaysClamp);
             ImGui::Checkbox("Damage Numbers", &settings.areDamageNumbersShown);
+            ImGui::Checkbox("Enemy Armor Bars", &settings.areEnemyBarsShown);
             ImGui::Checkbox("Gamepad Aim Assist", &settings.isAimAssistOn);
             ImGui::Checkbox("Always Show Border Tape", &settings.isTapeAlwaysVisible);
             ImGui::Checkbox("Camera Shake", &settings.isCameraShakeOn);
