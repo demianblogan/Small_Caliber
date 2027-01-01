@@ -55,6 +55,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelCheckTests.cpp
     Gameplay/LevelFileTests.cpp
     Gameplay/LevelItemsTests.cpp
+    Gameplay/LevelResultTests.cpp
     Gameplay/MissionsTests.cpp
     Gameplay/MuzzleBlastTests.cpp
     Gameplay/PlantMotionTests.cpp
@@ -121,6 +122,7 @@ add_executable(SmallCaliberTests
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/EnemyBarsMotionTests.cpp
+    UI/LevelReportTests.cpp
     UI/MissionNoteLayoutTests.cpp
     UI/MissionNoteMotionTests.cpp
     UI/SettingsFileTests.cpp

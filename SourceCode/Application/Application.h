@@ -71,6 +71,12 @@ namespace SmallCaliber
                     Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
                     bool isEditorAvailable);
 
+        // For how many seconds the report at the end of the level has been shown. Empty while there is none.
+        [[nodiscard]] std::optional<float> FindReportAge() const;
+
+        // Such as "Level 1: The Scouts". Levels that do not belong to the campaign have no number.
+        [[nodiscard]] std::string GetLevelTitle() const;
+
         // What the first player wants in this frame, with the device that they use.
         [[nodiscard]] Input::TankControls ReadControls();
 
@@ -140,6 +146,7 @@ namespace SmallCaliber
         UI::MissionNoteMotion m_missionNoteMotion;
         Input::Binding m_missionBinding{.primary = Input::Key::Tab, .alternative = Input::GamepadButton::DirectionUp};
         Input::PressDetector m_missionPress;
+        bool m_isRestartWanted = false; // At the beginning of the next frame
         ImFont* m_numberFont = nullptr; // Both belong to m_debugInterface
         ImFont* m_handwriting = nullptr;
         UI::PerformanceView m_performanceView;

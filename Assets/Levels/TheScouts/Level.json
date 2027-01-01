@@ -32,6 +32,7 @@
         {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
         {"kind": "ReachPlace", "title": "Reach the Scout camp", "place": [3, -60], "radius": 7}
     ],
+    "star_seconds": 120,
     "roads": [
         {
             "width": 2.5,

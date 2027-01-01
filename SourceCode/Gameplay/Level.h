@@ -193,6 +193,7 @@ namespace SmallCaliber::Gameplay
         std::vector<EnemyPlace> enemies;
         SenseConditions senseConditions;
         std::vector<Mission> missions;
+        std::optional<int> starSeconds; // Who wins the level in this time gets a star
 
         std::vector<Road> roads;
         std::vector<GroundPatch> patches;

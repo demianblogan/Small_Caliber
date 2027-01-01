@@ -181,6 +181,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelFile.h
     Gameplay/LevelItems.cpp
     Gameplay/LevelItems.h
+    Gameplay/LevelResult.cpp
+    Gameplay/LevelResult.h
     Gameplay/LooseParts.cpp
     Gameplay/LooseParts.h
     Gameplay/Missions.cpp
@@ -434,6 +436,10 @@ add_library(SmallCaliberCore STATIC
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
     UI/GraphicsSettings.h
+    UI/LevelReport.cpp
+    UI/LevelReport.h
+    UI/LevelReportLayout.cpp
+    UI/LevelReportLayout.h
     UI/LevelsMenu.cpp
     UI/LevelsMenu.h
     UI/LightControls.cpp
@@ -450,6 +456,8 @@ add_library(SmallCaliberCore STATIC
     UI/MissionNoteMotion.h
     UI/MissionsMenu.cpp
     UI/MissionsMenu.h
+    UI/PaperShapes.cpp
+    UI/PaperShapes.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
     UI/TanksWindow.cpp

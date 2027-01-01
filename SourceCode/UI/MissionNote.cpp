@@ -1,6 +1,7 @@
 #include "UI/MissionNote.h"
 
 #include "UI/MissionNoteLayout.h"
+#include "UI/PaperShapes.h"
 #include "UI/ScreenShapes.h"
 
 #include <glm/common.hpp>
@@ -11,7 +12,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,34 +24,7 @@ namespace SmallCaliber::UI
         using Entry = MissionNoteMotion::Entry;
         using Layout = MissionNoteLayout;
 
-        constexpr glm::vec3 Ink = FromBytes(38, 50, 74);
-        constexpr glm::vec3 RedInk = FromBytes(184, 38, 26);
-        constexpr glm::vec3 GreenInk = FromBytes(47, 125, 50);
         constexpr float UrgentTime = 30.0f; // In seconds: then the time is red
-
-        // A font with the height of its lines, as a part of the size of the letters: Dear ImGui measures the whole line.
-        struct Font
-        {
-            ImFont* font;
-            float lineHeight;
-        };
-
-        float MeasureWidth(const Font& font, std::string_view text, float size)
-        {
-            return font.font
-                ->CalcTextSizeA(size * font.lineHeight, std::numeric_limits<float>::max(), 0.0f, text.data(),
-                                text.data() + text.size())
-                .x;
-        }
-
-        // The place is on the line on which the letters stand.
-        void Write(ImDrawList& list, const View& view, const Font& font, glm::vec2 place, std::string_view text, float size,
-                   ImU32 color)
-        {
-            const float height = size * font.lineHeight * view.scale;
-            const glm::vec2 corner = view.Show(place) - glm::vec2(0.0f, font.font->GetFontBaked(height)->Ascent);
-            list.AddText(font.font, height, ToVector(corner), color, text.data(), text.data() + text.size());
-        }
 
         // How much larger a number is that has just changed: from 1 down to 0.
         float CalculateJump(const Entry& entry)
@@ -61,111 +34,17 @@ namespace SmallCaliber::UI
             return entry.countAge >= 0.0f ? std::exp(-Speed * entry.countAge) : 0.0f;
         }
 
-        // A stroke of a pen that has come so far, with round ends.
-        void DrawStroke(ImDrawList& list, const View& view, glm::vec2 start, glm::vec2 end, float share, float width,
-                        ImU32 color)
-        {
-            if (share <= 0.0f)
-                return;
-
-            const ImVec2 from = ToVector(view.Show(start));
-            const ImVec2 to = ToVector(view.Show(glm::mix(start, end, std::min(share, 1.0f))));
-            list.AddLine(from, to, color, width * view.scale);
-            list.AddCircleFilled(from, width * 0.5f * view.scale, color);
-            list.AddCircleFilled(to, width * 0.5f * view.scale, color);
-        }
-
-        void DrawTick(ImDrawList& list, const View& view, glm::vec2 middle, float radius, float age, ImU32 color)
-        {
-            constexpr float FirstTime = 0.15f; // In seconds
-            constexpr float SecondTime = 0.2f;
-
-            const glm::vec2 corner = middle + radius * glm::vec2(-0.15f, 0.6f);
-            DrawStroke(list, view, middle + radius * glm::vec2(-0.7f, 0.0f), corner, age / FirstTime, radius * 0.3f, color);
-            DrawStroke(list, view, corner, middle + radius * glm::vec2(0.95f, -0.85f), (age - FirstTime) / SecondTime,
-                       radius * 0.3f, color);
-        }
-
-        void DrawCross(ImDrawList& list, const View& view, glm::vec2 middle, float radius, float age, ImU32 color)
-        {
-            constexpr float StrokeTime = 0.15f; // In seconds
-
-            const float reach = radius * 0.7f;
-            DrawStroke(list, view, middle - reach, middle + reach, age / StrokeTime, radius * 0.3f, color);
-            DrawStroke(list, view, middle + glm::vec2(reach, -reach), middle + glm::vec2(-reach, reach),
-                       (age - StrokeTime) / StrokeTime, radius * 0.3f, color);
-        }
-
-        void DrawBox(ImDrawList& list, const View& view, glm::vec2 middle, float size, ImU32 color)
-        {
-            list.AddRect(ToVector(view.Show(middle - size * 0.5f)), ToVector(view.Show(middle + size * 0.5f)), color,
-                         2.0f * view.scale, ImDrawFlags_None, size * 0.11f * view.scale);
-        }
-
-        void DrawSoftShadow(ImDrawList& list, const View& view, glm::vec2 corner, glm::vec2 size)
-        {
-            constexpr int LayerCount = 6;
-            constexpr float LayerWidth = 2.6f;
-            constexpr float Fall = 5.0f;
-
-            for (int layer = 0; layer < LayerCount; ++layer)
-            {
-                const float width = static_cast<float>(layer) * LayerWidth;
-                FillRectangle(list, view, corner + glm::vec2(-width, Fall - width), size + 2.0f * width, width + 2.0f,
-                              ToColor(Black, 0.07f));
-            }
-        }
-
-        // Torn off at the right side and below.
-        void DrawPaper(ImDrawList& list, const View& view, float height)
-        {
-            constexpr float ToothHeight = 15.0f;
-            constexpr float WaveWidth = 14.0f;
-            constexpr glm::vec3 Light = FromBytes(241, 230, 200);
-            constexpr glm::vec3 Dark = FromBytes(223, 205, 159);
-
-            DrawSoftShadow(list, view, glm::vec2(0.0f), glm::vec2(Layout::Width, height));
-
-            std::vector<glm::vec2> corners{glm::vec2(0.0f)};
-            const int toothCount = std::max(4, static_cast<int>(height / ToothHeight));
-            for (int tooth = 0; tooth <= toothCount; ++tooth)
-                corners.emplace_back(Layout::Width + (tooth % 2 != 0 ? -3.0f : 1.0f),
-                                     height * static_cast<float>(tooth) / static_cast<float>(toothCount));
-            constexpr int WaveCount = static_cast<int>(Layout::Width / WaveWidth);
-            for (int wave = WaveCount - 1; wave >= 0; --wave)
-                corners.emplace_back(Layout::Width * static_cast<float>(wave) / static_cast<float>(WaveCount),
-                                     height + 2.5f * std::sin(static_cast<float>(wave) * 2.3f) +
-                                         (wave % 3 != 0 ? 0.0f : 2.5f));
-
-            const Gradient gradient(list);
-            FillConcavePolygon(list, view, corners, ToColor(White));
-            gradient.Paint(view.Show(glm::vec2(0.0f)), Light, view.Show(glm::vec2(Layout::Width, height)), Dark);
-        }
-
         void DrawHeading(ImDrawList& list, const View& view, const Font& font, const Layout::Section& section)
         {
-            constexpr glm::vec3 MainColor = FromBytes(143, 32, 21);
-            constexpr glm::vec3 AdditionalColor = FromBytes(107, 74, 18);
-            constexpr float DashLength = 7.0f;
-            constexpr float DashPitch = 13.0f;
-            constexpr float DashMargin = 18.0f;
+            constexpr float DividerMargin = 18.0f;
 
             if (section.hasDivider)
-                for (float x = DashMargin; x + DashLength <= Layout::Width - DashMargin; x += DashPitch)
-                    list.AddLine(ToVector(view.Show(glm::vec2(x, section.top - 2.0f))),
-                                 ToVector(view.Show(glm::vec2(x + DashLength, section.top - 2.0f))),
-                                 ToColor(FromBytes(95, 75, 40), 0.45f), 1.6f * view.scale);
+                DrawPaperDivider(list, view, glm::vec2(DividerMargin, section.top - 2.0f),
+                                 Layout::Width - 2.0f * DividerMargin);
 
-            const std::string_view text = section.isAdditional ? "Additional Missions" : "Main Missions";
-            const glm::vec3& color = section.isAdditional ? AdditionalColor : MainColor;
-            Write(list, view, font, section.headingPlace, text, section.headingSize, ToColor(color));
-
-            // Underlined by hand, so the line is a little bent.
-            const float width = MeasureWidth(font, text, section.headingSize);
-            const glm::vec2 start = section.headingPlace + glm::vec2(0.0f, 6.0f);
-            list.AddBezierQuadratic(ToVector(view.Show(start)), ToVector(view.Show(start + glm::vec2(width * 0.5f, -3.0f))),
-                                    ToVector(view.Show(start + glm::vec2(width, 0.0f))), ToColor(color, 0.6f),
-                                    2.0f * view.scale);
+            DrawPaperHeading(list, view, font, section.headingPlace,
+                             section.isAdditional ? "Additional Missions" : "Main Missions", section.headingSize,
+                             section.isAdditional ? BrownInk : DarkRedInk);
         }
 
         // Shows only what a pen has written so far, from the left to the right.
@@ -286,18 +165,6 @@ namespace SmallCaliber::UI
                 x += cell.width + gap;
             }
         }
-
-        // Dear ImGui writes only straight and at whole pixels, so the finished note is moved, turned and faded as a whole.
-        void MoveAll(ImDrawList& list, int firstVertex, const View& from, const View& to, float alpha)
-        {
-            for (int index = firstVertex; index < list.VtxBuffer.Size; ++index)
-            {
-                ImDrawVert& vertex = list.VtxBuffer[index];
-                vertex.pos = ToVector(to.Show((glm::vec2(vertex.pos.x, vertex.pos.y) - from.origin) / from.scale));
-                const auto oldAlpha = static_cast<float>(vertex.col >> IM_COL32_A_SHIFT);
-                vertex.col = (vertex.col & ~IM_COL32_A_MASK) | (static_cast<ImU32>(oldAlpha * alpha) << IM_COL32_A_SHIFT);
-            }
-        }
     }
 
     void DrawMissionNote(const MissionNoteMotion& motion, ImFont* handwriting, ImFont* numberFont)
@@ -315,8 +182,8 @@ namespace SmallCaliber::UI
         constexpr BookmarkColors AdditionalColors{FromBytes(76, 134, 184), FromBytes(43, 92, 138)};
 
         const std::vector<Entry>& entries = motion.GetEntries();
-        const Font noteFont{.font = handwriting != nullptr ? handwriting : ImGui::GetFont(), .lineHeight = 1.249f};
-        const Font cellFont{.font = numberFont != nullptr ? numberFont : ImGui::GetFont(), .lineHeight = 1.3f};
+        const Font noteFont = UseHandwriting(handwriting);
+        const Font cellFont = UseNumberFont(numberFont);
         const Layout layout = CreateMissionNoteLayout(entries, [&](std::string_view text, float size)
                                                       { return MeasureWidth(noteFont, text, size); });
         if (layout.sections.empty())
@@ -336,7 +203,7 @@ namespace SmallCaliber::UI
             DrawBookmark(list, drawn, cellFont, entries, false, flight, 14.0f, 40.0f, MainColors);
             DrawBookmark(list, drawn, cellFont, entries, true, flight, 60.0f, 29.0f, AdditionalColors);
         }
-        DrawPaper(list, drawn, layout.height);
+        DrawPaper(list, drawn, glm::vec2(Layout::Width, layout.height));
         for (const Layout::Section& section : layout.sections)
         {
             DrawHeading(list, drawn, noteFont, section);
@@ -350,6 +217,6 @@ namespace SmallCaliber::UI
         const View shown{.origin = scale * glm::mix(large, small, flight),
                          .scale = scale * glm::mix(LargeScale, SmallScale, flight),
                          .angle = glm::mix(LargeAngle, SmallAngle * opening, flight)};
-        MoveAll(list, firstVertex, drawn, shown, motion.CalculateArrival());
+        MoveDrawn(list, firstVertex, drawn, shown, motion.CalculateArrival());
     }
 }

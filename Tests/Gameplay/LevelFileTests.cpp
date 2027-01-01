@@ -61,6 +61,7 @@ namespace SmallCaliber::Gameplay
         {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7.5},
         {"kind": "DestroyEnemies", "title": "Destroy everybody", "is_additional": true}
     ],
+    "star_seconds": 95,
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
     "patches": [{"kind": "Dirt", "place": [5, 5], "radii": [6, 4]}],
     "streams": [
@@ -131,6 +132,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(level->enemies[1].order, EnemyOrder::Patrol);
         EXPECT_EQ(level->enemies[1].route, (std::vector<glm::vec2>{{10.0f, -30.0f}, {10.0f, -20.0f}}));
         EXPECT_TRUE(level->enemies[1].isRouteClosed);
+        EXPECT_EQ(level->starSeconds, 95);
         ASSERT_EQ(level->missions.size(), 3u);
         EXPECT_EQ(level->missions[0].enemy, EnemyKind::Scout);
         EXPECT_FALSE(level->missions[0].isAdditional);
@@ -215,6 +217,7 @@ namespace SmallCaliber::Gameplay
 
     TEST(LevelFileTests, MistakesInMissionsAreReported)
     {
+        EXPECT_NE(GetError(Change("\"star_seconds\": 95", "\"star_seconds\": 0")), "");
         EXPECT_NE(GetError(Change("\"Destroy all Scouts\"", "\"\"")), "");
         EXPECT_NE(GetError(Change("\"enemy\": \"Scout\"", "\"enemy\": \"Scot\"")), "");
         EXPECT_NE(GetError(Change(", \"radius\": 7.5", "")), "");

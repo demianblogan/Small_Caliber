@@ -295,6 +295,8 @@ namespace SmallCaliber::Gameplay
         , m_enemies(level.enemies)
         , m_missions(level.missions)
         , m_missionStates(StartMissions(level.missions, level.enemies))
+        , m_starSeconds(level.starSeconds)
+        , m_counts{.enemies = static_cast<int>(level.enemies.size())}
         , m_senseConditions(level.senseConditions)
         , m_levelSize(CalculateLevelSize(level))
         , m_camera(World::ViewSettings{}, m_levelSize)
@@ -419,7 +421,8 @@ namespace SmallCaliber::Gameplay
         SetBalance(m_balance);
         m_missionStates = StartMissions(m_missions, m_enemies);
         m_lastWreckKind.reset();
-        m_secondsToNewStart.reset();
+        m_counts = BattleCounts{.enemies = static_cast<int>(m_enemies.size())};
+        m_result.reset();
 
         // The tanks that cannot be destroyed are still the old ones, see HeavyScene.h.
         for (const auto& [tank, start, body, tracks, drive] :
@@ -531,6 +534,11 @@ namespace SmallCaliber::Gameplay
     std::span<const MissionState> GameSession::GetMissions() const noexcept
     {
         return m_missionStates;
+    }
+
+    const std::optional<LevelResult>& GameSession::GetResult() const noexcept
+    {
+        return m_result;
     }
 
     std::vector<GameSession::HurtEnemy> GameSession::FindHurtEnemies(const Renderer::Camera& camera,
@@ -652,13 +660,6 @@ namespace SmallCaliber::Gameplay
     {
         PROFILE_ZONE("Tick");
 
-        if (m_secondsToNewStart.has_value())
-        {
-            *m_secondsToNewStart -= seconds;
-            if (*m_secondsToNewStart <= 0.0f)
-                Restart(aspectRatio);
-        }
-
         m_previousTime = m_time;
         m_time += double{seconds};
 
@@ -706,7 +707,10 @@ namespace SmallCaliber::Gameplay
         // Last, because the point under the mouse moves together with the camera.
         AimTurrets(m_registry, m_physics, m_camera.GetSteadyCamera(aspectRatio, 1.0f), aspectRatio);
         LookAround(m_registry, seconds, m_enemyRandom);
-        NoticePlayers(m_registry, m_physics, seconds);
+        if (m_result.has_value())
+            ForgetPlayers(m_registry); // The battle is over, so the enemies go back to their posts
+        else
+            NoticePlayers(m_registry, m_physics, seconds);
         TurnTurrets(m_registry, seconds);
         UpdateTargetLocks(m_registry, m_physics, seconds);
         OrderEnemyFire(m_registry, m_physics, seconds);
@@ -731,7 +735,8 @@ namespace SmallCaliber::Gameplay
             HearExplosion(m_registry, hit);
             HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
             FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
-            if (m_isPlayerInvulnerable && m_registry.view<const Player>().contains(FindSolid(m_registry, hit.body)))
+            if ((m_isPlayerInvulnerable || m_result.has_value()) &&
+                m_registry.view<const Player>().contains(FindSolid(m_registry, hit.body)))
                 continue;
             TakeDamage(hit, impactEffects);
         }
@@ -741,12 +746,20 @@ namespace SmallCaliber::Gameplay
             AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
             if (m_registry.all_of<Player>(shot.tank))
             {
+                ++m_counts.shots;
                 HearShot(m_registry, shot.muzzle);
                 if (m_isCameraShakeOn)
                     m_camera.Kick(-shot.direction);
             }
         }
-        UpdateMissions(m_missions, m_registry, m_missionStates);
+        if (m_result.has_value())
+            return;
+
+        const bool isPlayerLeft = !m_registry.view<const Player>().empty();
+        if (isPlayerLeft)
+            UpdateMissions(m_missions, m_registry, m_missionStates);
+        if (const std::optional<bool> isWon = FindOutcome(m_missionStates, isPlayerLeft); isWon.has_value())
+            m_result = LevelResult{.isWon = *isWon, .time = m_time, .starSeconds = m_starSeconds, .counts = m_counts};
     }
 
     void GameSession::TakeDamage(const ShellHit& hit, ImpactEffects& effects)
@@ -760,12 +773,18 @@ namespace SmallCaliber::Gameplay
         if (const float lostHealth = health - m_registry.get<TankDamage>(tank).health; lostHealth > 0.0f)
         {
             if (m_registry.all_of<Player>(tank))
+            {
+                ++m_counts.hitsTaken;
                 ShakePlayer(hit.direction, lostHealth);
+            }
             else
+            {
+                ++m_counts.hits;
                 m_hitSigns.Add(HitSign{.place = m_registry.get<World::Placement>(tank).position,
                                        .lostHealth = lostHealth,
                                        .isDestroyed = isDestroyed,
                                        .time = m_time});
+            }
         }
         if (isDestroyed)
             DestroyTank(tank, hit, effects);
@@ -784,13 +803,8 @@ namespace SmallCaliber::Gameplay
         AddTankExplosion(position, m_registry.get<World::Appearance>(tank).paintColor, m_ground, effects);
         WreckTank(m_registry, m_physics, tank, hit, *m_lastWreckKind, m_ground, m_effectRandom);
 
-        // Long enough to see what has happened.
-        constexpr float TimeToNewStart = 4.0f; // In seconds
-        if (isPlayer && m_registry.view<const Player>().empty())
-        {
-            m_secondsToNewStart = TimeToNewStart;
-            ForgetPlayers(m_registry);
-        }
+        if (!isPlayer)
+            ++m_counts.destroyedEnemies;
 
         if (m_isCameraShakeOn)
         {

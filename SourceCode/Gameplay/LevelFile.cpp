@@ -44,6 +44,8 @@ namespace SmallCaliber::Gameplay
         constexpr Range WidthRange{0.5f, 50.0f};
         constexpr Range RadiusRange{MinEllipseRadius, MaxEllipseRadius};
         constexpr Range MissionRadiusRange{1.0f, 50.0f};
+        constexpr int MinStarSeconds = 10;
+        constexpr int MaxStarSeconds = 3600;
         constexpr Range BlockSizeRange{MinBlockSize, MaxBlockSize};
         constexpr Range ColorRange{0.0f, 1.0f};
         constexpr Range BrightnessRange{0.0f, 100.0f};
@@ -811,8 +813,9 @@ namespace SmallCaliber::Gameplay
 
         Level ReadLevel(LevelReader& reader, const JSON& root)
         {
-            reader.CheckKeys(root, {"title", "light", "border", "player", "sight_percent", "hearing_percent", "enemies",
-                                    "missions", "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
+            reader.CheckKeys(root,
+                             {"title", "light", "border", "player", "sight_percent", "hearing_percent", "enemies", "missions",
+                              "star_seconds", "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
 
             Level level;
             level.title = reader.ReadText(root, "title");
@@ -834,6 +837,8 @@ namespace SmallCaliber::Gameplay
             { reader.ReadList(root, key, [&](const JSON& item) { items.push_back(read(reader, item)); }); };
             readInto("enemies", level.enemies, ReadEnemy);
             readInto("missions", level.missions, ReadMission);
+            if (reader.Find(root, "star_seconds") != nullptr)
+                level.starSeconds = reader.ReadWholeNumber(root, "star_seconds", MinStarSeconds, MaxStarSeconds);
             readInto("roads", level.roads, ReadRoad);
             readInto("patches", level.patches, ReadPatch);
             readInto("streams", level.streams, ReadStream);
@@ -897,6 +902,8 @@ namespace SmallCaliber::Gameplay
         };
         writeUnlessEmpty("enemies", ConvertList(level.enemies, ConvertEnemy));
         writeUnlessEmpty("missions", ConvertList(level.missions, ConvertMission));
+        if (level.starSeconds.has_value())
+            root["star_seconds"] = *level.starSeconds;
         writeUnlessEmpty("roads", ConvertList(level.roads, ConvertRoad));
         writeUnlessEmpty("patches", ConvertList(level.patches, ConvertPatch));
         writeUnlessEmpty("streams", ConvertList(level.streams, ConvertStream));

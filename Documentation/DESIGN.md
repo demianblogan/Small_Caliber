@@ -204,12 +204,17 @@ hides behind the left edge. Two bookmarks stay there: a red one for the main mis
 additional ones, with one cell for each mission. The note looks out for a moment when something has changed. A mission that
 the player learns of later is written while they watch.
 
+**At the end of a level comes a report**, on paper like the note: a stamp with VICTORY or DEFEAT, the main and the additional
+missions, the time, the destroyed enemies, the accuracy and the hits that the player has taken. The time that is needed for a
+star stands beside the time of the player. The buttons are *Main Menu*, *Restart* and, after a victory, *Continue*. So far only
+*Restart* works, and it has no key on purpose.
+
 ## Stars and skins
 
 Every level can be finished with three stars, which are shown where a level is chosen:
 
 1. The player was not hit once. Perhaps too hard for the large levels; it has to be tried.
-2. The level was finished quickly.
+2. The level was finished quickly. Every level has its own time for this, and the report shows it.
 3. The extra task of the level, which the briefing names.
 
 Five levels with all stars give a **skin**. It changes only the paint of the tank, while an upgrade

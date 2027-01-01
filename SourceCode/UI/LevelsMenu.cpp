@@ -13,6 +13,8 @@ namespace SmallCaliber::UI
         if (!ImGui::BeginMenu("Levels"))
             return;
 
+        if (ImGui::MenuItem("Restart Current Level"))
+            m_isRestartWanted = true;
         // Reads the file again, so a change in it is seen at once.
         if (ImGui::MenuItem("Reload"))
             m_choice = std::string(currentLevel);
@@ -34,6 +36,11 @@ namespace SmallCaliber::UI
     std::optional<std::string> LevelsMenu::TakeChoice() noexcept
     {
         return std::exchange(m_choice, std::nullopt);
+    }
+
+    bool LevelsMenu::TakeRestart() noexcept
+    {
+        return std::exchange(m_isRestartWanted, false);
     }
 
     void LevelsMenu::DrawLevel(const std::string& label, const std::string& name, std::string_view currentLevel)

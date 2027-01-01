@@ -47,6 +47,9 @@ namespace SmallCaliber::UI
         // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
         [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
 
+        // True once after "Restart Current Level" was chosen there.
+        [[nodiscard]] bool TakeRestart() noexcept;
+
         // Shown instead of the missions of the level. Empty if the menu Missions does not ask for it.
         [[nodiscard]] std::span<const Gameplay::MissionState> GetExampleMissions() const noexcept;
 

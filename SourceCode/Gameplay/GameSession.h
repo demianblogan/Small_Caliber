@@ -12,6 +12,7 @@
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
+#include "Gameplay/LevelResult.h"
 #include "Gameplay/Missions.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
@@ -139,12 +140,15 @@ namespace SmallCaliber::Gameplay
         // What the first player wants. Called once per frame, before the ticks.
         void SetControls(const Input::TankControls& controls);
 
-        // From FullPlayerHealth down to 0, when the tank of the first player is destroyed. A few seconds later the level
-        // begins again.
+        // From FullPlayerHealth down to 0, when the tank of the first player is destroyed.
         [[nodiscard]] float GetPlayerHealth() const;
 
         // In the order of the level.
         [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
+
+        // Empty until the level is won or lost. Then the battle goes on without an end: nobody harms the players any more, and
+        // the missions stay as they are.
+        [[nodiscard]] const std::optional<LevelResult>& GetResult() const noexcept;
 
         // An enemy that has lost health and is not destroyed.
         struct HurtEnemy
@@ -249,10 +253,12 @@ namespace SmallCaliber::Gameplay
         std::vector<EnemyPlace> m_enemies; // As the level has them
         std::vector<Mission> m_missions;
         std::vector<MissionState> m_missionStates; // In the same order
+        std::optional<int> m_starSeconds;
+        BattleCounts m_counts;
+        std::optional<LevelResult> m_result;
         TankBalance m_balance;
         std::optional<WreckKind> m_lastWreckKind;
-        glm::vec3 m_lastPlayerPlace{0.0f};        // Where a player was destroyed
-        std::optional<float> m_secondsToNewStart; // Only when no player is left
+        glm::vec3 m_lastPlayerPlace{0.0f}; // Where a player was destroyed
         bool m_isPlayerInvulnerable = false;
         SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;

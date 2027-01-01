@@ -300,6 +300,11 @@ namespace SmallCaliber::UI
         return m_levelsMenu.TakeChoice();
     }
 
+    bool DeveloperConsole::TakeRestart() noexcept
+    {
+        return m_levelsMenu.TakeRestart();
+    }
+
     std::span<const Gameplay::MissionState> DeveloperConsole::GetExampleMissions() const noexcept
     {
         return m_missionsMenu.GetExample();

@@ -927,7 +927,7 @@ what is near the picture has to be drawn.
   (`Damage.hlsli`). Wheels and other parts fly off from their own places (`LooseParts`) and lie where they fall. A
   tank that is hurt badly drives slower. The player has 100 health and becomes slow at 30. The tank of the player
   keeps its parts, and its holes burn and smoke only for a moment, or nobody could see where its turret looks. After
-  its end the enemies go back to their posts (`ForgetPlayers`), and 4 seconds later the level begins again.
+  its end the enemies go back to their posts (`ForgetPlayers`).
 - **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
   `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. When the tank is destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with
   the shapes of Dear ImGui behind the windows of the tools.
@@ -939,6 +939,14 @@ what is near the picture has to be drawn.
   written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
   `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
   turned as a whole. **Missions → Show Example** in the developer console shows every kind of mission without a level.
+- **The end of a level.** `FindOutcome` looks after every tick whether all main missions are done or no player is left.
+  Then `GameSession` keeps a `LevelResult` with the time and the `BattleCounts` that nothing changes any more: the missions
+  stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
+- **The report at the end of a level** (`DrawLevelReport`) comes 2 seconds later, and nobody can drive or shoot then. Like the
+  note, it is laid out by a part that needs no window (`LevelReportLayout`) and shares its paper, pens and letters with the
+  note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie over plain
+  letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and only if it
+  began there, so nobody restarts by accident while firing.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
@@ -977,6 +985,7 @@ what is near the picture has to be drawn.
       {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
       {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7}
   ],
+  "star_seconds": 120,
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
   "groves": [{"kind": "BirchGrove", "place": [12, 8], "radii": [9, 6], "density_percent": 80, "seed": 3}],
   "objects": [{"kind": "Oak", "place": [9.5, -11], "heading_degrees": 20, "scale": 1.1}]
@@ -987,7 +996,8 @@ what is near the picture has to be drawn.
   closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
-  `"is_additional"` puts it below the dashed line. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
+  `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
+  no such star. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
