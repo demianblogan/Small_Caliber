@@ -126,6 +126,27 @@ namespace SmallCaliber::Gameplay
         EXPECT_FALSE(GetSenses().isPlayerNoticed);
     }
 
+    TEST_F(EnemySensesTests, ExplosionIsHeardIfTheShotWasTooFarAway)
+    {
+        const Physics::BodyHandle playerBody{2};
+        m_registry.emplace<Physics::BodyHandle>(m_player, playerBody);
+        const ShellHit near{.position = glm::vec3(3.0f, 1.5f, 20.0f), .shooter = playerBody};
+
+        // The shot itself was heard.
+        ASSERT_FALSE(IsNoticedAt(0.0f, 24.0f));
+        HearExplosion(m_registry, near);
+        EXPECT_FALSE(GetSenses().suspiciousPlace.has_value());
+
+        ASSERT_FALSE(IsNoticedAt(0.0f, 40.0f));
+        HearExplosion(m_registry, ShellHit{.position = glm::vec3(0.0f, 0.0f, 26.0f), .shooter = playerBody});
+        HearExplosion(m_registry, ShellHit{.position = near.position, .shooter = Physics::BodyHandle{3}});
+        EXPECT_FALSE(GetSenses().suspiciousPlace.has_value());
+
+        HearExplosion(m_registry, near);
+        EXPECT_EQ(GetSenses().suspiciousPlace, glm::vec3(3.0f, 0.0f, 20.0f));
+        EXPECT_FALSE(GetSenses().isPlayerKnown);
+    }
+
     TEST_F(EnemySensesTests, WhoIsHitByAPlayerKnowsWhereItIs)
     {
         const Physics::BodyHandle enemyBody{1};

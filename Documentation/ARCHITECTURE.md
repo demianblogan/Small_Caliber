@@ -792,12 +792,16 @@ what is near the picture has to be drawn.
   another side and rests again.
 - **What enemies notice** (`EnemySenses`): the crew sees in a sector in front of the barrel, so the turret shows where it
   looks. Only high obstacles hide the player, and only if they hide the whole tank. All around, it hears the engine nearby and
-  shots farther away. Who is hit knows at once where the player is. The turret turns to what was noticed, and after
+  shots and exploding shells of the player farther away. Who is hit knows at once where the player is. The turret turns to what was noticed, and after
   4 seconds the crew forgets it. *Driving → Show
   Senses of Enemies* in the console draws all this.
 - **How enemies fire** (`OrderEnemyFire`): half a second after a crew has noticed the player, it fires as soon as the barrel
   points to the player and the gun is loaded. It aims at the place where the player is now, so who keeps moving is hard to
   hit. Nobody fires if a high obstacle or another enemy is in the way, but a fence does not stop the crew.
+- **How enemies chase** (`ChasePlayers`): who has noticed the player or was hit drives up to about 10 m and stops there to
+  fire. It drives on when the player gets away or hides, backs off when the player comes nearer than 6 m, and goes aside if
+  another enemy is in its line of fire. It only gets goals inside the pursuit radius around its post (`EnemyPost`): its
+  place, the whole route of a patrol or the end of its way. Four seconds after it has lost the player, it goes back.
 - **The ranges of an enemy** (`EnemyRanges`): how far it sees, hears and leaves its post. Every kind has its own in
   `Tanks.json`, and a single enemy of a level may have others. The level says how well everybody sees and hears
   (`SenseConditions`), for example 50 % at night, so nobody has to change every tank. The editor shows the ranges as

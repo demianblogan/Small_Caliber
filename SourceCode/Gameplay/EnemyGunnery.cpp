@@ -20,6 +20,9 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
+        // A shell that misses explodes this far behind the place, where the player notices it. In meters.
+        constexpr float WayBehindPlayer = 3.0f;
+
         glm::vec2 GetFlat(const glm::vec3& place)
         {
             return glm::vec2(place.x, place.z);
@@ -46,13 +49,23 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    bool IsFireLineFree(const entt::registry& registry, const Physics::PhysicsWorld& physics, entt::entity shooter,
+                        glm::vec2 place, glm::vec2 target)
+    {
+        const float distance = glm::distance(place, target);
+        if (distance == 0.0f)
+            return true;
+
+        const glm::vec2 end = place + (target - place) * ((distance + WayBehindPlayer) / distance);
+
+        return physics.IsSightFree(glm::vec3(place.x, 0.0f, place.y), glm::vec3(target.x, 0.0f, target.y)) &&
+               !IsFriendInTheWay(registry, shooter, place, end);
+    }
+
     void OrderEnemyFire(entt::registry& registry, const Physics::PhysicsWorld& physics, float seconds)
     {
         constexpr float ReactionTime = 0.5f; // In seconds
         constexpr float LargestMiss = 0.4f;  // How far beside the middle of the player the barrel may point, in meters
-
-        // A shell that misses explodes this far behind the place, where the player notices it. In meters.
-        constexpr float WayBehindPlayer = 3.0f;
 
         for (const auto [tank, gunner, senses, gun, drive, rig, turret, placement] :
              registry
@@ -85,13 +98,11 @@ namespace SmallCaliber::Gameplay
                 continue;
 
             // A fence does not stop the crew: the next shell gets through.
-            const float shellWay = std::min(distance + WayBehindPlayer, longestWay);
-            if (!physics.IsSightFree(placement.position, *senses.suspiciousPlace) ||
-                IsFriendInTheWay(registry, tank, place, place + barrel * shellWay))
+            if (!IsFireLineFree(registry, physics, tank, place, target))
                 continue;
 
             gun.isFiring = true;
-            gun.shellWay = shellWay;
+            gun.shellWay = std::min(distance + WayBehindPlayer, longestWay);
         }
     }
 }

@@ -131,10 +131,14 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Emitter.h
     Gameplay/Enemy.cpp
     Gameplay/Enemy.h
+    Gameplay/EnemyChase.cpp
+    Gameplay/EnemyChase.h
     Gameplay/EnemyGunnery.cpp
     Gameplay/EnemyGunnery.h
     Gameplay/EnemyOrders.cpp
     Gameplay/EnemyOrders.h
+    Gameplay/EnemyPost.cpp
+    Gameplay/EnemyPost.h
     Gameplay/EnemyRanges.cpp
     Gameplay/EnemyRanges.h
     Gameplay/EnemySenses.cpp

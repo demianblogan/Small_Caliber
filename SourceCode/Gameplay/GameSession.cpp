@@ -5,8 +5,10 @@
 #include "Gameplay/Breakables.h"
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Enemy.h"
+#include "Gameplay/EnemyChase.h"
 #include "Gameplay/EnemyGunnery.h"
 #include "Gameplay/EnemyOrders.h"
+#include "Gameplay/EnemyPost.h"
 #include "Gameplay/EnemySenses.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
@@ -214,6 +216,8 @@ namespace SmallCaliber::Gameplay
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
             registry.emplace<EnemyGunner>(enemy);
+            registry.emplace<EnemyPost>(enemy, EnemyPost{.line = CollectPost(level.enemies[index]),
+                                                         .isPursuitEndless = level.enemies[index].isPursuitEndless});
             if (level.enemies[index].order != EnemyOrder::Stand)
                 registry.emplace<RouteDriving>(enemy, CreateRouteDriving(level.enemies[index]));
         }
@@ -376,7 +380,7 @@ namespace SmallCaliber::Gameplay
             senses = EnemySenses{.ranges = senses.ranges};
         for (const auto [enemy, gunner] : m_registry.view<EnemyGunner>().each())
             gunner = EnemyGunner{};
-        m_registry.clear<WayDriving, PassageClaim>();
+        m_registry.clear<Chasing, WayDriving, PassageClaim>();
         for (const auto [enemy, route] : m_registry.view<RouteDriving>().each())
             ResetRoute(route);
 
@@ -541,6 +545,7 @@ namespace SmallCaliber::Gameplay
 
         World::RememberPlacements(m_registry);
         SteerCirclingTanks(m_registry, m_time);
+        ChasePlayers(m_registry, m_physics, m_drivingMap, seconds);
         FollowRoutes(m_registry, seconds);
         SteerAlongWays(m_registry, m_drivingMap, m_ground.GetBridges(), seconds);
         DriveTanks(m_registry, m_physics, seconds);
@@ -596,7 +601,8 @@ namespace SmallCaliber::Gameplay
         for (const ShellHit& hit : hits)
         {
             AddShellImpact(m_registry, hit, m_ground, impactEffects);
-            FeelHit(m_registry, hit);
+            FeelHit(m_registry, hit); // First, so who is hit looks to the player and not to the explosion
+            HearExplosion(m_registry, hit);
             HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
             FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
         }

@@ -39,7 +39,7 @@ namespace SmallCaliber::UI
             Slider{.name = "Sight", .format = "%.0f m", .newSection = "Senses"},
             Slider{.name = "Angle of Sight", .format = "%.0f\u00B0"},
             Slider{.name = "Hears an Engine", .format = "%.0f m"},
-            Slider{.name = "Hears a Shot", .format = "%.0f m"},
+            Slider{.name = "Hears Shots and Shells", .format = "%.0f m"},
             Slider{.name = "Post", .format = "%.0f m", .newSection = "Leaving the Post"},
             Slider{.name = "Pursuit", .format = "%.0f m"},
         };

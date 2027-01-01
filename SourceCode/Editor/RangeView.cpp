@@ -1,6 +1,6 @@
 #include "Editor/RangeView.h"
 
-#include "Editor/RouteChanges.h"
+#include "Gameplay/EnemyPost.h"
 #include "Gameplay/LevelItems.h"
 
 #include <glm/common.hpp>
@@ -40,7 +40,7 @@ namespace SmallCaliber::Editor
         constexpr std::array Looks{
             RangeLook{.name = "Sees the player", .color = IM_COL32(255, 235, 90, 255)},
             RangeLook{.name = "Hears an engine", .color = IM_COL32(255, 150, 50, 255)},
-            RangeLook{.name = "Hears a shot", .color = IM_COL32(90, 190, 255, 255)},
+            RangeLook{.name = "Hears shots and shells", .color = IM_COL32(90, 190, 255, 255)},
             RangeLook{.name = "Post: looks after a noise", .color = IM_COL32(120, 255, 130, 255)},
             RangeLook{.name = "Pursuit: chases the player", .color = IM_COL32(255, 100, 220, 255)},
         };
@@ -66,23 +66,6 @@ namespace SmallCaliber::Editor
             return points;
         }
 
-        float FindDistance(std::span<const glm::vec2> line, glm::vec2 place)
-        {
-            float distance = glm::distance(line.front(), place);
-            for (std::size_t index = 1; index < line.size(); ++index)
-            {
-                const glm::vec2 way = line[index] - line[index - 1];
-                const float squaredLength = glm::dot(way, way);
-                if (squaredLength == 0.0f)
-                    continue;
-
-                const float share = glm::clamp(glm::dot(place - line[index - 1], way) / squaredLength, 0.0f, 1.0f);
-                distance = std::min(distance, glm::distance(line[index - 1] + way * share, place));
-            }
-
-            return distance;
-        }
-
         // Everything that is as far from the line as the radius: a circle around a single point, one border around a route.
         // Circles around the points and lines beside the pieces are drawn, but only where they are not inside of another one.
         void DrawBorderAround(const LevelPainter& painter, std::span<const glm::vec2> line, float radius, ImU32 color)
@@ -93,7 +76,8 @@ namespace SmallCaliber::Editor
 
             const auto drawPiece = [&](glm::vec2 start, glm::vec2 end)
             {
-                if (FindDistance(line, start) >= radius - Tolerance && FindDistance(line, end) >= radius - Tolerance)
+                if (glm::distance(Gameplay::FindNearestPoint(line, start), start) >= radius - Tolerance &&
+                    glm::distance(Gameplay::FindNearestPoint(line, end), end) >= radius - Tolerance)
                     painter.DrawLine(PutOnGround(start), PutOnGround(end), color, LineWidth);
             };
 
@@ -143,7 +127,7 @@ namespace SmallCaliber::Editor
             drawCircle(RangeKind::Engine, enemy.place, ranges.engineRadius);
             drawCircle(RangeKind::Shot, enemy.place, ranges.shotRadius);
 
-            const std::vector<glm::vec2> post = CollectPost(enemy);
+            const std::vector<glm::vec2> post = Gameplay::CollectPost(enemy);
             if (isVisible(RangeKind::Post) && ranges.postRadius > 0.0f)
                 DrawBorderAround(painter, post, ranges.postRadius, Looks.at(std::to_underlying(RangeKind::Post)).color);
             if (isVisible(RangeKind::Pursuit) && ranges.pursuitRadius > 0.0f && !enemy.isPursuitEndless)
@@ -197,21 +181,6 @@ namespace SmallCaliber::Editor
             DrawEnemyRanges(painter, enemy, Gameplay::ApplyConditions(enemy.ownRanges.value_or(usual), conditions),
                             m_areVisible);
         }
-    }
-
-    std::vector<glm::vec2> CollectPost(const EnemyPlace& enemy)
-    {
-        switch (enemy.order)
-        {
-            case Gameplay::EnemyOrder::Stand:
-                break;
-            case Gameplay::EnemyOrder::Patrol:
-                return CollectRoutePoints(enemy);
-            case Gameplay::EnemyOrder::DriveTo:
-                return {enemy.route.back()};
-        }
-
-        return {enemy.place};
     }
 
     bool DrawRangeFields(EnemyPlace& enemy, UsualRanges usualRanges)

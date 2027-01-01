@@ -40,9 +40,6 @@ namespace SmallCaliber::Editor
         Owner m_owner = Owner::Selected;
     };
 
-    // Where an enemy is at home: at its place, along the route of its patrol or at the end of its way.
-    [[nodiscard]] std::vector<glm::vec2> CollectPost(const Gameplay::EnemyPlace& enemy);
-
     // For the window of the selection. Without own ranges the enemy has the usual ones, and they are gray. Returns true if the
     // enemy was changed.
     [[nodiscard]] bool DrawRangeFields(Gameplay::EnemyPlace& enemy, UsualRanges usualRanges);

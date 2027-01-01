@@ -35,6 +35,12 @@ namespace SmallCaliber::Gameplay
                                        [&](float share) { return physics.IsSightFree(eye, target + side * share); });
         }
 
+        void NoticeNoise(EnemySenses& senses, const glm::vec3& place)
+        {
+            senses.suspiciousPlace = place;
+            senses.attentionLeft = AttentionTime;
+        }
+
         bool IsNoticed(const EnemySenses& senses, const Physics::PhysicsWorld& physics, const glm::vec3& eye, float heading,
                        const glm::vec3& target)
         {
@@ -81,6 +87,7 @@ namespace SmallCaliber::Gameplay
             senses.isPlayerNoticed = noticedPlace.has_value();
             if (senses.isPlayerNoticed)
             {
+                senses.isPlayerKnown = true;
                 senses.suspiciousPlace = noticedPlace;
                 senses.attentionLeft = AttentionTime;
             }
@@ -88,7 +95,10 @@ namespace SmallCaliber::Gameplay
             {
                 senses.attentionLeft = std::max(senses.attentionLeft - seconds, 0.0f);
                 if (senses.attentionLeft == 0.0f)
+                {
                     senses.suspiciousPlace.reset();
+                    senses.isPlayerKnown = false;
+                }
             }
 
             if (senses.suspiciousPlace.has_value())
@@ -104,8 +114,26 @@ namespace SmallCaliber::Gameplay
             if (senses.isPlayerNoticed || distance > senses.ranges.shotRadius)
                 continue;
 
-            senses.suspiciousPlace = place;
-            senses.attentionLeft = AttentionTime;
+            NoticeNoise(senses, place);
+        }
+    }
+
+    void HearExplosion(entt::registry& registry, const ShellHit& hit)
+    {
+        for (const auto [player, number, body, playerPlacement] :
+             registry.view<const Player, const Physics::BodyHandle, const World::Placement>().each())
+        {
+            if (body != hit.shooter)
+                continue;
+
+            for (const auto [enemy, senses, placement] : registry.view<EnemySenses, const World::Placement>().each())
+            {
+                const glm::vec2 place = GetFlat(placement.position);
+                const bool hasHeardShot = glm::distance(place, GetFlat(playerPlacement.position)) <= senses.ranges.shotRadius;
+                const bool isInReach = glm::distance(place, GetFlat(hit.position)) <= senses.ranges.shotRadius;
+                if (isInReach && !hasHeardShot && !senses.isPlayerKnown)
+                    NoticeNoise(senses, glm::vec3(hit.position.x, 0.0f, hit.position.z));
+            }
         }
     }
 
@@ -120,6 +148,7 @@ namespace SmallCaliber::Gameplay
             for (const auto [enemy, senses, enemyBody] : registry.view<EnemySenses, const Physics::BodyHandle>().each())
                 if (enemyBody == hit.body)
                 {
+                    senses.isPlayerKnown = true;
                     senses.suspiciousPlace = placement.position;
                     senses.attentionLeft = AttentionTime;
                 }

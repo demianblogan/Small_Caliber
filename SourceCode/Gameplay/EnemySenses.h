@@ -17,9 +17,10 @@ namespace SmallCaliber::Gameplay
         EnemyRanges ranges;
 
         bool isPlayerNoticed = false; // In this tick
+        bool isPlayerKnown = false;   // Noticed or felt, and not forgotten yet. A noise alone is not enough
 
-        // Where the player is or was noticed last, or where a shot was heard. The crew looks there and forgets the place after
-        // a while.
+        // Where the player is or was noticed last, or where a noise was heard. The crew looks there and forgets the place
+        // after a while.
         std::optional<glm::vec3> suspiciousPlace;
         float attentionLeft = 0.0f; // In seconds
     };
@@ -30,6 +31,10 @@ namespace SmallCaliber::Gameplay
 
     // A player has fired at this place. Who already notices a player pays no attention to it.
     void HearShot(entt::registry& registry, const glm::vec3& place);
+
+    // A shell has exploded. If a player has fired it from so far away that the shot itself was not heard, the crew looks to
+    // the explosion. Who knows where the player is pays no attention to it.
+    void HearExplosion(entt::registry& registry, const ShellHit& hit);
 
     // A shell has hit something. If it was an enemy and a player has fired, the crew knows at once where this player is, no
     // matter how far away.

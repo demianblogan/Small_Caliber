@@ -28,15 +28,16 @@ add_executable(SmallCaliberTests
     Editor/LevelDocumentTests.cpp
     Editor/LevelFilesTests.cpp
     Editor/LevelHistoryTests.cpp
-    Editor/RangeViewTests.cpp
     Editor/RouteChangesTests.cpp
     Editor/ThingCatalogTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
     Gameplay/DrivingMapTests.cpp
+    Gameplay/EnemyChaseTests.cpp
     Gameplay/EnemyGunneryTests.cpp
     Gameplay/EnemyOrdersTests.cpp
+    Gameplay/EnemyPostTests.cpp
     Gameplay/EnemySensesTests.cpp
     Gameplay/EnemyTests.cpp
     Gameplay/ExhaustSmokeTests.cpp

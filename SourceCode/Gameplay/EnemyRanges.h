@@ -19,7 +19,7 @@ namespace SmallCaliber::Gameplay
         // All around, the crew hears the engine of the player, also through a wall.
         float engineRadius = 6.0f;
 
-        // And from here it hears a shot.
+        // And from here it hears a shot of the player, or the explosion of its shell.
         float shotRadius = 25.0f;
 
         // How far from its post it goes to look after a noise, and how far it chases a player that it sees. The post is the
