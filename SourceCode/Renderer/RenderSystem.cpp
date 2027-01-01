@@ -132,6 +132,7 @@ namespace SmallCaliber::Renderer
             Puff,
             Flame,
             Glow,
+            Beacon,
             TransparentMesh,
             Tape,
             TapeOverScene,
@@ -242,6 +243,12 @@ namespace SmallCaliber::Renderer
                     .renderTargetFormat = SceneFormat,
                     .depthFormat = RenderTexture::DepthFormat,
                 },
+                GraphicsPipelineDescription{
+                    .shaderName = "Beacon",
+                    .isGlowing = true,
+                    .renderTargetFormat = SceneFormat,
+                    .depthFormat = RenderTexture::DepthFormat,
+                },
                 // Half transparent, after its MeshDepth.
                 GraphicsPipelineDescription{
                     .shaderName = "Mesh",
@@ -322,6 +329,7 @@ namespace SmallCaliber::Renderer
             UploadBuffer puffs;
             UploadBuffer flames;
             UploadBuffer glows;
+            UploadBuffer beacons;
             UploadBuffer tape;
             UploadBuffer sky;
             UploadBuffer ground;
@@ -867,6 +875,8 @@ namespace SmallCaliber::Renderer
             bindPipeline(PipelineKind::Glow);
             GraphicsPipeline::SetConstants(commandList.Get(), GlowConstants{});
             DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
+            bindPipeline(PipelineKind::Beacon);
+            DrawRectangles(PipelineKind::Beacon, frames[frameIndex].beacons, scene.beacons.size(), cameraConstants);
 
             // Last, over everything that is seen through them.
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
@@ -1328,6 +1338,9 @@ namespace SmallCaliber::Renderer
             if (const auto written = frame.flames.Write(device, std::as_bytes(std::span(scene.flames))); !written.has_value())
                 return written;
             if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(scene.glows))); !written.has_value())
+                return written;
+            if (const auto written = frame.beacons.Write(device, std::as_bytes(std::span(scene.beacons)));
+                !written.has_value())
                 return written;
             if (const auto written = frame.tape.Write(device, std::as_bytes(std::span(scene.tape))); !written.has_value())
                 return written;

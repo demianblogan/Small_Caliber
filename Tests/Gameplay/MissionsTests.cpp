@@ -76,6 +76,7 @@ namespace SmallCaliber::Gameplay
         battle.DrivePlayer(Camp.x + 2.0f, Camp.y);
         UpdateMissions(missions, battle.registry, states);
         EXPECT_TRUE(states[1].isHidden);
+        EXPECT_FALSE(states[1].isReachable);
         EXPECT_EQ(states[1].result, MissionResult::Open);
 
         battle.DrivePlayer(0.0f, 0.0f);
@@ -83,6 +84,7 @@ namespace SmallCaliber::Gameplay
             battle.registry.destroy(enemy);
         UpdateMissions(missions, battle.registry, states);
         EXPECT_FALSE(states[1].isHidden);
+        EXPECT_TRUE(states[1].isReachable);
         EXPECT_EQ(states[1].result, MissionResult::Open);
 
         battle.DrivePlayer(Camp.x + 2.0f, Camp.y);

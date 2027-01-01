@@ -65,7 +65,7 @@ the higher, the denser the forest. From the bottom to the top:
 The first three enemies stand so far apart that the player can fight each of them alone. The
 sight of 18 m is a starting value.
 
-**Extra task.** A special crate with supplies is hidden in the forest. Who picks it up finds two bonuses
+**Extra task.** A special crate with supplies is hidden in the forest. Who drives right up to it finds two bonuses
 *armor* in level 2 instead of one.
 
 **More things for variety:** a cart with hay for the pasture; reeds at the brook; a fallen trunk with moss and

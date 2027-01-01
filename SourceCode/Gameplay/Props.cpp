@@ -1,5 +1,6 @@
 #include "Gameplay/Props.h"
 
+#include "Gameplay/MissionSigns.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Solid.h"
 #include "World/Components.h"
@@ -336,6 +337,8 @@ namespace SmallCaliber::Gameplay
                     bodies.push_back(physics.AddTarget(*target, IsFence(place.kind) ? Physics::ObstacleHeight::Cover
                                                                                     : Physics::ObstacleHeight::High));
             }
+            if (place.kind == PropKind::SupplyCrate)
+                registry.emplace<SupplyCrate>(prop); // Its box is the first node of the model
             if (!bodies.empty())
                 registry.emplace<Solid>(prop, Solid{.material = GetMaterial(place.kind), .bodies = std::move(bodies)});
         }

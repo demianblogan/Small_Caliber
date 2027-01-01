@@ -208,6 +208,11 @@ player sees how many enemies are left, the number of the wave and the time until
 fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
 tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
 
+**Green is where to go, yellow is what to take.** A place that only has to be reached is a glowing green circle, and a second
+ring rises from it again and again and is gone at once in the air. When the player drives in, rings fly up and a column of
+light flashes. A thing to take has a yellow outline from the start of the level; it flies into the tank, and the tank shines.
+A place where the player has to stay for a while will look different.
+
 **The missions are on a note of paper.** At the start of a level it is large at the top, then it flies into the corner and
 hides behind the left edge. Two bookmarks stay there: a red one for the main missions and a smaller blue one for the
 additional ones, with one cell for each mission. The note looks out for a moment when something has changed. A mission that

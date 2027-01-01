@@ -26,6 +26,9 @@ namespace SmallCaliber::Gameplay
         bool isHidden = false; // The player does not know of it yet
         MissionResult result = MissionResult::Open;
 
+        // For ReachPlace: whether it counts by now if a player comes there.
+        bool isReachable = false;
+
         // How much of it is done. Without a total there is nothing to count.
         int count = 0;
         int total = 0;

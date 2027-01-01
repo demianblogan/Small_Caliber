@@ -57,6 +57,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelFileTests.cpp
     Gameplay/LevelItemsTests.cpp
     Gameplay/LevelResultTests.cpp
+    Gameplay/MissionSignsTests.cpp
     Gameplay/MissionsTests.cpp
     Gameplay/MuzzleBlastTests.cpp
     Gameplay/PlantMotionTests.cpp

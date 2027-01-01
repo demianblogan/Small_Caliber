@@ -82,7 +82,8 @@ namespace SmallCaliber::Gameplay
                         isDone = state.count == state.total;
                         break;
                     case MissionKind::ReachPlace:
-                        isDone = (isTurn || (mission.isAdditional && !mission.isHidden)) && IsPlayerThere(mission, registry);
+                        state.isReachable = isTurn || (mission.isAdditional && !mission.isHidden);
+                        isDone = state.isReachable && IsPlayerThere(mission, registry);
                         break;
                 }
                 if (isDone)

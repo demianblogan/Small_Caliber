@@ -26,7 +26,7 @@ next*. It is reviewed after every release.
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
 | 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; the sounds of the battle; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
@@ -160,7 +160,7 @@ the editor.
 **Decided:**
 
 - **Bonuses wait for their levels in 0.6**: armor for level 2, the shield for level 5. The crate with supplies
-  of level 1 waits, too, because its reward belongs to level 2.
+  of level 1 can be found already, but its reward belongs to level 2 and waits, too.
 - Barrels and other things explode when a level needs it.
 - **An enemy that was hit has a small bar of its armor**, one cell for every shell that it needs; the player can switch
   these bars off. The tank itself shows its damage, too. The Scout has one stage (dents, soot, smoke, the

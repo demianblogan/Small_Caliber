@@ -13,6 +13,7 @@
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/LevelResult.h"
+#include "Gameplay/MissionSigns.h"
 #include "Gameplay/Missions.h"
 #include "Gameplay/PuffCloud.h"
 #include "Gameplay/ShellImpact.h"
@@ -254,6 +255,7 @@ namespace SmallCaliber::Gameplay
         std::vector<EnemyPlace> m_enemies; // As the level has them
         std::vector<Mission> m_missions;
         std::vector<MissionState> m_missionStates; // In the same order
+        MissionSigns m_missionSigns;
         std::optional<int> m_starSeconds;
         BattleCounts m_counts;
         std::optional<LevelResult> m_result;

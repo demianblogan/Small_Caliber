@@ -488,6 +488,11 @@ A glow does not light the things around it, a `Lamp` does: a point without shado
 water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
 the newest first. Without a lamp the loop in the shaders ends at once.
 
+**Light that is no part of the world** (`Beacon`) shows the player where to go and what to take. One shader draws three
+kinds: a soft ring at any height, a piece of a round wall of light, and the outline of a box. The outline needs no second
+drawing of the thing: from every side a box has three pairs of parallel edges, so the pixel shader knows the distance to
+them. Grass does not cover this light, because its depth is a little nearer to the camera than its place.
+
 **Leaves** that fall from trees and bushes are such pieces as well. They sink slowly, rock from side to side and remain
 on top of the grass for a few seconds.
 
@@ -948,6 +953,11 @@ what is near the picture has to be drawn.
   (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
   will need them.
+- **The light at a place to reach** (`MissionSigns`) needs nothing in the level file but the mission. The place is a green
+  circle as long as it counts to come there, and a column of light flashes when a player has come. If a supply crate lies
+  inside of the radius, the crate has a yellow outline instead and flies into the tank, while the parachute stays. An
+  explosion may throw the crate away before, and the outline goes with it. The report comes two seconds after the end of a
+  level, so the column of light is seen to its end.
 - **The note with the missions** has three parts in `UI`: `MissionNoteMotion` decides when it comes out and when a change is
   written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
   `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
