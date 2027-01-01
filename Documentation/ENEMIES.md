@@ -31,7 +31,7 @@ The Scout appears in level 1, the Boomer in level 3 and the Grunt in level 4. In
 Every tank finds its way in the same manner; the kinds differ only in their tactics.
 
 - It never gets stuck: it drives around what stops it and knows what it can crush.
-- Tanks do not push each other away: whoever stands still holds its place.
+- Tanks do not push each other away: whoever stands still holds its place. Only wrecks are pushed.
 - Tanks let each other pass. Five of them cross a bridge that is wide enough for one, one after another.
 - The level says what a tank does until it notices the player: stand still and turn the turret now and then, patrol along
   a way, or drive to a place.
@@ -57,7 +57,8 @@ Whoever has a post chases the player only up to 30 m from it, see [ROADMAP.md](R
 ### 1. Scout
 The weakest enemy and the first that is built, as large as the tank of the player, with a round turret. Its drivers are
 recruits: it drives straight towards the player, stops at some distance and fires its single barrel. It does not
-try to avoid shells.
+try to avoid shells. The first hit tears parts off, sets it on fire for some seconds and makes it half as fast, the
+second one destroys it.
 
 ### 2. Grunt
 Fights like the Scout, but is stronger, a little larger than it and slower. Its turret is square.

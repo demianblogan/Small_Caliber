@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/TankShape.h"
 #include "Renderer/ModelData.h"
 
 #include <entt/entity/registry.hpp>
@@ -10,6 +11,8 @@
 #include <array>
 #include <cstddef>
 #include <expected>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -105,6 +108,16 @@ namespace SmallCaliber::Gameplay
         // The end of the exhaust pipe: to the right, up and backwards from the middle of the tank on the ground. The model has
         // no node for it, so whoever loads the model has to know it.
         glm::vec3 exhaust{0.0f};
+
+        // Parts that only some models have: those that fly off when the tank is hit, and the room of the crew, which is seen
+        // when the turret is gone.
+        std::optional<std::size_t> spareWheel;
+        std::optional<std::size_t> canister;
+        std::optional<std::size_t> antenna;
+        std::optional<std::size_t> hatch;
+        std::optional<std::size_t> inside;
+
+        std::shared_ptr<const TankShape> shape; // The same for all tanks with this model
     };
 
     // Returns a message if the model is not a tank.

@@ -31,6 +31,7 @@ namespace SmallCaliber::Gameplay
         float airResistance = 0.0f; // The part of the speed that is lost in a second, as an exponent
         float fall = 0.0f;          // In meters per second, gained in each second
         float seed = 0.0f;          // See Renderer::Glow
+        float delay = 0.0f;         // In seconds: so long it waits and is not seen
     };
 
     // A light that goes out.

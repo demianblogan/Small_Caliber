@@ -86,9 +86,16 @@ namespace SmallCaliber::Physics
         // turns it: where it points is decided by whoever drives it.
         [[nodiscard]] BodyHandle AddMovingBox(const Box& box);
 
+        // Nobody may use the handle any more.
+        void Remove(BodyHandle body);
+
         // Orders how to move in the next step. The turn is in radians per second, counter-clockwise when seen from above.
         // Without a speed and a turn the thing holds its place, and no other one can push it away.
         void SetMovement(BodyHandle body, const glm::vec3& velocity, float turnSpeed);
+
+        // For something that nobody drives any more, like a wreck: the others can push it in the next step, but it slows them
+        // down, and a push beside its middle turns it. The ground stops it as soon as nobody pushes.
+        void LetBePushed(BodyHandle body);
 
         // Puts it there at once, standing still.
         void SetPlace(BodyHandle body, const glm::vec3& position, float heading);
@@ -101,6 +108,10 @@ namespace SmallCaliber::Physics
         // Looks for an obstacle on the straight way between two points. Returns the direction in which its side looks, or
         // nothing if the way is free. Moving boxes and targets do not count.
         [[nodiscard]] std::optional<glm::vec3> FindObstacle(const glm::vec3& from, const glm::vec3& to) const;
+
+        // Whether one tank can see another one there. Only high obstacles are in the way: everybody looks over low ones and
+        // targets, and between tanks.
+        [[nodiscard]] bool IsSightFree(const glm::vec3& from, const glm::vec3& to) const;
 
         // Looks for the first thing on the straight way between two points that stops a shell: a high obstacle or a moving
         // box or a target, but not the one that has fired.

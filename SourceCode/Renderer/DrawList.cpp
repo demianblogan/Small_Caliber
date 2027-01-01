@@ -135,6 +135,12 @@ namespace SmallCaliber::Renderer
             return sphere;
         }
 
+        std::size_t CountShownMarks(const SceneObject& object)
+        {
+            return std::min(object.firstHitMark + object.hitMarkCount, MaxHitMarkCount) -
+                   std::min(object.firstHitMark, MaxHitMarkCount);
+        }
+
         // Appends the copies to the list and tells where they are.
         DrawBatch AppendInstances(const SortedInstances& sorted, std::vector<InstanceData>& instances)
         {
@@ -251,6 +257,10 @@ namespace SmallCaliber::Renderer
                             .windShare = object.windShare,
                             .leafShift = leafShift,
                             .blastBend = object.blastBend,
+                            .burn = object.burn,
+                            .firstHitMark = static_cast<std::uint32_t>(object.firstHitMark),
+                            .hitMarkCount = static_cast<std::uint32_t>(CountShownMarks(object)),
+                            .node = static_cast<std::uint32_t>(node),
                         };
                         sorted.Add(instance, isSeenByCamera, isSeenBySun);
                     }

@@ -4,6 +4,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/DrivingMap.h"
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
@@ -11,10 +12,12 @@
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
 #include "Gameplay/PuffCloud.h"
+#include "Gameplay/ShellImpact.h"
 #include "Gameplay/ShockWaves.h"
 #include "Gameplay/SurfaceMarks.h"
 #include "Gameplay/TankBalance.h"
 #include "Gameplay/TankRig.h"
+#include "Gameplay/TankWreck.h"
 #include "Gameplay/WaterMotion.h"
 #include "Input/TankControls.h"
 #include "Physics/PhysicsWorld.h"
@@ -33,6 +36,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +64,7 @@ namespace SmallCaliber::Gameplay
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
         void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
@@ -90,6 +95,21 @@ namespace SmallCaliber::Gameplay
         };
 
         [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
+
+        // What an enemy sees and hears now.
+        struct EnemySensing
+        {
+            glm::vec2 place{0.0f}; // X and Z
+            float heading = 0.0f;  // Of the turret, like World::Placement::heading
+            EnemyRanges ranges;
+            bool isPlayerNoticed = false;
+            bool isSuspicious = false; // Has noticed something shortly before
+        };
+
+        [[nodiscard]] std::vector<EnemySensing> GetEnemySensing() const;
+
+        // As SetBalance() has given them, in the order of EnemyKind and without the conditions of the level.
+        [[nodiscard]] const std::array<EnemyRanges, EnemyNames.size()>& GetUsualRanges() const noexcept;
 
         // Lets an enemy drive to a place and stay there, until the level begins again. The number is the one in
         // GetEnemyDriving().
@@ -164,6 +184,13 @@ namespace SmallCaliber::Gameplay
                                                                                const Level& level, Models& models,
                                                                                const World::GroundMap* shownGround);
 
+        // In the order of the level.
+        static void AddEnemies(entt::registry& registry, Physics::PhysicsWorld& physics, std::span<const TankModel> models,
+                               std::span<const EnemyPlace> places);
+
+        // Explodes, and a wreck takes its place.
+        void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
+
         GameSession(Models models, Content content, const Level& level, float aspectRatio);
 
         Models m_models;
@@ -175,6 +202,10 @@ namespace SmallCaliber::Gameplay
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
+        std::vector<EnemyPlace> m_enemies; // As the level has them
+        TankBalance m_balance;
+        std::optional<WreckKind> m_lastWreckKind;
+        SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;

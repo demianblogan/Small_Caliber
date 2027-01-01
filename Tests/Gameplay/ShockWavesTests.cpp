@@ -18,10 +18,22 @@ namespace SmallCaliber::Gameplay
         const RunningBlast second = waves.GetBlasts().front();
         EXPECT_EQ(second.previousFront, first.front); // Nothing is left out between two ticks
         EXPECT_GT(second.front, first.front);
-        EXPECT_LT(CalculateBlastPower(second, 5.0f), CalculateBlastPower(second, 1.0f));
+        EXPECT_LT(CalculateBlastPower(second, second.place + glm::vec2(5.0f, 0.0f)),
+                  CalculateBlastPower(second, second.place + glm::vec2(1.0f, 0.0f)));
 
         waves.Update(2.0f);
         EXPECT_TRUE(waves.GetBlasts().empty());
+    }
+
+    TEST(ShockWavesTests, ConeBlowsOnlyForward)
+    {
+        ShockWaves waves;
+        waves.AddCone(glm::vec2(0.0f), glm::vec2(1.0f, 0.0f), 1.0f);
+
+        const RunningBlast& cone = waves.GetBlasts().front();
+        EXPECT_GT(CalculateBlastPower(cone, glm::vec2(2.0f, 0.3f)), 0.3f);
+        EXPECT_FLOAT_EQ(CalculateBlastPower(cone, glm::vec2(0.0f, 2.0f)), 0.0f);
+        EXPECT_FLOAT_EQ(CalculateBlastPower(cone, glm::vec2(-2.0f, 0.0f)), 0.0f);
     }
 
     TEST(ShockWavesTests, NewestRingsComeFirstInThePicture)

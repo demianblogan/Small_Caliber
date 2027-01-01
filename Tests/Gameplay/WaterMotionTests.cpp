@@ -27,6 +27,22 @@ namespace SmallCaliber::Gameplay
         EXPECT_TRUE(scene.newWaterPushes.empty());
     }
 
+    TEST(WaterMotionTests, PushWithDelayComesLater)
+    {
+        WaterMotion motion;
+        motion.StartTick();
+        motion.Add({.speed = 1.0f}, 2);
+        motion.StartTick();
+        EXPECT_TRUE(motion.GetPushes().empty());
+
+        motion.StartTick();
+        ASSERT_EQ(motion.GetPushes().size(), 1);
+        EXPECT_EQ(motion.GetPushes().front().tick, 2);
+
+        motion.StartTick();
+        EXPECT_EQ(motion.GetPushes().size(), 1);
+    }
+
     TEST(WaterMotionTests, NothingIsLeftAfterClearing)
     {
         WaterMotion motion;

@@ -26,6 +26,12 @@ class Materials:
         self.wood = Surface("Wood", (0.330, 0.150, 0.045), roughness=0.80, stains=(0.140, 0.055, 0.016))
         self.glass = Surface("Glass", (0.850, 0.800, 0.600), roughness=0.12)
         self.redGlass = Surface("RedGlass", (0.600, 0.015, 0.010), roughness=0.20)
+        # What a fire has left of the crew's room. Seen only when the turret is gone, so it is always burnt.
+        self.soot = Surface("Soot", (0.014, 0.012, 0.011), roughness=0.95, stains=(0.050, 0.026, 0.013))
+        self.burntSteel = Surface("BurntSteel", (0.050, 0.040, 0.034), roughness=0.70, metalness=0.5, bare=(0.240, 0.230, 0.220),
+                                  chips=0.9, stains=(0.110, 0.042, 0.016))
+        self.burntBrass = Surface("BurntBrass", (0.120, 0.074, 0.026), roughness=0.60, metalness=0.6,
+                                  stains=(0.020, 0.017, 0.015))
         self.white = Surface("Marking", (0.780, 0.780, 0.760), roughness=0.60, chips=0.5, bare=None, mud=0.3)
 
 

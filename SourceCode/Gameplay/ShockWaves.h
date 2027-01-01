@@ -14,6 +14,7 @@ namespace SmallCaliber::Gameplay
     {
         glm::vec2 place{0.0f}; // Of its middle, X and Z
         float power = 1.0f;
+        glm::vec2 direction{0.0f}; // See Renderer::ShockWave
 
         // The distance of the ring from the middle after the last two ticks, in meters. What lies between them is hit now.
         float previousFront = 0.0f;
@@ -22,8 +23,8 @@ namespace SmallCaliber::Gameplay
         float previousAge = 0.0f;
     };
 
-    // How strong a blast still is at this distance, in meters.
-    [[nodiscard]] float CalculateBlastPower(const RunningBlast& blast, float distance);
+    // How strong a blast is at a place, X and Z.
+    [[nodiscard]] float CalculateBlastPower(const RunningBlast& blast, glm::vec2 place);
 
     // The blasts of a level that run over the ground. They only move what is seen: grass and plants.
     class ShockWaves
@@ -31,6 +32,9 @@ namespace SmallCaliber::Gameplay
     public:
         // The power is 1 for the explosion of a shell.
         void Add(glm::vec2 place, float power);
+
+        // A cone before a barrel. The direction has the length 1.
+        void AddCone(glm::vec2 place, glm::vec2 direction, float power);
 
         // One tick.
         void Update(float seconds);

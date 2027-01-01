@@ -4,6 +4,7 @@
 #include "World/Components.h"
 
 #include <entt/entity/registry.hpp>
+#include <glm/mat4x4.hpp>
 
 namespace SmallCaliber::World
 {
@@ -18,6 +19,9 @@ namespace SmallCaliber::World
 
     // How a thing leans at the same moment. Without a Stance it stands upright.
     [[nodiscard]] Lean InterpolateLean(const entt::registry& registry, entt::entity entity, float interpolationFactor);
+
+    // Takes a point of a thing to its place in the world at that moment.
+    [[nodiscard]] glm::mat4 CalculateTransform(const entt::registry& registry, entt::entity entity, float interpolationFactor);
 
     // Lists every entity that has a Placement and an Appearance, and its Pose. The old objects are replaced.
     void CollectSceneObjects(const entt::registry& registry, float interpolationFactor, Renderer::Scene& scene);

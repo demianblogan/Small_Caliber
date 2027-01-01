@@ -352,7 +352,7 @@ namespace SmallCaliber::Gameplay
                 const glm::vec2 way = position - blast.place;
                 const float distance = glm::length(way);
                 const bool isReached = distance >= blast.previousFront && distance < blast.front;
-                const float power = CalculateBlastPower(blast, distance);
+                const float power = CalculateBlastPower(blast, position);
                 if (!isReached || power < MinPower || plant.isFelled)
                     continue;
 

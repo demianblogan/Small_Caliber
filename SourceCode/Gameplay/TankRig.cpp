@@ -69,6 +69,14 @@ namespace SmallCaliber::Gameplay
             return true;
         }
 
+        std::optional<std::size_t> FindNode(const Renderer::ModelData& model, std::string_view name)
+        {
+            const auto found = std::ranges::find(model.nodes, name, &Renderer::ModelNode::name);
+
+            return found != model.nodes.end() ? std::optional(static_cast<std::size_t>(found - model.nodes.begin()))
+                                              : std::nullopt;
+        }
+
         TankRig::LinkPlace FindPlace(const glm::mat4& transform)
         {
             // The second column is where the Y axis of the link points.
@@ -208,6 +216,13 @@ namespace SmallCaliber::Gameplay
         if (!FindTurret(model, rig))
             return std::unexpected("The model of the tank has no turret with a barrel");
 
+        rig.spareWheel = FindNode(model, "SpareWheel");
+        rig.canister = FindNode(model, "Canister");
+        rig.antenna = FindNode(model, "Antenna");
+        rig.hatch = FindNode(model, "Hatch");
+        rig.inside = FindNode(model, "Inside");
+        rig.shape = std::make_shared<const TankShape>(CreateTankShape(model, rig.hull, rig.turret));
+
         return rig;
     }
 
@@ -224,6 +239,8 @@ namespace SmallCaliber::Gameplay
         nodeTransforms[rig.hull] = lean * nodeTransforms[rig.hull];
         nodeTransforms[rig.turret] = lean * glm::rotate(nodeTransforms[rig.turret], turretTurn, VerticalAxis);
         nodeTransforms[rig.barrel] = glm::translate(glm::mat4(1.0f), BackwardsAxis * barrelShift) * nodeTransforms[rig.barrel];
+        if (rig.inside.has_value())
+            nodeTransforms[*rig.inside] = glm::scale(glm::mat4(1.0f), glm::vec3(0.0f)); // The turret is above it
 
         // Forward is -Z: the upper side of a wheel moves there, which is a negative turn around the X axis.
         for (const TankRig::Wheel& wheel : rig.wheels)

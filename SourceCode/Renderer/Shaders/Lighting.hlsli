@@ -52,6 +52,19 @@ struct Lamp
 
 static const uint MaxLampCount = 4;
 
+// The same struct is in HitMark.h. See Damage.hlsli.
+struct HitMark
+{
+    float3 position;
+    float radius;
+    uint node;
+    float seed;
+    float burnt;
+    float unused;
+};
+
+static const uint MaxHitMarkCount = 128;
+
 // The colors contain the brightness.
 struct SkyConstants
 {
@@ -83,6 +96,7 @@ struct SkyConstants
     float unused4;
 
     Lamp lamps[MaxLampCount];
+    HitMark hitMarks[MaxHitMarkCount];
 };
 
 struct OcclusionConstants

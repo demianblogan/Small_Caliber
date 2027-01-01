@@ -8,7 +8,7 @@
         "turret_turn_speed_degrees": 360.0,
         "reload_seconds": 1.0,
         "shell_speed": 40.0,
-        "shell_range": 20.0,
+        "shell_range": 25.0,
         "pitch_sway_percent": 100.0,
         "roll_sway_percent": 100.0,
         "sway_frequency": 1.5,
@@ -23,12 +23,18 @@
             "turn_speed_degrees": 130.0,
             "turret_turn_speed_degrees": 150.0,
             "reload_seconds": 3.0,
-            "shell_speed": 40.0,
+            "shell_speed": 28.0,
             "shell_range": 20.0,
             "pitch_sway_percent": 100.0,
             "roll_sway_percent": 100.0,
             "sway_frequency": 1.5,
-            "sway_damping_percent": 45.0
+            "sway_damping_percent": 45.0,
+            "sight_radius": 19.0,
+            "sight_angle_degrees": 100.0,
+            "engine_hearing_radius": 8.0,
+            "shot_hearing_radius": 24.0,
+            "post_radius": 15.0,
+            "pursuit_radius": 30.0
         },
         "Grunt": {
             "max_speed": 4.5,
@@ -38,12 +44,18 @@
             "turn_speed_degrees": 100.0,
             "turret_turn_speed_degrees": 110.0,
             "reload_seconds": 3.0,
-            "shell_speed": 40.0,
+            "shell_speed": 28.0,
             "shell_range": 20.0,
             "pitch_sway_percent": 100.0,
             "roll_sway_percent": 100.0,
             "sway_frequency": 1.5,
-            "sway_damping_percent": 45.0
+            "sway_damping_percent": 45.0,
+            "sight_radius": 18.0,
+            "sight_angle_degrees": 100.0,
+            "engine_hearing_radius": 6.0,
+            "shot_hearing_radius": 25.0,
+            "post_radius": 15.0,
+            "pursuit_radius": 30.0
         }
     }
 }

@@ -1,6 +1,9 @@
 #include "Lighting.hlsli"
 #include "MeshShape.hlsli"
 
+// Needs both of them.
+#include "Damage.hlsli"
+
 struct VertexInput
 {
     float3 position : POSITION;
@@ -21,6 +24,8 @@ struct PixelInput
     nointerpolation float3 paintColor : PAINT_COLOR;
     nointerpolation float opacity : OPACITY;
     nointerpolation bool isPlant : IS_PLANT;
+    nointerpolation uint instance : INSTANCE;
+    float3 meshPosition : MESH_POSITION;
 };
 
 struct PixelOutput
@@ -43,6 +48,8 @@ PixelInput VertexMain(VertexInput input)
     output.paintColor = instance.paintColor;
     output.opacity = instance.opacity;
     output.isPlant = instance.windBend > 0.0 || instance.leafShift > 0.0;
+    output.instance = Batch.firstInstance + input.copy;
+    output.meshPosition = input.position;
 
     return output;
 }
@@ -93,6 +100,9 @@ PixelOutput PixelMain(PixelInput input)
         surface.roughness = properties.g;
         surface.metalness = properties.b;
         surface.skyVisibility = properties.r;
+
+        const InstanceData instance = Instances[input.instance];
+        [branch] if (instance.burn > 0.0 || instance.hitMarkCount > 0) AddDamage(instance, input.meshPosition, surface);
     }
 
     PixelOutput output;

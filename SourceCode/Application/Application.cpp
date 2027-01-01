@@ -238,6 +238,7 @@ namespace SmallCaliber
                 FixedUpdate(aspectRatio);
 
             m_gameSession.SetAimSettings(m_settings.gameplay.aim);
+            m_gameSession.SetAimAssist(m_settings.gameplay.isAimAssistOn);
             m_gameSession.SetCameraShake(m_settings.gameplay.isCameraShakeOn);
             m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible || m_isTakingPicture ||
                                                     m_editor.IsEditing()

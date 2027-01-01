@@ -14,6 +14,7 @@
 
 #include <entt/entity/registry.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include <vector>
 
@@ -39,4 +40,8 @@ namespace SmallCaliber::Gameplay
     // the ground a burnt spot stays. In water there is hardly any fire: it splashes up, falls back and makes waves. A tank
     // that is hit sways on its springs. Nothing is damaged here.
     void AddShellImpact(entt::registry& registry, const ShellHit& hit, const World::GroundMap& ground, ImpactEffects& effects);
+
+    // A tank is destroyed: a larger explosion than the one of a shell, with flakes of its paint and black smoke.
+    void AddTankExplosion(const glm::vec3& place, const glm::vec3& paintColor, const World::GroundMap& ground,
+                          ImpactEffects& effects);
 }

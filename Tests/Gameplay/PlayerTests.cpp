@@ -1,3 +1,4 @@
+#include "Gameplay/Enemy.h"
 #include "Gameplay/Player.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
@@ -160,6 +161,24 @@ namespace SmallCaliber::Gameplay
         const glm::vec4 place = Renderer::CalculateViewProjection(m_camera, 1.5f) * glm::vec4(aim.point, 1.0f);
         EXPECT_NEAR(place.y / place.w, 0.92f, 1e-3f);
         EXPECT_LT(aim.shellWay, 10.0f);
+    }
+
+    TEST_F(PlayerAimTests, OnlyTheStickIsAssistedAndOnlyIfThePlayerWantsIt)
+    {
+        const entt::entity enemy = m_registry.create();
+        m_registry.emplace<Enemy>(enemy);
+        m_registry.emplace<TankDrive>(enemy);
+        m_registry.emplace<World::Placement>(enemy, World::Placement{.position = glm::vec3(0.0f, 0.0f, -12.0f)});
+        const auto getMiss = [&] { return Find().point.x / -Find().point.z; }; // 0 exactly at the enemy
+
+        const glm::vec2 stick(0.035f, 1.0f); // 2 degrees beside it
+        MoveStick(stick);
+        EXPECT_NEAR(getMiss(), stick.x, 1e-3f);
+        SetAimAssist(m_registry, true);
+        EXPECT_LT(getMiss(), stick.x * 0.7f);
+
+        LookAt(glm::vec3(stick.x * 12.0f, 0.0f, -12.0f));
+        EXPECT_NEAR(getMiss(), stick.x, 1e-3f);
     }
 
     TEST(PlayerTests, AimStaysAtTheBarrelWhenTheGamepadTakesOver)

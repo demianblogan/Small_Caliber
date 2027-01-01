@@ -54,7 +54,7 @@ namespace SmallCaliber::Gameplay
             const float alignment = std::max(std::cos(Core::CalculateTurn(heading, wantedHeading)), 0.0f);
             const float fullSpeed = drive.isReversing ? -drive.handling.reverseSpeed : drive.handling.maxSpeed;
 
-            return fullSpeed * drive.groundSpeedShare * orderedPart * alignment * alignment;
+            return fullSpeed * drive.groundSpeedShare * drive.damageSpeedShare * orderedPart * alignment * alignment;
         }
 
         float ChangeSpeed(float speed, float wantedSpeed, const TankHandling& handling, float seconds)

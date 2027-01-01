@@ -49,6 +49,9 @@ struct GroundConstants
 
     // X and Z of the middle, the time at which it began, and the power. See ShockWave.hlsli.
     float4 blasts[MaxBlastCount];
+
+    // X and Z of where each of them blows to, 0 for all sides.
+    float4 blastDirections[MaxBlastCount];
 };
 
 ConstantBuffer<GroundConstants> Ground : register(b5);

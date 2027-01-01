@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/Level.h"
+#include "Gameplay/NumberProperty.h"
 #include "Gameplay/TankDriving.h"
 
 #include <glm/trigonometric.hpp>
@@ -18,22 +20,15 @@ namespace SmallCaliber::Gameplay
     struct TankBalance
     {
         TankHandling player;
-        std::array<TankHandling, EnemyNames.size()> enemies; // Found by the number of the kind
+
+        // Both found by the number of the kind.
+        std::array<TankHandling, EnemyNames.size()> enemies;
+        std::array<EnemyRanges, EnemyNames.size()> enemyRanges;
 
         [[nodiscard]] bool operator==(const TankBalance&) const = default;
     };
 
-    // One number of TankHandling: how it is written to the file and which values make sense.
-    struct HandlingProperty
-    {
-        std::string_view key;
-        float TankHandling::* value = nullptr;
-        float min = 0.0f;
-        float max = 0.0f;
-
-        // The file and the developer console show the value divided by this: angles are in degrees there, shares in percent.
-        float unit = 1.0f;
-    };
+    using HandlingProperty = NumberProperty<TankHandling>;
 
     inline constexpr std::array HandlingProperties{
         HandlingProperty{.key = "max_speed", .value = &TankHandling::maxSpeed, .min = 1.0f, .max = 20.0f},

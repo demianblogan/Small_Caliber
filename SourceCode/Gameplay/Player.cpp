@@ -1,5 +1,6 @@
 #include "Gameplay/Player.h"
 
+#include "Gameplay/AimAssist.h"
 #include "Gameplay/TankGun.h"
 #include "Gameplay/TankRig.h"
 #include "Gameplay/TankTurret.h"
@@ -133,7 +134,12 @@ namespace SmallCaliber::Gameplay
         else
         {
             // To set the distance with the tilt of a stick is tiresome, so it is always the longest one.
-            const float wayToEdge = FindWayToEdge(position, direction, camera, aspectRatio);
+            float wayToEdge = FindWayToEdge(position, direction, camera, aspectRatio);
+            if (player.isAimAssisted)
+            {
+                direction = AssistAim(registry, physics, tank, direction, std::min(range, wayToEdge), interpolationFactor);
+                wayToEdge = FindWayToEdge(position, direction, camera, aspectRatio);
+            }
             distance = std::max(std::min(range, wayToEdge), ShortestAim);
         }
         PlayerAim aim{.point = position + direction * distance + glm::vec3(0.0f, height, 0.0f), .shellWay = distance};
@@ -164,6 +170,12 @@ namespace SmallCaliber::Gameplay
             turret.aimPoint = aim.point;
             gun.shellWay = aim.shellWay;
         }
+    }
+
+    void SetAimAssist(entt::registry& registry, bool isOn)
+    {
+        for (const auto [entity, player] : registry.view<Player>().each())
+            player.isAimAssisted = isOn;
     }
 
     void SetPlayerHandling(entt::registry& registry, const TankHandling& handling)

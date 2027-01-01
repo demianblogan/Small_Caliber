@@ -1,8 +1,6 @@
 #include "Gameplay/TankStance.h"
 
 #include "Gameplay/TankDriving.h"
-#include "Gameplay/TankRig.h"
-#include "World/Components.h"
 
 #include <glm/vec2.hpp>
 
@@ -23,6 +21,33 @@ namespace SmallCaliber::Gameplay
             glm::vec2 place{0.0f}; // To the right and backwards
             float groundHeight = 0.0f;
         };
+
+        struct GroundUnderTank
+        {
+            std::array<TrackPoint, PointsPerTrack * SideCount> points;
+            float waterDepth = 0.0f; // On average, in meters
+        };
+
+        GroundUnderTank ReadGround(const TankRig& rig, const World::Placement& placement, const World::GroundMap& ground)
+        {
+            // On the ground: X and Z. At the heading 0 the tank points to -Z.
+            const glm::vec2 position(placement.position.x, placement.position.z);
+            const glm::vec2 backwards(std::sin(placement.heading), std::cos(placement.heading));
+            const glm::vec2 right(backwards.y, -backwards.x);
+
+            GroundUnderTank result;
+            for (std::size_t index = 0; index < result.points.size(); ++index)
+            {
+                const TankRig::Contact& contact = rig.tracks[index / PointsPerTrack].contact;
+                const float share = static_cast<float>(index % PointsPerTrack) / static_cast<float>(PointsPerTrack - 1);
+                const glm::vec2 offset(contact.middle.x, contact.middle.y + (share - 0.5f) * contact.size.y);
+                const glm::vec2 place = position + right * offset.x + backwards * offset.y;
+                result.points[index] = TrackPoint{.place = offset, .groundHeight = ground.ReadDrivingHeight(place)};
+                result.waterDepth += ground.ReadWaterDepth(place) / static_cast<float>(result.points.size());
+            }
+
+            return result;
+        }
 
         // The plane that fits best to the ground under both tracks.
         World::Lean FindLean(const std::array<TrackPoint, PointsPerTrack * SideCount>& points)
@@ -72,26 +97,15 @@ namespace SmallCaliber::Gameplay
         const auto tanks = registry.view<World::Stance, TankDrive, const TankRig, const World::Placement>();
         for (const auto [entity, stance, drive, rig, placement] : tanks.each())
         {
-            // On the ground: X and Z. At the heading 0 the tank points to -Z.
-            const glm::vec2 position(placement.position.x, placement.position.z);
-            const glm::vec2 backwards(std::sin(placement.heading), std::cos(placement.heading));
-            const glm::vec2 right(backwards.y, -backwards.x);
-
-            std::array<TrackPoint, PointsPerTrack * SideCount> points;
-            float waterDepth = 0.0f; // On average
-            for (std::size_t index = 0; index < points.size(); ++index)
-            {
-                const TankRig::Contact& contact = rig.tracks[index / PointsPerTrack].contact;
-                const float share = static_cast<float>(index % PointsPerTrack) / static_cast<float>(PointsPerTrack - 1);
-                const glm::vec2 offset(contact.middle.x, contact.middle.y + (share - 0.5f) * contact.size.y);
-                const glm::vec2 place = position + right * offset.x + backwards * offset.y;
-                points[index] = TrackPoint{.place = offset, .groundHeight = ground.ReadDrivingHeight(place)};
-                waterDepth += ground.ReadWaterDepth(place) / static_cast<float>(points.size());
-            }
-
+            const GroundUnderTank below = ReadGround(rig, placement, ground);
             stance.previousLean = stance.lean;
-            stance.lean = FindLean(points);
-            drive.groundSpeedShare = 1.0f - (1.0f - SlowSpeedShare) * std::min(waterDepth / SlowingDepth, 1.0f);
+            stance.lean = FindLean(below.points);
+            drive.groundSpeedShare = 1.0f - (1.0f - SlowSpeedShare) * std::min(below.waterDepth / SlowingDepth, 1.0f);
         }
+    }
+
+    World::Lean CalculateTankLean(const TankRig& rig, const World::Placement& placement, const World::GroundMap& ground)
+    {
+        return FindLean(ReadGround(rig, placement, ground).points);
     }
 }

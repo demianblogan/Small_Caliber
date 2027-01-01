@@ -1,5 +1,6 @@
 #include "Gameplay/EnemyOrders.h"
 
+#include "Gameplay/EnemyChase.h"
 #include "Gameplay/WayDriving.h"
 #include "World/Components.h"
 
@@ -53,6 +54,14 @@ namespace SmallCaliber::Gameplay
         return route;
     }
 
+    void ResumeRoute(entt::registry& registry, entt::entity tank)
+    {
+        RouteDriving& route = registry.get<RouteDriving>(tank);
+        route.timeSinceOrder = 0.0f;
+        registry.emplace_or_replace<WayDriving>(
+            tank, WayDriving{.goal = route.points[route.goal], .isPassing = !route.isFinished && IsPassingGoal(route)});
+    }
+
     void ResetRoute(RouteDriving& route)
     {
         route.goal = 0;
@@ -67,7 +76,8 @@ namespace SmallCaliber::Gameplay
         constexpr float LongestWait = 8.0f;     // In seconds, behind a tank that does not leave
         constexpr float ShortestPause = 1.0f;   // In seconds. If no point can be reached, the search does not run all the time
 
-        for (const auto [tank, route, placement] : registry.view<RouteDriving, const World::Placement>().each())
+        for (const auto [tank, route, placement] :
+             registry.view<RouteDriving, const World::Placement>(entt::exclude<Chasing>).each())
         {
             route.timeSinceOrder += seconds;
             if (route.isFinished)

@@ -79,7 +79,7 @@ Gameplay settings:
 | Line of the barrel | Dotted             | Solid, fading, none              |
 
 The settings also decide whether the tape at the edge of the level is always
-visible.
+visible, and whether the aim of a gamepad slows down a little at enemies.
 
 **The pointer stays in the window** while the game is played, and this is not a
 setting: a click beside the window would interrupt a fight. It is free while the
