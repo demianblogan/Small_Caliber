@@ -1,5 +1,6 @@
 #include "Gameplay/Enemy.h"
 
+#include "Gameplay/EnemySenses.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 
@@ -56,12 +57,13 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    void SetEnemySenses(entt::registry& registry, std::span<const SenseRanges> ranges)
+    void SetEnemyRanges(entt::registry& registry, std::span<const EnemyRanges> ranges, const SenseConditions& conditions)
     {
         for (const auto [entity, enemy, senses] : registry.view<const Enemy, EnemySenses>().each())
         {
             assert(std::to_underlying(enemy.kind) < ranges.size());
-            senses.ranges = ranges[std::to_underlying(enemy.kind)];
+            const EnemyRanges& usual = ranges[std::to_underlying(enemy.kind)];
+            senses.ranges = ApplyConditions(enemy.ownRanges.value_or(usual), conditions);
         }
     }
 

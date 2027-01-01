@@ -3,6 +3,7 @@
 #include "Core/Math/Angle.h"
 #include "Editor/GroveChanges.h"
 #include "Editor/LevelChanges.h"
+#include "Editor/RangeView.h"
 #include "Input/Key.h"
 
 #include <glm/common.hpp>
@@ -145,6 +146,11 @@ namespace SmallCaliber::Editor
             : m_selection.empty()
                 ? "Click: select   Drag: select with a frame   Shift: add   Right button: move the view   Wheel: zoom"
                 : "Drag: move   R or the ring: turn, with Shift by 15 degrees   Ctrl+D: copy   Del: delete   Ctrl+Z: undo");
+    }
+
+    const Selection& SelectTool::GetSelection() const noexcept
+    {
+        return m_selection;
     }
 
     const Level& SelectTool::GetShownLevel(const LevelHistory& history) const
@@ -480,7 +486,7 @@ namespace SmallCaliber::Editor
                 ImGui::TextUnformatted(name.data(), name.data() + name.size());
                 // The mouse on the level may change the same numbers at this moment.
                 ImGui::BeginDisabled(m_action != Action::None || m_routeTool.IsChanging());
-                if (DrawNumbers(level))
+                if (DrawNumbers(level, session))
                     Show(std::move(level), history, session);
                 ImGui::EndDisabled();
             }
@@ -510,7 +516,7 @@ namespace SmallCaliber::Editor
             Commit(history);
     }
 
-    bool SelectTool::DrawNumbers(Level& level)
+    bool SelectTool::DrawNumbers(Level& level, const Gameplay::GameSession& session)
     {
         const LevelItem& item = m_selection.front();
         ItemPlace place = Gameplay::GetItemPlace(level, item);
@@ -552,8 +558,13 @@ namespace SmallCaliber::Editor
         else if (item.kind == LevelItem::Kind::Block)
             isSizeChanged = ImGui::DragFloat3("Size", &level.blocks[item.index].size.x, 0.05f, Gameplay::MinBlockSize,
                                               Gameplay::MaxBlockSize, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
-        const bool isOrderChanged = item.kind == LevelItem::Kind::Enemy && m_routeTool.DrawFields(level.enemies[item.index]);
+        bool isEnemyChanged = false;
+        if (item.kind == LevelItem::Kind::Enemy)
+        {
+            isEnemyChanged = m_routeTool.DrawFields(level.enemies[item.index]);
+            isEnemyChanged |= DrawRangeFields(level.enemies[item.index], session.GetUsualRanges());
+        }
 
-        return isPlaceChanged || isSizeChanged || isOrderChanged;
+        return isPlaceChanged || isSizeChanged || isEnemyChanged;
     }
 }

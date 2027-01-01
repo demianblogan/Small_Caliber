@@ -3,6 +3,7 @@
 #include "Gameplay/LevelFile.h"
 #include "Renderer/ImageData.h"
 
+#include <glm/trigonometric.hpp>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -37,8 +38,22 @@ namespace SmallCaliber::Gameplay
         {"place": [-20, 40]}
     ],
     "player": {"place": [0, 35], "heading_degrees": 15.5},
+    "sight_percent": 50,
     "enemies": [
-        {"kind": "Scout", "place": [50, 20], "heading_degrees": 90},
+        {
+            "kind": "Scout",
+            "place": [50, 20],
+            "heading_degrees": 90,
+            "ranges": {
+                "sight_radius": 12.5,
+                "sight_angle_degrees": 80,
+                "engine_hearing_radius": 5,
+                "shot_hearing_radius": 20,
+                "post_radius": 10,
+                "pursuit_radius": 40
+            },
+            "is_pursuit_endless": true
+        },
         {"kind": "Grunt", "place": [0, -30], "order": "Patrol", "route": [[10, -30], [10, -20]], "is_route_closed": true}
     ],
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
@@ -99,6 +114,15 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(level->playerPlace, glm::vec2(0.0f, 35.0f));
         ASSERT_EQ(level->enemies.size(), 2u);
         EXPECT_EQ(level->enemies[0].order, EnemyOrder::Stand);
+        EXPECT_EQ(level->enemies[0].ownRanges, (EnemyRanges{.sightRadius = 12.5f,
+                                                            .sightAngle = glm::radians(80.0f),
+                                                            .engineRadius = 5.0f,
+                                                            .shotRadius = 20.0f,
+                                                            .postRadius = 10.0f,
+                                                            .pursuitRadius = 40.0f}));
+        EXPECT_TRUE(level->enemies[0].isPursuitEndless);
+        EXPECT_EQ(level->senseConditions, (SenseConditions{.sight = 50, .hearing = 100}));
+        EXPECT_FALSE(level->enemies[1].ownRanges.has_value());
         EXPECT_EQ(level->enemies[1].order, EnemyOrder::Patrol);
         EXPECT_EQ(level->enemies[1].route, (std::vector<glm::vec2>{{10.0f, -30.0f}, {10.0f, -20.0f}}));
         EXPECT_TRUE(level->enemies[1].isRouteClosed);
@@ -156,6 +180,8 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(GetError(Change("\"section_count\": 5", "\"section_count\": 0")).find("section_count"), std::string::npos);
         EXPECT_NE(GetError(Change("\"density_percent\": 150", "\"density_percent\": 500")).find("from 10 to 200"),
                   std::string::npos);
+        EXPECT_NE(GetError(Change("\"sight_percent\": 50", "\"sight_percent\": 5")).find("from 10 to 200"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"post_radius\"", "\"radius\"")).find("\"post_radius\" is missing"), std::string::npos);
         EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5]")).find("[x, z]"), std::string::npos);
         EXPECT_NE(GetError(Change("[9.5, -11]", "[9.5, -1100]")).find("from -250 to 250"), std::string::npos);
         EXPECT_NE(GetError(Change("[2.5, 0]", "[0, 40]")).find("the same"), std::string::npos);

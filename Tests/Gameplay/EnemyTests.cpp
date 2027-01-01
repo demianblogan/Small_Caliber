@@ -1,4 +1,5 @@
 #include "Gameplay/Enemy.h"
+#include "Gameplay/EnemySenses.h"
 #include "Gameplay/TankTurret.h"
 #include "World/Components.h"
 
@@ -32,6 +33,28 @@ namespace SmallCaliber::Gameplay
         EXPECT_FLOAT_EQ(registry.get<TankDrive>(scout).handling.maxSpeed, 6.0f);
         EXPECT_FLOAT_EQ(registry.get<TankDrive>(grunt).handling.maxSpeed, 4.0f);
         EXPECT_EQ(registry.get<TankDrive>(player).handling, TankHandling{});
+    }
+
+    TEST(EnemyTests, RangesAreThoseOfTheKindOrItsOwnOnTheLevel)
+    {
+        entt::registry registry;
+        const entt::entity usual = registry.create();
+        registry.emplace<Enemy>(usual, Enemy{.kind = EnemyKind::Grunt});
+        registry.emplace<EnemySenses>(usual);
+        const entt::entity special = registry.create();
+        registry.emplace<Enemy>(special, Enemy{.ownRanges = EnemyRanges{.sightRadius = 10.0f, .pursuitRadius = 50.0f}});
+        registry.emplace<EnemySenses>(special);
+
+        const EnemyRanges grunt{.sightRadius = 20.0f, .engineRadius = 8.0f, .shotRadius = 30.0f, .pursuitRadius = 40.0f};
+        SetEnemyRanges(registry, std::array{EnemyRanges{}, grunt}, SenseConditions{.sight = 50, .hearing = 70});
+
+        const EnemyRanges& usualRanges = registry.get<EnemySenses>(usual).ranges;
+        EXPECT_FLOAT_EQ(usualRanges.sightRadius, 10.0f);
+        EXPECT_FLOAT_EQ(usualRanges.engineRadius, 5.6f);
+        EXPECT_FLOAT_EQ(usualRanges.shotRadius, 21.0f);
+        EXPECT_FLOAT_EQ(usualRanges.pursuitRadius, 40.0f);
+        EXPECT_FLOAT_EQ(registry.get<EnemySenses>(special).ranges.sightRadius, 5.0f);
+        EXPECT_FLOAT_EQ(registry.get<EnemySenses>(special).ranges.pursuitRadius, 50.0f);
     }
 
     TEST(EnemyTests, IdleCrewLooksAroundCalmlyAndNeverBehind)

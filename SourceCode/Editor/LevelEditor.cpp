@@ -220,6 +220,9 @@ namespace SmallCaliber::Editor
                 DrawPlayerView(LevelPainter(camera, aspectRatio), aspectRatio);
             DrawBar(aspectRatio);
             DrawTools();
+            m_rangeView.Draw(LevelPainter(camera, aspectRatio), m_selectTool.GetShownLevel(m_history),
+                             m_levelTool.GetSenseConditions(m_history.GetLevel()), session.GetUsualRanges(),
+                             m_selectTool.GetSelection());
             if (m_tool == Tool::Select)
                 m_selectTool.Draw(camera, aspectRatio, m_history, session);
             else if (m_tool == Tool::Curve)
@@ -337,28 +340,31 @@ namespace SmallCaliber::Editor
             m_fileTool.DrawInBar(m_history.GetLevel(), IsToolBusy());
 
             // The other buttons stand at the right end.
-            constexpr std::array Labels{"Fast", "Final", "Game Camera (1)", "Whole Level (2)", "Drive (F5)"};
+            const std::array Labels{RangeView::GetBarLabel(), "Fast",      "Final", "Game Camera (1)",
+                                    "Whole Level (2)",        "Drive (F5)"};
             const ImGuiStyle& style = ImGui::GetStyle();
             float width = style.ItemSpacing.x * static_cast<float>(Labels.size() - 1) + style.WindowPadding.x;
             for (const char* label : Labels)
                 width += ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
             ImGui::SameLine(ImGui::GetWindowWidth() - width);
 
-            if (DrawChoice(Labels[0], m_isViewFast))
+            m_rangeView.DrawInBar();
+            ImGui::SameLine();
+            if (DrawChoice(Labels[1], m_isViewFast))
                 m_isViewFast = true;
             ImGui::SetItemTooltip("Flat grass and no shadows, for building. Key 3 changes the view");
             ImGui::SameLine();
-            if (DrawChoice(Labels[1], !m_isViewFast))
+            if (DrawChoice(Labels[2], !m_isViewFast))
                 m_isViewFast = false;
             ImGui::SetItemTooltip("As the player will see it. Key 3 changes the view");
             ImGui::SameLine();
-            if (ImGui::Button(Labels[2]))
+            if (ImGui::Button(Labels[3]))
                 m_camera.ShowGameView();
             ImGui::SameLine();
-            if (ImGui::Button(Labels[3]))
+            if (ImGui::Button(Labels[4]))
                 m_camera.ShowWholeLevel(aspectRatio);
             ImGui::SameLine();
-            if (ImGui::Button(Labels[4]))
+            if (ImGui::Button(Labels[5]))
                 SwitchTo(Mode::Driving);
         }
         ImGui::End();

@@ -106,6 +106,8 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelsWindow.h
     Editor/PlaceTool.cpp
     Editor/PlaceTool.h
+    Editor/RangeView.cpp
+    Editor/RangeView.h
     Editor/RouteChanges.cpp
     Editor/RouteChanges.h
     Editor/RouteTool.cpp
@@ -131,6 +133,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Enemy.h
     Gameplay/EnemyOrders.cpp
     Gameplay/EnemyOrders.h
+    Gameplay/EnemyRanges.cpp
+    Gameplay/EnemyRanges.h
     Gameplay/EnemySenses.cpp
     Gameplay/EnemySenses.h
     Gameplay/ExhaustSmoke.cpp
@@ -168,6 +172,7 @@ add_library(SmallCaliberCore STATIC
     Gameplay/ModelLoading.h
     Gameplay/MuzzleBlast.cpp
     Gameplay/MuzzleBlast.h
+    Gameplay/NumberProperty.h
     Gameplay/PlantMotion.cpp
     Gameplay/PlantMotion.h
     Gameplay/Plants.cpp

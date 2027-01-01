@@ -45,6 +45,11 @@ namespace SmallCaliber::Editor
         // Marks what is selected and shows its numbers in a window, where they can be changed.
         void Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history, Gameplay::GameSession& session);
 
+        [[nodiscard]] const Selection& GetSelection() const noexcept;
+
+        // The level as it is shown now.
+        [[nodiscard]] const Gameplay::Level& GetShownLevel(const LevelHistory& history) const;
+
     private:
         // What the left button does as long as it is held, or the key R.
         enum class Action
@@ -63,9 +68,6 @@ namespace SmallCaliber::Editor
             glm::vec2 middle{0.0f}; // X and Z
             float radius = 0.0f;
         };
-
-        // The level as it is shown now.
-        [[nodiscard]] const Gameplay::Level& GetShownLevel(const LevelHistory& history) const;
 
         [[nodiscard]] bool IsSelected(const Gameplay::LevelItem& item) const;
         [[nodiscard]] bool IsAnyGrowing(const Gameplay::Level& level) const;
@@ -103,7 +105,7 @@ namespace SmallCaliber::Editor
         void DrawWindow(LevelHistory& history, Gameplay::GameSession& session);
 
         // Fields for the numbers of the only selected thing. Returns true if the level was changed.
-        [[nodiscard]] bool DrawNumbers(Gameplay::Level& level);
+        [[nodiscard]] bool DrawNumbers(Gameplay::Level& level, const Gameplay::GameSession& session);
 
         Selection m_selection;
         std::optional<Gameplay::LevelItem> m_hovered;

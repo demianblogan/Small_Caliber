@@ -141,6 +141,15 @@ namespace SmallCaliber::Gameplay
                 if (enemy.isRouteClosed)
                     object["is_route_closed"] = true;
             }
+            if (enemy.ownRanges.has_value())
+            {
+                JSON ranges;
+                for (const EnemyRangeProperty& property : EnemyRangeProperties)
+                    ranges[std::string(property.key)] = ConvertNumber(*enemy.ownRanges.*property.value / property.unit);
+                object["ranges"] = std::move(ranges);
+            }
+            if (enemy.isPursuitEndless)
+                object["is_pursuit_endless"] = true;
 
             return object;
         }
@@ -583,16 +592,31 @@ namespace SmallCaliber::Gameplay
             return border;
         }
 
+        // All of them are needed: with only some, a change of the kind would change half of the tank.
+        EnemyRanges ReadRanges(LevelReader& reader, const JSON& object)
+        {
+            EnemyRanges ranges;
+            for (const EnemyRangeProperty& property : EnemyRangeProperties)
+                ranges.*property.value =
+                    reader.ReadNumber(object, property.key, Range{property.min, property.max}) * property.unit;
+
+            return ranges;
+        }
+
         EnemyPlace ReadEnemy(LevelReader& reader, const JSON& object)
         {
-            reader.CheckKeys(object, {"kind", "place", "heading_degrees", "order", "route", "is_route_closed"});
+            reader.CheckKeys(object, {"kind", "place", "heading_degrees", "order", "route", "is_route_closed", "ranges",
+                                      "is_pursuit_endless"});
 
             EnemyPlace enemy{
                 .kind = reader.ReadKind<EnemyKind>(object, EnemyNames),
                 .place = reader.ReadPoint(object, "place", PlaceRange),
                 .headingInDegrees = reader.ReadNumberOr(object, "heading_degrees", AngleRange, 0.0f),
                 .isRouteClosed = reader.ReadFlagOr(object, "is_route_closed", false),
+                .isPursuitEndless = reader.ReadFlagOr(object, "is_pursuit_endless", false),
             };
+            if (const JSON* const ranges = reader.Find(object, "ranges"); ranges != nullptr)
+                enemy.ownRanges = ReadRanges(reader, *ranges);
             if (reader.Find(object, "order") != nullptr)
             {
                 const std::string name = reader.ReadText(object, "order");
@@ -734,8 +758,8 @@ namespace SmallCaliber::Gameplay
 
         Level ReadLevel(LevelReader& reader, const JSON& root)
         {
-            reader.CheckKeys(root, {"title", "light", "border", "player", "enemies", "roads", "patches", "streams", "groves",
-                                    "objects", "fences", "blocks"});
+            reader.CheckKeys(root, {"title", "light", "border", "player", "sight_percent", "hearing_percent", "enemies",
+                                    "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
 
             Level level;
             level.title = reader.ReadText(root, "title");
@@ -747,6 +771,11 @@ namespace SmallCaliber::Gameplay
                 level.playerPlace = reader.ReadPoint(*player, "place", PlaceRange);
                 level.playerHeadingInDegrees = reader.ReadNumberOr(*player, "heading_degrees", AngleRange, 0.0f);
             }
+
+            level.senseConditions.sight =
+                reader.ReadWholeNumberOr(root, "sight_percent", SenseConditions::Min, SenseConditions::Max, 100);
+            level.senseConditions.hearing =
+                reader.ReadWholeNumberOr(root, "hearing_percent", SenseConditions::Min, SenseConditions::Max, 100);
 
             const auto readInto = [&](std::string_view key, auto& items, const auto& read)
             { reader.ReadList(root, key, [&](const JSON& item) { items.push_back(read(reader, item)); }); };
@@ -802,6 +831,10 @@ namespace SmallCaliber::Gameplay
         root["light"] = ConvertLight(level.light);
         root["border"] = ConvertList(level.border, ConvertCorner);
         root["player"] = std::move(player);
+        if (level.senseConditions.sight != 100)
+            root["sight_percent"] = level.senseConditions.sight;
+        if (level.senseConditions.hearing != 100)
+            root["hearing_percent"] = level.senseConditions.hearing;
 
         const auto writeUnlessEmpty = [&root](const char* key, JSON list)
         {

@@ -14,7 +14,7 @@ namespace SmallCaliber::Gameplay
         constexpr TankBalance ChangedBalance{
             .player = {.maxSpeed = 10.3f, .reverseSpeed = 4.0f, .acceleration = 9.7f, .braking = 30.0f},
             .enemies = {TankHandling{.maxSpeed = 5.5f}, TankHandling{.reloadTime = 2.5f}},
-            .senses = {SenseRanges{.sightRadius = 21.5f}, SenseRanges{.shotRadius = 40.0f}},
+            .enemyRanges = {EnemyRanges{.sightRadius = 21.5f}, EnemyRanges{.shotRadius = 40.0f}},
         };
     }
 
@@ -30,9 +30,9 @@ namespace SmallCaliber::Gameplay
                 EXPECT_FLOAT_EQ(balance->enemies[kind].*property.value, ChangedBalance.enemies[kind].*property.value)
                     << EnemyNames[kind] << ' ' << property.key;
         }
-        for (const SenseProperty& property : SenseProperties)
+        for (const EnemyRangeProperty& property : EnemyRangeProperties)
             for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
-                EXPECT_FLOAT_EQ(balance->senses[kind].*property.value, ChangedBalance.senses[kind].*property.value)
+                EXPECT_FLOAT_EQ(balance->enemyRanges[kind].*property.value, ChangedBalance.enemyRanges[kind].*property.value)
                     << EnemyNames[kind] << ' ' << property.key;
     }
 
@@ -54,7 +54,7 @@ namespace SmallCaliber::Gameplay
         }, "enemies": {"Scout": {"max_speed": 5}, "Grunt": 7}})");
 
         EXPECT_EQ(balance,
-                  (TankBalance{.player = {.braking = 12.0f}, .enemies = {TankHandling{.maxSpeed = 5.0f}}, .senses = {}}));
+                  (TankBalance{.player = {.braking = 12.0f}, .enemies = {TankHandling{.maxSpeed = 5.0f}}, .enemyRanges = {}}));
         EXPECT_EQ(ParseTankBalance("{}"), TankBalance{});
     }
 

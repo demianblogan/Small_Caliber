@@ -1,7 +1,8 @@
 #pragma once
 
-#include "Gameplay/EnemySenses.h"
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/Level.h"
+#include "Gameplay/NumberProperty.h"
 #include "Gameplay/TankDriving.h"
 
 #include <glm/trigonometric.hpp>
@@ -22,26 +23,12 @@ namespace SmallCaliber::Gameplay
 
         // Both found by the number of the kind.
         std::array<TankHandling, EnemyNames.size()> enemies;
-        std::array<SenseRanges, EnemyNames.size()> senses;
+        std::array<EnemyRanges, EnemyNames.size()> enemyRanges;
 
         [[nodiscard]] bool operator==(const TankBalance&) const = default;
     };
 
-    // One number of a tank: how it is written to the file and which values make sense.
-    template <typename Numbers>
-    struct NumberProperty
-    {
-        std::string_view key;
-        float Numbers::* value = nullptr;
-        float min = 0.0f;
-        float max = 0.0f;
-
-        // The file and the developer console show the value divided by this: angles are in degrees there, shares in percent.
-        float unit = 1.0f;
-    };
-
     using HandlingProperty = NumberProperty<TankHandling>;
-    using SenseProperty = NumberProperty<SenseRanges>;
 
     inline constexpr std::array HandlingProperties{
         HandlingProperty{.key = "max_speed", .value = &TankHandling::maxSpeed, .min = 1.0f, .max = 20.0f},
@@ -68,17 +55,6 @@ namespace SmallCaliber::Gameplay
         HandlingProperty{.key = "sway_frequency", .value = &TankHandling::swayFrequency, .min = 0.5f, .max = 4.0f},
         HandlingProperty{
             .key = "sway_damping_percent", .value = &TankHandling::swayDamping, .min = 5.0f, .max = 100.0f, .unit = 0.01f},
-    };
-
-    inline constexpr std::array SenseProperties{
-        SenseProperty{.key = "sight_radius", .value = &SenseRanges::sightRadius, .min = 0.0f, .max = 60.0f},
-        SenseProperty{.key = "sight_angle_degrees",
-                      .value = &SenseRanges::sightAngle,
-                      .min = 10.0f,
-                      .max = 360.0f,
-                      .unit = glm::radians(1.0f)},
-        SenseProperty{.key = "engine_hearing_radius", .value = &SenseRanges::engineRadius, .min = 0.0f, .max = 60.0f},
-        SenseProperty{.key = "shot_hearing_radius", .value = &SenseRanges::shotRadius, .min = 0.0f, .max = 100.0f},
     };
 
     // The balance as JSON and back. A value that is missing or makes no sense becomes the default one and is reported in the

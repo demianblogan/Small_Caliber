@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Props.h"
 #include "Renderer/SceneLight.h"
@@ -9,6 +10,7 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,6 +74,9 @@ namespace SmallCaliber::Gameplay
         EnemyOrder order = EnemyOrder::Stand;
         std::vector<glm::vec2> route;
         bool isRouteClosed = false; // A patrol drives from the last point to its place, and not back along the points
+
+        std::optional<EnemyRanges> ownRanges; // Instead of those of its kind
+        bool isPursuitEndless = false;        // It chases the player over the whole level
     };
 
     // A road of earth along a smooth curve through the points.
@@ -162,6 +167,7 @@ namespace SmallCaliber::Gameplay
         glm::vec2 playerPlace{0.0f};
         float playerHeadingInDegrees = 0.0f;
         std::vector<EnemyPlace> enemies;
+        SenseConditions senseConditions;
 
         std::vector<Road> roads;
         std::vector<GroundPatch> patches;

@@ -10,6 +10,7 @@
 #include "Editor/LevelPainter.h"
 #include "Editor/LevelTool.h"
 #include "Editor/PlaceTool.h"
+#include "Editor/RangeView.h"
 #include "Editor/SelectTool.h"
 #include "Gameplay/GameSession.h"
 #include "Gameplay/Level.h"
@@ -122,6 +123,7 @@ namespace SmallCaliber::Editor
         CurveTool m_curveTool;
         GroundTool m_groundTool;
         LevelTool m_levelTool;
+        RangeView m_rangeView;
         std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
         bool m_arePicturesUsable = false;                 // Also the models of the level are there
         FileTool m_fileTool;

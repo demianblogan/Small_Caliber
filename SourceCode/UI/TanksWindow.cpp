@@ -34,14 +34,16 @@ namespace SmallCaliber::UI
         };
         static_assert(HandlingSliders.size() == Gameplay::HandlingProperties.size());
 
-        // In the order of Gameplay::SenseProperties.
-        constexpr std::array SenseSliders{
+        // In the order of Gameplay::EnemyRangeProperties.
+        constexpr std::array RangeSliders{
             Slider{.name = "Sight", .format = "%.0f m", .newSection = "Senses"},
             Slider{.name = "Angle of Sight", .format = "%.0f\u00B0"},
             Slider{.name = "Hears an Engine", .format = "%.0f m"},
             Slider{.name = "Hears a Shot", .format = "%.0f m"},
+            Slider{.name = "Post", .format = "%.0f m", .newSection = "Leaving the Post"},
+            Slider{.name = "Pursuit", .format = "%.0f m"},
         };
-        static_assert(SenseSliders.size() == Gameplay::SenseProperties.size());
+        static_assert(RangeSliders.size() == Gameplay::EnemyRangeProperties.size());
 
         template <typename Numbers, std::size_t Count>
         void DrawSliders(const std::array<Slider, Count>& sliders,
@@ -63,15 +65,15 @@ namespace SmallCaliber::UI
             ImGui::PopItemWidth();
         }
 
-        // The player has no senses.
-        void DrawTab(const char* name, Gameplay::TankHandling& handling, Gameplay::SenseRanges* senses)
+        // The player has no ranges.
+        void DrawTab(const char* name, Gameplay::TankHandling& handling, Gameplay::EnemyRanges* ranges)
         {
             if (!ImGui::BeginTabItem(name))
                 return;
 
             DrawSliders(HandlingSliders, Gameplay::HandlingProperties, handling);
-            if (senses != nullptr)
-                DrawSliders(SenseSliders, Gameplay::SenseProperties, *senses);
+            if (ranges != nullptr)
+                DrawSliders(RangeSliders, Gameplay::EnemyRangeProperties, *ranges);
             ImGui::EndTabItem();
         }
     }
@@ -101,7 +103,7 @@ namespace SmallCaliber::UI
             {
                 DrawTab("Player", balance.player, nullptr);
                 for (std::size_t kind = 0; kind < Gameplay::EnemyNames.size(); ++kind)
-                    DrawTab(Gameplay::EnemyNames[kind].data(), balance.enemies[kind], &balance.senses[kind]);
+                    DrawTab(Gameplay::EnemyNames[kind].data(), balance.enemies[kind], &balance.enemyRanges[kind]);
                 ImGui::EndTabBar();
             }
             ImGui::Separator();

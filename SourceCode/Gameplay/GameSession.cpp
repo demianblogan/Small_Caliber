@@ -6,6 +6,7 @@
 #include "Gameplay/DrivingObstacle.h"
 #include "Gameplay/Enemy.h"
 #include "Gameplay/EnemyOrders.h"
+#include "Gameplay/EnemySenses.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
@@ -208,7 +209,7 @@ namespace SmallCaliber::Gameplay
             const EnemyKind kind = level.enemies[index].kind;
             const entt::entity enemy =
                 addTank(LevelItem{LevelItem::Kind::Enemy, index}, models.enemies[std::to_underlying(kind)], OtherColor);
-            registry.emplace<Enemy>(enemy, Enemy{.kind = kind});
+            registry.emplace<Enemy>(enemy, Enemy{.kind = kind, .ownRanges = level.enemies[index].ownRanges});
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
             if (level.enemies[index].order != EnemyOrder::Stand)
@@ -236,6 +237,7 @@ namespace SmallCaliber::Gameplay
         , m_drivingMap(std::move(content.drivingMap))
         , m_light(level.light)
         , m_border(level.border)
+        , m_senseConditions(level.senseConditions)
         , m_levelSize(CalculateLevelSize(level))
         , m_camera(World::ViewSettings{}, m_levelSize)
     {
@@ -395,7 +397,8 @@ namespace SmallCaliber::Gameplay
     {
         SetPlayerHandling(m_registry, balance.player);
         SetEnemyHandling(m_registry, balance.enemies);
-        SetEnemySenses(m_registry, balance.senses);
+        SetEnemyRanges(m_registry, balance.enemyRanges, m_senseConditions);
+        m_usualRanges = balance.enemyRanges;
     }
 
     void GameSession::SetAimSettings(const AimSettings& settings) noexcept
@@ -470,6 +473,11 @@ namespace SmallCaliber::Gameplay
                                            .isSuspicious = senses.suspiciousPlace.has_value()});
 
         return enemies;
+    }
+
+    const std::array<EnemyRanges, EnemyNames.size()>& GameSession::GetUsualRanges() const noexcept
+    {
+        return m_usualRanges;
     }
 
     void GameSession::SendEnemy(std::size_t number, glm::vec2 goal)

@@ -65,7 +65,7 @@ namespace SmallCaliber::Gameplay
         {
             JSON& enemy = root["enemies"][std::string(EnemyNames[kind])];
             AddNumbers(balance.enemies[kind], HandlingProperties, enemy);
-            AddNumbers(balance.senses[kind], SenseProperties, enemy);
+            AddNumbers(balance.enemyRanges[kind], EnemyRangeProperties, enemy);
         }
 
         constexpr int Indent = 4;
@@ -80,13 +80,13 @@ namespace SmallCaliber::Gameplay
         if (!root.is_object())
             return std::unexpected("The balance of the tanks is not valid JSON");
 
-        TankBalance balance{.player = ParseNumbers(root, "player", HandlingProperties), .enemies = {}, .senses = {}};
+        TankBalance balance{.player = ParseNumbers(root, "player", HandlingProperties), .enemies = {}, .enemyRanges = {}};
         const auto found = root.find("enemies");
         const JSON enemies = found != root.end() && found->is_object() ? *found : JSON::object();
         for (std::size_t kind = 0; kind < EnemyNames.size(); ++kind)
         {
             balance.enemies[kind] = ParseNumbers(enemies, EnemyNames[kind], HandlingProperties);
-            balance.senses[kind] = ParseNumbers(enemies, EnemyNames[kind], SenseProperties);
+            balance.enemyRanges[kind] = ParseNumbers(enemies, EnemyNames[kind], EnemyRangeProperties);
         }
 
         return balance;

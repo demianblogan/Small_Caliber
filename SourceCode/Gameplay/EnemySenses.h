@@ -1,35 +1,19 @@
 #pragma once
 
+#include "Gameplay/EnemyRanges.h"
 #include "Physics/PhysicsWorld.h"
 
 #include <entt/entity/registry.hpp>
-#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <optional>
 
 namespace SmallCaliber::Gameplay
 {
-    // How far an enemy notices something, in meters. Every kind has its own numbers, see TankBalance.
-    struct SenseRanges
-    {
-        // The crew sees the player in front of the barrel, in a sector with this angle, if nothing high is between them.
-        float sightRadius = 18.0f;
-        float sightAngle = glm::radians(100.0f);
-
-        // All around, the crew hears the engine of the player, also through a wall.
-        float engineRadius = 6.0f;
-
-        // And from here it hears a shot.
-        float shotRadius = 25.0f;
-
-        [[nodiscard]] bool operator==(const SenseRanges&) const = default;
-    };
-
     // A component of every enemy: what the crew knows of the players.
     struct EnemySenses
     {
-        SenseRanges ranges;
+        EnemyRanges ranges;
 
         bool isPlayerNoticed = false; // In this tick
 

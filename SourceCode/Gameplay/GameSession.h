@@ -4,6 +4,7 @@
 #include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/DrivingMap.h"
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
@@ -96,12 +97,15 @@ namespace SmallCaliber::Gameplay
         {
             glm::vec2 place{0.0f}; // X and Z
             float heading = 0.0f;  // Of the turret, like World::Placement::heading
-            SenseRanges ranges;
+            EnemyRanges ranges;
             bool isPlayerNoticed = false;
             bool isSuspicious = false; // Has noticed something shortly before
         };
 
         [[nodiscard]] std::vector<EnemySensing> GetEnemySensing() const;
+
+        // As SetBalance() has given them, in the order of EnemyKind and without the conditions of the level.
+        [[nodiscard]] const std::array<EnemyRanges, EnemyNames.size()>& GetUsualRanges() const noexcept;
 
         // Lets an enemy drive to a place and stay there, until the level begins again. The number is the one in
         // GetEnemyDriving().
@@ -187,6 +191,8 @@ namespace SmallCaliber::Gameplay
         int m_ticksToMapUpdate = 0;
         Renderer::SceneLight m_light;
         std::vector<BorderCorner> m_border;
+        std::array<EnemyRanges, EnemyNames.size()> m_usualRanges;
+        SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
         AimSettings m_aimSettings;

@@ -26,7 +26,7 @@ namespace SmallCaliber::Gameplay
             m_registry.emplace<TankDrive>(m_enemy);
             m_registry.emplace<TankTurret>(m_enemy);
             m_registry.emplace<LookingAround>(m_enemy);
-            m_registry.emplace<EnemySenses>(m_enemy).ranges = SenseRanges{
+            m_registry.emplace<EnemySenses>(m_enemy).ranges = EnemyRanges{
                 .sightRadius = 18.0f, .sightAngle = glm::radians(100.0f), .engineRadius = 6.0f, .shotRadius = 25.0f};
             m_registry.emplace<Player>(m_player);
             m_registry.emplace<World::Placement>(m_player);

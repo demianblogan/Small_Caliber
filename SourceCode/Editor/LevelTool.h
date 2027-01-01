@@ -42,6 +42,9 @@ namespace SmallCaliber::Editor
         // The light while it is being changed, otherwise nothing.
         [[nodiscard]] const std::optional<Renderer::SceneLight>& GetNewLight() const noexcept;
 
+        // While they are being changed, the new ones, otherwise those of the level.
+        [[nodiscard]] Gameplay::SenseConditions GetSenseConditions(const Gameplay::Level& level) const;
+
         // Once after the designer has clicked on a problem: the camera should go there.
         [[nodiscard]] std::optional<glm::vec2> TakeShownPlace() noexcept;
 
@@ -81,6 +84,7 @@ namespace SmallCaliber::Editor
         void DrawTitle(LevelHistory& history);
         void DrawBorderNumbers(LevelHistory& history);
         void DrawLight(LevelHistory& history);
+        void DrawSenseConditions(LevelHistory& history);
         void DrawProblems(const LevelHistory& history);
 
         Action m_action = Action::None;
@@ -97,6 +101,7 @@ namespace SmallCaliber::Editor
         std::optional<Border> m_newBorder;
         std::optional<glm::vec2> m_newTankPlace;
         std::optional<Renderer::SceneLight> m_newLight;
+        std::optional<Gameplay::SenseConditions> m_newConditions;
 
         static constexpr std::size_t MaxTitleLength = 64;
         std::array<char, MaxTitleLength> m_title{};

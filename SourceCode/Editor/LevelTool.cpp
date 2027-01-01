@@ -85,6 +85,7 @@ namespace SmallCaliber::Editor
         m_newBorder.reset();
         m_newTankPlace.reset();
         m_newLight.reset();
+        m_newConditions.reset();
         m_isTitleTyped = false;
         m_mistake.clear();
     }
@@ -140,7 +141,8 @@ namespace SmallCaliber::Editor
 
     bool LevelTool::IsChanging() const noexcept
     {
-        return m_action != Action::None || m_newBorder.has_value() || m_newLight.has_value() || m_isTitleTyped;
+        return m_action != Action::None || m_newBorder.has_value() || m_newLight.has_value() || m_newConditions.has_value() ||
+               m_isTitleTyped;
     }
 
     const std::optional<Renderer::SceneLight>& LevelTool::GetNewLight() const noexcept
@@ -388,6 +390,7 @@ namespace SmallCaliber::Editor
             DrawTitle(history);
             DrawBorderNumbers(history);
             DrawLight(history);
+            DrawSenseConditions(history);
             DrawProblems(history);
             ImGui::EndDisabled();
         }
@@ -493,6 +496,39 @@ namespace SmallCaliber::Editor
         // The choice of a color has a window of its own, which closes some time after the mouse has let go.
         if (m_newLight.has_value() && !ImGui::IsAnyItemActive())
             commit(*std::exchange(m_newLight, std::nullopt));
+    }
+
+    Gameplay::SenseConditions LevelTool::GetSenseConditions(const Level& level) const
+    {
+        return m_newConditions.value_or(level.senseConditions);
+    }
+
+    void LevelTool::DrawSenseConditions(LevelHistory& history)
+    {
+        using Gameplay::SenseConditions;
+
+        ImGui::SeparatorText("Senses of the Enemies");
+        SenseConditions conditions = GetSenseConditions(history.GetLevel());
+        bool isChanged = ImGui::DragInt("Sight", &conditions.sight, 0.5f, SenseConditions::Min, SenseConditions::Max, "%d %%",
+                                        ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("At night or in fog everybody sees less far");
+        isChanged |= ImGui::DragInt("Hearing", &conditions.hearing, 0.5f, SenseConditions::Min, SenseConditions::Max, "%d %%",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Rain drowns engines and shots");
+        if (isChanged)
+            m_newConditions = conditions;
+
+        // A number is finished when its field is let go.
+        if (!m_newConditions.has_value() || ImGui::IsAnyItemActive())
+            return;
+
+        const SenseConditions finished = *std::exchange(m_newConditions, std::nullopt);
+        if (finished == history.GetLevel().senseConditions)
+            return;
+
+        Level level = history.GetLevel();
+        level.senseConditions = finished;
+        history.Add(std::move(level), {}, {});
     }
 
     void LevelTool::DrawProblems(const LevelHistory& history)

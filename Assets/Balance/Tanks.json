@@ -32,7 +32,9 @@
             "sight_radius": 18.0,
             "sight_angle_degrees": 100.0,
             "engine_hearing_radius": 6.0,
-            "shot_hearing_radius": 25.0
+            "shot_hearing_radius": 25.0,
+            "post_radius": 15.0,
+            "pursuit_radius": 30.0
         },
         "Grunt": {
             "max_speed": 4.5,
@@ -51,7 +53,9 @@
             "sight_radius": 18.0,
             "sight_angle_degrees": 100.0,
             "engine_hearing_radius": 6.0,
-            "shot_hearing_radius": 25.0
+            "shot_hearing_radius": 25.0,
+            "post_radius": 15.0,
+            "pursuit_radius": 30.0
         }
     }
 }

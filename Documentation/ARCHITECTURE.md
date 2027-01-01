@@ -792,8 +792,12 @@ what is near the picture has to be drawn.
   another side and rests again.
 - **What enemies notice** (`EnemySenses`): the crew sees in a sector in front of the barrel, so the turret shows where it
   looks. Only high obstacles hide the player, and only if they hide the whole tank. All around, it hears the engine nearby and
-  shots farther away. The turret turns to what was noticed, and after 4 seconds the crew forgets it. Every kind has
-  its own ranges in `Tanks.json`; *Driving → Show Senses of Enemies* in the console draws them.
+  shots farther away. The turret turns to what was noticed, and after 4 seconds the crew forgets it. *Driving → Show
+  Senses of Enemies* in the console draws all this.
+- **The ranges of an enemy** (`EnemyRanges`): how far it sees, hears and leaves its post. Every kind has its own in
+  `Tanks.json`, and a single enemy of a level may have others. The level says how well everybody sees and hears
+  (`SenseConditions`), for example 50 % at night, so nobody has to change every tank. The editor shows the ranges as
+  circles, each of them can be hidden with the button *Ranges*.
 - **Where tanks can drive** is known by the `DrivingMap`: the level in squares of 50 cm. Each says whether the middle of a
   tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
   `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
@@ -921,7 +925,9 @@ what is near the picture has to be drawn.
 
   A place is `[x, z]` in meters: X grows to the right, Z towards the bottom of the screen. The border is a closed
   line through its corners, so a level can have any shape; a side without the tape needs something that visibly
-  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. A
+  closes the way. The orders of enemies are `Stand`, `Patrol` and `DriveTo`; a route begins at the place of the tank. An
+  enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
+  `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the

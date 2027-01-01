@@ -1,12 +1,13 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
-#include "Gameplay/EnemySenses.h"
+#include "Gameplay/EnemyRanges.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/TankDriving.h"
 
 #include <entt/entity/registry.hpp>
 
+#include <optional>
 #include <span>
 
 namespace SmallCaliber::Gameplay
@@ -15,6 +16,7 @@ namespace SmallCaliber::Gameplay
     struct Enemy
     {
         EnemyKind kind = EnemyKind::Scout;
+        std::optional<EnemyRanges> ownRanges; // Instead of those of its kind
     };
 
     // A component: the crew has nothing to do and looks around. The turret rests for some seconds, turns calmly to another
@@ -28,9 +30,9 @@ namespace SmallCaliber::Gameplay
         float turnDuration = 0.0f;
     };
 
-    // Give every enemy the numbers of its kind. They are in the order of EnemyKind.
+    // Give every enemy the numbers of its kind, unless it has its own ones. They are in the order of EnemyKind.
     void SetEnemyHandling(entt::registry& registry, std::span<const TankHandling> handlings);
-    void SetEnemySenses(entt::registry& registry, std::span<const SenseRanges> ranges);
+    void SetEnemyRanges(entt::registry& registry, std::span<const EnemyRanges> ranges, const SenseConditions& conditions);
 
     // One tick for the turrets of all who are LookingAround. Who has noticed something waits until it is forgotten. Called
     // before TurnTurrets().
