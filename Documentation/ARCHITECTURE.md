@@ -929,8 +929,9 @@ what is near the picture has to be drawn.
   keeps its parts, and its holes burn and smoke only for a moment, or nobody could see where its turret looks. After
   its end the enemies go back to their posts (`ForgetPlayers`).
 - **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
-  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. When the tank is destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with
-  the shapes of Dear ImGui behind the windows of the tools.
+  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. When the tank is
+  destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with the shapes of Dear ImGui
+  behind the windows of the tools.
 - **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
   (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
@@ -944,9 +945,9 @@ what is near the picture has to be drawn.
   stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
 - **The report at the end of a level** (`DrawLevelReport`) comes 2 seconds later, and nobody can drive or shoot then. Like the
   note, it is laid out by a part that needs no window (`LevelReportLayout`) and shares its paper, pens and letters with the
-  note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie over plain
-  letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and only if it
-  began there, so nobody restarts by accident while firing.
+  note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie
+  over plain letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and
+  only if it began there, so nobody restarts by accident while firing.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
