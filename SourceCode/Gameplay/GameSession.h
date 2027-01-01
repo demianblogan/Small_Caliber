@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Core/Math/RandomGenerator.h"
-#include "Gameplay/AimSettings.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/DrivingMap.h"
 #include "Gameplay/EnemyRanges.h"
@@ -9,6 +8,7 @@
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
 #include "Gameplay/HitShock.h"
+#include "Gameplay/HitSigns.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
@@ -66,7 +66,7 @@ namespace SmallCaliber::Gameplay
 
         // May be called at any time: all of this can be changed while the game runs.
         void SetBalance(const TankBalance& balance);
-        void SetAimSettings(const AimSettings& settings) noexcept;
+        void SetAimSize(float size) noexcept; // 1 is the usual one
         void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
@@ -146,6 +146,9 @@ namespace SmallCaliber::Gameplay
         // In the order of the level.
         [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
 
+        // The last hits of the players.
+        [[nodiscard]] std::span<const HitSign> GetHitSigns() const noexcept;
+
         // Since the start of the level, between the last two ticks.
         [[nodiscard]] double GetTime(float interpolationFactor) const noexcept;
 
@@ -210,6 +213,9 @@ namespace SmallCaliber::Gameplay
         // Explodes, and a wreck takes its place.
         void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
 
+        // Takes the health of a tank, and everything that follows from it.
+        void TakeDamage(const ShellHit& hit, ImpactEffects& effects);
+
         // A player has lost health.
         void ShakePlayer(const glm::vec3& direction, float lostHealth);
 
@@ -239,7 +245,7 @@ namespace SmallCaliber::Gameplay
         SenseConditions m_senseConditions;
         World::LevelSize m_levelSize;
         World::LevelCamera m_camera;
-        AimSettings m_aimSettings;
+        float m_aimSize = 1.0f;
         bool m_isCameraShakeOn = true;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
@@ -256,6 +262,7 @@ namespace SmallCaliber::Gameplay
         ShockWaves m_shockWaves;
         WaterMotion m_waterMotion;
         HitShock m_hitShock;
+        HitSigns m_hitSigns;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

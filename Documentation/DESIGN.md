@@ -68,16 +68,11 @@ The aim follows the mouse at once, the turret follows the aim a little later: th
 feels direct and still has weight. A dotted line from the barrel shows where a
 shot would go now.
 
-**The look of the aim is a matter of taste**, so the player chooses it in the
-Gameplay settings:
-
-| Setting            | At the first start | Other choices                    |
-|--------------------|--------------------|----------------------------------|
-| Shape              | Cross              | Ring, sight, corners             |
-| Position           | Flat               | Facing the screen                |
-| Color              | White              | Green, yellow, orange, red, blue |
-| Size               | 100%               | 50% to 200%                      |
-| Line of the barrel | Dotted             | Solid, fading, none              |
+**The aim tells what a shot would do.** It is a white cross that faces the screen. When a shot would hit an enemy now,
+because the barrel points at it and nothing is between, the cross turns red with a white edge and four red corners close
+around the enemy. When a shell hits, a slanting cross jumps out of the aim, and the lost health flies up beside the enemy.
+If the enemy is destroyed, both are red and stay longer. The player can change the size of the aim from 50% to 200% and turn
+the numbers off.
 
 The settings also decide whether the tape at the edge of the level is always
 visible, and whether the aim of a gamepad slows down a little at enemies.

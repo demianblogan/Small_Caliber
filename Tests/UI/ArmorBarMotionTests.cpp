@@ -113,4 +113,25 @@ namespace SmallCaliber::UI
         EXPECT_TRUE(motion.IsLow());
         EXPECT_FLOAT_EQ(motion.CalculatePulse(), 0.0f);
     }
+
+    TEST(ArmorBarMotionTests, FallsAfterTheEndAndComesBack)
+    {
+        ArmorBarMotion motion;
+        double time = 0.0;
+        motion.Update(10.0f, time);
+        Wait(motion, 10.0f, time, 1.0);
+        EXPECT_FLOAT_EQ(motion.CalculateFall(), 0.0f);
+
+        Wait(motion, 0.0f, time, 0.6);
+        EXPECT_FLOAT_EQ(motion.CalculateFall(), 0.0f);
+        Wait(motion, 0.0f, time, 1.0);
+        EXPECT_FLOAT_EQ(motion.CalculateFall(), 1.0f);
+
+        // A new start.
+        time = 0.0;
+        motion.Update(100.0f, time);
+        EXPECT_FLOAT_EQ(motion.CalculateFall(), 1.0f);
+        Wait(motion, 100.0f, time, 0.6);
+        EXPECT_FLOAT_EQ(motion.CalculateFall(), 0.0f);
+    }
 }

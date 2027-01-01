@@ -66,6 +66,9 @@ namespace SmallCaliber::UI
         // How much armor the last hit took, in cells.
         [[nodiscard]] float GetHitPower() const noexcept;
 
+        // How far the bar has fallen off the screen because no armor is left: from 0 to 1. At a new start it comes back.
+        [[nodiscard]] float CalculateFall() const noexcept;
+
         // Little armor is left, so the bar is red.
         [[nodiscard]] bool IsLow() const noexcept;
 
@@ -76,6 +79,7 @@ namespace SmallCaliber::UI
         static constexpr float LongAgo = 1000.0f; // In seconds
 
         void LosePieces(float armor);
+        void UpdateFall(float seconds);
 
         std::optional<double> m_time;
         float m_armor = 0.0f;
@@ -83,6 +87,7 @@ namespace SmallCaliber::UI
         float m_hitPower = 0.0f;
         float m_repairAge = LongAgo;
         float m_armorBeforeRepair = 0.0f;
+        float m_fallTime = 0.0f; // From 0 to 1, as a part of the time that a fall takes
         std::vector<LostPiece> m_lostPieces;
         std::vector<Shard> m_shards;
         Core::RandomGenerator m_random;

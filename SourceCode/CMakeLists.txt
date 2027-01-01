@@ -121,7 +121,6 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimAssist.h
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
-    Gameplay/AimSettings.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
@@ -165,6 +164,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/HeavyScene.h
     Gameplay/HitShock.cpp
     Gameplay/HitShock.h
+    Gameplay/HitSigns.cpp
+    Gameplay/HitSigns.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h
@@ -234,6 +235,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/TankTurret.h
     Gameplay/TankWreck.cpp
     Gameplay/TankWreck.h
+    Gameplay/TargetLock.cpp
+    Gameplay/TargetLock.h
     Gameplay/TrackEffects.cpp
     Gameplay/TrackEffects.h
     Gameplay/TrackPrints.cpp
@@ -416,6 +419,8 @@ add_library(SmallCaliberCore STATIC
     UI/ControlSettings.h
     UI/ControlsWindow.cpp
     UI/ControlsWindow.h
+    UI/DamageNumbers.cpp
+    UI/DamageNumbers.h
     UI/DeveloperConsole.cpp
     UI/DeveloperConsole.h
     UI/DisplaySettings.cpp

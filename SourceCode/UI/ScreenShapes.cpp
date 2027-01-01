@@ -2,6 +2,7 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/gtc/constants.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -77,5 +78,31 @@ namespace SmallCaliber::UI::Screen
     {
         const std::vector<ImVec2> places = ShowAll(view, corners);
         list.AddConcavePolyFilled(places.data(), static_cast<int>(places.size()), color);
+    }
+
+    void WriteNumber(ImDrawList& list, const View& view, glm::vec2 place, const std::string& text, float height,
+                     const NumberLook& look, ImFont* font)
+    {
+        constexpr int EdgeCopyCount = 16;
+        constexpr float EdgeWidth = 0.12f;     // Of the height
+        constexpr float LineHeight = 1.3f;     // Of Tektur: Dear ImGui measures the whole line and not the letters
+        constexpr float DigitMiddle = 0.36f;   // Above the line on which they stand
+        constexpr float CopiesPerPlace = 6.0f; // So many copies lie over each other at most places of the edge
+
+        ImFont* usedFont = font != nullptr ? font : ImGui::GetFont();
+        const float size = height * LineHeight * view.scale;
+        const float ascent = usedFont->GetFontBaked(size)->Ascent;
+        const glm::vec2 corner = view.Show(place) + glm::vec2(0.0f, height * DigitMiddle * view.scale - ascent);
+        const auto write = [&](glm::vec2 shift, ImU32 color)
+        { list.AddText(usedFont, size, ToVector(corner + shift), color, text.c_str()); };
+
+        const float edge = height * EdgeWidth * view.scale;
+        const float edgeOpacity = 1.0f - std::pow(1.0f - look.opacity, 1.0f / CopiesPerPlace);
+        for (int copy = 0; copy < EdgeCopyCount; ++copy)
+        {
+            const float angle = glm::two_pi<float>() * static_cast<float>(copy) / static_cast<float>(EdgeCopyCount);
+            write(edge * glm::vec2(std::cos(angle), std::sin(angle)), ToColor(look.edgeColor, edgeOpacity));
+        }
+        write(glm::vec2(0.0f), ToColor(look.color, look.opacity));
     }
 }

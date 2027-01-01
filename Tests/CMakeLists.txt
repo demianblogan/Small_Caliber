@@ -48,6 +48,7 @@ add_executable(SmallCaliberTests
     Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/HitShockTests.cpp
+    Gameplay/HitSignsTests.cpp
     Gameplay/HullSwayTests.cpp
     Gameplay/LevelBuildingTests.cpp
     Gameplay/LevelCatalogTests.cpp
@@ -74,6 +75,7 @@ add_executable(SmallCaliberTests
     Gameplay/TankStanceTests.cpp
     Gameplay/TankTrafficTests.cpp
     Gameplay/TankTurretTests.cpp
+    Gameplay/TargetLockTests.cpp
     Gameplay/TrackEffectsTests.cpp
     Gameplay/TrackPrintsTests.cpp
     Gameplay/TumblingPieceTests.cpp

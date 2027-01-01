@@ -57,6 +57,27 @@ namespace SmallCaliber::UI
             m_repairAge = 0.0f;
         }
         m_armor = armor;
+        UpdateFall(seconds);
+    }
+
+    void ArmorBarMotion::UpdateFall(float seconds)
+    {
+        // All in seconds. The last piece breaks before the bar falls.
+        constexpr float Delay = 0.8f;
+        constexpr float FallTime = 0.5f;
+
+        const bool isFalling = m_armor <= 0.0f;
+        if (isFalling && m_hitAge < Delay)
+            return;
+
+        const float step = seconds / FallTime;
+        m_fallTime = std::clamp(m_fallTime + (isFalling ? step : -step), 0.0f, 1.0f);
+    }
+
+    float ArmorBarMotion::CalculateFall() const noexcept
+    {
+        // Falls faster and faster, like a thing that has come loose. On its way back it slows down.
+        return m_fallTime * m_fallTime;
     }
 
     void ArmorBarMotion::LosePieces(float armor)

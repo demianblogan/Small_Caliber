@@ -1,13 +1,17 @@
 #pragma once
 
-#include "Gameplay/AimSettings.h"
-
 namespace SmallCaliber::UI
 {
     // What the player chooses about how the game is played.
     struct GameplaySettings
     {
-        Gameplay::AimSettings aim;
+        static constexpr int MinAimSize = 50;
+        static constexpr int MaxAimSize = 200;
+
+        int aimSize = 100; // In percent
+
+        // Whether the health that a shell of the player has taken flies up beside the enemy.
+        bool areDamageNumbersShown = true;
 
         // Whether the aim of a gamepad slows down at enemies. The mouse needs no help.
         bool isAimAssistOn = true;

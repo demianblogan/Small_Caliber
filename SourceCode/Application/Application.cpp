@@ -14,6 +14,7 @@
 #include "Platform/Sleep.h"
 #include "Platform/UserDirectory.h"
 #include "UI/ArmorBar.h"
+#include "UI/DamageNumbers.h"
 #include "UI/MissionNote.h"
 #include "World/LevelCamera.h"
 
@@ -242,7 +243,7 @@ namespace SmallCaliber
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
 
-            m_gameSession.SetAimSettings(m_settings.gameplay.aim);
+            m_gameSession.SetAimSize(static_cast<float>(m_settings.gameplay.aimSize) / 100.0f);
             m_gameSession.SetAimAssist(m_settings.gameplay.isAimAssistOn);
             m_gameSession.SetCameraShake(m_settings.gameplay.isCameraShakeOn);
             m_gameSession.SetTapeVisibility(m_settings.gameplay.isTapeAlwaysVisible || m_isTakingPicture ||
@@ -533,6 +534,8 @@ namespace SmallCaliber
             m_missionNoteMotion.Toggle();
         if (!m_editor.IsEditing())
         {
+            if (m_settings.gameplay.areDamageNumbersShown)
+                UI::DrawDamageNumbers(m_gameSession.GetHitSigns(), levelTime, m_scene.camera, aspectRatio, m_numberFont);
             UI::DrawArmorBar(m_armorBarMotion, m_numberFont);
             UI::DrawMissionNote(m_missionNoteMotion, m_handwriting, m_numberFont);
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);

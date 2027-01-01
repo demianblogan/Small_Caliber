@@ -15,7 +15,6 @@
 #include <format>
 #include <limits>
 #include <span>
-#include <string>
 #include <vector>
 
 namespace SmallCaliber::UI
@@ -216,32 +215,6 @@ namespace SmallCaliber::UI
                 addVertex(edge, ToColor(FromBytes(255, 120, 30), 0.0f));
             }
         }
-
-        // The place is the left end of the middle line of the digits.
-        void DrawNumber(ImDrawList& list, const View& view, glm::vec2 place, int number, float height, const glm::vec3& color,
-                        ImFont* font)
-        {
-            constexpr int EdgeCopyCount = 16;
-            constexpr float EdgeWidth = 0.12f;   // Of the height
-            constexpr float LineHeight = 1.3f;   // Of Tektur: Dear ImGui measures the whole line and not the letters
-            constexpr float DigitMiddle = 0.36f; // Above the line on which they stand
-
-            const std::string text = std::format("{}", number);
-            ImFont* usedFont = font != nullptr ? font : ImGui::GetFont();
-            const float size = height * LineHeight * view.scale;
-            const float ascent = usedFont->GetFontBaked(size)->Ascent;
-            const glm::vec2 corner = view.Show(place) + glm::vec2(0.0f, height * DigitMiddle * view.scale - ascent);
-            const auto write = [&](glm::vec2 shift, ImU32 textColor)
-            { list.AddText(usedFont, size, ToVector(corner + shift), textColor, text.c_str()); };
-
-            const float edge = height * EdgeWidth * view.scale;
-            for (int copy = 0; copy < EdgeCopyCount; ++copy)
-            {
-                const float angle = glm::two_pi<float>() * static_cast<float>(copy) / static_cast<float>(EdgeCopyCount);
-                write(edge * glm::vec2(std::cos(angle), std::sin(angle)), ToColor(White));
-            }
-            write(glm::vec2(0.0f), ToColor(color));
-        }
     }
 
     void DrawArmorBar(const ArmorBarMotion& motion, ImFont* font)
@@ -254,6 +227,7 @@ namespace SmallCaliber::UI
         constexpr float NumberGap = 22.0f;
         constexpr float NumberHeight = 34.0f;
         constexpr float FlashRadius = 34.0f;
+        constexpr float FallWay = BottomMargin + PlateHeight * 1.5f;
 
         ImDrawList& list = *ImGui::GetBackgroundDrawList();
         const Tone& tone = motion.IsLow() ? Red : Blue;
@@ -264,7 +238,8 @@ namespace SmallCaliber::UI
         const float scale = std::min(screen.x / ScreenSize.x, screen.y / ScreenSize.y);
         const View screenView{.origin = glm::vec2(screen.x * 0.5f, screen.y), .scale = scale};
         const View view = screenView.Move(glm::vec2(-BarWidth * 0.5f + MiddleShift + 6.0f * kick * std::sin(62.0f * age),
-                                                    -BottomMargin - Motion::CellHeight + 3.0f * kick * std::sin(47.0f * age)));
+                                                    -BottomMargin - Motion::CellHeight + 3.0f * kick * std::sin(47.0f * age) +
+                                                        FallWay * motion.CalculateFall()));
 
         constexpr int ShadowLayerCount = 5;
         for (int layer = 0; layer < ShadowLayerCount; ++layer)
@@ -291,8 +266,9 @@ namespace SmallCaliber::UI
             DrawFlash(list, view.Move(platePlace), FlashRadius, 0.75f * flash);
 
         constexpr float RedNumberTime = 0.25f; // In seconds after a hit
-        DrawNumber(list, view, glm::vec2(BarWidth + NumberGap, Middle), static_cast<int>(std::ceil(motion.GetArmor())),
-                   NumberHeight * (1.0f + 0.3f * kick), age < RedNumberTime ? Red.main : tone.number, font);
+        WriteNumber(list, view, glm::vec2(BarWidth + NumberGap, Middle),
+                    std::format("{}", static_cast<int>(std::ceil(motion.GetArmor()))), NumberHeight * (1.0f + 0.3f * kick),
+                    NumberLook{.color = age < RedNumberTime ? Red.main : tone.number, .edgeColor = White}, font);
         for (const Motion::Shard& shard : motion.GetShards())
             DrawShard(list, view, shard, tone);
     }

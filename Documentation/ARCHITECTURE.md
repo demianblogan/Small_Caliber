@@ -845,6 +845,10 @@ what is near the picture has to be drawn.
   can be seen, `AssistAim` slows the aim of a stick down and pulls it a little to the enemy, but not ahead of a moving one.
   It is a function of the direction alone, so the aim never moves by itself. **Gameplay → Gamepad Aim Assist** switches it off. The aim is placed anew in
   every frame, `TurnTurrets` follows it in ticks. A turret keeps its direction in the world while the hull turns.
+- **Target and hits.** `UpdateTargetLocks` follows the way of a shell after every tick: if it ends at an enemy, the component
+  `TargetLock` grows on the player and on the enemy, and `AddAimMarks` and `AddTargetCorners` turn it into the red cross and
+  the corners. `HitSigns` remembers the last hits of the players with their time, `AddHitCross` and `DrawDamageNumbers`
+  calculate from their age what is seen. **Gameplay → Damage Numbers** switches the numbers off.
 - **Moving parts.** `TankRig` knows which nodes of the model are wheels and links
   of the tracks, `TankTracks` how far each side has run. From these, every frame
   gets a `Pose`: a matrix for every node.
@@ -921,7 +925,7 @@ what is near the picture has to be drawn.
   keeps its parts, and its holes burn and smoke only for a moment, or nobody could see where its turret looks. After
   its end the enemies go back to their posts (`ForgetPlayers`), and 4 seconds later the level begins again.
 - **The armor of the player** is shown by `UI`: `ArmorBarMotion` knows which pieces break off and how far they have flown, and
-  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. The bar is drawn with
+  `DrawArmorBar` draws them. It measures time by the clock of the level, so a new start is seen at once. When the tank is destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with
   the shapes of Dear ImGui behind the windows of the tools.
 - **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
   (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main

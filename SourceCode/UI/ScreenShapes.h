@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include <span>
+#include <string>
 
 // Shapes for the interface of the game, drawn with Dear ImGui.
 namespace SmallCaliber::UI::Screen
@@ -55,4 +56,16 @@ namespace SmallCaliber::UI::Screen
     // The corners have to be in the order of the clock.
     void FillPolygon(ImDrawList& list, const View& view, std::span<const glm::vec2> corners, ImU32 color);
     void FillConcavePolygon(ImDrawList& list, const View& view, std::span<const glm::vec2> corners, ImU32 color);
+
+    struct NumberLook
+    {
+        glm::vec3 color{1.0f};
+        glm::vec3 edgeColor{0.0f};
+        float opacity = 1.0f;
+    };
+
+    // Made for the font Tektur; without a font, the one of the tools is used. The place is the left end of the middle line of
+    // the digits. A turned view does not turn the text.
+    void WriteNumber(ImDrawList& list, const View& view, glm::vec2 place, const std::string& text, float height,
+                     const NumberLook& look, ImFont* font);
 }
