@@ -70,7 +70,7 @@ sliders in the developer console. The numbers are kept in a file of the game.
 gamepad, a key, or a movement of the mouse.
 
 **A shell explodes where the aim is**, if nothing stops it before. The aim is at least 4 m
-and at most 20 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
+and at most 25 m away from the tank; if the mouse goes farther, the aim waits at the edge. If a
 tank is up to 1.5 m behind the aim, the shell flies on and hits it. A stick gives only the
 direction: the aim is always as far away as possible, but in the picture, and stays there when the stick is let go.
 Right behind sandbags, logs or planks, where only shells clear the way, the stick aims at them, but as soon as an enemy is in

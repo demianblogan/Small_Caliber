@@ -151,8 +151,8 @@ the editor.
 | 4 | `feat/enemy-driving`  | ✅     | The Scout is a tank with numbers of its own; a map of where tanks can drive, and the search for a way; the Scout stands still, patrols or drives to a goal; its order and the visible route are set in the editor; tanks let each other pass, cross a bridge one by one and never get stuck |
 | 5 | `feat/aim-distance`   | ✅     | A shell explodes where the player aims, with the mouse; with a stick the aim is always as far away as possible |
 | 6 | `feat/scout`          | ✅     | The enemies see far to the front, hear engines and shots; all distances can be set and seen in the editor, for a level, too; the Scout fires, chases, drives around its friends, looks after a noise, searches and returns; damage at the place of the hit and the end of a tank; wrecks that tanks push away; help with aiming for the gamepad |
-| 7 | `feat/hud`            | ⏳     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
-| 8 | `feat/level-1`        | ⏳     | Level 1 becomes longer, with new parts and models: a field of wheat, a sawmill, a larger camp |
+| 7 | `feat/hud`            | ✅     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
+| 8 | `feat/level-1`        | ✅     | Level 1 is 300 m long: a field of wheat, a sawmill that can be destroyed, barriers, a dense forest with a hidden path and a way around, a larger camp; firing from behind cover; the hull turns to its way; the camera looks where the player aims; light at the places to reach; the crate with supplies can be taken; with a gamepad the stick turns the turret, and the help with aiming is stronger |
 | 9 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
 | 10| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
 | 11| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
@@ -170,7 +170,7 @@ the editor.
   30 m from its post, which is the place where it stood or its route. At the edge it stops, but fires as long as it sees the player;
   later it drives back. It calls nobody for help. The distance is set for every tank in the editor and may be unlimited, for example
   for waves.
-- **A shell that hits nothing** explodes where the player aims, 4 to 20 m from the tank: in the grass, on the ground or in the
+- **A shell that hits nothing** explodes where the player aims, 4 to 25 m from the tank: in the grass, on the ground or in the
   water. The range is the same for the mouse and the gamepad.
 - **A tank sees** far to the front and only a little to the rear, and hears shots from all sides. So a way around an enemy is
   worth it.

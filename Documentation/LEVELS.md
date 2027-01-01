@@ -39,34 +39,36 @@ change from one block to the next is sharp.
 
 ### Level 1: the scouts ✅
 
-<img src="Images/Levels/Level1.svg" width="380" alt="Map of level 1: a road from the start at the bottom over a brook and through a forest to the camp">
+<img src="Images/Levels/Level1.svg" width="330" alt="Map of level 1: a road from the start at the bottom past a field of wheat, over a brook and through a sawmill and a forest to the camp">
 
 **Story.** The player is a recruit of a tank division, and this is the first real battle. The
 general has a task: enemy scouts hide somewhere in the forest, find and destroy all of
 them.
 
-**Enemies.** Five Scouts, the weakest tank of [ENEMIES.md](ENEMIES.md). Here they do
-not wander: each one stands still until it notices the player and then hunts as usual. The
-level has two main missions: destroy all five, and then reach the camp.
+**Enemies.** Six Scouts, the weakest tank of [ENEMIES.md](ENEMIES.md). One patrols the camp, two hold their places behind
+sandbags, and the others stand still until they notice the player. On the map every one has the sector that it sees.
 
-**Map.** 70 × 150 m, about 1.5 × 5 screens. The player starts at the bottom and moves up;
+**Missions.** Destroy all Scouts, and then reach the camp: a circle of green light shows the place once the mission is the next
+one. The star for speed needs 90 s, which is a careful drive without mistakes. This is meant to be the easiest level.
+
+**Map.** 80 × 300 m, one to two minutes. The player starts at the bottom and moves up;
 the higher, the denser the forest. From the bottom to the top:
 
 | Part         | What is there                                                      | Enemies        |
 |--------------|--------------------------------------------------------------------|----------------|
-| Start        | A dirt road through a meadow, single oaks and birches              | None           |
-| Pasture      | On the right: a rail fence and hay bales, all of it can be crushed | 1              |
+| Start        | A dirt road through a meadow, a place to practice                  | None           |
+| Field        | On the right: mown wheat with bales of hay and a cart, behind a rail fence that tanks break; on the left a wood | 1 |
 | Brook        | From the left to the right edge, the road leads through it         | None           |
-| Boulders     | On the left: rocks between birches, cover for both sides; a signpost at the fork of the road | 1 |
-| Clearing     | On the right: stumps, and piles of logs that stop shells; behind it a small path to the hidden crate | 1 |
-| Dense forest | Pines and spruces; the road leads straight to the camp, a side path on the left leads to its flank | None |
-| Camp         | Sandbags, tents, crates, barrels and a campfire                    | 2              |
+| Sawmill      | On the left the shed, the saw and stacks of planks; on the right piles of logs: cover for both sides | 2 |
+| Barrier      | Logs across the road between rocks and trunks: shells open the way | None           |
+| Dense forest | The road leads straight to the camp. On the left a narrow, longer way goes around the camp and enters it from behind | None |
+| Camp         | Sandbags across the road, tents, crates, barrels, a lookout and a campfire | 3      |
 
-The first three enemies stand so far apart that the player can fight each of them alone. The
-sight of 18 m is a starting value.
+The first three enemies stand so far apart that the player can fight each of them alone.
 
-**Extra task.** A special crate with supplies is hidden in the forest. Who drives right up to it finds two bonuses
-*armor* in level 2 instead of one.
+**Extra task.** A crate with supplies is hidden in the forest. A path that is hard to see begins behind the logs on the right
+side of the sawmill. Who comes near sees the crate outlined in yellow, and who drives up to it takes it into the tank. From
+version 0.6 on this gives two bonuses *armor* in level 2 instead of one.
 
 **More things for variety:** a cart with hay for the pasture; reeds at the brook; a fallen trunk with moss and
 mushrooms in the forest; boxes with shells, a table with a radio, a camouflage net and a wooden lookout for the camp.
