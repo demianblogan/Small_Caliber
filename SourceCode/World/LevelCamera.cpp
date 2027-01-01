@@ -153,12 +153,12 @@ namespace SmallCaliber::World
             m_push *= MaxPush / length;
     }
 
-    void LevelCamera::Kick(const glm::vec3& direction)
+    void LevelCamera::Kick(const glm::vec3& direction, float strength)
     {
         constexpr float Reach = 0.0055f;        // Of the width that is seen: about 10 pixels of a Full HD picture
         constexpr float EulerNumber = 2.71828f; // The spring lets a push get as far as its speed / (frequency * e)
 
-        m_kickSpeed += direction * (Reach * KickFrequency * EulerNumber);
+        m_kickSpeed += direction * (strength * Reach * KickFrequency * EulerNumber);
     }
 
     Renderer::Camera LevelCamera::GetCamera(float aspectRatio, float interpolationFactor) const

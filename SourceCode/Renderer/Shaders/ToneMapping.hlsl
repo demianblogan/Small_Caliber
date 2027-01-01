@@ -1,5 +1,5 @@
 // Turns the light of the scene, which has no upper limit, into the colors of the screen. On the way it sharpens small details
-// and darkens the corners.
+// and darkens the corners. When the player is hit, the edges become dark and the colors drift apart for a moment.
 //
 // Colors are min16float: a card may calculate them with 16 bits instead of 32. That is as exact as the texture they come from,
 // and it saves an Intel card a quarter of the time.
@@ -17,9 +17,12 @@ struct ToneMappingConstants
     float sharpness;
     float vignette;
 
-    // A place in the descriptor heap, or NoBloom, and which part of this light is added.
+    // A place in the descriptor heap, or NoBloom.
     uint bloomTexture;
-    float bloom;
+
+    // Only for a moment after a hit: from 0 to 1, and how far the colors drift apart in the corners, as a part of the size of
+    // the picture. Two numbers of 16 bits.
+    uint shock;
 
     static const uint NoBloom = 0xFFFFFFFF;
 };
@@ -136,12 +139,15 @@ float3 ConvertToSRGB(float3 color)
 // The light that fire spreads around it. It is so soft that the neighbors of a pixel have the same.
 min16float3 ReadBloom(float2 place)
 {
+    // With 0.40 the middle of an explosion was only a bright spot.
+    static const float BloomStrength = 0.15;
+
     if (Constants.bloomTexture == ToneMappingConstants::NoBloom)
         return 0.0;
 
     const Texture2D<float4> bloomTexture = ResourceDescriptorHeap[Constants.bloomTexture];
 
-    return min16float3(bloomTexture.SampleLevel(PictureSampler, place, 0.0).rgb * Constants.bloom);
+    return min16float3(bloomTexture.SampleLevel(PictureSampler, place, 0.0).rgb * BloomStrength);
 }
 
 min16float3 ReadColor(int2 texel, int2 size, min16float3 bloom)
@@ -176,7 +182,24 @@ float CalculateVignette(float2 place)
     const float2 way = place * 2.0 - 1.0;
     const float distance = dot(way, way) * 0.5; // 1 in the corners
 
-    return 1.0 - Constants.vignette * distance * distance;
+    // After a hit the darkness comes closer to the middle, but never covers it.
+    static const float ShockStrength = 0.8;
+    const float shock = f16tof32(Constants.shock) * ShockStrength * smoothstep(0.08, 0.95, distance);
+
+    return (1.0 - Constants.vignette * distance * distance) * (1.0 - shock);
+}
+
+// Like in a lens that is shaken: red is a little larger than green and blue a little smaller. Only the difference to the
+// color without the shift is added, so the sharpening stays.
+float3 CalculateAberration(float2 place, float strength, float3 color, float3 bloom)
+{
+    const Texture2D<float4> sceneTexture = ResourceDescriptorHeap[Constants.sceneTexture];
+    const float2 shift = (place * 2.0 - 1.0) * strength;
+    const float3 redLight = sceneTexture.SampleLevel(PictureSampler, place - shift, 0.0).rgb;
+    const float3 blueLight = sceneTexture.SampleLevel(PictureSampler, place + shift, 0.0).rgb;
+
+    return float3(CompressBrightness(min16float3(redLight + bloom)).r - color.r, 0.0,
+                  CompressBrightness(min16float3(blueLight + bloom)).b - color.b);
 }
 
 PixelOutput PixelMain(PixelInput input)
@@ -187,9 +210,13 @@ PixelOutput PixelMain(PixelInput input)
     const int2 texel = int2(input.position.xy);
 
     const min16float3 bloom = ReadBloom(input.position.xy / size);
-    min16float3 toneColor = ReadColor(texel, size, bloom);
+    const min16float3 plainColor = ReadColor(texel, size, bloom);
+    min16float3 toneColor = plainColor;
     if (Constants.sharpness > 0.0)
         toneColor = Sharpen(toneColor, texel, size, bloom);
+    const float aberration = f16tof32(Constants.shock >> 16);
+    [branch] if (aberration > 0.0) toneColor =
+        min16float3(saturate(toneColor + CalculateAberration(input.position.xy / size, aberration, plainColor, bloom)));
     const float3 color = toneColor * CalculateVignette(input.position.xy / size);
 
     PixelOutput output;

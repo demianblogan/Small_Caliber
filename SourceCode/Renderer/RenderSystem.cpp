@@ -38,6 +38,7 @@
 #include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/packing.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <algorithm>
@@ -1235,7 +1236,9 @@ namespace SmallCaliber::Renderer
                             .vignette = scene.postEffects.isVignetteOn ? VignetteStrength : 0.0f,
                             .bloomTexture =
                                 bloom.has_value() ? renderGraph.GetDescriptorIndex(*bloom) : ToneMappingConstants::NoBloom,
-                            .bloom = BloomStrength,
+                            .shock = glm::packHalf2x16(glm::vec2(
+                                scene.postEffects.isVignetteOn ? scene.shock : 0.0f,
+                                scene.postEffects.isChromaticAberrationOn ? scene.shock * AberrationStrength : 0.0f)),
                         });
                 });
 

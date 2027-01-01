@@ -33,7 +33,8 @@ namespace SmallCaliber::UI
                             .sharpness = 80,
                             .sharpnessWithDLSS = 30,
                             .isVignetteOn = false,
-                            .isBloomOn = false},
+                            .isBloomOn = false,
+                            .isChromaticAberrationOn = false},
             .gameplay =
                 {
                     .aim =

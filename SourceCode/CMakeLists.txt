@@ -163,6 +163,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/Groves.h
     Gameplay/HeavyScene.cpp
     Gameplay/HeavyScene.h
+    Gameplay/HitShock.cpp
+    Gameplay/HitShock.h
     Gameplay/HullSway.cpp
     Gameplay/HullSway.h
     Gameplay/Level.h

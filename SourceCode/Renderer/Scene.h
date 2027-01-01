@@ -150,5 +150,9 @@ namespace SmallCaliber::Renderer
         DLSSPreset DLSSQuality = DLSSPreset::Quality;
         DLSSModel DLSSNetwork = DLSSModel::Convolutional;
         PostEffectSettings postEffects;
+
+        // How hard the player was hit a moment ago, from 0 to 1. The edges of the picture become dark, and its colors drift
+        // apart.
+        float shock = 0.0f;
     };
 }

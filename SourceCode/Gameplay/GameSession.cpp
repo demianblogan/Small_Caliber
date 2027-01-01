@@ -435,6 +435,7 @@ namespace SmallCaliber::Gameplay
         m_glows.Clear();
         m_shockWaves.Clear();
         m_waterMotion.Clear();
+        m_hitShock.Clear();
         m_puffs.Clear();
         m_debris.Clear();
         m_surfaceMarks.Clear();
@@ -638,6 +639,7 @@ namespace SmallCaliber::Gameplay
         m_debris.Sink(m_ground, m_waterMotion);
         m_surfaceMarks.Update(seconds);
         m_shockWaves.Update(seconds);
+        m_hitShock.Update(seconds);
         AddWaterEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris, m_surfaceMarks, m_waterMotion);
         AddTrackEffects(m_registry, m_ground, seconds, m_effectRandom, m_puffs, m_debris);
         PushPlants(m_registry, m_shockWaves.GetBlasts(), m_ground, m_effectRandom, m_debris);
@@ -688,8 +690,11 @@ namespace SmallCaliber::Gameplay
             FellTrees(m_registry, m_physics, hit, m_ground, m_effectRandom, m_debris);
             if (m_isPlayerInvulnerable && m_registry.view<const Player>().contains(FindSolid(m_registry, hit.body)))
                 continue;
+            const float health = GetPlayerHealth();
             if (const entt::entity destroyed = DamageTank(m_registry, hit, m_effectRandom); destroyed != entt::null)
                 DestroyTank(destroyed, hit, impactEffects);
+            if (const float lostHealth = health - GetPlayerHealth(); lostHealth > 0.0f)
+                ShakePlayer(hit.direction, lostHealth);
         }
         BrushPlants(m_registry, m_shells.GetWays(), m_ground, m_effectRandom, m_debris);
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
@@ -735,6 +740,20 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    void GameSession::ShakePlayer(const glm::vec3& direction, float lostHealth)
+    {
+        constexpr float KickStrength = 2.4f; // Of the recoil of a gun
+        constexpr float PushSpeed = 3.0f;    // In meters per second
+
+        m_hitShock.Add(lostHealth);
+        if (!m_isCameraShakeOn)
+            return;
+
+        // The picture jumps at once, and the camera drifts after it.
+        m_camera.Kick(direction, KickStrength);
+        m_camera.Push(direction * PushSpeed);
+    }
+
     void GameSession::Rest(float seconds)
     {
         m_previousTime = m_time;
@@ -747,6 +766,7 @@ namespace SmallCaliber::Gameplay
         PROFILE_ZONE("Update scene");
 
         scene.time = GetTime(interpolationFactor);
+        scene.shock = m_hitShock.GetStrength(interpolationFactor);
         scene.camera = m_camera.GetCamera(aspectRatio, interpolationFactor);
         PoseAllTanks(m_registry, interpolationFactor);
         PosePlants(m_registry, interpolationFactor);

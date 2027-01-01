@@ -69,6 +69,7 @@ The camera looks from above, never turns and is far from every object. So:
   they are, because the weather is different.
 - The corners of the picture are darker (vignette, can be switched off), and small details are
   sharpened a little.
+- When the player is hit, the edges become darker and their colors drift apart for a moment.
 - The whole picture is sharp. A blur at the top and the bottom (tilt-shift) was tried
   and rejected: at the border of a level the words on the tape became unreadable.
 - Only fire has a haze of light around it (bloom): flashes, explosions, sparks and the

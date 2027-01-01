@@ -8,6 +8,7 @@
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
+#include "Gameplay/HitShock.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Gameplay/LevelItems.h"
@@ -205,6 +206,9 @@ namespace SmallCaliber::Gameplay
         // Explodes, and a wreck takes its place.
         void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
 
+        // A player has lost health.
+        void ShakePlayer(const glm::vec3& direction, float lostHealth);
+
         // Where the players are. After their end, where the last of them was.
         [[nodiscard]] glm::vec3 FindPlayers() const;
 
@@ -245,6 +249,7 @@ namespace SmallCaliber::Gameplay
         FlyingGlows m_glows;
         ShockWaves m_shockWaves;
         WaterMotion m_waterMotion;
+        HitShock m_hitShock;
 
         // What the tanks throw up.
         PuffCloud m_puffs;

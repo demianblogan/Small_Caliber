@@ -45,6 +45,12 @@ namespace SmallCaliber::Renderer
                       ValueCount<TemporalAntiAliasingConstants>, ValueCount<GlowConstants>, ValueCount<BloomBlurConstants>,
                       ValueCount<ToneMappingConstants>});
 
+        // Direct3D allows no more in one root signature. An address counts as two values: sky, ground and instances.
+        constexpr UINT AddressCount = 3;
+        static_assert(MaxDrawValueCount + ValueCount<CameraConstants> + ValueCount<SunConstants> +
+                          ValueCount<OcclusionConstants> + 2 * AddressCount <=
+                      D3D12_MAX_ROOT_COST);
+
         template <typename Constants>
         void SetRootConstants(ID3D12GraphicsCommandList* commandList, RootParameter parameter, const Constants& constants)
         {

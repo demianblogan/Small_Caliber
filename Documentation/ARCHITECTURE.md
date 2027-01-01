@@ -368,6 +368,12 @@ could be measured. The aim and the interface are drawn later, so neither changes
 **Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
 slider in the window that opens there.
 
+**When the player is hit**, `HitShock` jumps up at once and fades away in less than a second. Then the same pass makes
+the edges darker and moves red and blue apart, more and more towards the corners, while the middle stays clear. The camera
+is pushed in the direction of the shell. A usual shell of 10 gives about two thirds of the full strength. The darkness belongs to
+the switch **Vignette**, the colors have their own, **Chromatic Aberration at Hits**, and the push belongs to **Camera
+Shake**. The two strengths share one value of 32 bits, because the root signature is full: Direct3D allows 64 values.
+
 **Bloom.** Usually everything that is brighter than some limit glows, but then white flowers and the sun
 on the water would do it, too. Here the `Glow`s are drawn once more, alone, into a picture with only 270 rows, and
 compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the

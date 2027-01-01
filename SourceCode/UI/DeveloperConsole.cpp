@@ -196,6 +196,7 @@ namespace SmallCaliber::UI
 
             ImGui::MenuItem("Vignette", nullptr, &settings.isVignetteOn);
             ImGui::MenuItem("Bloom", nullptr, &settings.isBloomOn);
+            ImGui::MenuItem("Chromatic Aberration at Hits", nullptr, &settings.isChromaticAberrationOn);
             if (ImGui::MenuItem("Tone Curve and Sharpening", nullptr, window.IsVisible()))
                 window.Toggle();
 
