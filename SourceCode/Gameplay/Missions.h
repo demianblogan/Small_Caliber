@@ -36,7 +36,7 @@ namespace SmallCaliber::Gameplay
         std::optional<float> secondsLeft;
     };
 
-    // It has a type, and its text is there.
+    // It has a type and targets, and its text is there.
     [[nodiscard]] bool IsFinished(const Mission& mission, const LevelTexts& texts);
 
     // What the game plays: it leaves out the missions that the designer has not finished.

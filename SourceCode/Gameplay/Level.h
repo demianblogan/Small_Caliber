@@ -86,16 +86,24 @@ namespace SmallCaliber::Gameplay
 
         std::optional<EnemyRanges> ownRanges; // Instead of those of its kind
         bool isPursuitEndless = false;        // It chases the player over the whole level
+
+        std::optional<int> id; // For the missions that name this tank. No other enemy of the level has the same
     };
 
     enum class MissionType
     {
-        DestroyTargets, // So far these are all enemies of the level
+        DestroyTargets, // So far only tanks can be targets
         ReachPlace,     // A main mission of this type counts only when those before it are done
     };
 
     // In the order of MissionType.
     inline constexpr std::array<std::string_view, 2> MissionTypeNames{"DestroyTargets", "ReachPlace"};
+
+    // In meters.
+    inline constexpr float MinMissionRadius = 1.0f;
+    inline constexpr float MaxMissionRadius = 50.0f;
+
+    inline constexpr int MaxEnemyID = 9999;
 
     // What the player has to do. A level is won with all main missions; an additional one only brings an advantage.
     struct Mission
@@ -105,7 +113,11 @@ namespace SmallCaliber::Gameplay
         bool isAdditional = false;
         bool isHidden = false; // The player learns of it when the missions before it are done
 
-        // For ReachPlace.
+        // For DestroyTargets: the ids of the enemies that are meant. Without the list it is every enemy of the level, and an
+        // empty list is not finished yet.
+        std::optional<std::vector<int>> targets;
+
+        // For ReachPlace. With exactly the place of a supply crate it belongs to this crate.
         glm::vec2 place{0.0f};
         float radius = 5.0f;
     };

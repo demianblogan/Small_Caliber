@@ -1,6 +1,7 @@
 #include "Editor/LevelChanges.h"
 
 #include "Core/Math/Angle.h"
+#include "Editor/MissionChanges.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Props.h"
 
@@ -39,6 +40,17 @@ namespace SmallCaliber::Editor
             return std::clamp(std::round(scale * 100.0f) / 100.0f, Gameplay::MinThingScale, Gameplay::MaxThingScale);
         }
 
+        // The place of a mission at a supply crate goes along with it.
+        void MoveMissions(Level& level, const Gameplay::PropPlace& prop, glm::vec2 newPlace)
+        {
+            if (prop.kind != Gameplay::PropKind::SupplyCrate)
+                return;
+
+            for (Gameplay::Mission& mission : level.missions)
+                if (mission.type == Gameplay::MissionType::ReachPlace && mission.place == glm::vec2(prop.x, prop.z))
+                    mission.place = newPlace;
+        }
+
         void SetPlace(Level& level, const LevelItem& item, const ItemPlace& newPlace)
         {
             const glm::vec2 place = RoundPlace(newPlace.place);
@@ -65,6 +77,7 @@ namespace SmallCaliber::Editor
                     level.plants[item.index].scale = RoundScale(newPlace.scale);
                     break;
                 case LevelItem::Kind::Prop:
+                    MoveMissions(level, level.props[item.index], place);
                     set(level.props[item.index]);
                     if (CanGrow(level, item))
                         level.props[item.index].scale = RoundScale(newPlace.scale);
@@ -257,6 +270,7 @@ namespace SmallCaliber::Editor
         for (const LevelItem& item : sorted)
             VisitList(changed, item.kind,
                       [&item](auto& list) { list.erase(list.begin() + static_cast<std::ptrdiff_t>(item.index)); });
+        TidyTargets(changed);
 
         return changed;
     }
@@ -278,6 +292,11 @@ namespace SmallCaliber::Editor
                           copied.copies.push_back(LevelItem{item.kind, list.size() - 1});
                       });
         copied.level = ChangeItems(copied.level, copied.copies, ItemChange{.shift = shift});
+
+        // The missions belong to the originals: they neither follow a copied crate nor mean a copied tank.
+        copied.level.missions = level.missions;
+        for (std::size_t index = level.enemies.size(); index < copied.level.enemies.size(); ++index)
+            copied.level.enemies[index].id.reset();
 
         return copied;
     }

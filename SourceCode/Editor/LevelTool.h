@@ -49,7 +49,7 @@ namespace SmallCaliber::Editor
         // While they are being changed, the new ones, otherwise those of the level.
         [[nodiscard]] Gameplay::SenseConditions GetSenseConditions(const Gameplay::Level& level) const;
 
-        // Once after the designer has clicked on a problem: the camera should go there.
+        // Once after the designer has clicked on a problem or on a mission with a place: the camera should go there.
         [[nodiscard]] std::optional<glm::vec2> TakeShownPlace() noexcept;
 
         // The same for the land outside of the border, in meters.

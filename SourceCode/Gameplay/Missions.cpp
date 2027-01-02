@@ -17,9 +17,19 @@ namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        int CountEnemies(const entt::registry& registry)
+        bool IsMeant(const Mission& mission, std::optional<int> id)
         {
-            return static_cast<int>(registry.view<const Enemy>().size());
+            return !mission.targets.has_value() || (id.has_value() && std::ranges::contains(*mission.targets, *id));
+        }
+
+        int CountTargets(const Mission& mission, const entt::registry& registry)
+        {
+            int count = 0;
+            for (const auto [tank, enemy] : registry.view<const Enemy>().each())
+                if (IsMeant(mission, enemy.id))
+                    ++count;
+
+            return count;
         }
 
         bool IsPlayerThere(const Mission& mission, const entt::registry& registry)
@@ -34,7 +44,9 @@ namespace SmallCaliber::Gameplay
 
     bool IsFinished(const Mission& mission, const LevelTexts& texts)
     {
-        return mission.type.has_value() && texts.contains(mission.text);
+        const bool hasTargets = !mission.targets.has_value() || !mission.targets->empty();
+
+        return mission.type.has_value() && hasTargets && texts.contains(mission.text);
     }
 
     std::vector<Mission> CollectFinishedMissions(const Level& level)
@@ -59,7 +71,8 @@ namespace SmallCaliber::Gameplay
             state.isAdditional = mission.isAdditional;
             state.isHidden = mission.isHidden;
             if (mission.type == MissionType::DestroyTargets)
-                state.total = static_cast<int>(enemies.size());
+                state.total = static_cast<int>(
+                    std::ranges::count_if(enemies, [&](const EnemyPlace& enemy) { return IsMeant(mission, enemy.id); }));
         }
 
         return states;
@@ -85,7 +98,7 @@ namespace SmallCaliber::Gameplay
                 switch (*mission.type)
                 {
                     case MissionType::DestroyTargets:
-                        state.count = std::clamp(state.total - CountEnemies(registry), 0, state.total);
+                        state.count = std::clamp(state.total - CountTargets(mission, registry), 0, state.total);
                         isDone = state.count == state.total;
                         break;
                     case MissionType::ReachPlace:

@@ -43,7 +43,7 @@ namespace SmallCaliber::Gameplay
         constexpr Range ScaleRange{MinThingScale, MaxThingScale};
         constexpr Range WidthRange{0.5f, 50.0f};
         constexpr Range RadiusRange{MinEllipseRadius, MaxEllipseRadius};
-        constexpr Range MissionRadiusRange{1.0f, 50.0f};
+        constexpr Range MissionRadiusRange{MinMissionRadius, MaxMissionRadius};
         constexpr Range BlockSizeRange{MinBlockSize, MaxBlockSize};
         constexpr Range ColorRange{0.0f, 1.0f};
         constexpr Range BrightnessRange{0.0f, 100.0f};
@@ -133,6 +133,8 @@ namespace SmallCaliber::Gameplay
         {
             JSON object;
             object["kind"] = EnemyNames[static_cast<std::size_t>(enemy.kind)];
+            if (enemy.id.has_value())
+                object["id"] = *enemy.id;
             object["place"] = ConvertPoint(enemy.place);
             WriteUnlessUsual(object, "heading_degrees", enemy.headingInDegrees, 0.0f);
             if (enemy.order != EnemyOrder::Stand)
@@ -167,6 +169,8 @@ namespace SmallCaliber::Gameplay
                 object["is_additional"] = true;
             if (mission.isHidden)
                 object["is_hidden"] = true;
+            if (mission.targets.has_value())
+                object["targets"] = *mission.targets;
             if (mission.type == MissionType::ReachPlace)
             {
                 object["place"] = ConvertPoint(mission.place);
@@ -625,9 +629,9 @@ namespace SmallCaliber::Gameplay
             return ranges;
         }
 
-        EnemyPlace ReadEnemy(LevelReader& reader, const JSON& object)
+        EnemyPlace ReadEnemy(LevelReader& reader, const JSON& object, std::span<const EnemyPlace> others)
         {
-            reader.CheckKeys(object, {"kind", "place", "heading_degrees", "order", "route", "is_route_closed", "ranges",
+            reader.CheckKeys(object, {"kind", "id", "place", "heading_degrees", "order", "route", "is_route_closed", "ranges",
                                       "is_pursuit_endless"});
 
             EnemyPlace enemy{
@@ -637,6 +641,12 @@ namespace SmallCaliber::Gameplay
                 .isRouteClosed = reader.ReadFlagOr(object, "is_route_closed", false),
                 .isPursuitEndless = reader.ReadFlagOr(object, "is_pursuit_endless", false),
             };
+            if (reader.Find(object, "id") != nullptr)
+            {
+                enemy.id = reader.ReadWholeNumber(object, "id", 1, MaxEnemyID);
+                if (std::ranges::contains(others, enemy.id, &EnemyPlace::id))
+                    reader.Report(object, std::format("another enemy has the \"id\" {}, too", *enemy.id));
+            }
             if (const JSON* const ranges = reader.Find(object, "ranges"); ranges != nullptr)
                 enemy.ownRanges = ReadRanges(reader, *ranges);
             if (reader.Find(object, "order") != nullptr)
@@ -661,7 +671,7 @@ namespace SmallCaliber::Gameplay
         }
 
         // Without a type or a text it is not finished, which is no mistake: the editor has to be able to save it.
-        Mission ReadMission(LevelReader& reader, const JSON& object)
+        Mission ReadMission(LevelReader& reader, const JSON& object, std::span<const EnemyPlace> enemies)
         {
             Mission mission{
                 .isAdditional = reader.ReadFlagOr(object, "is_additional", false),
@@ -683,6 +693,20 @@ namespace SmallCaliber::Gameplay
                 reader.CheckKeys(object, {"type", "text", "is_additional", "is_hidden", "place", "radius"});
                 mission.place = reader.ReadPoint(object, "place", PlaceRange);
                 mission.radius = reader.ReadNumber(object, "radius", MissionRadiusRange);
+            }
+            else if (mission.type == MissionType::DestroyTargets)
+            {
+                reader.CheckKeys(object, {"type", "text", "is_additional", "is_hidden", "targets"});
+                if (reader.Find(object, "targets") != nullptr)
+                    mission.targets.emplace();
+                reader.ReadList(object, "targets",
+                                [&](const JSON& item)
+                                {
+                                    const int id = reader.ConvertToWholeNumber(item, "targets", 1, MaxEnemyID);
+                                    mission.targets->push_back(id);
+                                    if (!std::ranges::contains(enemies, std::optional(id), &EnemyPlace::id))
+                                        reader.Report(item, std::format("no enemy has the \"id\" {}", id));
+                                });
             }
             else
                 reader.CheckKeys(object, {"type", "text", "is_additional", "is_hidden"});
@@ -833,8 +857,10 @@ namespace SmallCaliber::Gameplay
 
             const auto readInto = [&](std::string_view key, auto& items, const auto& read)
             { reader.ReadList(root, key, [&](const JSON& item) { items.push_back(read(reader, item)); }); };
-            readInto("enemies", level.enemies, ReadEnemy);
-            readInto("missions", level.missions, ReadMission);
+            reader.ReadList(root, "enemies",
+                            [&](const JSON& item) { level.enemies.push_back(ReadEnemy(reader, item, level.enemies)); });
+            reader.ReadList(root, "missions",
+                            [&](const JSON& item) { level.missions.push_back(ReadMission(reader, item, level.enemies)); });
             if (reader.Find(root, "star_seconds") != nullptr)
                 level.starSeconds = reader.ReadWholeNumber(root, "star_seconds", MinStarSeconds, MaxStarSeconds);
             readInto("roads", level.roads, ReadRoad);

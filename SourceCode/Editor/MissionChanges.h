@@ -13,6 +13,18 @@ namespace SmallCaliber::Editor
     // A mission keeps only what its type needs. A place to reach begins at the given one.
     void SetMissionType(Gameplay::Mission& mission, Gameplay::MissionType type, glm::vec2 place);
 
+    // The mission means this enemy from now on, or no longer if it did. The mission has to have a list of targets.
+    void ToggleTarget(Gameplay::Level& level, std::size_t mission, std::size_t enemy);
+
+    // Whether the destruction of this enemy counts for the mission.
+    [[nodiscard]] bool IsTarget(const Gameplay::Mission& mission, const Gameplay::EnemyPlace& enemy) noexcept;
+
+    // Targets that are not in the level any more go out of the missions, and enemies that no mission names lose their id.
+    void TidyTargets(Gameplay::Level& level);
+
+    // Nothing if no crate is so near.
+    [[nodiscard]] std::optional<glm::vec2> FindSupplyCrate(const Gameplay::Level& level, glm::vec2 place, float reach);
+
     enum class MissionDirection
     {
         Up,

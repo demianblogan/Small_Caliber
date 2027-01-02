@@ -1,4 +1,5 @@
 #include "Editor/MissionChanges.h"
+#include "Gameplay/Props.h"
 
 #include <gtest/gtest.h>
 
@@ -7,6 +8,7 @@
 
 namespace SmallCaliber::Editor
 {
+    using Gameplay::Level;
     using Gameplay::Mission;
     using Gameplay::MissionType;
 
@@ -42,5 +44,39 @@ namespace SmallCaliber::Editor
         EXPECT_EQ(FindNextMission(missions, 1, MissionDirection::Up), std::nullopt);
         EXPECT_EQ(FindNextMission(missions, 2, MissionDirection::Down), std::nullopt);
         EXPECT_EQ(FindNextMission(missions, 3, MissionDirection::Down), std::nullopt);
+    }
+
+    TEST(MissionChangesTests, TargetsAreChosenByTheirIDs)
+    {
+        Level level;
+        level.enemies.resize(3);
+        level.missions = {{.type = MissionType::DestroyTargets, .targets = std::vector<int>()},
+                          {.type = MissionType::DestroyTargets}};
+
+        ToggleTarget(level, 0, 2);
+        ToggleTarget(level, 0, 0);
+        EXPECT_EQ(level.missions[0].targets, (std::vector{1, 2}));
+        EXPECT_TRUE(IsTarget(level.missions[0], level.enemies[0]));
+        EXPECT_FALSE(IsTarget(level.missions[0], level.enemies[1]));
+        EXPECT_TRUE(IsTarget(level.missions[1], level.enemies[1])); // It means all of them
+
+        ToggleTarget(level, 0, 2);
+        EXPECT_EQ(level.missions[0].targets, std::vector{2});
+        EXPECT_FALSE(level.enemies[2].id.has_value()); // Nobody needs it any more
+
+        level.enemies.erase(level.enemies.begin());
+        TidyTargets(level);
+        EXPECT_EQ(level.missions[0].targets, std::vector<int>());
+    }
+
+    TEST(MissionChangesTests, FindsTheNearestSupplyCrate)
+    {
+        Level level;
+        level.props = {{.kind = Gameplay::PropKind::Barrel, .x = 0.0f},
+                       {.kind = Gameplay::PropKind::SupplyCrate, .x = 3.0f},
+                       {.kind = Gameplay::PropKind::SupplyCrate, .x = 2.0f}};
+
+        EXPECT_EQ(FindSupplyCrate(level, {0.0f, 0.0f}, 5.0f), glm::vec2(2.0f, 0.0f));
+        EXPECT_FALSE(FindSupplyCrate(level, {0.0f, 0.0f}, 1.0f).has_value());
     }
 }

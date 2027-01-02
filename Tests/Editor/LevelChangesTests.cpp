@@ -164,4 +164,30 @@ namespace SmallCaliber::Editor
         EXPECT_EQ(Gameplay::GetItemPlace(pasted.level, pasted.copies.front()).place, glm::vec2(12.0f, -2.0f));
         EXPECT_EQ(pasted.level.playerPlace, Level{}.playerPlace);
     }
+
+    TEST(LevelChangesTests, MissionGoesAlongWithItsCrateButNotWithACopy)
+    {
+        Level level;
+        level.props = {Gameplay::PropPlace{.kind = Gameplay::PropKind::SupplyCrate, .x = 2.0f, .z = 3.0f}};
+        level.missions = {{.type = Gameplay::MissionType::ReachPlace, .place = {2.0f, 3.0f}},
+                          {.type = Gameplay::MissionType::ReachPlace, .place = {2.5f, 3.0f}}};
+        const std::array items{LevelItem{Kind::Prop, 0}};
+
+        const Level moved = ChangeItems(level, items, ItemChange{.shift = {1.0f, 1.0f}});
+        EXPECT_EQ(moved.missions[0].place, glm::vec2(3.0f, 4.0f));
+        EXPECT_EQ(moved.missions[1].place, glm::vec2(2.5f, 3.0f)); // Only near the crate
+
+        EXPECT_EQ(CopyItems(level, items, {1.0f, 1.0f}).level.missions[0].place, glm::vec2(2.0f, 3.0f));
+    }
+
+    TEST(LevelChangesTests, TargetsFollowDeletedAndCopiedTanks)
+    {
+        Level level;
+        level.enemies = {Gameplay::EnemyPlace{.id = 1}, Gameplay::EnemyPlace{.id = 2}};
+        level.missions = {{.type = Gameplay::MissionType::DestroyTargets, .targets = std::vector{1, 2}}};
+        const std::array items{LevelItem{Kind::Enemy, 0}};
+
+        EXPECT_EQ(DeleteItems(level, items).missions[0].targets, std::vector{2});
+        EXPECT_FALSE(CopyItems(level, items, {5.0f, 0.0f}).level.enemies[2].id.has_value());
+    }
 }

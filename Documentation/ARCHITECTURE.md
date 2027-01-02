@@ -1031,7 +1031,7 @@ what is near the picture has to be drawn.
   destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with the shapes of Dear ImGui
   behind the windows of the tools.
 - **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
-  (`MissionState`). `DestroyTargets` counts all enemies so far. `ReachPlace` wants a player in a circle, and a main
+  (`MissionState`). `DestroyTargets` counts all enemies, or those whose ids it names. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
   will need them.
 - **The light at a place to reach** (`MissionSigns`) needs nothing in the level file but the mission. The place is a green
@@ -1083,11 +1083,12 @@ what is near the picture has to be drawn.
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
   "enemies": [
-      {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
+      {"kind": "Scout", "id": 1, "place": [5, -30], "heading_degrees": 180},
       {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
   ],
   "missions": [
       {"type": "DestroyTargets", "text": "DestroyScouts"},
+      {"type": "DestroyTargets", "text": "DestroyGuard", "targets": [1]},
       {"type": "ReachPlace", "text": "ReachCamp", "is_hidden": true, "place": [3, -30], "radius": 7}
   ],
   "star_seconds": 120,
@@ -1102,7 +1103,8 @@ what is near the picture has to be drawn.
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
   `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
-  no such star. A mission without a type or a text is not finished: the game leaves it out, and the check of the levels reports it.
+  no such star. `"targets"` names the `"id"` of single enemies;
+  without it all of them are meant. A mission without a type, a text or a target is not finished: the game leaves it out, and the check of the levels reports it.
   `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
 - **The texts of a level** (`LevelTexts`) lie beside it in `Texts.json`, and a mission has only the name of its text. Every text
@@ -1306,7 +1308,10 @@ developer console and not of the menus of the game. It opens from the bar of the
 - **The missions** are a part of the same panel, `MissionSection`: the main and the additional ones in two lists, as on the note of
   the player, and below them the fields of the chosen one. `MissionChanges` has the rules without the interface: a mission
   that gets another type keeps only what this type needs, and each of the two lists has an order of its own. The time for the star
-  is there, too.
+  is there, too. The place of a mission and its circle are pulled on the level, and single targets are clicked. The editor gives a
+  tank its id and takes it away when no mission needs it (`TidyTargets`).
+- **A mission at a supply crate** has exactly the place of the crate. A place that is pulled near one takes its place (Shift turns
+  that off), and when the crate is moved later, `LevelChanges` moves the mission, too.
 - **A border that a level file would refuse is never made.** The file and the editor ask the same
   function, `FindBorderMistake`. While such a border is pulled it is red and says why.
 - **The light** has the same sliders as the developer console (`DrawLightControls`). It is seen at once, but becomes a step of

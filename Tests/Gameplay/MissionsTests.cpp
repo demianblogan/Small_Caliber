@@ -66,12 +66,31 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(states[0].result, MissionResult::Done);
     }
 
+    TEST(MissionsTests, OnlyTheChosenTargetsCount)
+    {
+        Battle battle;
+        battle.places[1].id = 7;
+        battle.registry.get<Enemy>(battle.enemies[1]).id = 7;
+        const std::vector<Mission> missions{{.type = MissionType::DestroyTargets, .text = "All", .targets = std::vector{7}}};
+        std::vector<MissionState> states = StartMissions(missions, battle.places, Texts);
+        EXPECT_EQ(states[0].total, 1);
+
+        battle.registry.destroy(battle.enemies[0]);
+        UpdateMissions(missions, battle.registry, states);
+        EXPECT_EQ(states[0].count, 0);
+
+        battle.registry.destroy(battle.enemies[1]);
+        UpdateMissions(missions, battle.registry, states);
+        EXPECT_EQ(states[0].result, MissionResult::Done);
+    }
+
     TEST(MissionsTests, MissionThatIsNotFinishedIsLeftOut)
     {
         const Level level{.texts = Texts,
                           .missions = {{},
                                        {.type = MissionType::DestroyTargets},
                                        {.text = "All"},
+                                       {.type = MissionType::DestroyTargets, .text = "All", .targets = std::vector<int>()},
                                        {.type = MissionType::ReachPlace, .text = "Nowhere"},
                                        {.type = MissionType::ReachPlace, .text = "Camp"}}};
 

@@ -21,7 +21,9 @@ namespace SmallCaliber::Gameplay
     // - the player cannot drive to an enemy;
     // - a plant, or a thing that is neither a rock nor a bridge, stands in the water;
     // - a tank can drive up to a side of the border that has no tape, so it would stop at nothing;
-    // - a mission has no type or no text, so the game leaves it out.
+    // - a mission has no type, no text or no targets, so the game leaves it out;
+    // - there are missions, but no main one;
+    // - the player cannot come to the place of a mission.
     //
     // Small trees do not close a way, because a tank fells them.
     [[nodiscard]] std::vector<LevelProblem> CheckLevel(const Level& level);

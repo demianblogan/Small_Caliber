@@ -81,10 +81,22 @@ namespace SmallCaliber::Editor
 
             return true;
         }
+        if (isCancelPressed && !isColorChosen && m_missionSection.IsAnyChosen())
+        {
+            m_missionSection.ForgetChoice();
+
+            return true;
+        }
 
         m_isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         if (ImGui::IsMousePosValid())
             m_mouseOnGround = FindMouseOnGround(camera, aspectRatio);
+
+        // The missions first: their places lie inside of the border.
+        const LevelPainter painter(camera, aspectRatio);
+        if (m_missionSection.IsPulling() || !IsChanging())
+            if (m_missionSection.Update(painter, m_mouseOnGround, m_isMouseOverLevel, isFree, history))
+                return true;
 
         if (m_action != Action::None)
         {
@@ -104,7 +116,6 @@ namespace SmallCaliber::Editor
             return true;
         }
 
-        const LevelPainter painter(camera, aspectRatio);
         const Border& border = history.GetLevel().border;
         const bool isClicked = m_isMouseOverLevel && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
         if (isClicked)
@@ -126,6 +137,8 @@ namespace SmallCaliber::Editor
 
     std::optional<glm::vec2> LevelTool::TakeShownPlace() noexcept
     {
+        if (const std::optional<glm::vec2> place = m_missionSection.TakeShownPlace(); place.has_value())
+            return place;
         if (!std::exchange(m_isCameraNeeded, false) || !m_problems.has_value() || !m_shownProblem.has_value())
             return std::nullopt;
 
@@ -137,6 +150,7 @@ namespace SmallCaliber::Editor
         const LevelPainter painter(camera, aspectRatio);
         DrawBorder(painter, history.GetLevel());
         DrawTanks(painter, history.GetLevel());
+        m_missionSection.DrawOnLevel(painter, history.GetLevel());
         if (m_problems.has_value() && m_shownProblem.has_value() && (*m_problems)[*m_shownProblem].place.has_value())
         {
             constexpr float Radius = 3.0f; // In meters
@@ -320,7 +334,7 @@ namespace SmallCaliber::Editor
         if (BeginInspector("Level settings", {}))
         {
             // The mouse on the level may change the same numbers at this moment.
-            ImGui::BeginDisabled(m_action != Action::None);
+            ImGui::BeginDisabled(m_action != Action::None || m_missionSection.IsPulling());
             DrawTitle(history);
             if (BeginSection("Missions"))
                 m_missionSection.Draw(history, middleOfPicture);

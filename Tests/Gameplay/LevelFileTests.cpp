@@ -54,12 +54,13 @@ namespace SmallCaliber::Gameplay
             },
             "is_pursuit_endless": true
         },
-        {"kind": "Grunt", "place": [0, -30], "order": "Patrol", "route": [[10, -30], [10, -20]], "is_route_closed": true}
+        {"kind": "Grunt", "id": 2, "place": [0, -30], "order": "Patrol", "route": [[10, -30], [10, -20]], "is_route_closed": true}
     ],
     "missions": [
         {"type": "DestroyTargets", "text": "DestroyScouts"},
         {"type": "ReachPlace", "text": "ReachCamp", "is_hidden": true, "place": [3, -30], "radius": 7.5},
-        {"is_additional": true}
+        {"is_additional": true},
+        {"type": "DestroyTargets", "text": "DestroyGrunt", "targets": [2]}
     ],
     "star_seconds": 95,
     "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
@@ -133,7 +134,10 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(level->enemies[1].route, (std::vector<glm::vec2>{{10.0f, -30.0f}, {10.0f, -20.0f}}));
         EXPECT_TRUE(level->enemies[1].isRouteClosed);
         EXPECT_EQ(level->starSeconds, 95);
-        ASSERT_EQ(level->missions.size(), 3u);
+        ASSERT_EQ(level->missions.size(), 4u);
+        EXPECT_FALSE(level->missions[0].targets.has_value());
+        EXPECT_EQ(level->missions[3].targets, std::vector{2});
+        EXPECT_EQ(level->enemies[1].id, 2);
         EXPECT_EQ(level->missions[0].type, MissionType::DestroyTargets);
         EXPECT_FALSE(level->missions[0].isAdditional);
         EXPECT_EQ(level->missions[1].type, MissionType::ReachPlace);
@@ -221,6 +225,9 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(GetError(Change("\"star_seconds\": 95", "\"star_seconds\": 0")), "");
         EXPECT_NE(GetError(Change("\"DestroyTargets\"", "\"Destroy\"")), "");
         EXPECT_NE(GetError(Change(", \"radius\": 7.5", "")), "");
+        EXPECT_NE(GetError(Change("[2]", "[3]")).find("no enemy"), std::string::npos);
+        EXPECT_NE(GetError(Change("\"kind\": \"Scout\",", "\"kind\": \"Scout\", \"id\": 2,")).find("another enemy"),
+                  std::string::npos);
         EXPECT_NE(GetError(Change("\"is_additional\": true", "\"radius\": 5")), "");
     }
 

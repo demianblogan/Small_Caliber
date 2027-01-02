@@ -270,7 +270,7 @@ namespace SmallCaliber::Gameplay
             const entt::entity enemy =
                 AddTank(registry, physics, model.handle, model.rig, LevelItem{LevelItem::Kind::Enemy, index}, OtherColor,
                         CreateStartPlace(place.place, place.headingInDegrees));
-            registry.emplace<Enemy>(enemy, Enemy{.kind = place.kind, .ownRanges = place.ownRanges});
+            registry.emplace<Enemy>(enemy, Enemy{.kind = place.kind, .ownRanges = place.ownRanges, .id = place.id});
             registry.emplace<TankDamage>(enemy, CreateTankDamage(place.kind));
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);

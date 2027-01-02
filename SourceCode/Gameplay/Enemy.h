@@ -17,6 +17,7 @@ namespace SmallCaliber::Gameplay
     {
         EnemyKind kind = EnemyKind::Scout;
         std::optional<EnemyRanges> ownRanges; // Instead of those of its kind
+        std::optional<int> id;                // For the missions that name it
     };
 
     // A component: the crew has nothing to do and looks around. The turret rests for some seconds, turns calmly to another
