@@ -2,6 +2,7 @@
 
 #include "UI/LightControls.h"
 #include "UI/PropertyRows.h"
+#include "UI/Windows.h"
 
 #include <imgui.h>
 
@@ -57,7 +58,7 @@ namespace SmallCaliber::UI
         const float width = distance * 24.0f;
         ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, viewport->WorkSize.y - distance));
 
-        if (ImGui::Begin("Lighting", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Lighting", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             DrawShadows(settings);
             DrawOcclusion(settings);
@@ -74,6 +75,6 @@ namespace SmallCaliber::UI
             }
             ImGui::EndDisabled();
         }
-        ImGui::End();
+        EndWindow();
     }
 }

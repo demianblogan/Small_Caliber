@@ -4,6 +4,9 @@
 
 namespace SmallCaliber::Editor
 {
+    // The panel throws a soft shadow on the level beside it. Called inside of its window.
+    void DrawPanelShadow(ImGuiDir side);
+
     struct PanelPull
     {
         bool isChanged = false;

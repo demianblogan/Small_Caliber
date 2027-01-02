@@ -1,6 +1,7 @@
 find_package(directx-headers CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
+find_package(imgui CONFIG REQUIRED)
 
 # One executable for all unit tests; the folders mirror SourceCode/.
 add_executable(SmallCaliberTests
@@ -100,6 +101,7 @@ add_executable(SmallCaliberTests
     Platform/DisplayResolutionsTests.cpp
     Platform/ExecutableDirectoryTests.cpp
     Platform/GamepadsTests.cpp
+    Platform/InterfaceLookTests.cpp
     Renderer/AntiAliasingTests.cpp
     Renderer/CameraTests.cpp
     Renderer/DeviceFeaturesTests.cpp
@@ -145,6 +147,7 @@ target_link_libraries(SmallCaliberTests PRIVATE
     GTest::gtest_main # main() that runs all tests
     Microsoft::DirectX-Headers
     SDL3::SDL3 # A pretended gamepad
+    imgui::imgui
 )
 # Assets are tested as they are in the repository.
 target_compile_definitions(SmallCaliberTests PRIVATE

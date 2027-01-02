@@ -5,6 +5,7 @@
 #include "Editor/Tiles.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Input/Key.h"
+#include "Platform/InterfaceLook.h"
 
 #include <glm/vec2.hpp>
 #include <imgui.h>
@@ -22,6 +23,19 @@ namespace SmallCaliber::Editor
 {
     namespace
     {
+        // The background of the tabs, at the lower end of the window.
+        void DrawTabBar(float height)
+        {
+            const ImVec2 corner = ImGui::GetWindowPos();
+            const ImVec2 end(corner.x + ImGui::GetWindowWidth(), corner.y + ImGui::GetWindowHeight());
+            const ImVec2 start(corner.x, end.y - height);
+            ImGui::PushClipRect(corner, end, false);
+            ImGui::GetWindowDrawList()->AddRectFilled(start, end, Platform::GetBarColor());
+            ImGui::GetWindowDrawList()->AddLine(start, ImVec2(end.x, start.y), ImGui::GetColorU32(ImGuiCol_SeparatorHovered),
+                                                ImGui::GetFontSize() * 0.1f);
+            ImGui::PopClipRect();
+        }
+
         // A button with a curved arrow, as everybody knows it from other editors.
         bool DrawArrowButton(const char* name, bool isToTheLeft)
         {
@@ -389,8 +403,12 @@ namespace SmallCaliber::Editor
         constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
 
         const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().WindowPadding.y * 2.0f;
-        if (ImGui::BeginViewportSideBar("Editor Bar", ImGui::GetMainViewport(), ImGuiDir_Up, height, Flags))
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, Platform::GetBarColor());
+        const bool isSeen = ImGui::BeginViewportSideBar("Editor Bar", ImGui::GetMainViewport(), ImGuiDir_Up, height, Flags);
+        ImGui::PopStyleColor();
+        if (isSeen)
         {
+            DrawPanelShadow(ImGuiDir_Up);
             if (ImGui::Button("Close editor"))
                 Close();
             ImGui::SameLine();
@@ -476,14 +494,19 @@ namespace SmallCaliber::Editor
             tilesHeight = unit * static_cast<float>(settings.catalogHeight);
         tilesHeight = std::clamp(tilesHeight, minTilesHeight, maxTilesHeight);
 
-        // The tabs are always there, with the groups of the things above them.
-        float height = rowHeight + ImGui::GetStyle().WindowPadding.y * 2.0f;
+        // The tabs are always there and have a bar of their own. The groups of the things above them belong to the tiles, and
+        // without a border in between the tabs would look like more groups.
+        const float margin = ImGui::GetStyle().WindowPadding.y;
+        const float barHeight = rowHeight + margin * 2.0f;
+        float height = barHeight;
         if (m_tool == Tool::Place)
             height += spacing + rowHeight;
         if (hasTiles)
-            height += spacing + tilesHeight;
+            height += margin * 2.0f + tilesHeight;
+        height = std::ceil(height); // Otherwise a line of the level is seen below the panel
         if (ImGui::BeginViewportSideBar("Editor Tabs", ImGui::GetMainViewport(), ImGuiDir_Down, height, Flags))
         {
+            DrawPanelShadow(ImGuiDir_Down);
             if (hasTiles)
             {
                 float shownHeight = tilesHeight;
@@ -501,6 +524,8 @@ namespace SmallCaliber::Editor
                 m_curveTool.DrawTiles(*m_groundPictures, tilesHeight);
             else if (m_tool == Tool::Ground && m_groundPictures.has_value())
                 m_groundTool.DrawTiles(*m_groundPictures, tilesHeight);
+
+            DrawTabBar(barHeight);
 
             // The tabs are always at the edge of the screen, so they stay under the mouse when a panel opens.
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - ImGui::GetFrameHeight());

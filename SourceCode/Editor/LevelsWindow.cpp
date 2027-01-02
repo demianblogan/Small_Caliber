@@ -1,6 +1,8 @@
 #include "Editor/LevelsWindow.h"
 
 #include "Editor/LevelFiles.h"
+#include "Platform/InterfaceLook.h"
+#include "UI/Windows.h"
 
 #include <imgui.h>
 
@@ -47,7 +49,7 @@ namespace SmallCaliber::Editor
         const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
         ImGui::SetNextWindowPos(ImVec2(corner.x + fontSize, corner.y + fontSize), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(fontSize * 34.0f, 0.0f));
-        if (ImGui::Begin("Level list", &m_isVisible, Flags))
+        if (UI::BeginWindow("Level list", &m_isVisible, Flags))
         {
             // The levels at the left, and at the right what can be done with the chosen one.
             if (ImGui::BeginTable("Levels", 2))
@@ -73,7 +75,7 @@ namespace SmallCaliber::Editor
                 OpenDialog(Dialog::Create, {});
             DrawDialog(request);
         }
-        ImGui::End();
+        UI::EndWindow();
 
         return request;
     }
@@ -89,8 +91,13 @@ namespace SmallCaliber::Editor
             label += " (open)";
 
         ImGui::PushID(name.c_str());
-        if (ImGui::Selectable(label.c_str(), name == m_chosenLevel))
+        const bool isChosen = name == m_chosenLevel;
+        if (isChosen)
+            Platform::PushChosenRow();
+        if (ImGui::Selectable(label.c_str(), isChosen))
             m_chosenLevel = name;
+        if (isChosen)
+            Platform::PopChosenRow();
         ImGui::PopID();
     }
 
@@ -170,8 +177,8 @@ namespace SmallCaliber::Editor
         if (isJustOpened)
             ImGui::OpenPopup(name);
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        if (!ImGui::BeginPopupModal(
-                name, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings))
+        if (!UI::BeginDialog(name,
+                             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings))
             return;
 
         ImGui::TextUnformatted(isNew ? "Name of the new level" : "New name of the level");
@@ -197,6 +204,6 @@ namespace SmallCaliber::Editor
             m_dialog = Dialog::None;
             ImGui::CloseCurrentPopup();
         }
-        ImGui::EndPopup();
+        UI::EndDialog();
     }
 }

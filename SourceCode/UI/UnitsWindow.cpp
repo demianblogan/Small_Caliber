@@ -1,5 +1,7 @@
 #include "UI/UnitsWindow.h"
 
+#include "UI/Windows.h"
+
 #include <imgui.h>
 
 #include <array>
@@ -97,7 +99,7 @@ namespace SmallCaliber::UI
         const float fontSize = ImGui::GetFontSize();
         ImGui::SetNextWindowPos(ImVec2(fontSize, fontSize * 3.0f), ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin("Units", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Units", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             if (ImGui::BeginTabBar("Kinds"))
             {
@@ -120,6 +122,6 @@ namespace SmallCaliber::UI
             if (!m_saveError.empty())
                 ImGui::TextWrapped("Not saved: %s", m_saveError.c_str());
         }
-        ImGui::End();
+        EndWindow();
     }
 }

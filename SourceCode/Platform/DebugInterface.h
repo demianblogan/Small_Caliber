@@ -31,6 +31,9 @@ namespace SmallCaliber::Platform
         // the frame is drawn, ImGui::Begin() and the other functions of the library may be called.
         void StartFrame(const Window& window, WindowSize pictureSize, float scale);
 
+        // The windows of this frame are complete, and the renderer may draw them.
+        void FinishFrame() const;
+
         // Loads a font from Assets/Fonts that can be drawn in any size. Returns null and writes to the log if that fails. It
         // belongs to the library.
         [[nodiscard]] ImFont* LoadFont(std::string_view fileName) const;

@@ -6,6 +6,26 @@
 
 namespace SmallCaliber::Editor
 {
+    void DrawPanelShadow(ImGuiDir side)
+    {
+        constexpr float Width = 0.6f; // In heights of the text
+        constexpr ImU32 Dark = IM_COL32(0, 0, 0, 110);
+        constexpr ImU32 Clear = IM_COL32(0, 0, 0, 0);
+
+        const float width = ImGui::GetFontSize() * Width;
+        const ImVec2 corner = ImGui::GetWindowPos();
+        const ImVec2 end(corner.x + ImGui::GetWindowWidth(), corner.y + ImGui::GetWindowHeight());
+        ImDrawList* const drawList = ImGui::GetBackgroundDrawList();
+        if (side == ImGuiDir_Right)
+            drawList->AddRectFilledMultiColor(ImVec2(corner.x - width, corner.y), ImVec2(corner.x, end.y), Clear, Dark, Dark,
+                                              Clear);
+        else if (side == ImGuiDir_Down)
+            drawList->AddRectFilledMultiColor(ImVec2(corner.x, corner.y - width), ImVec2(end.x, corner.y), Clear, Clear, Dark,
+                                              Dark);
+        else
+            drawList->AddRectFilledMultiColor(ImVec2(corner.x, end.y), ImVec2(end.x, end.y + width), Dark, Dark, Clear, Clear);
+    }
+
     PanelPull DrawPanelEdge(ImGuiDir side, float& size, float min, float max)
     {
         constexpr float Thickness = 0.12f; // In heights of the text

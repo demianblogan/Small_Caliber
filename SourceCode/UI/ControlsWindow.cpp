@@ -1,5 +1,7 @@
 #include "UI/ControlsWindow.h"
 
+#include "UI/Windows.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
@@ -73,7 +75,7 @@ namespace SmallCaliber::UI
         const ImVec2 size = ImGui::GetMainViewport()->Size;
         ImGui::SetNextWindowPos(ImVec2(size.x - distance, size.y - distance), ImGuiCond_FirstUseEver, ImVec2(1.0f, 1.0f));
 
-        if (ImGui::Begin("Controls", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Controls", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             ImGui::SeparatorText(gamepad.isConnected ? "Gamepad" : "Gamepad: not connected");
             if (ImGui::BeginTable("Sticks", 2, ImGuiTableFlags_SizingFixedFit))
@@ -93,6 +95,6 @@ namespace SmallCaliber::UI
                 settings = defaults;
             ImGui::EndDisabled();
         }
-        ImGui::End();
+        EndWindow();
     }
 }

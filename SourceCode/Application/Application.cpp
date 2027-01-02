@@ -314,6 +314,7 @@ namespace SmallCaliber
             if (!m_console.IsChanging())
                 m_settingsFile.SaveIfChanged(m_settings);
 
+            m_debugInterface.FinishFrame();
             if (const auto drawn = m_renderSystem.DrawFrame(m_scene, pictureSize, m_settings.display.isVSyncOn);
                 !drawn.has_value())
                 return drawn;

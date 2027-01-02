@@ -1,5 +1,7 @@
 #include "UI/GameplayWindow.h"
 
+#include "UI/Windows.h"
+
 #include <imgui.h>
 
 namespace SmallCaliber::UI
@@ -24,7 +26,7 @@ namespace SmallCaliber::UI
         const float bottom = ImGui::GetMainViewport()->Size.y;
         ImGui::SetNextWindowPos(ImVec2(distance, bottom - distance), ImGuiCond_FirstUseEver, ImVec2(0.0f, 1.0f));
 
-        if (ImGui::Begin("Gameplay", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Gameplay", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
             ImGui::SliderInt("Aim size", &settings.aimSize, GameplaySettings::MinAimSize, GameplaySettings::MaxAimSize, "%d%%",
@@ -44,6 +46,6 @@ namespace SmallCaliber::UI
                 settings = defaults;
             ImGui::EndDisabled();
         }
-        ImGui::End();
+        EndWindow();
     }
 }

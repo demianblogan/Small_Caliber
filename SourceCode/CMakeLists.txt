@@ -308,6 +308,8 @@ add_library(SmallCaliberCore STATIC
     Platform/ExecutableDirectory.h
     Platform/Gamepads.cpp
     Platform/Gamepads.h
+    Platform/InterfaceLook.cpp
+    Platform/InterfaceLook.h
     Platform/ProcessorName.cpp
     Platform/ProcessorName.h
     Platform/RecycleBin.cpp
@@ -500,6 +502,8 @@ add_library(SmallCaliberCore STATIC
     UI/SettingsFile.h
     UI/UnitsWindow.cpp
     UI/UnitsWindow.h
+    UI/Windows.cpp
+    UI/Windows.h
 
     World/Components.h
     World/GroundMap.cpp

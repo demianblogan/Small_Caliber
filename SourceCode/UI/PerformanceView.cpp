@@ -22,6 +22,18 @@ namespace SmallCaliber::UI
             ImGui::TextUnformatted(text.data(), text.data() + text.size());
         }
 
+        // The window is as wide as the graph, in heights of the text.
+        constexpr float Width = 18.0f;
+
+        // The numbers end below each other, although the digits are not equally wide.
+        void DrawRow(const std::string& name, const std::string& value)
+        {
+            const float end = ImGui::GetCursorPosX() + ImGui::GetFontSize() * Width;
+            DrawLine(name);
+            ImGui::SameLine(end - ImGui::CalcTextSize(value.c_str()).x);
+            DrawLine(value);
+        }
+
         float ConvertToMilliseconds(Core::Duration duration)
         {
             return std::chrono::duration<float, std::milli>(duration).count();
@@ -103,12 +115,12 @@ namespace SmallCaliber::UI
         ImGui::Separator();
 
         const float frameTime = ConvertToMilliseconds(m_averages.frame);
-        DrawLine(std::format("FPS:   {:6.1f}", CalculateFPS(frameTime)));
-        DrawLine(std::format("Frame: {:6.2f} ms", frameTime));
-        DrawLine(std::format("CPU:   {:6.2f} ms", ConvertToMilliseconds(m_averages.processor)));
-        DrawLine(std::format("GPU:   {:6.2f} ms", ConvertToMilliseconds(m_averages.videoCard)));
+        DrawRow("FPS", std::format("{:.1f}", CalculateFPS(frameTime)));
+        DrawRow("Frame", std::format("{:.2f} ms", frameTime));
+        DrawRow("CPU", std::format("{:.2f} ms", ConvertToMilliseconds(m_averages.processor)));
+        DrawRow("GPU", std::format("{:.2f} ms", ConvertToMilliseconds(m_averages.videoCard)));
         for (const Renderer::PassTime& pass : m_averages.passes)
-            DrawLine(std::format("  {:<24}{:6.2f} ms", pass.name, ConvertToMilliseconds(pass.time)));
+            DrawRow(std::format("    {}", pass.name), std::format("{:.2f} ms", ConvertToMilliseconds(pass.time)));
         DrawLine(std::format("Video memory: {} of {} MB", ConvertToMegabytes(statistics.usedVideoMemory),
                              ConvertToMegabytes(statistics.availableVideoMemory)));
         DrawGraph();
@@ -120,7 +132,7 @@ namespace SmallCaliber::UI
         const float longest = ConvertToMilliseconds(m_history.GetLongest());
         const float graphHeightInMilliseconds = std::max(2000.0f / 60.0f, longest);
         const std::string caption = std::format("longest frame {:.1f} ms", longest);
-        const ImVec2 size(ImGui::GetFontSize() * 18.0f, ImGui::GetFontSize() * 4.0f);
+        const ImVec2 size(ImGui::GetFontSize() * Width, ImGui::GetFontSize() * 4.0f);
 
         // The library only passes the pointer to our function, which does not change the history.
         void* history = const_cast<Core::DurationHistory*>(&m_history);

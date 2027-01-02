@@ -1,6 +1,7 @@
 #include "Editor/LevelPainter.h"
 
 #include "Core/Math/Angle.h"
+#include "Platform/InterfaceLook.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -62,10 +63,10 @@ namespace SmallCaliber::Editor
     bool DrawChoice(const char* label, bool isChosen)
     {
         if (isChosen)
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+            Platform::PushChosenButton();
         const bool isPressed = ImGui::Button(label);
         if (isChosen)
-            ImGui::PopStyleColor();
+            Platform::PopChosenButton();
 
         return isPressed;
     }

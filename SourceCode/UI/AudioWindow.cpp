@@ -1,5 +1,8 @@
 #include "UI/AudioWindow.h"
 
+#include "Platform/InterfaceLook.h"
+#include "UI/Windows.h"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -28,10 +31,10 @@ namespace SmallCaliber::UI
         void DrawSwitch(const char* name, const char* explanation, bool& isOn)
         {
             if (isOn)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+                Platform::PushChosenButton();
             const bool isClicked = ImGui::Button(name);
             if (isOn)
-                ImGui::PopStyleColor();
+                Platform::PopChosenButton();
             ImGui::SetItemTooltip("%s", explanation);
             if (isClicked)
                 isOn = !isOn;
@@ -107,7 +110,7 @@ namespace SmallCaliber::UI
         if (std::ranges::none_of(std::views::iota(std::size_t{0}, Sounds.size()), isShown))
             return;
 
-        if (!ImGui::CollapsingHeader(name, ImGuiTreeNodeFlags_DefaultOpen))
+        if (!DrawSectionHeading(name))
             return;
 
         if (!ImGui::BeginTable(name, ColumnCount, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg))
@@ -134,7 +137,7 @@ namespace SmallCaliber::UI
         ImGui::SetNextWindowSize(ImVec2(fontSize * 36.0f, std::min(fontSize * 46.0f, screen.y - fontSize * 5.0f)),
                                  ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin("Audio", &m_isVisible, ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Audio", &m_isVisible, ImGuiWindowFlags_NoCollapse))
         {
             ImGui::SeparatorText("Global settings");
             DrawVolume("Master", settings.master);
@@ -174,7 +177,7 @@ namespace SmallCaliber::UI
                     DrawCategory(category, mix, system);
             ImGui::EndChild();
         }
-        ImGui::End();
+        EndWindow();
 
         if (!m_isVisible)
             m_previewLoop.reset();

@@ -5,6 +5,7 @@
 #include "Gameplay/LevelFile.h"
 #include "Input/Key.h"
 #include "Platform/RecycleBin.h"
+#include "UI/Windows.h"
 
 #include <imgui.h>
 
@@ -253,9 +254,8 @@ namespace SmallCaliber::Editor
         if (!ImGui::IsPopupOpen(Title))
             ImGui::OpenPopup(Title);
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        if (!ImGui::BeginPopupModal(Title, nullptr,
-                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
-                                        ImGuiWindowFlags_NoSavedSettings))
+        if (!UI::BeginDialog(Title,
+                             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings))
             return;
 
         // The answer may lead to the next question, which is shown in the next frame.
@@ -334,7 +334,7 @@ namespace SmallCaliber::Editor
             m_question = question;
         else
             ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        UI::EndDialog();
     }
 
     void FileTool::ReportMistake(std::string message)

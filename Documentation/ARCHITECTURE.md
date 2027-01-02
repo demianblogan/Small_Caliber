@@ -80,6 +80,9 @@ depend only on modules **below** it.
 - **Dear ImGui** draws the windows of our own tools. `Platform` gives it the
   mouse and the keyboard, `Renderer` draws it, `UI` and `Editor` fill the
   windows. What is clicked or typed there does not reach the game.
+  `Platform/InterfaceLook` has the colors, the sizes and the bold font of the headings. The library fills a shape with one
+  color only, so parts with a gradient get a color that nothing else has, and `PaintGradients` replaces it in the finished
+  picture. A window needs no code for that. `UI/Windows` begins windows, dialogs and sections with bold titles.
 - `UI` and `Editor` read and change the game; game rules know neither of them.
 
 ## 5. Main loop
@@ -1163,11 +1166,13 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
 - **The menu View** has both distances and the graphics of the scene, key 3: *Low* has flat grass, no shadows of the sun, no
   ambient occlusion and no anti-aliasing; *High* is the picture of the player with their settings. The settings
   themselves do not change.
-- **The panels have fixed places**, as in Unity: a bar at the top, tabs at the bottom and the inspector at the right. Each is a
-  side bar of the viewport, so the later ones get the room that the earlier ones leave. The inspector (`Inspector`) shows
-  whatever is chosen, in sections. Its rows (`UI/PropertyRows`) have the name at the left and the field at the right;
-  the windows of the developer console use the same rows. The inner edges of the inspector and of the panel with the tiles
-  can be pulled (`PanelEdge`), and a double click gives back the usual size. The sizes are kept in the settings.
+- **The panels have fixed places**, as in Unity: a bar at the top, tabs at the bottom and the inspector at the right. Each is
+  a side bar of the viewport, so the later ones get the room that the earlier ones leave. The inspector (`Inspector`) shows
+  whatever is chosen, in sections. The tabs have a bar of their own, lighter than the panel with the tiles and with a line
+  above it, so that they do not look like one more row of groups. The rows of the inspector (`UI/PropertyRows`) have the name
+  at the left and the field at the right; the windows of the developer console use the same rows. The inner edges of the
+  inspector and of the panel with the tiles can be pulled (`PanelEdge`), and a double click gives back the usual size. The
+  sizes are kept in the settings.
 - **An item** (`Gameplay::LevelItem`) is one thing that the designer has placed: a tree, but also a
   whole fence or a whole grove. Every entity of the level knows its item (`ItemPart`), so the mouse
   finds a grove by any of its trees.

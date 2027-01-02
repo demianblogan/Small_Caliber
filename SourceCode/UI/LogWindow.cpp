@@ -154,7 +154,10 @@ namespace SmallCaliber::UI
         ImGui::SetNextWindowBgAlpha(static_cast<float>(settings.opacity) / 100.0f);
 
         constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
-        if (ImGui::Begin("Console", nullptr, Flags))
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f); // It lies at the edge of the screen
+        const bool isSeen = ImGui::Begin("Console", nullptr, Flags);
+        ImGui::PopStyleVar();
+        if (isSeen)
         {
             DrawTools(settings, history);
             ImGui::Separator();
