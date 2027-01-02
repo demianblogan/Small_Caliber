@@ -38,6 +38,11 @@ void AddHitMark(HitMark mark, float burn, float3 meshPosition, float3x3 world, i
     surface.roughness = lerp(surface.roughness, 0.92, soot);
     surface.metalness *= 1.0 - soot;
 
+    // All the rest is near the hole. The soot around it covers a much larger area.
+    static const float DentReach = 1.55; // The edge of the dent ends there, see CalculateDent()
+    if (distance > DentReach)
+        return;
+
     // The edge has lost its paint and shines. In the middle it is dark.
     const float scratches = CalculateLumps(meshPosition * 42.0);
     const float bare = smoothstep(0.50, 0.72, distance) * (1.0 - smoothstep(1.0, 1.35, distance + lumps * 0.45)) * 0.9 *
@@ -66,17 +71,32 @@ void AddHitMark(HitMark mark, float burn, float3 meshPosition, float3x3 world, i
 // Fire takes the paint away in spots: first a little, at 1 all of it. Burnt metal and soot are left.
 void AddBurn(float burn, float3 meshPosition, inout Surface surface)
 {
-    const float lumps = CalculateLumps(meshPosition * 2.6) * 0.55 + CalculateLumps(meshPosition * 7.0) * 0.30 +
-                        CalculateLumps(meshPosition * 21.0) * 0.15;
-
     // The lumps are seldom near 0 or 1.
-    const float share = saturate((lumps - 0.2) / 0.6);
-    const float burnt = smoothstep(share - 0.10, share + 0.10, burn * 1.2 - 0.1);
+    static const float LowestLump = 0.2;
+    static const float LumpRange = 0.6;
+    static const float FineShare = 0.15;
+    static const float Softness = 0.10;
 
-    const float ash = CalculateLumps(meshPosition * 5.0 + 17.0);
-    const float rust = smoothstep(0.60, 0.85, CalculateLumps(meshPosition * 3.7 + 41.0));
-    float3 burntColor = lerp(float3(0.016, 0.014, 0.013), float3(0.085, 0.072, 0.062), ash * ash);
-    burntColor = lerp(burntColor, float3(0.120, 0.045, 0.016), rust * 0.6);
+    // The fine lumps only decide at the edges of the spots.
+    const float reach = burn * 1.2 - 0.1;
+    float lumps = CalculateLumps(meshPosition * 2.6) * 0.55 + CalculateLumps(meshPosition * 7.0) * 0.30;
+    const float lowestShare = saturate((lumps - LowestLump) / LumpRange);
+    const float highestShare = saturate((lumps + FineShare - LowestLump) / LumpRange);
+    [branch] if (reach > lowestShare - Softness && reach < highestShare + Softness) lumps +=
+        CalculateLumps(meshPosition * 21.0) * FineShare;
+    else lumps += reach < lowestShare ? 0.0 : FineShare;
+
+    const float share = saturate((lumps - LowestLump) / LumpRange);
+    const float burnt = smoothstep(share - Softness, share + Softness, reach);
+
+    float3 burntColor = 0.0;
+    [branch] if (burnt > 0.0)
+    {
+        const float ash = CalculateLumps(meshPosition * 5.0 + 17.0);
+        const float rust = smoothstep(0.60, 0.85, CalculateLumps(meshPosition * 3.7 + 41.0));
+        burntColor = lerp(float3(0.016, 0.014, 0.013), float3(0.085, 0.072, 0.062), ash * ash);
+        burntColor = lerp(burntColor, float3(0.120, 0.045, 0.016), rust * 0.6);
+    }
 
     // What is left of the paint is dark of smoke.
     surface.color = lerp(surface.color * lerp(1.0, 0.45, burn), burntColor, burnt);

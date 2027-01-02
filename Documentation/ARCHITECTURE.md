@@ -498,7 +498,8 @@ Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and spar
 
 A glow does not light the things around it, a `Lamp` does: a point without shadows that every surface, the grass, the
 water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
-the newest first. Without a lamp the loop in the shaders ends at once.
+the newest first. Without a lamp the shaders skip all of it. The grass is lit at the corners of its blades and not in every
+pixel: a blade is so small that nobody sees the difference.
 
 **Light that is no part of the world** (`Beacon`) shows the player where to go and what to take. One shader draws three
 kinds: a soft ring at any height, a piece of a round wall of light, and the outline of a box. The outline needs no second
