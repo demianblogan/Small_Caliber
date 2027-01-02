@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Audio/Sound.h"
 #include "Core/Math/RandomGenerator.h"
 #include "Gameplay/BorderTape.h"
 #include "Gameplay/DrivingMap.h"
@@ -7,6 +8,7 @@
 #include "Gameplay/FlyingDebris.h"
 #include "Gameplay/FlyingGlows.h"
 #include "Gameplay/FlyingShells.h"
+#include "Gameplay/GameSounds.h"
 #include "Gameplay/HitShock.h"
 #include "Gameplay/HitSigns.h"
 #include "Gameplay/Level.h"
@@ -170,6 +172,12 @@ namespace SmallCaliber::Gameplay
         // Since the start of the level, between the last two ticks.
         [[nodiscard]] double GetTime(float interpolationFactor) const noexcept;
 
+        // What could be heard since the last call, wherever it was.
+        [[nodiscard]] std::vector<Audio::SoundEvent> TakeSounds();
+
+        // What goes on and is heard all the time, after the last tick.
+        [[nodiscard]] std::vector<Audio::SoundLoop> FindSoundLoops() const;
+
         // For measurements, which must not end with the tank. Shells still hit it, but do no harm.
         void SetPlayerInvulnerable(bool isInvulnerable) noexcept;
 
@@ -237,6 +245,9 @@ namespace SmallCaliber::Gameplay
         // A player has lost health.
         void ShakePlayer(const glm::vec3& direction, float lostHealth);
 
+        // Updates the missions, and a player who has come to a place hears it.
+        void UpdateMissionStates();
+
         // Where the players are. After their end, where the last of them was.
         [[nodiscard]] glm::vec3 FindPlayers() const;
 
@@ -278,6 +289,10 @@ namespace SmallCaliber::Gameplay
         // What the renderer does not know yet.
         std::vector<Renderer::TrackPrint> m_newTrackPrints;
         bool m_areTracksErased = true;
+
+        std::vector<Audio::SoundEvent> m_newSounds; // Nobody has taken them yet
+        BirdSongs m_birdSongs;
+        float m_tickLength = 1.0f; // Of the last tick, in seconds
 
         FlyingShells m_shells;
         FlyingGlows m_glows;

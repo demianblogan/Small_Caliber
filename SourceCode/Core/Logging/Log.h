@@ -27,6 +27,7 @@ namespace SmallCaliber::Core
     // The module a message comes from. A new module adds its own value.
     enum class LogCategory
     {
+        Audio,
         Core,
         Gameplay,
         Input,
@@ -36,7 +37,7 @@ namespace SmallCaliber::Core
     };
 
     // In the order of the values.
-    inline constexpr std::array<std::string_view, 6> LogCategoryNames{"Core",     "Gameplay", "Input",
+    inline constexpr std::array<std::string_view, 7> LogCategoryNames{"Audio",    "Core",     "Gameplay", "Input",
                                                                       "Platform", "Renderer", "UI"};
 
     struct LogSettings

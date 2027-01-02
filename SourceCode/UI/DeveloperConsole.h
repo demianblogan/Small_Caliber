@@ -5,6 +5,7 @@
 #include "Platform/DisplayResolutions.h"
 #include "Renderer/AntiAliasing.h"
 #include "Renderer/SceneLight.h"
+#include "UI/AudioWindow.h"
 #include "UI/ControlsWindow.h"
 #include "UI/DrivingViewSettings.h"
 #include "UI/GameplayWindow.h"
@@ -39,7 +40,8 @@ namespace SmallCaliber::UI
                   const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                   const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, const Gameplay::LevelCatalog& levels,
-                  std::string_view currentLevel, std::optional<bool> isEditorOpen, Core::LogHistory& logHistory);
+                  std::string_view currentLevel, std::optional<bool> isEditorOpen, Audio::SoundMix& soundMix,
+                  Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem, Core::LogHistory& logHistory);
 
         // True once after the editor of the levels was chosen in the bar: it opens or closes.
         [[nodiscard]] bool TakeEditorSwitch() noexcept;
@@ -56,6 +58,9 @@ namespace SmallCaliber::UI
         // What was chosen in the menu Driving.
         [[nodiscard]] const DrivingViewSettings& GetDrivingView() const noexcept;
 
+        // What the window Audio lets the developer hear: it can mute sounds and play them.
+        [[nodiscard]] const AudioWindow& GetAudioWindow() const noexcept;
+
         // True while the mouse holds a slider: its value changes in every frame and is not worth saving yet.
         [[nodiscard]] bool IsChanging() const;
 
@@ -69,6 +74,7 @@ namespace SmallCaliber::UI
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
         TanksWindow m_tanksWindow;
+        AudioWindow m_audioWindow;
         DrivingViewSettings m_drivingView;
         LogWindow m_logWindow;
     };

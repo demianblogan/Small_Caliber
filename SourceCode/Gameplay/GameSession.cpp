@@ -12,6 +12,7 @@
 #include "Gameplay/EnemySenses.h"
 #include "Gameplay/ExhaustSmoke.h"
 #include "Gameplay/Fires.h"
+#include "Gameplay/GameSounds.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/HullSway.h"
 #include "Gameplay/LooseParts.h"
@@ -453,6 +454,7 @@ namespace SmallCaliber::Gameplay
         m_time = 0.0;
         m_newTrackPrints.clear();
         m_areTracksErased = true;
+        m_newSounds.clear();
         m_shells.Clear();
         m_glows.Clear();
         m_shockWaves.Clear();
@@ -528,6 +530,20 @@ namespace SmallCaliber::Gameplay
     glm::vec3 GameSession::FindPlayers() const
     {
         return m_registry.view<const Player>().empty() ? m_lastPlayerPlace : FindMiddleOfPlayers(m_registry);
+    }
+
+    std::vector<Audio::SoundEvent> GameSession::TakeSounds()
+    {
+        return std::exchange(m_newSounds, {});
+    }
+
+    std::vector<Audio::SoundLoop> GameSession::FindSoundLoops() const
+    {
+        std::vector<Audio::SoundLoop> loops;
+        AddTankLoops(m_registry, m_ground, m_tickLength, loops);
+        AddLandscapeLoops(m_registry, m_ground, GetPlayerPlace(), m_time, loops);
+
+        return loops;
     }
 
     float GameSession::GetPlayerHealth() const
@@ -668,6 +684,7 @@ namespace SmallCaliber::Gameplay
     {
         PROFILE_ZONE("Tick");
 
+        m_tickLength = seconds;
         m_previousTime = m_time;
         m_time += double{seconds};
 
@@ -741,6 +758,7 @@ namespace SmallCaliber::Gameplay
         for (const ShellHit& hit : hits)
         {
             AddShellImpact(m_registry, hit, m_ground, impactEffects);
+            AddHitSounds(m_registry, hit, m_ground, m_newSounds);
             FeelHit(m_registry, hit); // First, so who is hit looks to the player and not to the explosion
             HearExplosion(m_registry, hit);
             HitThings(m_registry, m_physics, hit, m_effectRandom, m_debris);
@@ -754,7 +772,10 @@ namespace SmallCaliber::Gameplay
         for (const Shot& shot : FireGuns(m_registry, m_physics, seconds, m_shells))
         {
             AddMuzzleBlast(m_registry, shot, m_ground, m_effectRandom, m_glows, m_puffs, m_shockWaves, m_waterMotion);
-            if (m_registry.all_of<Player>(shot.tank))
+            const bool isOwnShot = m_registry.all_of<Player>(shot.tank);
+            m_newSounds.push_back({.sound = isOwnShot ? Audio::Sound::Shot : Audio::Sound::ScoutShot,
+                                   .place = isOwnShot ? std::nullopt : std::optional(shot.muzzle)});
+            if (isOwnShot)
             {
                 ++m_counts.shots;
                 HearShot(m_registry, shot.muzzle);
@@ -763,15 +784,28 @@ namespace SmallCaliber::Gameplay
                     m_camera.Kick(-shot.direction);
             }
         }
+        AddBreakingSounds(m_registry, seconds, m_newSounds);
+        m_birdSongs.Update(m_registry, GetPlayerPlace(), seconds, m_newSounds);
         m_missionSigns.Update(m_missionStates, m_registry, m_physics, seconds, m_effectRandom, m_glows);
         if (m_result.has_value())
             return;
 
         const bool isPlayerLeft = !m_registry.view<const Player>().empty();
         if (isPlayerLeft)
-            UpdateMissions(m_missions, m_registry, m_missionStates);
+            UpdateMissionStates();
         if (const std::optional<bool> isWon = FindOutcome(m_missionStates, isPlayerLeft); isWon.has_value())
             m_result = LevelResult{.isWon = *isWon, .time = m_time, .starSeconds = m_starSeconds, .counts = m_counts};
+    }
+
+    void GameSession::UpdateMissionStates()
+    {
+        const std::vector<MissionState> previousStates = m_missionStates;
+        UpdateMissions(m_missions, m_registry, m_missionStates);
+        for (std::size_t index = 0; index < m_missions.size(); ++index)
+            if (m_missions[index].kind == MissionKind::ReachPlace && m_missionStates[index].result == MissionResult::Done &&
+                previousStates[index].result != MissionResult::Done)
+                m_newSounds.push_back(
+                    {.sound = m_missionSigns.HasCrate(index) ? Audio::Sound::CrateReward : Audio::Sound::Circle});
     }
 
     void GameSession::TakeDamage(const ShellHit& hit, ImpactEffects& effects)
@@ -812,6 +846,8 @@ namespace SmallCaliber::Gameplay
         const bool isPlayer = m_registry.all_of<Player>(tank);
         if (isPlayer)
             m_lastPlayerPlace = position;
+        m_newSounds.push_back(
+            {.sound = Audio::Sound::TankDestroyed, .place = isPlayer ? std::nullopt : std::optional(position)});
         AddTankExplosion(position, m_registry.get<World::Appearance>(tank).paintColor, m_ground, effects);
         WreckTank(m_registry, m_physics, tank, hit, *m_lastWreckKind, m_ground, m_effectRandom);
 

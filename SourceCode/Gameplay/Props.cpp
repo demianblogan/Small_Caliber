@@ -1,5 +1,6 @@
 #include "Gameplay/Props.h"
 
+#include "Gameplay/GameSounds.h"
 #include "Gameplay/MissionSigns.h"
 #include "Gameplay/ModelLoading.h"
 #include "Gameplay/Solid.h"
@@ -76,6 +77,47 @@ namespace SmallCaliber::Gameplay
                 case PropKind::Campfire:
                 case PropKind::Mushrooms:
                     return Breakage{};
+                default:
+                    return std::nullopt;
+            }
+        }
+
+        // Nothing for a thing that stays whole, and for the crate of the player, which is taken.
+        std::optional<Audio::Sound> GetBreakingSound(PropKind kind)
+        {
+            switch (kind)
+            {
+                case PropKind::RailFence:
+                case PropKind::RailFencePost:
+                case PropKind::PicketFence:
+                case PropKind::PicketFencePost:
+                case PropKind::Signpost:
+                case PropKind::Crate:
+                case PropKind::AmmoBoxes:
+                case PropKind::RadioTable:
+                case PropKind::Lookout:
+                case PropKind::SawShed:
+                case PropKind::SawBench:
+                case PropKind::Campfire:
+                    return Audio::Sound::Fence;
+                case PropKind::LogPile:
+                case PropKind::ThickLogs:
+                case PropKind::PlankStack:
+                case PropKind::LogCart:
+                    return Audio::Sound::Logs;
+                case PropKind::SandbagWall:
+                case PropKind::SandbagArc:
+                    return Audio::Sound::Sandbags;
+                case PropKind::HayBale:
+                case PropKind::HayCart:
+                    return Audio::Sound::Hay;
+                case PropKind::Barrel:
+                case PropKind::BlueBarrel:
+                    return Audio::Sound::Barrel;
+                case PropKind::RidgeTent:
+                case PropKind::CamouflageNet:
+                case PropKind::Reeds:
+                    return Audio::Sound::Bush;
                 default:
                     return std::nullopt;
             }
@@ -332,6 +374,8 @@ namespace SmallCaliber::Gameplay
             {
                 const Breakable& thing = registry.emplace<Breakable>(
                     prop, CreateBreakable(models.breakableParts[std::to_underlying(place.kind)], *breakage));
+                if (const std::optional<Audio::Sound> sound = GetBreakingSound(place.kind); sound.has_value())
+                    registry.emplace<BreakingSound>(prop, BreakingSound{.sound = *sound});
                 if (const std::optional<Physics::Box> target = FindTarget(thing, registry.get<World::Placement>(prop));
                     target.has_value() && !IsBarrier(place.kind) && CanBeShot(place.kind))
                     bodies.push_back(physics.AddTarget(*target, IsFence(place.kind) ? Physics::ObstacleHeight::Cover

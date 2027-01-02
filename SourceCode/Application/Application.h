@@ -2,6 +2,8 @@
 
 #include "Application/LaunchOptions.h"
 #include "Application/MeasuringRun.h"
+#include "Audio/SoundMix.h"
+#include "Audio/SoundSystem.h"
 #include "Core/Logging/LogHistory.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
@@ -26,6 +28,7 @@
 #include "UI/ArmorBarMotion.h"
 #include "UI/DeveloperConsole.h"
 #include "UI/EnemyBarsMotion.h"
+#include "UI/InterfaceSounds.h"
 #include "UI/MissionNoteMotion.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
@@ -67,9 +70,9 @@ namespace SmallCaliber
 
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                    Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
-                    Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
-                    bool isEditorAvailable);
+                    Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem, Audio::SoundMixFile soundMixFile,
+                    Gameplay::TankBalanceFile balanceFile, Levels levels, Gameplay::GameSession gameSession,
+                    std::optional<MeasuringRun> measuringRun, bool isTakingPicture, bool isEditorAvailable);
 
         // For how many seconds the report at the end of the level has been shown. Empty while there is none.
         [[nodiscard]] std::optional<float> FindReportAge() const;
@@ -107,6 +110,10 @@ namespace SmallCaliber
         void PrepareMeasuredFrame(float aspectRatio);
         void FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize);
 
+        // Lets the player hear what has happened in the ticks of this frame, and what goes on. The time is the one since the
+        // last frame.
+        void PlaySounds(float seconds);
+
         // Passes the settings on to the window. Returns the size of the picture that they ask for.
         [[nodiscard]] Platform::WindowSize ApplyDisplaySettings();
 
@@ -127,6 +134,10 @@ namespace SmallCaliber
         Platform::Gamepads m_gamepads;
         Platform::DebugInterface m_debugInterface;
         Renderer::RenderSystem m_renderSystem;
+        Audio::SoundSystem m_soundSystem;
+        Audio::SoundMixFile m_soundMixFile;
+        Audio::SoundMix m_soundMix;
+        UI::InterfaceSounds m_interfaceSounds;
 
         Gameplay::TankBalanceFile m_balanceFile;
         Gameplay::TankBalance m_balance;

@@ -23,6 +23,7 @@ line there too.
 | fmt                       | 12.2.1     | MIT                    | Formatting of text inside spdlog            | https://github.com/fmtlib/fmt                                    |
 | glm                       | 1.0.3      | MIT                    | Vectors and matrices                        | https://github.com/g-truc/glm                                    |
 | JSON for Modern C++       | 3.12.0     | MIT                    | Reading and writing settings                | https://github.com/nlohmann/json                                 |
+| miniaudio                 | 0.11.26    | MIT-0 or Public Domain | Playing sounds                              | https://miniaud.io                                               |
 | NVIDIA DLSS SDK           | 310.9.16   | NVIDIA RTX SDKs license | Smoothing the picture, `DLSS/nvngx_dlss.dll` | https://github.com/NVIDIA/DLSS                            |
 | SDL                       | 3.4.22     | Zlib                   | The window and input                        | https://www.libsdl.org                                           |
 | spdlog                    | 1.17.0     | MIT                    | The log                                     | https://github.com/gabime/spdlog                                 |

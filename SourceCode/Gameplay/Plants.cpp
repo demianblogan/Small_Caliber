@@ -1,5 +1,6 @@
 #include "Gameplay/Plants.h"
 
+#include "Gameplay/GameSounds.h"
 #include "Gameplay/PlantMotion.h"
 #include "Gameplay/Solid.h"
 #include "World/Components.h"
@@ -52,6 +53,7 @@ namespace SmallCaliber::Gameplay
                        });
             registry.emplace<World::Pose>(plant);
             Plant& added = registry.emplace<Plant>(plant, Plant{.kind = place.kind});
+            registry.emplace<PlantSound>(plant);
             if (traits.size != PlantSize::Bush)
             {
                 added.obstacle = physics.AddRoundObstacle(glm::vec3(place.x, 0.0f, place.z), traits.trunkRadius * place.scale);
