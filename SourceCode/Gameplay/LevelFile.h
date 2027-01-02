@@ -10,7 +10,8 @@
 namespace SmallCaliber::Gameplay
 {
     // A level as JSON, short enough to be written by hand: every thing has a line of its own, and what is as usual (no
-    // rotation, the ordinary size) is left out. The painted ground is not in it.
+    // rotation, the ordinary size) is left out. The painted ground and
+    // the texts are not in it.
     [[nodiscard]] std::string ConvertToJSON(const Level& level);
 
     // Unlike the settings, a level with a mistake is not loaded at all: a tree that silently disappears would be found much
@@ -21,7 +22,7 @@ namespace SmallCaliber::Gameplay
     // painted ground.
     [[nodiscard]] std::filesystem::path GetPaintedGroundPath(const std::filesystem::path& levelPath);
 
-    // Both files of the level. The messages contain the path.
+    // All files of the level. Its texts are only read and never written. The messages contain the path.
     [[nodiscard]] std::expected<Level, std::string> LoadLevel(const std::filesystem::path& path);
     [[nodiscard]] std::expected<void, std::string> SaveLevel(const std::filesystem::path& path, const Level& level);
 

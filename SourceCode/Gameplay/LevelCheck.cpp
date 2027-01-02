@@ -241,6 +241,25 @@ namespace SmallCaliber::Gameplay
                                          point});
             }
         }
+
+        void CheckMissions(const Level& level, std::vector<LevelProblem>& problems)
+        {
+            // The editor shows two lists, so each has its own numbers.
+            int mainCount = 0;
+            int additionalCount = 0;
+            for (const Mission& mission : level.missions)
+            {
+                const std::string name = mission.isAdditional ? std::format("The additional mission {}", ++additionalCount)
+                                                              : std::format("The main mission {}", ++mainCount);
+                if (!mission.type.has_value())
+                    problems.push_back(LevelProblem{.message = name + " has no type"});
+                if (mission.text.empty())
+                    problems.push_back(LevelProblem{.message = name + " has no text"});
+                else if (!level.texts.contains(mission.text))
+                    problems.push_back(LevelProblem{
+                        .message = std::format("{} has the text \"{}\", which is not in Texts.json", name, mission.text)});
+            }
+        }
     }
 
     std::vector<LevelProblem> CheckLevel(const Level& level)
@@ -253,6 +272,7 @@ namespace SmallCaliber::Gameplay
             starts.push_back(Start{std::format("The enemy at {}", Format(enemy.place)), enemy.place});
 
         std::vector<LevelProblem> problems;
+        CheckMissions(level, problems);
         std::vector<bool> areFree;
         for (std::size_t index = 0; index < starts.size(); ++index)
         {

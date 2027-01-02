@@ -44,8 +44,6 @@ namespace SmallCaliber::Gameplay
         constexpr Range WidthRange{0.5f, 50.0f};
         constexpr Range RadiusRange{MinEllipseRadius, MaxEllipseRadius};
         constexpr Range MissionRadiusRange{1.0f, 50.0f};
-        constexpr int MinStarSeconds = 10;
-        constexpr int MaxStarSeconds = 3600;
         constexpr Range BlockSizeRange{MinBlockSize, MaxBlockSize};
         constexpr Range ColorRange{0.0f, 1.0f};
         constexpr Range BrightnessRange{0.0f, 100.0f};
@@ -160,16 +158,16 @@ namespace SmallCaliber::Gameplay
 
         JSON ConvertMission(const Mission& mission)
         {
-            JSON object;
-            object["kind"] = MissionNames[static_cast<std::size_t>(mission.kind)];
-            object["title"] = mission.title;
+            JSON object = JSON::object();
+            if (mission.type.has_value())
+                object["type"] = MissionTypeNames[static_cast<std::size_t>(*mission.type)];
+            if (!mission.text.empty())
+                object["text"] = mission.text;
             if (mission.isAdditional)
                 object["is_additional"] = true;
             if (mission.isHidden)
                 object["is_hidden"] = true;
-            if (mission.enemy.has_value())
-                object["enemy"] = EnemyNames[static_cast<std::size_t>(*mission.enemy)];
-            if (mission.kind == MissionKind::ReachPlace)
+            if (mission.type == MissionType::ReachPlace)
             {
                 object["place"] = ConvertPoint(mission.place);
                 object["radius"] = ConvertNumber(mission.radius);
@@ -662,34 +660,32 @@ namespace SmallCaliber::Gameplay
             return enemy;
         }
 
+        // Without a type or a text it is not finished, which is no mistake: the editor has to be able to save it.
         Mission ReadMission(LevelReader& reader, const JSON& object)
         {
             Mission mission{
-                .kind = reader.ReadKind<MissionKind>(object, MissionNames),
-                .title = reader.ReadText(object, "title"),
                 .isAdditional = reader.ReadFlagOr(object, "is_additional", false),
                 .isHidden = reader.ReadFlagOr(object, "is_hidden", false),
             };
-            if (mission.title.empty())
-                reader.Report(object, "a mission needs a \"title\"");
-
-            if (mission.kind == MissionKind::ReachPlace)
+            if (reader.Find(object, "text") != nullptr)
+                mission.text = reader.ReadText(object, "text");
+            if (reader.Find(object, "type") != nullptr)
             {
-                reader.CheckKeys(object, {"kind", "title", "is_additional", "is_hidden", "place", "radius"});
+                const std::string name = reader.ReadText(object, "type");
+                const std::optional<std::size_t> type = LevelReader::FindName(name, MissionTypeNames);
+                if (!type.has_value())
+                    reader.Report(object, std::format("there is no type of a mission \"{}\"", name));
+                mission.type = static_cast<MissionType>(type.value_or(0));
+            }
+
+            if (mission.type == MissionType::ReachPlace)
+            {
+                reader.CheckKeys(object, {"type", "text", "is_additional", "is_hidden", "place", "radius"});
                 mission.place = reader.ReadPoint(object, "place", PlaceRange);
                 mission.radius = reader.ReadNumber(object, "radius", MissionRadiusRange);
-                return mission;
             }
-
-            reader.CheckKeys(object, {"kind", "title", "is_additional", "is_hidden", "enemy"});
-            if (reader.Find(object, "enemy") != nullptr)
-            {
-                const std::string name = reader.ReadText(object, "enemy");
-                const std::optional<std::size_t> enemy = LevelReader::FindName(name, EnemyNames);
-                if (!enemy.has_value())
-                    reader.Report(object, std::format("there is no enemy \"{}\"", name));
-                mission.enemy = static_cast<EnemyKind>(enemy.value_or(0));
-            }
+            else
+                reader.CheckKeys(object, {"type", "text", "is_additional", "is_hidden"});
 
             return mission;
         }
@@ -962,6 +958,12 @@ namespace SmallCaliber::Gameplay
             return std::unexpected(std::move(paintedGround.error()));
 
         level->paintedGround = std::move(*paintedGround);
+
+        std::expected<LevelTexts, std::string> texts = LoadLevelTexts(GetLevelTextsPath(path));
+        if (!texts.has_value())
+            return std::unexpected(std::move(texts.error()));
+
+        level->texts = std::move(*texts);
 
         return level;
     }

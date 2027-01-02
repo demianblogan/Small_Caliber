@@ -26,7 +26,7 @@ next*. It is reviewed after every release.
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
 | 0.5     | First Battle  | ✅     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; all sounds of level 1; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 🔨    | Levels 1 to 5, finished, one leads to the next: the missions are set in the editor, the best results are saved; the tutorial, vibration of the gamepad; the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind, a storm; waves, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; messages by radio |
+| 0.6     | First Campaign | 🔨    | Levels 1 to 5, finished, one leads to the next: the missions are set in the editor, the best results are saved; the tutorial, vibration of the gamepad; the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind, a storm; waves, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, settings, the sounds of the new levels; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |

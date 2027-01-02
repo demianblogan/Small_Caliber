@@ -41,6 +41,9 @@ namespace SmallCaliber::Editor
         // What has to take the place of the level, as a change that can be undone.
         [[nodiscard]] std::optional<Gameplay::Level> TakeNewLevel() noexcept;
 
+        // Once after another program has written the texts of the level.
+        [[nodiscard]] std::optional<Gameplay::LevelTexts> TakeNewTexts() noexcept;
+
         // True once after the list of the levels has to be read again.
         [[nodiscard]] bool TakeCatalogChange() noexcept;
 
@@ -67,6 +70,8 @@ namespace SmallCaliber::Editor
         // Returns false if it has not worked, or if there is a question first.
         bool Save(const Gameplay::Level& level);
 
+        void FindNewTexts();
+
         // Returns true if another program has changed the file and there is a question about it now.
         bool FindOutsideChange();
 
@@ -88,6 +93,7 @@ namespace SmallCaliber::Editor
 
         std::optional<std::string> m_chosenLevel;
         std::optional<Gameplay::Level> m_newLevel;
+        std::optional<Gameplay::LevelTexts> m_newTexts;
         bool m_isCatalogChanged = false;
         bool m_isAutosaveUnwanted = false; // The designer leaves the level without its changes
 

@@ -3,6 +3,7 @@
 #include "Editor/BorderChanges.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
+#include "Editor/MissionSection.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelCheck.h"
 #include "Input/InputDevices.h"
@@ -20,13 +21,16 @@
 
 namespace SmallCaliber::Editor
 {
-    // Changes what belongs to the whole level: its title, its border, its land and its light. It also says what is wrong with
-    // the level.
+    // Changes what belongs to the whole level: its title, its missions, its border, its land and its light. It also says what
+    // is wrong with the level.
     class LevelTool
     {
     public:
         // Nothing is chosen or held any more.
         void Reset() noexcept;
+
+        // Another level is open.
+        void StartLevel() noexcept;
 
         // The level has become another one: what the check has found may be wrong now.
         void ForgetProblems() noexcept;
@@ -80,7 +84,7 @@ namespace SmallCaliber::Editor
 
         void DrawBorder(const LevelPainter& painter, const Gameplay::Level& level) const;
         static void DrawTanks(const LevelPainter& painter, const Gameplay::Level& level);
-        void DrawInspector(LevelHistory& history);
+        void DrawInspector(LevelHistory& history, glm::vec2 middleOfPicture);
         void DrawTitle(LevelHistory& history);
         void DrawBorderNumbers(LevelHistory& history);
         void DrawLand(LevelHistory& history);
@@ -106,6 +110,8 @@ namespace SmallCaliber::Editor
         static constexpr std::size_t MaxTitleLength = 64;
         std::array<char, MaxTitleLength> m_title{};
         bool m_isTitleTyped = false;
+
+        MissionSection m_missionSection;
 
         std::string m_mistake;                                         // Why the last change of the border was not made
         std::optional<std::vector<Gameplay::LevelProblem>> m_problems; // Empty before the check

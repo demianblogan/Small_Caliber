@@ -279,7 +279,7 @@ namespace SmallCaliber::Gameplay
         for (std::size_t index = 0; index < missions.size(); ++index)
         {
             const Mission& mission = missions[index];
-            if (mission.kind == MissionKind::ReachPlace)
+            if (mission.type == MissionType::ReachPlace)
                 m_signs.push_back(Sign{.mission = index,
                                        .place = glm::vec3(mission.place.x, ground.ReadHeight(mission.place), mission.place.y),
                                        .radius = mission.radius,

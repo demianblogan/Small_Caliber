@@ -32,6 +32,7 @@ add_executable(SmallCaliberTests
     Editor/LevelDocumentTests.cpp
     Editor/LevelFilesTests.cpp
     Editor/LevelHistoryTests.cpp
+    Editor/MissionChangesTests.cpp
     Editor/RouteChangesTests.cpp
     Editor/ThingCatalogTests.cpp
     Gameplay/AimAssistTests.cpp
@@ -61,6 +62,7 @@ add_executable(SmallCaliberTests
     Gameplay/LevelCatalogTests.cpp
     Gameplay/LevelCheckTests.cpp
     Gameplay/LevelFileTests.cpp
+    Gameplay/LevelTextsTests.cpp
     Gameplay/LevelItemsTests.cpp
     Gameplay/LevelResultTests.cpp
     Gameplay/MissionSignsTests.cpp

@@ -159,7 +159,7 @@ namespace SmallCaliber::Gameplay
         // From FullPlayerHealth down to 0, when the tank of the first player is destroyed.
         [[nodiscard]] float GetPlayerHealth() const;
 
-        // In the order of the level.
+        // In the order of the level, without the missions that are not finished.
         [[nodiscard]] std::span<const MissionState> GetMissions() const noexcept;
 
         // Empty until the level is won or lost. Then the battle goes on without an end: nobody harms the players any more, and
@@ -282,7 +282,8 @@ namespace SmallCaliber::Gameplay
         std::vector<BorderCorner> m_border;
         StartPlace m_playerStart;
         std::vector<EnemyPlace> m_enemies; // As the level has them
-        std::vector<Mission> m_missions;
+        LevelTexts m_texts;
+        std::vector<Mission> m_missions;           // Without those that are not finished
         std::vector<MissionState> m_missionStates; // In the same order
         MissionSigns m_missionSigns;
         std::optional<int> m_starSeconds;

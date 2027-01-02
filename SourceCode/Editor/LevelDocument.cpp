@@ -19,6 +19,7 @@ namespace SmallCaliber::Editor
 
         // The times first: if a file changes between both lines, that is noticed later.
         m_fileTimes = ReadFileTimes();
+        m_textsTime = ReadTextsTime();
         const std::expected<Level, std::string> savedLevel = Gameplay::LoadLevel(GetPath());
         m_saved = savedLevel.has_value() ? CreateContent(*savedLevel) : Content();
         CompareContents();
@@ -83,6 +84,13 @@ namespace SmallCaliber::Editor
         if (!level.has_value())
             return std::unexpected(std::move(level.error()));
 
+        // The copy has no texts of its own.
+        std::expected<Gameplay::LevelTexts, std::string> texts =
+            Gameplay::LoadLevelTexts(Gameplay::GetLevelTextsPath(GetPath()));
+        if (!texts.has_value())
+            return std::unexpected(std::move(texts.error()));
+
+        level->texts = std::move(*texts);
         const Content content = CreateContent(*level);
 
         return content == m_current || content == m_saved ? std::nullopt : std::optional(std::move(*level));
@@ -128,6 +136,26 @@ namespace SmallCaliber::Editor
         CompareContents();
 
         return m_isChanged ? std::optional(std::move(*level)) : std::nullopt;
+    }
+
+    std::expected<std::optional<Gameplay::LevelTexts>, std::string> LevelDocument::LoadNewTexts()
+    {
+        const std::filesystem::file_time_type time = ReadTextsTime();
+        if (time == m_textsTime)
+            return std::nullopt;
+
+        m_textsTime = time;
+
+        return Gameplay::LoadLevelTexts(Gameplay::GetLevelTextsPath(GetPath()))
+            .transform([](Gameplay::LevelTexts texts) { return std::optional(std::move(texts)); });
+    }
+
+    std::filesystem::file_time_type LevelDocument::ReadTextsTime() const
+    {
+        std::error_code error;
+        const auto time = std::filesystem::last_write_time(Gameplay::GetLevelTextsPath(GetPath()), error);
+
+        return error ? std::filesystem::file_time_type::min() : time;
     }
 
     bool LevelDocument::Content::operator==(const Content& other) const

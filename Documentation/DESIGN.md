@@ -196,8 +196,6 @@ military academy and goes into the first battle. What happens in each level is i
 
 - **Briefing.** The loading screen of every level tells in a text where the player goes, what there is to
   do, and which enemies and friends are there, and how many.
-- **Radio.** Short messages during the level go on with the story and tell of new tasks. They do not
-  stop the game.
 
 **Tutorial.** In level 1 a book explains how to play. The game stops while it is open. It comes three times at the start, for
 driving, the turret and firing, and later where a small book above a ring on the ground marks it. The pictures move as in the
@@ -263,6 +261,7 @@ written.
 | Question | Decided in |
 |----------|------------|
 | The places of levels 21–30 | 0.8 |
+| Whether short messages by radio are needed: the note with the missions may say enough | Later |
 | Whether a hint shows where enemies outside of the picture are; levels 1–5 do without it | 0.7 |
 | The final list of enemies | One by one |
 | The list of bonuses | One by one |

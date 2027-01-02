@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gameplay/EnemyRanges.h"
+#include "Gameplay/LevelTexts.h"
 #include "Gameplay/Plants.h"
 #include "Gameplay/Props.h"
 #include "Renderer/SceneLight.h"
@@ -31,6 +32,8 @@ namespace SmallCaliber::Gameplay
     constexpr int MinGroveDensity = 10;
     constexpr int MaxGroveDensity = 200;
     constexpr int MaxGroveSeed = 9999;
+    constexpr int MinStarSeconds = 10;
+    constexpr int MaxStarSeconds = 3600;
 
     // A corner of the area where tanks can drive. The next corner of the list is connected with it, the last one with the
     // first.
@@ -85,24 +88,22 @@ namespace SmallCaliber::Gameplay
         bool isPursuitEndless = false;        // It chases the player over the whole level
     };
 
-    enum class MissionKind
+    enum class MissionType
     {
-        DestroyEnemies,
-        ReachPlace, // A main mission of this kind counts only when those before it are done
+        DestroyTargets, // So far these are all enemies of the level
+        ReachPlace,     // A main mission of this type counts only when those before it are done
     };
 
-    // In the order of MissionKind.
-    inline constexpr std::array<std::string_view, 2> MissionNames{"DestroyEnemies", "ReachPlace"};
+    // In the order of MissionType.
+    inline constexpr std::array<std::string_view, 2> MissionTypeNames{"DestroyTargets", "ReachPlace"};
 
     // What the player has to do. A level is won with all main missions; an additional one only brings an advantage.
     struct Mission
     {
-        MissionKind kind = MissionKind::DestroyEnemies;
-        std::string title;
+        std::optional<MissionType> type; // Empty: the designer has not decided it yet
+        std::string text;                // Its name in Level::texts, or empty
         bool isAdditional = false;
         bool isHidden = false; // The player learns of it when the missions before it are done
-
-        std::optional<EnemyKind> enemy; // For DestroyEnemies. Empty: all of them
 
         // For ReachPlace.
         glm::vec2 place{0.0f};
@@ -196,6 +197,7 @@ namespace SmallCaliber::Gameplay
     struct Level
     {
         std::string title;
+        LevelTexts texts; // Have a file of their own
         Renderer::SceneLight light;
         std::vector<BorderCorner> border;
         int landMargin = UsualLandMargin; // How far the land goes on outside of the border, in meters

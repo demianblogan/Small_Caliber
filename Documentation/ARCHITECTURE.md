@@ -1031,7 +1031,7 @@ what is near the picture has to be drawn.
   destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with the shapes of Dear ImGui
   behind the windows of the tools.
 - **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
-  (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
+  (`MissionState`). `DestroyTargets` counts all enemies so far. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
   will need them.
 - **The light at a place to reach** (`MissionSigns`) needs nothing in the level file but the mission. The place is a green
@@ -1087,8 +1087,8 @@ what is near the picture has to be drawn.
       {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
   ],
   "missions": [
-      {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
-      {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7}
+      {"type": "DestroyTargets", "text": "DestroyScouts"},
+      {"type": "ReachPlace", "text": "ReachCamp", "is_hidden": true, "place": [3, -30], "radius": 7}
   ],
   "star_seconds": 120,
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
@@ -1102,8 +1102,12 @@ what is near the picture has to be drawn.
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
   `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
-  no such star. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
+  no such star. A mission without a type or a text is not finished: the game leaves it out, and the check of the levels reports it.
+  `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
+- **The texts of a level** (`LevelTexts`) lie beside it in `Texts.json`, and a mission has only the name of its text. Every text
+  has its languages side by side, so that a translator sees all of them: `"ReachCamp": {"english": "Reach the camp"}`. People write
+  this file, never the editor, which only lets one choose a text and reads the file again as soon as it has changed.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
   same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall
@@ -1299,6 +1303,10 @@ developer console and not of the menus of the game. It opens from the bar of the
   goes on outside of it (`land_margin`, everything farther away is hidden in the editor), and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
   on a side makes a new corner, Del removes one, and every side can have a tape or none.
+- **The missions** are a part of the same panel, `MissionSection`: the main and the additional ones in two lists, as on the note of
+  the player, and below them the fields of the chosen one. `MissionChanges` has the rules without the interface: a mission
+  that gets another type keeps only what this type needs, and each of the two lists has an order of its own. The time for the star
+  is there, too.
 - **A border that a level file would refuse is never made.** The file and the editor ask the same
   function, `FindBorderMistake`. While such a border is pulled it is red and says why.
 - **The light** has the same sliders as the developer console (`DrawLightControls`). It is seen at once, but becomes a step of

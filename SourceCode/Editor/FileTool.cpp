@@ -30,6 +30,7 @@ namespace SmallCaliber::Editor
         m_question = Question::None;
         m_offeredLevel.reset();
         m_newLevel.reset();
+        m_newTexts.reset();
         m_secondsSinceLook = 0.0f;
 
         std::expected<std::optional<Level>, std::string> autosave = m_document.LoadAutosave();
@@ -75,8 +76,8 @@ namespace SmallCaliber::Editor
 
         if (isSavePressed && IsLevelChanged())
             Save(level);
-        else if (m_secondsSinceLook >= SecondsBetweenLooks)
-            FindOutsideChange();
+        else if (m_secondsSinceLook >= SecondsBetweenLooks && !FindOutsideChange())
+            FindNewTexts();
     }
 
     void FileTool::RequestLevel(std::string name)
@@ -100,6 +101,11 @@ namespace SmallCaliber::Editor
     std::optional<Level> FileTool::TakeNewLevel() noexcept
     {
         return std::exchange(m_newLevel, std::nullopt);
+    }
+
+    std::optional<Gameplay::LevelTexts> FileTool::TakeNewTexts() noexcept
+    {
+        return std::exchange(m_newTexts, std::nullopt);
     }
 
     bool FileTool::TakeCatalogChange() noexcept
@@ -157,6 +163,16 @@ namespace SmallCaliber::Editor
         Log::Write(LogCategory::Gameplay, LogLevel::Info, "The level {} was saved", GetLocation().name);
 
         return true;
+    }
+
+    void FileTool::FindNewTexts()
+    {
+        std::expected<std::optional<Gameplay::LevelTexts>, std::string> texts = m_document.LoadNewTexts();
+        if (texts.has_value())
+            m_newTexts = std::move(*texts);
+        else
+            ReportMistake(
+                std::format("The new texts of the level are not used, because their file has a mistake.\n{}", texts.error()));
     }
 
     bool FileTool::FindOutsideChange()

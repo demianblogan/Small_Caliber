@@ -46,6 +46,22 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    TEST(LevelCheckTests, MissionsHaveToBeFinished)
+    {
+        Level level = CreateGoodLevel();
+        level.texts = {{"All", "Destroy all"}};
+        level.missions = {{.type = MissionType::DestroyTargets, .text = "All"}};
+        EXPECT_EQ(Check(level), "");
+
+        level.missions = {{.text = "All"},
+                          {.type = MissionType::DestroyTargets, .isAdditional = true},
+                          {.type = MissionType::ReachPlace, .text = "Camp"}};
+        const std::string text = Check(level);
+        EXPECT_TRUE(Contains(text, "main mission 1 has no type")) << text;
+        EXPECT_TRUE(Contains(text, "additional mission 1 has no text")) << text;
+        EXPECT_TRUE(Contains(text, "main mission 2 has the text \"Camp\"")) << text;
+    }
+
     TEST(LevelCheckTests, NothingIsWrongWithAGoodLevel)
     {
         EXPECT_EQ(Check(CreateGoodLevel()), "");

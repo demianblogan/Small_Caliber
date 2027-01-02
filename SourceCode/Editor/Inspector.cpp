@@ -74,6 +74,41 @@ namespace SmallCaliber::Editor
         return UI::DrawSectionHeading(name);
     }
 
+    void DrawSubheading(const char* name)
+    {
+        constexpr float Size = 1.12f; // Of the ordinary text
+
+        ImGui::Spacing();
+        ImGui::PushFont(Platform::GetHeadingFont(), ImGui::GetStyle().FontSizeBase * Size);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(name);
+        const ImVec2 low = ImGui::GetItemRectMin();
+        const ImVec2 high = ImGui::GetItemRectMax();
+        ImGui::PopFont();
+
+        const float middle = std::round((low.y + high.y) * 0.5f);
+        const float start = high.x + ImGui::GetStyle().ItemSpacing.x;
+        const float end = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+        if (end > start)
+            ImGui::GetWindowDrawList()->AddLine(ImVec2(start, middle), ImVec2(end, middle),
+                                                ImGui::GetColorU32(ImGuiCol_Separator));
+    }
+
+    bool DrawTextChoice(int number, const char* text, bool isChosen, ImU32 color)
+    {
+        const float width = ImGui::GetContentRegionAvail().x;
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const ImVec2 size = ImGui::CalcTextSize(text, nullptr, false, width);
+
+        // A line that can be clicked cannot break its text by itself.
+        ImGui::PushID(number);
+        const bool isClicked = ImGui::Selectable("##Choice", isChosen, ImGuiSelectableFlags_None, ImVec2(width, size.y));
+        ImGui::PopID();
+        ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), ImGui::GetFontSize(), start, color, text, nullptr, width);
+
+        return isClicked;
+    }
+
     void DrawKeys(const char* text)
     {
         ImGui::Spacing();

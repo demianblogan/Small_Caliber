@@ -48,7 +48,14 @@ namespace SmallCaliber::Editor
         m_newLight.reset();
         m_newConditions.reset();
         m_isTitleTyped = false;
+        m_missionSection.Reset();
         m_mistake.clear();
+    }
+
+    void LevelTool::StartLevel() noexcept
+    {
+        ForgetProblems();
+        m_missionSection.ForgetChoice();
     }
 
     void LevelTool::ForgetProblems() noexcept
@@ -109,7 +116,7 @@ namespace SmallCaliber::Editor
     bool LevelTool::IsChanging() const noexcept
     {
         return m_action != Action::None || m_newBorder.has_value() || m_newLight.has_value() || m_newConditions.has_value() ||
-               m_newLandMargin.has_value() || m_isTitleTyped;
+               m_newLandMargin.has_value() || m_isTitleTyped || m_missionSection.IsChanging();
     }
 
     const std::optional<Renderer::SceneLight>& LevelTool::GetNewLight() const noexcept
@@ -130,14 +137,16 @@ namespace SmallCaliber::Editor
         const LevelPainter painter(camera, aspectRatio);
         DrawBorder(painter, history.GetLevel());
         DrawTanks(painter, history.GetLevel());
-        if (m_problems.has_value() && m_shownProblem.has_value())
+        if (m_problems.has_value() && m_shownProblem.has_value() && (*m_problems)[*m_shownProblem].place.has_value())
         {
             constexpr float Radius = 3.0f; // In meters
 
-            const glm::vec2 place = (*m_problems)[*m_shownProblem].place;
+            const glm::vec2 place = *(*m_problems)[*m_shownProblem].place;
             painter.DrawOutline(CreateEllipse(place, glm::vec2(Radius), 0.0f), MistakeColor, LineWidth);
         }
-        DrawInspector(history);
+
+        const glm::vec3 middle = Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(0.0f), 0.0f);
+        DrawInspector(history, glm::vec2(middle.x, middle.z));
     }
 
     void LevelTool::PressButton(const LevelPainter& painter, const Level& level)
@@ -306,13 +315,15 @@ namespace SmallCaliber::Editor
         return m_newLandMargin.value_or(level.landMargin);
     }
 
-    void LevelTool::DrawInspector(LevelHistory& history)
+    void LevelTool::DrawInspector(LevelHistory& history, glm::vec2 middleOfPicture)
     {
         if (BeginInspector("Level settings", {}))
         {
             // The mouse on the level may change the same numbers at this moment.
             ImGui::BeginDisabled(m_action != Action::None);
             DrawTitle(history);
+            if (BeginSection("Missions"))
+                m_missionSection.Draw(history, middleOfPicture);
             if (BeginSection("Border for tanks"))
                 DrawBorderNumbers(history);
             if (BeginSection("Land"))
@@ -481,7 +492,7 @@ namespace SmallCaliber::Editor
     void LevelTool::DrawProblems(const LevelHistory& history)
     {
         ImGui::TextWrapped("Finds tanks that start in an obstacle, in the water or outside of the border, points of a route "
-                           "that cannot be reached, and open sides of the border.");
+                           "that cannot be reached, open sides of the border, and missions that are not finished.");
         ImGui::BeginDisabled(IsChanging());
         if (ImGui::Button("Search", ImVec2(-1.0f, 0.0f)))
         {
@@ -495,7 +506,7 @@ namespace SmallCaliber::Editor
         if (m_problems->empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text, ChosenColor);
-            ImGui::TextWrapped("No mistakes: all tanks stand free and can be reached");
+            ImGui::TextWrapped("No mistakes: all tanks stand free and can be reached, and all missions are finished");
             ImGui::PopStyleColor();
             return;
         }
@@ -504,20 +515,11 @@ namespace SmallCaliber::Editor
         {
             const std::string& message = (*m_problems)[index].message;
             const ImU32 color = m_shownProblem == index ? IM_COL32_WHITE : MistakeColor;
-            const float width = ImGui::GetContentRegionAvail().x;
-            const ImVec2 start = ImGui::GetCursorScreenPos();
-            const ImVec2 size = ImGui::CalcTextSize(message.c_str(), nullptr, false, width);
-
-            // A line that can be clicked cannot break its text by itself.
-            ImGui::PushID(static_cast<int>(index));
-            if (ImGui::Selectable("##Problem", m_shownProblem == index, ImGuiSelectableFlags_None, ImVec2(width, size.y)))
+            if (DrawTextChoice(static_cast<int>(index), message.c_str(), m_shownProblem == index, color))
             {
                 m_shownProblem = index;
                 m_isCameraNeeded = true;
             }
-            ImGui::PopID();
-            ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), ImGui::GetFontSize(), start, color, message.c_str(), nullptr,
-                                                width);
         }
     }
 }

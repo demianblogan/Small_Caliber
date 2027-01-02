@@ -46,6 +46,9 @@ namespace SmallCaliber::Editor
         // level counts as changed.
         [[nodiscard]] std::expected<std::optional<Gameplay::Level>, std::string> LoadOutsideChange();
 
+        // The texts of the level after another program has written their file, once.
+        [[nodiscard]] std::expected<std::optional<Gameplay::LevelTexts>, std::string> LoadNewTexts();
+
     private:
         // What a level consists of, to compare it with another one.
         struct Content
@@ -69,6 +72,9 @@ namespace SmallCaliber::Editor
         // Nothing if the level has no file.
         [[nodiscard]] std::optional<FileTimes> ReadFileTimes() const;
 
+        // The smallest possible one without such a file.
+        [[nodiscard]] std::filesystem::file_time_type ReadTextsTime() const;
+
         [[nodiscard]] std::filesystem::path GetPath() const;
         [[nodiscard]] static std::filesystem::path GetAutosavePath(const LevelLocation& location);
 
@@ -85,5 +91,6 @@ namespace SmallCaliber::Editor
         std::optional<World::PaintedGround> m_autosavedGround;
 
         std::optional<FileTimes> m_fileTimes;
+        std::filesystem::file_time_type m_textsTime;
     };
 }

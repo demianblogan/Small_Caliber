@@ -34,6 +34,13 @@ namespace SmallCaliber::Editor
         m_isChanged = true;
     }
 
+    void LevelHistory::ReplaceTexts(const Gameplay::LevelTexts& texts)
+    {
+        for (State& state : m_states)
+            state.level.texts = texts;
+        m_isChanged = true;
+    }
+
     bool LevelHistory::CanUndo() const noexcept
     {
         return m_current > 0;
