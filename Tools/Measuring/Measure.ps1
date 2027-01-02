@@ -41,6 +41,7 @@ function Start-CardLog([string]$path) {
 }
 
 Write-Host 'Small Caliber measures its speed.'
+Write-Host 'Please close all other programs first, above all games, videos and browsers: they would take a part of the speed.'
 Write-Host "The game starts and closes by itself $($rounds.Count) times. Please do not touch the keyboard and the mouse."
 Write-Host 'You can leave the computer alone until this window says DONE.'
 Write-Host ''

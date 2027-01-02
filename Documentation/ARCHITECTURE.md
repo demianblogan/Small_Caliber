@@ -318,8 +318,8 @@ the menu item is gray. If DLSS cannot be started later, the TAA takes its place 
 large the scene is for a preset is decided by DLSS itself.
 
 DLSS has several models. The game uses the older, convolutional ones (`DLSSModel`): F for DLAA and Ultra
-Performance, E for the presets between them. The newer transformer K is slower than FSR on a GeForce RTX 3060, and
-the simple shapes of the game should not need it. That is not measured yet: `--measure` tries every preset with
+Performance, E for the presets between them. The newer transformer K takes twice as long on a GeForce RTX 3060 and
+looks no better here, also in fire, see "On a GeForce RTX 3060" below. `--measure` tries every preset with
 both kinds. NVIDIA calls E and F deprecated, so a newer version of DLSS may lose them.
 
 These numbers are from the transformer K, on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440). NVIDIA recommends the
@@ -702,10 +702,18 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 | 0.4.0   | The heavy scene, TAA               | 66  | 3.8 ms    | 15.1 ms    |
 | 0.4.0   | Level 1, TAA                       | 62  | 2.8 ms    | 16.2 ms    |
 | 0.4.0   | Level 1 without anti-aliasing      | 86  | 2.2 ms    | 11.6 ms    |
+| 0.5.0   | The test ground, TAA               | 60  | 1.1 ms    | 16.6 ms    |
+| 0.5.0   | The same without anti-aliasing     | 84  | 1.1 ms    | 11.7 ms    |
+| 0.5.0   | The heavy scene, TAA               | 61  | 3.0 ms    | 16.3 ms    |
+| 0.5.0   | Level 1, TAA                       | 58  | 3.5 ms    | 16.9 ms    |
+| 0.5.0   | Level 1 without anti-aliasing      | 87  | 3.6 ms    | 11.3 ms    |
+| 0.5.0   | The large battle, TAA              | 49  | 5.0 ms    | 20.3 ms    |
+| 0.5.0   | The same without anti-aliasing     | 63  | 4.9 ms    | 15.6 ms    |
 
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
 occlusion, HDR and the smoothing of the picture. 0.4.0 added the living landscape: grass that
-covers the ground, plants that sway, water, tracks and particles.
+covers the ground, plants that sway, water, tracks and particles. 0.5.0 added the battle: enemies, shots, fire, bloom and
+sound. Its level 1 is another one, longer and with much more in it.
 
 Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
@@ -772,7 +780,52 @@ were measured one after the other in the power mode "Best performance":
 - One tank that fires costs about 0.25 ms of the video card and 0.1 ms or less of the processor.
 - The waves of the water need 0.1 ms and the bloom 0.25 ms, also while nobody fires. The simpler trees
   of 0.5 give back more than that.
-- A battle with several tanks is measured in `perf/battle`.
+
+**The speed of a large battle.** 18 Scouts attack at once (`--battle`), without anti-aliasing. Before 0.5.0 the work of
+the video card and of the processor was made faster:
+
+| What is seen           | Before                              | After                               |
+|------------------------|-------------------------------------|-------------------------------------|
+| The battle             | 56 FPS, GPU 17.7 ms, CPU 5.9 ms     | 65 FPS, GPU 15.3 ms, CPU 4.1 ms     |
+| The battle from near   | 43 FPS, GPU 23.2 ms, CPU 5.7 ms     | 59 FPS, GPU 17.0 ms, CPU 3.8 ms     |
+
+- Fire and smoke are drawn in half the size, which costs 0.3 ms where nothing burns.
+- The light of fires is calculated at the corners of the blades of grass, dents only near their holes.
+- Blasts find the plants that they reach much faster, and so do tanks those that they have to drive around.
+- The battle goes the same way in both builds, and its pictures differ by rounding, except for the softer fire.
+
+All modes in 0.5.0, FPS and the time of the video card. The laptop was warmer than for the table above:
+
+| Anti-aliasing         | Level 1       | The battle    | The battle from near |
+|-----------------------|---------------|---------------|----------------------|
+| None                  | 87, 11.3 ms   | 63, 15.6 ms   | 56, 17.7 ms          |
+| TAA                   | 58, 16.9 ms   | 49, 20.3 ms   | 47, 21.3 ms          |
+| FSR Native AA         | 26, 37.7 ms   | 24, 42.0 ms   | 24, 42.0 ms          |
+| FSR Quality           | 40, 25.0 ms   | 36, 28.0 ms   | 36, 27.5 ms          |
+| FSR Balanced          | 44, 22.7 ms   | 39, 25.4 ms   | 40, 24.9 ms          |
+| FSR Performance       | 48, 20.5 ms   | 43, 23.1 ms   | 44, 22.8 ms          |
+| FSR Ultra Performance | 59, 16.9 ms   | 53, 18.8 ms   | 56, 17.6 ms          |
+
+**On a GeForce RTX 3060** (Core i5-10400F, 2560 x 1440) in 0.5.0, FPS and the time of the video card:
+
+| Anti-aliasing              | Level 1       | The battle    | The battle from near |
+|----------------------------|---------------|---------------|----------------------|
+| None                       | 343, 2.6 ms   | 264, 3.3 ms   | 261, 2.9 ms          |
+| TAA                        | 291, 3.2 ms   | 216, 3.9 ms   | 237, 3.3 ms          |
+| FSR Native AA              | 182, 5.4 ms   | 162, 6.1 ms   | 163, 6.1 ms          |
+| FSR Quality                | 244, 3.7 ms   | 215, 4.3 ms   | 224, 3.7 ms          |
+| DLSS DLAA                  | 224, 4.1 ms   | 188, 4.8 ms   | 223, 4.2 ms          |
+| DLSS Quality               | 311, 3.2 ms   | 217, 3.8 ms   | 272, 3.0 ms          |
+| DLSS Performance           | 349, 2.8 ms   | 284, 3.4 ms   | 333, 2.7 ms          |
+| DLSS Quality, transformer  | 219, 4.5 ms   | 179, 5.1 ms   | 214, 4.5 ms          |
+
+- The processor needs 1.6 to 1.9 ms in level 1 and 2.6 to 3.3 ms in the battle, nearly as much as the video card.
+- With DLSS Quality the convolutional model takes 1.3 ms and the transformer 2.6 ms. In fire both pictures are clean, so the
+  game keeps the convolutional one.
+- FSR draws rough outlines around what lies behind fire and dust.
+- An earlier run is not used: every pass took twice as long there, also those that nobody has changed. `VideoCard.csv` showed
+  that the card was hot from the first second and its load always 100 %. The reason is not known. So a run counts only if
+  the card is idle and cool at its start.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display

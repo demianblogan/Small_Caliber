@@ -12,7 +12,7 @@ built from scratch with modern C++ and Direct3D 12.**
 <br>
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Small_Caliber/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Small_Caliber/actions/workflows/CI.yml)
 [![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
-[![Milestone](https://img.shields.io/badge/milestone-0.4_Living_World-1f6feb)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.5_First_Battle-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
@@ -38,8 +38,8 @@ from the ground up, without a game engine or a graphics framework, and meant to
 be read and learned from.
 
 > [!NOTE]
-> The game is at an early stage: the first tank drives through the first level,
-> but there are no enemies and no shooting yet. The [roadmap](Documentation/ROADMAP.md) shows what comes next.
+> The game is at an early stage: the first of 30 levels can be played from its start to victory or
+> defeat, with one kind of enemy. There is no menu yet. The [roadmap](Documentation/ROADMAP.md) shows what comes next.
 
 **Try it:** download the archive from
 [Releases](https://github.com/demianblogan/Small_Caliber/releases), unpack it and
@@ -58,6 +58,10 @@ console.
 | Window / screen | Alt+Enter          |             |
 
 ## 📸 Screenshots
+
+**0.5 First Battle**: enemies that see, hear and chase, shots, fire and wrecks
+
+![The blue tank fires at many red tanks around it; some of them burn or are black wrecks](Documentation/Screenshots/v0.5.0/FirstBattle.jpg)
 
 **0.4 Living World**: a summer meadow with grass, trees and a brook, made in the editor of the game
 
@@ -132,7 +136,7 @@ The planned technologies; each is added when it is first needed.
 | **0.2** | **First Drive**   | ✅     |
 | **0.3** | **Light**         | ✅     |
 | **0.4** | **Living World**  | ✅     |
-| 0.5     | First Battle      | 🔨     |
+| **0.5** | **First Battle**  | ✅     |
 | 0.6     | First Campaign    | 💭     |
 | 0.7     | Desert            | 💭     |
 | 0.8     | Winter            | 💭     |

@@ -139,7 +139,7 @@ picture.
 **Done when:** level 1 can be driven through from edge to edge, both levels were made in
 the editor.
 
-## 0.5: First Battle 🔨
+## 0.5: First Battle ✅
 
 **Goal:** level 1 can be played from its start to victory or defeat.
 
@@ -155,7 +155,7 @@ the editor.
 | 8 | `feat/level-1`        | ✅     | Level 1 is 300 m long: a field of wheat, a sawmill that can be destroyed, barriers, a dense forest with a hidden path and a way around, a larger camp; firing from behind cover; the hull turns to its way; the camera looks where the player aims; light at the places to reach; the crate with supplies can be taken; with a gamepad the stick turns the turret, and the help with aiming is stronger |
 | 9 | `feat/audio`          | ✅     | The system for sounds: from which side and how far away, categories; the window **Audio** with the volume of every sound; all sounds of level 1 and its music |
 | 10| `feat/editor-look`    | ✅     | The developer console is tidied up: clear names, no options that nobody needs; it and the editor get a better look; the editor becomes easier to understand, with panels that have fixed places |
-| 11| `perf/battle`         | ⏳     | The speed in a battle of 18 tanks, which the game measures by itself; DLSS tried on a GeForce RTX; the editor opens from the developer console in the releases, too; release 0.5.0 |
+| 11| `perf/battle`         | ✅     | The speed in a battle of 18 tanks, which the game measures by itself; fire and smoke in half the size, faster light of fires, less work for the processor; DLSS tried on a GeForce RTX; the editor opens from the developer console in the releases, too; release 0.5.0 |
 
 **Decided:**
 
