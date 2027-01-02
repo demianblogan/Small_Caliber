@@ -8,7 +8,7 @@ next*. It is reviewed after every release.
 - **The graphics engine is the heart of the project.** Visual work comes first,
   game rules follow it.
 - **Every version adds something to see.**
-- **Only the next versions are fixed.** 0.1 to 0.5 are agreed in detail. The order of the later
+- **Only the next versions are fixed.** 0.1 to 0.6 are agreed in detail. The order of the later
   ones is agreed, too, but their branches are planned when they start.
 - **Architecture grows with need.** No speculative systems, but refactoring is
   done as soon as a need appears.
@@ -25,10 +25,10 @@ next*. It is reviewed after every release.
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
-| 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; all sounds of level 1; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next; the missions of a level are set in the editor, as soon as level 2 brings new kinds of them |
-| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, the sounds of the new levels; the four tanks of the player with the drone and the rocket |
-| 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
+| 0.5     | First Battle  | ✅     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; all sounds of level 1; the editor gets a better look and becomes easier to understand |
+| 0.6     | First Campaign | 🔨    | Levels 1 to 5, finished, one leads to the next: the missions are set in the editor, the best results are saved; the tutorial, vibration of the gamepad; the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind, a storm; waves, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; messages by radio |
+| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, settings, the sounds of the new levels; the four tanks of the player with the drone and the rocket |
+| 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
 | 0.10    | Fifth Place   | 💭     | Levels 21 to 25                                                |
 | 0.11    | Finale        | 💭     | Levels 26 to 30, the end of the story; achievements            |
@@ -199,3 +199,37 @@ the editor.
   music also CC BY.
 
 **Done when:** level 1 can be won and lost.
+
+## 0.6: First Campaign 🔨
+
+**Goal:** levels 1 to 5 are finished, in play and in looks, and are played one after another.
+
+| # | Branch          | Status | Steps                                                                     |
+|---|-----------------|--------|---------------------------------------------------------------------------|
+| 1 | `feat/campaign` | 🔨     | The missions of a level are set in the editor, and their places are moved on the map; the best result of every level is saved; *Continue* leads to the next level, after the last one to a sheet "To be continued" |
+| 2 | `feat/tutorial` | ⏳     | A book that stops the game and explains it, with moving pictures; markers on the road that open further pages |
+| 3 | `feat/level-2`  | ⏳     | Time of day; clouds, wind and the first falling leaves; waves, the bonus armor, the reward for the crate of level 1, mud, the communication station, the Boomer |
+| 4 | `feat/level-3`  | ⏳     | The models of the base; many lights at the same time; light rain and a stronger wind, clean edges of FSR behind fire and rain; the prisoner, the alarm, the hangars, the fuel tanks |
+| 5 | `feat/level-4`  | ⏳     | Night with heavy rain, how much is seen is chosen on a page with variants; noise, driving quietly, wheat that hides a tank, mines, the Grunt, the time limit |
+| 6 | `feat/level-5`  | ⏳     | A storm with lightning; turrets, a base to defend, the bonus shield, all three kinds of enemies together |
+| 7 | `feat/gamepad-vibration` | ⏳ | Vibration of the gamepad, once all five levels show what it suits |
+| 8 | `perf/campaign` | ⏳     | The speed of all five levels, written down for comparison; release 0.6.0 |
+
+**Decided:**
+
+- **The weather grows worse from level to level**, see [LEVELS.md](LEVELS.md#15-summer-). It does not change within a level for
+  now. Every level brings the weather that it needs in its own branch.
+- **New kinds of missions** are built together with the level that needs them.
+- **The tutorial does not change the map of level 1.** The game stops and darkens, and a book with a thickness that can be seen opens,
+  held by rings that throw shadows on the paper. Its pictures move and look like the game. There are no page numbers.
+  Three pages come at the start: driving, the turret, firing. The others wait on the road, each at a small book above a ring
+  that lies on the ground: the first enemy, cover at the sawmill, and what can be crushed or destroyed at the log barrier.
+- **The book shows the device that is used.** With a gamepad it draws one, and the part that does what the text
+  describes moves or is pressed.
+- **Until there is a menu**, the game starts with the first level that is not won yet, or with the last one if all are won.
+  Any other level is chosen in the developer console.
+- **The best result of a level** keeps the best time and every star that was ever won. It decides what the next level gives, also if
+  the last try was worse. Driving from the editor and measurements are not saved.
+- The buttons of the report are clicked with the mouse until the menus of 0.7.
+
+**Done when:** the five levels can be played from the first to the last without the developer console.

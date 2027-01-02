@@ -199,8 +199,11 @@ military academy and goes into the first battle. What happens in each level is i
 - **Radio.** Short messages during the level go on with the story and tell of new tasks. They do not
   stop the game.
 
-A training level at a large base, offered before level 1, is an idea for later. Without it every
-level explains briefly what is new in it.
+**Tutorial.** In level 1 a book explains how to play. The game stops while it is open. It comes three times at the start, for
+driving, the turret and firing, and later where a small book above a ring on the ground marks it. The pictures move as in the
+game, and they show the keyboard and the mouse or a gamepad, whichever is used.
+
+A training level at a large base, offered before level 1, is an idea for later.
 
 ## Missions
 
@@ -209,7 +212,7 @@ survive waves; fetch somebody and get away; reach a place in time; defend a base
 player sees how many enemies are left, the number of the wave and the time until the next one.
 
 **Every level has an extra task.** It gives a star and makes the next level easier: more bonuses, more time or
-fewer enemies. If a level is started from the menu, the best saved result of the level before counts. The extra
+fewer enemies. The best saved result of the level before counts. The extra
 tasks of the first five are in [LEVELS.md](LEVELS.md#15-summer-).
 
 **Green is where to go, yellow is what to take.** A place that only has to be reached is a glowing green circle, and a second
@@ -224,8 +227,14 @@ the player learns of later is written while they watch.
 
 **At the end of a level comes a report**, on paper like the note: a stamp with VICTORY or DEFEAT, the main and the additional
 missions, the time, the destroyed enemies, the accuracy and the hits that the player has taken. The time that is needed for a
-star stands beside the time of the player. The buttons are *Main Menu*, *Restart* and, after a victory, *Continue*. So far only
-*Restart* works, and it has no key on purpose.
+star stands beside the time of the player. The buttons are *Main Menu*, *Restart* and, after a victory, *Continue*.
+*Main Menu* waits for version 0.7. *Restart* has no key on purpose.
+
+***Continue* leads to the next level.** After the last one that exists comes a sheet of paper, "To be continued", with a button that
+leads back to level 1.
+
+**The best result of every level is saved**: the best time and every star that was ever won. It decides the reward for the
+extra task, also if the last try was worse.
 
 ## Stars and skins
 

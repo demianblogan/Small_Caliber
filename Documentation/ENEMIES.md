@@ -24,7 +24,7 @@
 `?` is not decided yet. The player begins with 100 health and 10 damage per shell, see
 [DESIGN.md](DESIGN.md#upgrades-and-bonuses): two hits destroy a Scout, and a Scout needs ten to destroy the player.
 
-The Scout appears in level 1, the Boomer in level 3 and the Grunt in level 4. In level 5 all three attack together.
+The Scout appears in level 1, the Boomer in level 2 and the Grunt in level 4. In level 5 all three attack together.
 
 ## Shared behavior: driving
 
