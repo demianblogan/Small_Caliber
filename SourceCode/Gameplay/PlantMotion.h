@@ -27,6 +27,8 @@ namespace SmallCaliber::Gameplay
         float crush = 0.0f;   // 0 is untouched, 1 is pressed flat
         float sink = 0.0f;    // How deep it is in the ground, in meters
         float fade = 0.0f;    // 0 is an ordinary crown, 1 the most transparent one
+
+        bool operator==(const PlantShape&) const = default;
     };
 
     // A component of every tree and bush.
@@ -35,6 +37,9 @@ namespace SmallCaliber::Gameplay
         PlantKind kind = PlantKind::Oak;
         PlantShape shape;
         PlantShape previousShape; // One tick earlier
+
+        // The one that PosePlants() has shown last, unless the plant was moving.
+        std::optional<PlantShape> posedShape;
 
         std::optional<Physics::BodyHandle> obstacle; // Of a tree
 

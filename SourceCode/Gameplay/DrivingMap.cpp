@@ -29,6 +29,7 @@ namespace SmallCaliber::Gameplay
         }
         m_count = glm::ivec2(glm::ceil((highest - m_lowest) / CellSize));
         m_cells.resize(static_cast<std::size_t>(m_count.x) * static_cast<std::size_t>(m_count.y));
+        m_costs.resize(m_cells.size(), CalculateCost(Cell{}));
 
         CloseSide(border, false);
         for (const std::vector<glm::vec2>& water : deepWater)
@@ -44,6 +45,7 @@ namespace SmallCaliber::Gameplay
             {
                 const glm::ivec2 cell(column, row);
                 Get(cell).isWet = ground.ReadWaterDepth(GetPlace(cell)) > WetDepth;
+                m_costs[GetIndex(cell)] = CalculateCost(Get(cell));
             }
     }
 
@@ -62,11 +64,6 @@ namespace SmallCaliber::Gameplay
         return m_count;
     }
 
-    bool DrivingMap::IsOnMap(glm::ivec2 cell) const noexcept
-    {
-        return cell.x >= 0 && cell.y >= 0 && cell.x < m_count.x && cell.y < m_count.y;
-    }
-
     glm::ivec2 DrivingMap::FindCell(glm::vec2 place) const
     {
         return glm::ivec2(glm::floor((place - m_lowest) / CellSize));
@@ -80,11 +77,6 @@ namespace SmallCaliber::Gameplay
     std::uint32_t DrivingMap::GetVersion() const noexcept
     {
         return m_version;
-    }
-
-    bool DrivingMap::IsClosed(glm::ivec2 cell) const
-    {
-        return Get(cell).isAlwaysClosed || IsBlockedBy(Hindrance::Closed, cell);
     }
 
     bool DrivingMap::IsBlockedBy(Hindrance hindrance, glm::ivec2 cell) const
@@ -102,21 +94,25 @@ namespace SmallCaliber::Gameplay
         return Get(cell).isWet;
     }
 
-    float DrivingMap::GetCost(glm::ivec2 cell) const
+    float DrivingMap::CalculateCost(const Cell& cell)
     {
+        const auto isBlockedBy = [&cell](Hindrance hindrance) { return cell.things[std::to_underlying(hindrance)] > 0; };
+        if (cell.isAlwaysClosed || isBlockedBy(Hindrance::Closed))
+            return ClosedCost;
+
         // A tank is about 2.7 m wide here, so crushing a fence costs as much as a detour of 11 m, felling a tree one of 24 m.
         float cost = 1.0f;
-        if (IsNarrow(cell))
+        if (cell.isAlwaysNarrow || cell.closedNeighbors > 0)
             cost += 0.6f;
-        if (IsWet(cell))
+        if (cell.isWet)
             cost += 1.0f;
-        if (IsBlockedBy(Hindrance::SmallTree, cell))
+        if (isBlockedBy(Hindrance::SmallTree))
             cost += 9.0f;
-        if (IsBlockedBy(Hindrance::Light, cell))
+        if (isBlockedBy(Hindrance::Light))
             cost += 4.0f;
-        if (IsBlockedBy(Hindrance::Bush, cell))
+        if (isBlockedBy(Hindrance::Bush))
             cost += 0.5f;
-        if (IsBlockedBy(Hindrance::Wreck, cell))
+        if (isBlockedBy(Hindrance::Wreck))
             cost += 11.0f; // Only if there is hardly another way
 
         return cost;
@@ -129,7 +125,11 @@ namespace SmallCaliber::Gameplay
         const glm::ivec2 last = glm::min(FindCell(highest), m_count - 1);
         for (int row = first.y; row <= last.y; ++row)
             for (int column = first.x; column <= last.x; ++column)
-                visit(Get(glm::ivec2(column, row)), GetPlace(glm::ivec2(column, row)));
+            {
+                const glm::ivec2 cell(column, row);
+                visit(Get(cell), GetPlace(cell));
+                m_costs[GetIndex(cell)] = CalculateCost(Get(cell));
+            }
     }
 
     void DrivingMap::CloseSide(Outline outline, bool isInsideClosed)
@@ -157,7 +157,10 @@ namespace SmallCaliber::Gameplay
                 while (passed < crossings.size() && crossings[passed] < GetPlace(cell).x)
                     ++passed;
                 if ((passed % 2 == 1) == isInsideClosed)
+                {
                     Get(cell).isAlwaysClosed = true;
+                    m_costs[GetIndex(cell)] = ClosedCost;
+                }
             }
         }
 

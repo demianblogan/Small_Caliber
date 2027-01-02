@@ -136,8 +136,12 @@ float3 CalculateLampLight(float3 worldPosition, float3 normal)
     static const float Wrap = 0.4;
     static const float FlameSize = 1.5; // In square meters: the light does not grow without end near the lamp
 
+    // Most of the time nothing burns.
     float3 light = 0.0;
-    for (uint index = 0; index < Sky.lampCount; ++index)
+    [branch] if (Sky.lampCount == 0) return light;
+
+    // All lamps in any case, the missing ones are black: a loop whose end is not known is slower than four times this.
+    [unroll] for (uint index = 0; index < MaxLampCount; ++index)
     {
         const float3 way = Sky.lamps[index].position - worldPosition;
         const float distanceSquared = dot(way, way);

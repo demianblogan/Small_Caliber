@@ -291,6 +291,16 @@ namespace SmallCaliber::Renderer
         std::uint32_t noiseTexture = 0;
     };
 
+    struct SoftEffectsConstants
+    {
+        // From pixels of the picture of the soft effects to pixels of the scene.
+        glm::vec2 depthScale{1.0f};
+
+        // Places in the descriptor heap.
+        std::uint32_t effectTexture = 0;
+        std::uint32_t depthTexture = 0;
+    };
+
     struct BloomBlurConstants
     {
         // To the next pixel along the axis of the pass, in pixels.

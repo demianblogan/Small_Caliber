@@ -6,7 +6,5 @@
 float4 PixelMain(PixelInput input)
     : SV_Target0
 {
-    float depth;
-
-    return CalculateFlame(input, 12, depth);
+    return CalculateFlame(input, 12);
 }

@@ -33,7 +33,7 @@
 namespace SmallCaliber::Editor
 {
     // The editor of the levels. While it is open, the level stands still as at its start, or the designer drives through it.
-    // Only for us: the game opens it only in the folder of the project.
+    // A part of the developer console, and no part of the menus of the game.
     class LevelEditor
     {
     public:

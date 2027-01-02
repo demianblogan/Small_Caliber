@@ -140,6 +140,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimAssist.h
     Gameplay/AimMarks.cpp
     Gameplay/AimMarks.h
+    Gameplay/BattleScene.cpp
+    Gameplay/BattleScene.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
@@ -409,6 +411,8 @@ add_library(SmallCaliberCore STATIC
     Renderer/Scene.h
     Renderer/SceneLight.cpp
     Renderer/SceneLight.h
+    Renderer/ScreenArea.cpp
+    Renderer/ScreenArea.h
     Renderer/ShaderConstants.h
     Renderer/ShadowTiles.cpp
     Renderer/ShadowTiles.h
@@ -571,6 +575,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
     Renderer/Shaders/Motion.hlsl
     Renderer/Shaders/Puff.hlsl
     Renderer/Shaders/ShadowTiles.hlsl
+    Renderer/Shaders/SoftEffects.hlsl
     Renderer/Shaders/SurfaceMark.hlsl
     Renderer/Shaders/Tape.hlsl
     Renderer/Shaders/TapeMotion.hlsl
@@ -587,6 +592,7 @@ small_caliber_add_shaders(SmallCaliberShaders ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
         Renderer/Shaders/WaterSurface.hlsl
     SHARED
         Renderer/Shaders/Damage.hlsli
+        Renderer/Shaders/EffectDepth.hlsli
         Renderer/Shaders/Flame.hlsli
         Renderer/Shaders/GrassPlant.hlsli
         Renderer/Shaders/GrassShape.hlsli

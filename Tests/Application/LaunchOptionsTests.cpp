@@ -107,6 +107,21 @@ namespace SmallCaliber
         EXPECT_FALSE(ParseLaunchOptions(WithoutMeasuring).has_value());
     }
 
+    TEST(LaunchOptionsTests, BattleCanBeMeasuredFromNear)
+    {
+        constexpr std::array Arguments{L"--measure", L"--battle", L"--near"};
+        constexpr std::array NearWithoutMeasuring{L"--near"};
+        constexpr std::array WithHeavyScene{L"--battle", L"--heavy-scene"};
+
+        const auto options = ParseLaunchOptions(Arguments);
+
+        ASSERT_TRUE(options.has_value());
+        EXPECT_TRUE(options->isBattle);
+        EXPECT_TRUE(options->isCameraNear);
+        EXPECT_FALSE(ParseLaunchOptions(NearWithoutMeasuring).has_value());
+        EXPECT_FALSE(ParseLaunchOptions(WithHeavyScene).has_value());
+    }
+
     TEST(LaunchOptionsTests, SettingsFileMayHaveSpacesAndAnyLetters)
     {
         constexpr std::array Arguments{L"--settings", L"C:/My \u0422\u0430\u043D\u043A/Test.json"};

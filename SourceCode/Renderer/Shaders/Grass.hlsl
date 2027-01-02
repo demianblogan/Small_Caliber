@@ -19,6 +19,9 @@ struct PixelInput
 
     // How far a point of a blossom is from its middle. 1 for a blade.
     float petalDistance : PETAL_DISTANCE;
+
+    // A blade is so small that the light of fires hardly changes on it.
+    float3 lampLight : LAMP_LIGHT;
 };
 
 struct PixelOutput
@@ -45,6 +48,8 @@ PixelInput VertexMain(uint vertex : SV_VertexID, uint tile : SV_InstanceID)
     output.color = corner.plant.color * (corner.isFlower ? 1.0 : lerp(0.88, 1.06, share));
     output.openness = lerp(0.50, 1.0, smoothstep(0.0, 0.7, share));
     output.petalDistance = corner.isFlower ? length(GetPetalPlace(corner)) : 1.0;
+
+    output.lampLight = CalculateLampLight(worldPosition, plantVertex.normal);
 
     return output;
 }
@@ -93,7 +98,7 @@ PixelOutput PixelMain(PixelInput input)
 
     PixelOutput output;
     static const float LampStrength = 1.3; // As for the sky
-    const float3 lampLight = color * CalculateLampLight(input.worldPosition, normal) * (input.openness * LampStrength);
+    const float3 lampLight = color * input.lampLight * (input.openness * LampStrength);
     output.color = float4(skyLight + sunLight + lampLight, 1.0);
 
     return output;

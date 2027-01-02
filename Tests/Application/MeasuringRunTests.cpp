@@ -138,6 +138,26 @@ namespace SmallCaliber
         EXPECT_EQ(run.GetControls().moveDirection, glm::vec2(0.0f));
     }
 
+    TEST_F(MeasuringRunTests, EnemiesExplodeOnlyInABattleAndUntilTheEndOfTheDrive)
+    {
+        const auto count = [this](bool isBattle)
+        {
+            MeasuringRun run(m_directory, m_computer, MeasuredLevel{.name = "Test level", .isBattle = isBattle},
+                             {MeasuringStep{.name = "Off"}});
+            int explosions = 0;
+            for (int tick = 0; tick < 1000; ++tick)
+            {
+                explosions += run.IsEnemyExploding() ? 1 : 0;
+                run.FinishTick();
+            }
+
+            return explosions;
+        };
+
+        EXPECT_EQ(count(false), 0);
+        EXPECT_EQ(count(true), 6);
+    }
+
     TEST_F(MeasuringRunTests, TankFiresOnlyIfItShouldAndUntilItStops)
     {
         const MeasuringRun peaceful(m_directory, m_computer, m_level, {MeasuringStep{.name = "Off"}});

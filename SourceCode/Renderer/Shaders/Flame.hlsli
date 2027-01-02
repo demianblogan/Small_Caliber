@@ -1,6 +1,7 @@
 // Fires. Each is a body of burning gas: the ray of every pixel goes through it in short steps and adds up what glows there.
 // The gas rises all the time. Where the wind has carried it on its way comes from Fires.cpp.
 
+#include "EffectDepth.hlsli"
 #include "GroundShape.hlsli"
 #include "Lighting.hlsli"
 #include "Particle.hlsli"
@@ -17,22 +18,6 @@ struct Flame
     float2 spine[8];
 };
 
-// The same struct is in ShaderConstants.h.
-struct GlowConstants
-{
-    static const uint NoDepth = 0xFFFFFFFF;
-
-    // From pixels of the target to pixels of the depth texture.
-    float2 depthScale;
-
-    // A place in the descriptor heap, or NoDepth where the video card compares the depth.
-    uint depthTexture;
-
-    // A place in the descriptor heap, see FlameNoise.h.
-    uint noiseTexture;
-};
-
-ConstantBuffer<GlowConstants> Constants : register(b0);
 StructuredBuffer<Flame> Flames : register(t0);
 
 struct PixelInput
@@ -190,11 +175,8 @@ float3 CalculateFireColor(float heat)
 }
 
 // The color is added to the picture. The alpha says how much of what is behind it disappears in the light.
-// The depth is the one of the glowing part.
-float4 CalculateFlame(PixelInput input, int maxStepCount, out float depth)
+float4 CalculateFlame(PixelInput input, int maxStepCount)
 {
-    depth = input.position.z;
-
     const Flame flame = Flames[input.flame];
     const float3 direction = normalize(input.worldPosition - Camera.position);
 
@@ -245,13 +227,8 @@ float4 CalculateFlame(PixelInput input, int maxStepCount, out float depth)
     // What stands in front of the glowing part hides it, and what stands behind it does not.
     const float3 middle = Camera.position + direction * (distanceSum / cover);
     const float4 picturePlace = mul(Camera.viewProjection, float4(middle, 1.0));
-    depth = saturate(picturePlace.z / picturePlace.w);
-    if (Constants.depthTexture != GlowConstants::NoDepth)
-    {
-        const Texture2D<float> depthTexture = ResourceDescriptorHeap[Constants.depthTexture];
-        if (depthTexture.Load(int3(input.position.xy * Constants.depthScale, 0)) > depth)
-            return 0.0;
-    }
+    if (IsHidden(input.position.xy, saturate(picturePlace.z / picturePlace.w)))
+        return 0.0;
 
     return float4(light, cover * 0.8) * saturate(flame.strength * 1.5);
 }

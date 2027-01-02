@@ -344,17 +344,41 @@ namespace SmallCaliber::Gameplay
         constexpr float MinPower = 0.1f;
         constexpr float LeafCount = 4.0f;
 
+        struct StandingPlant
+        {
+            glm::vec2 position{0.0f};
+            Plant* plant = nullptr;
+            float scale = 1.0f;
+        };
+
+        if (blasts.empty())
+            return;
+
+        // In a battle dozens of blasts run through thousands of plants, so their places are collected side by side first.
+        std::vector<StandingPlant> plants;
+        for (const auto [entity, plant, placement] :
+             registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
+            if (!plant.isFelled)
+                plants.push_back(StandingPlant{.position = glm::vec2(placement.position.x, placement.position.z),
+                                               .plant = &plant,
+                                               .scale = placement.scale.y});
+
         for (const RunningBlast& blast : blasts)
-            for (const auto [entity, plant, placement] :
-                 registry.view<Plant, const World::Placement>(entt::exclude<World::Hidden>).each())
+            for (const StandingPlant& standing : plants)
             {
-                const glm::vec2 position(placement.position.x, placement.position.z);
-                const glm::vec2 way = position - blast.place;
-                const float distance = glm::length(way);
-                const bool isReached = distance >= blast.previousFront && distance < blast.front;
-                const float power = CalculateBlastPower(blast, position);
-                if (!isReached || power < MinPower || plant.isFelled)
+                // Almost all plants are somewhere else, so this comes without a square root.
+                const glm::vec2 way = standing.position - blast.place;
+                const float squaredDistance = glm::dot(way, way);
+                if (squaredDistance < blast.previousFront * blast.previousFront ||
+                    squaredDistance >= blast.front * blast.front)
                     continue;
+
+                const float power = CalculateBlastPower(blast, standing.position);
+                if (power < MinPower)
+                    continue;
+
+                Plant& plant = *standing.plant;
+                const float distance = std::sqrt(squaredDistance);
 
                 const PlantTraits& traits = GetPlantTraits(plant.kind);
                 float push = traits.size == PlantSize::BigTree ? BigTreePush : SmallTreePush;
@@ -362,9 +386,8 @@ namespace SmallCaliber::Gameplay
                     push = BushPush * (1.0f - plant.shape.crush); // A flat one lies still
                 plant.leanSpeed += way / std::max(distance, 0.1f) * (push * power);
 
-                const float scale = placement.scale.y;
-                DropLeaves(traits, scale, position, traits.crownHeight * scale, static_cast<int>(LeafCount * power),
-                           glm::vec2(0.0f), ground, random, debris);
+                DropLeaves(traits, standing.scale, standing.position, traits.crownHeight * standing.scale,
+                           static_cast<int>(LeafCount * power), glm::vec2(0.0f), ground, random, debris);
             }
     }
 
@@ -455,7 +478,20 @@ namespace SmallCaliber::Gameplay
         constexpr float SoftWidth = 1.4f; // The crown fades little by little while the tank drives this far under it
         constexpr float FadeTime = 0.25f; // In seconds
 
-        const auto tanks = registry.view<const World::Placement, const TankRig>();
+        // From the middle of a tank to the camera.
+        struct Look
+        {
+            glm::vec3 middle{0.0f};
+            glm::vec3 direction{0.0f}; // Length 1
+        };
+
+        std::vector<Look> looks;
+        for (const auto [tank, placement, rig] : registry.view<const World::Placement, const TankRig>().each())
+        {
+            const glm::vec3 middle = placement.position + glm::vec3(0.0f, TankHeight, 0.0f);
+            looks.push_back(Look{.middle = middle, .direction = glm::normalize(cameraPosition - middle)});
+        }
+
         for (const auto [entity, plant, placement, transparency] :
              registry.view<Plant, const World::Placement, const World::Transparency>().each())
         {
@@ -463,14 +499,14 @@ namespace SmallCaliber::Gameplay
             const glm::vec3 crown = placement.position + glm::vec3(0.0f, traits.crownHeight * placement.scale.y, 0.0f);
 
             float goal = 0.0f;
-            for (const auto [tank, tankPlacement, rig] : tanks.each())
+            const float reach = traits.crownRadius * placement.scale.x + TankRadius;
+            for (const Look& look : looks)
             {
                 // How far the crown is from the line between the tank and the camera.
-                const glm::vec3 middle = tankPlacement.position + glm::vec3(0.0f, TankHeight, 0.0f);
-                const glm::vec3 toCamera = glm::normalize(cameraPosition - middle);
-                const float distance = glm::length(glm::cross(crown - middle, toCamera));
-                const float overlap = traits.crownRadius * placement.scale.x + TankRadius - distance;
-                goal = std::max(goal, std::clamp(overlap / SoftWidth, 0.0f, 1.0f));
+                const glm::vec3 side = glm::cross(crown - look.middle, look.direction);
+                const float squaredDistance = glm::dot(side, side);
+                if (squaredDistance < reach * reach)
+                    goal = std::max(goal, std::min((reach - std::sqrt(squaredDistance)) / SoftWidth, 1.0f));
             }
 
             const float step = seconds / FadeTime;
@@ -490,9 +526,14 @@ namespace SmallCaliber::Gameplay
         constexpr float FlatWidth = 1.2f;
 
         for (const auto [entity, plant, placement, appearance, pose] :
-             registry.view<const Plant, const World::Placement, World::Appearance, World::Pose>(entt::exclude<World::Hidden>)
-                 .each())
+             registry.view<Plant, const World::Placement, World::Appearance, World::Pose>(entt::exclude<World::Hidden>).each())
         {
+            // Almost all plants stand still.
+            const bool isStill = plant.shape == plant.previousShape;
+            if (isStill && plant.posedShape == plant.shape)
+                continue;
+            plant.posedShape = isStill ? std::optional(plant.shape) : std::nullopt;
+
             const glm::vec2 worldLean = glm::mix(plant.previousShape.lean + plant.previousShape.sway,
                                                  plant.shape.lean + plant.shape.sway, interpolationFactor);
             const float crush = glm::mix(plant.previousShape.crush, plant.shape.crush, interpolationFactor);

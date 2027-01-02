@@ -45,7 +45,11 @@ namespace SmallCaliber::Gameplay
         void Remove(Hindrance hindrance, const FootprintPart& shape);
 
         [[nodiscard]] glm::ivec2 GetCellCount() const noexcept;
-        [[nodiscard]] bool IsOnMap(glm::ivec2 cell) const noexcept;
+
+        [[nodiscard]] bool IsOnMap(glm::ivec2 cell) const noexcept
+        {
+            return cell.x >= 0 && cell.y >= 0 && cell.x < m_count.x && cell.y < m_count.y;
+        }
 
         // The cell may lie outside of the map.
         [[nodiscard]] glm::ivec2 FindCell(glm::vec2 place) const;
@@ -57,13 +61,21 @@ namespace SmallCaliber::Gameplay
         [[nodiscard]] std::uint32_t GetVersion() const noexcept;
 
         // Of a cell on the map.
-        [[nodiscard]] bool IsClosed(glm::ivec2 cell) const;
+        [[nodiscard]] bool IsClosed(glm::ivec2 cell) const
+        {
+            return m_costs[GetIndex(cell)] == ClosedCost;
+        }
+
         [[nodiscard]] bool IsBlockedBy(Hindrance hindrance, glm::ivec2 cell) const;
         [[nodiscard]] bool IsNarrow(glm::ivec2 cell) const; // Open, but right beside something closed
         [[nodiscard]] bool IsWet(glm::ivec2 cell) const;
 
-        // How long a meter here seems to a tank: 1 on open ground, more where it would rather not drive.
-        [[nodiscard]] float GetCost(glm::ivec2 cell) const;
+        // How long a meter here seems to a tank: 1 on open ground, more where it would rather not drive. The cell must be
+        // open.
+        [[nodiscard]] float GetCost(glm::ivec2 cell) const
+        {
+            return m_costs[GetIndex(cell)];
+        }
 
     private:
         static constexpr std::size_t HindranceCount = 5;
@@ -79,13 +91,21 @@ namespace SmallCaliber::Gameplay
             bool isWet = false;
         };
 
-        [[nodiscard]] auto& Get(this auto& self, glm::ivec2 cell)
+        static constexpr float ClosedCost = 0.0f;
+
+        [[nodiscard]] static float CalculateCost(const Cell& cell);
+
+        [[nodiscard]] std::size_t GetIndex(glm::ivec2 cell) const
         {
-            return self.m_cells[static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(self.m_count.x) +
-                                static_cast<std::size_t>(cell.x)];
+            return static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(m_count.x) + static_cast<std::size_t>(cell.x);
         }
 
-        // Calls the function for all cells of a rectangle that are on the map.
+        [[nodiscard]] auto& Get(this auto& self, glm::ivec2 cell)
+        {
+            return self.m_cells[self.GetIndex(cell)];
+        }
+
+        // Calls the function for all cells of a rectangle that are on the map, and calculates their costs again.
         template <typename Visit>
         void VisitCells(glm::vec2 lowest, glm::vec2 highest, const Visit& visit);
 
@@ -97,6 +117,9 @@ namespace SmallCaliber::Gameplay
         glm::vec2 m_lowest{0.0f};
         glm::ivec2 m_count{0};
         std::vector<Cell> m_cells;
+
+        // What follows from the cells. A search asks for it up to a million times, so it has to be ready.
+        std::vector<float> m_costs;
         std::uint32_t m_version = 0;
     };
 }

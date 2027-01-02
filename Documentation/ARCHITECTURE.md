@@ -154,7 +154,10 @@ nothing of Direct3D, so tests can check it.
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
-| Scene        | Scene color                | Everything that has a place in the world      |
+| Scene        | Scene color                | Everything solid in the world, and the water  |
+| Fire and smoke | Soft effects             | Smoke, flames and balls of fire, in half the size of the picture |
+| Fire and smoke over scene | Scene color   | Lays them over the scene in its full size     |
+| Scene over smoke | Scene color            | Sparks, flashes, signs, half transparent things and the tape |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
 | FSR or DLSS  | Upscaled scene             | The same with the library of AMD or NVIDIA, in place of the TAA; stretches a smaller scene |
 | Tape         | Upscaled scene             | Only with FSR and DLSS: the tape over the finished scene |
@@ -315,8 +318,8 @@ the menu item is gray. If DLSS cannot be started later, the TAA takes its place 
 large the scene is for a preset is decided by DLSS itself.
 
 DLSS has several models. The game uses the older, convolutional ones (`DLSSModel`): F for DLAA and Ultra
-Performance, E for the presets between them. The newer transformer K is slower than FSR on a GeForce RTX 3060, and
-the simple shapes of the game should not need it. That is not measured yet: `--measure` tries every preset with
+Performance, E for the presets between them. The newer transformer K takes twice as long on a GeForce RTX 3060 and
+looks no better here, also in fire, see "On a GeForce RTX 3060" below. `--measure` tries every preset with
 both kinds. NVIDIA calls E and F deprecated, so a newer version of DLSS may lose them.
 
 These numbers are from the transformer K, on a GeForce RTX 3060 (Core i5-10400F, 2560 × 1440). NVIDIA recommends the
@@ -380,6 +383,13 @@ on the water would do it, too. Here the `Glow`s are drawn once more, alone, into
 compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
 light, and the tone mapping adds 15 % of it. The number of rows is always the same, so the haze is equally wide on
 every screen. **Graphics → Post effects → Bloom** switches it off.
+
+**Fire and smoke** lie over each other in many layers and are the most expensive part of a battle from near. They are soft, so
+they are drawn into a picture of their own (`SoftEffects`) with half as many rows and columns as the picture on the screen.
+FSR and DLSS may draw the scene that small already; then both have the same size. This picture has no depth of its own: the
+shaders ask the one of the scene (`EffectDepth.hlsli`). `SoftEffects.hlsl` enlarges it and leaves out neighbors that lie at
+another distance, or the smoke behind a tank would flow over its edge. It only looks at the rectangle in which something burns
+(`ScreenArea`). Sparks and the flashes of shots have thin lines and keep the full size.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -488,7 +498,8 @@ Only lumps of fire hide what is behind them. `FlyingGlows` moves flames and spar
 
 A glow does not light the things around it, a `Lamp` does: a point without shadows that every surface, the grass, the
 water and the smoke add to the light of the sun and the sky (`CalculateLampLight`). At most four are shown at once,
-the newest first. Without a lamp the loop in the shaders ends at once.
+the newest first. Without a lamp the shaders skip all of it. The grass is lit at the corners of its blades and not in every
+pixel: a blade is so small that nobody sees the difference.
 
 **Light that is no part of the world** (`Beacon`) shows the player where to go and what to take. One shader draws three
 kinds: a soft ring at any height, a piece of a round wall of light, and the outline of a box. The outline needs no second
@@ -627,6 +638,11 @@ drive in circles and 300 blocks. It is no part of the game and only shows how th
 changes with many things. Together with `--measure` the results go into the folder
 `MeasurementOfHeavyScene`.
 
+**A large battle.** `SmallCaliber.exe --battle` puts 18 Scouts around the start of level 1, which attack at
+once (`Gameplay/BattleScene`). With `--measure` one of them explodes every second, so that as many tanks
+burn in every mode. The results go into `MeasurementOfTheScoutsInBattle`. `--near` brings the camera as near
+as the player can have it, where fire and smoke fill most of the picture.
+
 **Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
 itself once in every mode of anti-aliasing and closes after two to three minutes. The
 tank drives the same way every time, so the modes can be compared. The folder
@@ -641,9 +657,13 @@ tank drives the same way every time, so the modes can be compared. The folder
 
 The report is written anew after every mode, so a mode that ends the game does
 not take the results of the others with it. The settings of the player are
-neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
-click from the folder of the game, adds the log and packs all into
-`Measurement.zip`.
+neither used nor changed, and nothing is heard.
+
+`Tools/Measuring/Measure.bat` and `Measure.ps1` are for somebody who only starts them with a double click in the
+folder of the game and goes away. They measure level 1, the battle and the battle from near in all modes, and level 1
+once more to see whether the computer has become slower because it is warm. With a card of NVIDIA they
+also write down its clock, temperature and load every second. Everything lies in `Results.zip` then, with smaller
+pictures.
 
 **Comparing two builds.** Whoever makes the game faster has to know that it looks as
 before:
@@ -682,10 +702,18 @@ seen. Measured in Release at 1920 × 1080 without V-Sync on Intel UHD Graphics
 | 0.4.0   | The heavy scene, TAA               | 66  | 3.8 ms    | 15.1 ms    |
 | 0.4.0   | Level 1, TAA                       | 62  | 2.8 ms    | 16.2 ms    |
 | 0.4.0   | Level 1 without anti-aliasing      | 86  | 2.2 ms    | 11.6 ms    |
+| 0.5.0   | The test ground, TAA               | 60  | 1.1 ms    | 16.6 ms    |
+| 0.5.0   | The same without anti-aliasing     | 84  | 1.1 ms    | 11.7 ms    |
+| 0.5.0   | The heavy scene, TAA               | 61  | 3.0 ms    | 16.3 ms    |
+| 0.5.0   | Level 1, TAA                       | 58  | 3.5 ms    | 16.9 ms    |
+| 0.5.0   | Level 1 without anti-aliasing      | 87  | 3.6 ms    | 11.3 ms    |
+| 0.5.0   | The large battle, TAA              | 49  | 5.0 ms    | 20.3 ms    |
+| 0.5.0   | The same without anti-aliasing     | 63  | 4.9 ms    | 15.6 ms    |
 
 0.3.0 added everything that makes the light: shadows, the light of the sky, ambient
 occlusion, HDR and the smoothing of the picture. 0.4.0 added the living landscape: grass that
-covers the ground, plants that sway, water, tracks and particles.
+covers the ground, plants that sway, water, tracks and particles. 0.5.0 added the battle: enemies, shots, fire, bloom and
+sound. Its level 1 is another one, longer and with much more in it.
 
 Before 0.3.0 the passes were made faster. The time of the
 video card with the TAA, in ms:
@@ -752,7 +780,52 @@ were measured one after the other in the power mode "Best performance":
 - One tank that fires costs about 0.25 ms of the video card and 0.1 ms or less of the processor.
 - The waves of the water need 0.1 ms and the bloom 0.25 ms, also while nobody fires. The simpler trees
   of 0.5 give back more than that.
-- A battle with several tanks is measured in `perf/battle`.
+
+**The speed of a large battle.** 18 Scouts attack at once (`--battle`), without anti-aliasing. Before 0.5.0 the work of
+the video card and of the processor was made faster:
+
+| What is seen           | Before                              | After                               |
+|------------------------|-------------------------------------|-------------------------------------|
+| The battle             | 56 FPS, GPU 17.7 ms, CPU 5.9 ms     | 65 FPS, GPU 15.3 ms, CPU 4.1 ms     |
+| The battle from near   | 43 FPS, GPU 23.2 ms, CPU 5.7 ms     | 59 FPS, GPU 17.0 ms, CPU 3.8 ms     |
+
+- Fire and smoke are drawn in half the size, which costs 0.3 ms where nothing burns.
+- The light of fires is calculated at the corners of the blades of grass, dents only near their holes.
+- Blasts find the plants that they reach much faster, and so do tanks those that they have to drive around.
+- The battle goes the same way in both builds, and its pictures differ by rounding, except for the softer fire.
+
+All modes in 0.5.0, FPS and the time of the video card. The laptop was warmer than for the table above:
+
+| Anti-aliasing         | Level 1       | The battle    | The battle from near |
+|-----------------------|---------------|---------------|----------------------|
+| None                  | 87, 11.3 ms   | 63, 15.6 ms   | 56, 17.7 ms          |
+| TAA                   | 58, 16.9 ms   | 49, 20.3 ms   | 47, 21.3 ms          |
+| FSR Native AA         | 26, 37.7 ms   | 24, 42.0 ms   | 24, 42.0 ms          |
+| FSR Quality           | 40, 25.0 ms   | 36, 28.0 ms   | 36, 27.5 ms          |
+| FSR Balanced          | 44, 22.7 ms   | 39, 25.4 ms   | 40, 24.9 ms          |
+| FSR Performance       | 48, 20.5 ms   | 43, 23.1 ms   | 44, 22.8 ms          |
+| FSR Ultra Performance | 59, 16.9 ms   | 53, 18.8 ms   | 56, 17.6 ms          |
+
+**On a GeForce RTX 3060** (Core i5-10400F, 2560 x 1440) in 0.5.0, FPS and the time of the video card:
+
+| Anti-aliasing              | Level 1       | The battle    | The battle from near |
+|----------------------------|---------------|---------------|----------------------|
+| None                       | 343, 2.6 ms   | 264, 3.3 ms   | 261, 2.9 ms          |
+| TAA                        | 291, 3.2 ms   | 216, 3.9 ms   | 237, 3.3 ms          |
+| FSR Native AA              | 182, 5.4 ms   | 162, 6.1 ms   | 163, 6.1 ms          |
+| FSR Quality                | 244, 3.7 ms   | 215, 4.3 ms   | 224, 3.7 ms          |
+| DLSS DLAA                  | 224, 4.1 ms   | 188, 4.8 ms   | 223, 4.2 ms          |
+| DLSS Quality               | 311, 3.2 ms   | 217, 3.8 ms   | 272, 3.0 ms          |
+| DLSS Performance           | 349, 2.8 ms   | 284, 3.4 ms   | 333, 2.7 ms          |
+| DLSS Quality, transformer  | 219, 4.5 ms   | 179, 5.1 ms   | 214, 4.5 ms          |
+
+- The processor needs 1.6 to 1.9 ms in level 1 and 2.6 to 3.3 ms in the battle, nearly as much as the video card.
+- With DLSS Quality the convolutional model takes 1.3 ms and the transformer 2.6 ms. In fire both pictures are clean, so the
+  game keeps the convolutional one.
+- FSR draws rough outlines around what lies behind fire and dust.
+- An earlier run is not used: every pass took twice as long there, also those that nobody has changed. `VideoCard.csv` showed
+  that the card was hot from the first second and its load always 100 %. The reason is not known. So a run counts only if
+  the card is idle and cool at its start.
 
 **The size of the picture** in a window equals the size of the window in real
 pixels. Without a border it is always as large as the screen, so **Display
@@ -833,6 +906,8 @@ what is near the picture has to be drawn.
   tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
   `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
   think of the map. The check of a level uses the same map, so both always agree.
+  The cost of every cell is calculated when something changes and not when a search asks for it. The longest search of
+  level 1, which looks at the whole level, takes about 9 ms on the old laptop, an ordinary one in a battle 0.1 ms.
 - **The way of a tank** (`FindWay`) is searched with the algorithm A*. A meter through a brook, beside a rock or through a
   fence counts as more than one, so a tank drives around a fence if the detour is shorter than about 11 m, and crushes it
   otherwise. Straight lines then replace the stairs of the squares.
@@ -1152,9 +1227,8 @@ Gamepads            ↗              ↘ ReadGamepadControls ↗
 ## 13. Editor
 
 `Editor::LevelEditor` is a mode of the game and not a program of its own: the level is seen with
-the same renderer, and one key is enough to drive through it. It is only for us, so it exists only
-if the game runs from the folder of the project. It opens from the bar of the developer console,
-or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
+the same renderer, and one key is enough to drive through it. It is a part of the
+developer console and not of the menus of the game. It opens from the bar of the console, or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
 
 - **While the designer works, the level stands still** (`GameSession::Rest`): only the wind and the
   water go on. **F5** puts the level back to its start and lets the designer drive; F5 again puts it
@@ -1235,7 +1309,7 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.
 - **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
-  be committed at once. `LevelDocument` compares the text of the level and its painted ground with the
+  be committed at once. In a release it goes into the folder of the game. `LevelDocument` compares the text of the level and its painted ground with the
   files: after undoing everything there is nothing to save. All states of the history share one picture until
   it is changed, and only then it is written again.
 - **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of

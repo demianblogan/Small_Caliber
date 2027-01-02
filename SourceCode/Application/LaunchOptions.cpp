@@ -44,6 +44,18 @@ namespace SmallCaliber
                 continue;
             }
 
+            if (argument == L"--battle")
+            {
+                options.isBattle = true;
+                continue;
+            }
+
+            if (argument == L"--near")
+            {
+                options.isCameraNear = true;
+                continue;
+            }
+
             if (argument == L"--level")
             {
                 ++index;
@@ -82,6 +94,12 @@ namespace SmallCaliber
 
         if (options.isShooting && !options.isMeasuring)
             return std::unexpected("The launch option --shooting works only together with --measure");
+
+        if (options.isCameraNear && !options.isMeasuring)
+            return std::unexpected("The launch option --near works only together with --measure");
+
+        if (options.isBattle && (options.isSceneHeavy || options.isEditorOpen))
+            return std::unexpected("The launch option --battle cannot be used together with --heavy-scene or --editor");
 
         if (options.isEditorOpen && (options.isMeasuring || options.isTakingPicture))
             return std::unexpected("The launch option --editor cannot be used together with --measure or --picture");

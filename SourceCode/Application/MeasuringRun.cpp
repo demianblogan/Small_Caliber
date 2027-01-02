@@ -154,6 +154,18 @@ namespace SmallCaliber
         return controls;
     }
 
+    bool MeasuringRun::IsEnemyExploding() const noexcept
+    {
+        constexpr int TicksBetween = 60;
+
+        return m_level.isBattle && m_tick < DrivingEnd && m_tick % TicksBetween == TicksBetween / 2;
+    }
+
+    const MeasuredLevel& MeasuringRun::GetLevel() const noexcept
+    {
+        return m_level;
+    }
+
     void MeasuringRun::FinishTick() noexcept
     {
         ++m_tick;

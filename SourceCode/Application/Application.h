@@ -72,7 +72,7 @@ namespace SmallCaliber
                     Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                     Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem, Audio::SoundMixFile soundMixFile,
                     Gameplay::TankBalanceFile balanceFile, Levels levels, Gameplay::GameSession gameSession,
-                    std::optional<MeasuringRun> measuringRun, bool isTakingPicture, bool isEditorAvailable);
+                    std::optional<MeasuringRun> measuringRun, bool isTakingPicture);
 
         // For how many seconds the report at the end of the level has been shown. Empty while there is none.
         [[nodiscard]] std::optional<float> FindReportAge() const;
@@ -107,7 +107,12 @@ namespace SmallCaliber
         void UpdateLevelCatalog();
 
         // For --measure. Called before and after the frame is drawn.
-        void PrepareMeasuredFrame(float aspectRatio);
+        // After an error the game cannot go on.
+        [[nodiscard]] std::expected<void, std::string> PrepareMeasuredFrame(float aspectRatio);
+
+        // Makes the battle anew. Restart() is not enough: the random numbers go on and the physics remember the last battle,
+        // so the tanks would fight differently in every mode.
+        [[nodiscard]] std::expected<void, std::string> StartMeasuredBattle(float aspectRatio);
         void FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize);
 
         // Lets the player hear what has happened in the ticks of this frame, and what goes on. The time is the one since the
@@ -167,10 +172,10 @@ namespace SmallCaliber
         Input::Binding m_logWindowBinding{.primary = Input::Key::Grave};
         Input::PressDetector m_logWindowPress;
 
-        bool m_isEditorAvailable = false; // Only in the folder of the project
         Editor::LevelEditor m_editor;
         Editor::DrivingView m_drivingView;
 
+        bool m_isMeasuredCameraNear = false;        // Of the current game session
         std::optional<MeasuringRun> m_measuringRun; // Only with --measure
         bool m_isTakingPicture = false;             // Only with --picture
 

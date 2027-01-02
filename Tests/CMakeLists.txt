@@ -36,6 +36,7 @@ add_executable(SmallCaliberTests
     Editor/ThingCatalogTests.cpp
     Gameplay/AimAssistTests.cpp
     Gameplay/AimMarksTests.cpp
+    Gameplay/BattleSceneTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
     Gameplay/CoverTests.cpp
@@ -119,6 +120,7 @@ add_executable(SmallCaliberTests
     Renderer/ModelDataTests.cpp
     Renderer/PostEffectSettingsTests.cpp
     Renderer/SceneLightTests.cpp
+    Renderer/ScreenAreaTests.cpp
     Renderer/ShadowTilesTests.cpp
     Renderer/SunViewTests.cpp
     Renderer/TextureDataTests.cpp

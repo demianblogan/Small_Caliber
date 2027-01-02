@@ -265,9 +265,9 @@ namespace SmallCaliber::UI
                                 const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                                 const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                                 Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
-                                const Gameplay::LevelCatalog& levels, std::string_view currentLevel,
-                                std::optional<bool> isEditorOpen, Audio::SoundMix& soundMix, Audio::SoundMixFile& soundMixFile,
-                                Audio::SoundSystem& soundSystem, Core::LogHistory& logHistory)
+                                const Gameplay::LevelCatalog& levels, std::string_view currentLevel, bool isEditorOpen,
+                                Audio::SoundMix& soundMix, Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem,
+                                Core::LogHistory& logHistory)
     {
         if (m_isVisible)
         {
@@ -294,12 +294,9 @@ namespace SmallCaliber::UI
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
                 ImGui::Separator();
-                if (isEditorOpen.has_value())
-                {
-                    if (ImGui::MenuItem("Editor", nullptr, *isEditorOpen))
-                        m_isEditorSwitched = true;
-                    ImGui::Separator();
-                }
+                if (ImGui::MenuItem("Editor", nullptr, isEditorOpen))
+                    m_isEditorSwitched = true;
+                ImGui::Separator();
                 ImGui::MenuItem("Console", "~", &settings.logWindow.isVisible);
 
                 ImGui::EndMainMenuBar();
