@@ -146,6 +146,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimMarks.h
     Gameplay/BattleScene.cpp
     Gameplay/BattleScene.h
+    Gameplay/BestResults.cpp
+    Gameplay/BestResults.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp

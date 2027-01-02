@@ -38,6 +38,7 @@ add_executable(SmallCaliberTests
     Gameplay/AimAssistTests.cpp
     Gameplay/AimMarksTests.cpp
     Gameplay/BattleSceneTests.cpp
+    Gameplay/BestResultsTests.cpp
     Gameplay/BorderTapeTests.cpp
     Gameplay/BreakablesTests.cpp
     Gameplay/CoverTests.cpp

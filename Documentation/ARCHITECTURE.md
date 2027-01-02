@@ -1046,6 +1046,11 @@ what is near the picture has to be drawn.
 - **The end of a level.** `FindOutcome` looks after every tick whether all main missions are done or no player is left.
   Then `GameSession` keeps a `LevelResult` with the time and the `BattleCounts` that nothing changes any more: the missions
   stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
+- **The best results** (`BestResultsFile`) lie in `BestResults.json` beside the settings of the player, by the names of the levels:
+  the shortest time and every star that was ever won, also if they come from different tries. Levels that were never won are not
+  there. A test drive of the editor, a level with changes that are not saved, and measurements do not count. A file with a mistake
+  never stops the game: it is copied to `BestResults.broken.json`, and what makes sense in it is used. The menu Levels of the
+  developer console shows the results and can reset them.
 - **The report at the end of a level** (`DrawLevelReport`) comes 2 seconds later, and nobody can drive or shoot then. Like the
   note, it is laid out by a part that needs no window (`LevelReportLayout`) and shares its paper, pens and letters with the
   note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie

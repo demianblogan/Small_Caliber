@@ -98,6 +98,11 @@ namespace SmallCaliber::Editor
         StopTools();
     }
 
+    bool LevelEditor::IsLevelChanged() const noexcept
+    {
+        return m_fileTool.IsLevelChanged();
+    }
+
     bool LevelEditor::IsOpen() const noexcept
     {
         return m_mode != Mode::Closed;

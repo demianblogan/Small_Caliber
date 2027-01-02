@@ -207,14 +207,18 @@ namespace SmallCaliber
                                  std::move(*steps));
         }
 
+        // Beside the settings, and like them neither read nor written while measuring.
+        Gameplay::BestResultsFile bestResultsFile(settingsPath.empty() ? settingsPath
+                                                                       : settingsPath.parent_path() / "BestResults.json");
         Application application(
-            logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-            std::move(*debugInterface), std::move(*renderSystem), CreateSoundSystem(options), FindSoundMixFile(),
-            FindBalanceFile(),
+            logHistory, std::move(settingsFile), settings, std::move(bestResultsFile), std::move(*SDLLibrary),
+            std::move(*window), std::move(*debugInterface), std::move(*renderSystem), CreateSoundSystem(options),
+            FindSoundMixFile(), FindBalanceFile(),
             Levels{.directory = levelDirectory,
                    .catalog = std::move(*levelCatalog),
                    .current = std::move(levelName),
                    .level = std::move(*level),
+                   .isAsInFile = !options.isSceneHeavy && !options.isBattle,
                    .autosaveDirectory = settingsPath.empty() ? settingsPath : settingsPath.parent_path() / "Autosaves"},
             std::move(*gameSession), std::move(measuringRun), options.isTakingPicture);
         if (options.isEditorOpen)
@@ -224,13 +228,15 @@ namespace SmallCaliber
     }
 
     Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
-                             Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
+                             Gameplay::BestResultsFile bestResultsFile, Platform::SDLLibrary SDLLibrary,
+                             Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem,
                              Audio::SoundMixFile soundMixFile, Gameplay::TankBalanceFile balanceFile, Levels levels,
                              Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture)
         : m_logHistory(&logHistory)
         , m_settingsFile(std::move(settingsFile))
         , m_settings(settings)
+        , m_bestResultsFile(std::move(bestResultsFile))
         , m_SDLLibrary(std::move(SDLLibrary))
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
@@ -287,6 +293,7 @@ namespace SmallCaliber
                 m_fixedTimestep.Advance(m_measuringRun.has_value() ? m_fixedTimestep.GetTickDuration() : frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
+            KeepResult();
             PlaySounds(std::chrono::duration<float>(frameTime).count());
 
             m_gameSession.SetAimSize(static_cast<float>(m_settings.gameplay.aimSize) / 100.0f);
@@ -434,6 +441,7 @@ namespace SmallCaliber
         const bool isSameLevel = m_levels.current == *name;
         m_levels.current = std::move(*name);
         m_levels.level = std::move(*level);
+        m_levels.isAsInFile = true;
         if (m_editor.IsOpen() && isSameLevel)
             m_editor.SetLevel(m_levels.level);
         else if (m_editor.IsOpen())
@@ -479,10 +487,15 @@ namespace SmallCaliber
                        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
         }
         const bool isRestartWanted = std::exchange(m_isRestartWanted, false);
+        if (m_console.TakeResultReset())
+            m_bestResultsFile.Reset();
         if (m_editor.TakeRestart() || m_console.TakeRestart() || isRestartWanted)
             m_gameSession.Restart(aspectRatio);
         if (m_editor.IsOpen())
+        {
             m_levels.current = m_editor.GetLevelName();
+            m_levels.isAsInFile = !m_editor.IsLevelChanged();
+        }
         if (m_editor.TakeCatalogChange())
             UpdateLevelCatalog();
 
@@ -591,6 +604,20 @@ namespace SmallCaliber
         ++m_tickCount;
     }
 
+    void Application::KeepResult()
+    {
+        const std::optional<Gameplay::LevelResult>& result = m_gameSession.GetResult();
+        if (!result.has_value())
+        {
+            m_isResultKept = false;
+            return;
+        }
+        if (std::exchange(m_isResultKept, true) || m_editor.IsOpen() || !m_levels.isAsInFile)
+            return;
+
+        m_bestResultsFile.Add(m_levels.current, *result, Gameplay::FindStars(*result, m_gameSession.GetMissions()));
+    }
+
     void Application::PlaySounds(float seconds)
     {
         PROFILE_ZONE("Play sounds");
@@ -665,7 +692,8 @@ namespace SmallCaliber
 
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
-                       m_levels.current, m_editor.IsOpen(), m_soundMix, m_soundMixFile, m_soundSystem, *m_logHistory);
+                       m_bestResultsFile.GetResults(), m_levels.current, m_editor.IsOpen(), m_soundMix, m_soundMixFile,
+                       m_soundSystem, *m_logHistory);
         const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
         m_enemyBarsMotion.Update(m_gameSession.FindHurtEnemies(m_scene.camera, m_fixedTimestep.GetInterpolationFactor()),
                                  levelTime);
