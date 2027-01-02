@@ -18,7 +18,7 @@ namespace SmallCaliber::Renderer
 
     // In the order of the values.
     inline constexpr std::array<std::string_view, 5> DLSSPresetNames{"DLAA", "Quality", "Balanced", "Performance",
-                                                                     "Ultra Performance"};
+                                                                     "Ultra performance"};
 
     // About how wide the scene is in percent of the width of the picture. The height has the same relation. The exact size is
     // decided by DLSS, see DLSSUpscaler::SetPreset().

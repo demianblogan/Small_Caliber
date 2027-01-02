@@ -76,7 +76,17 @@ namespace SmallCaliber::UI
             if (found == object.end())
                 return;
 
-            const auto name = found->is_string() ? std::ranges::find(names, found->get<std::string>()) : names.end();
+            // Older versions wrote some names with other capitals, such as "FPS Only".
+            const auto isEqual = [](std::string_view left, std::string_view right)
+            {
+                const auto makeSmall = [](char letter)
+                { return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter; };
+                return std::ranges::equal(left, right, {}, makeSmall, makeSmall);
+            };
+            const auto name = found->is_string()
+                                  ? std::ranges::find_if(names, [&](std::string_view wanted)
+                                                         { return isEqual(wanted, found->get_ref<const std::string&>()); })
+                                  : names.end();
             if (name != names.end())
                 value = static_cast<Enum>(name - names.begin());
             else
@@ -159,12 +169,18 @@ namespace SmallCaliber::UI
 
         void ReadPostEffectSettings(const JSON& object, Renderer::PostEffectSettings& settings)
         {
-            ReadEnum(object, "tone_curve", Renderer::ToneCurveNames, settings.toneCurve);
             ReadNumberInRange(object, "sharpness_percent", 0, 100, settings.sharpness);
             ReadNumberInRange(object, "sharpness_with_dlss_percent", 0, 100, settings.sharpnessWithDLSS);
             ReadFlag(object, "is_vignette_on", settings.isVignetteOn);
             ReadFlag(object, "is_bloom_on", settings.isBloomOn);
             ReadFlag(object, "is_chromatic_aberration_on", settings.isChromaticAberrationOn);
+        }
+
+        void ReadEditorSettings(const JSON& object, EditorSettings& settings)
+        {
+            ReadNumberInRange(object, "inspector_width_percent", EditorSettings::MinInspectorWidth,
+                              EditorSettings::MaxInspectorWidth, settings.inspectorWidth);
+            ReadNumberInRange(object, "catalog_height_percent", 0, EditorSettings::MaxCatalogHeight, settings.catalogHeight);
         }
 
         void ReadGameplaySettings(const JSON& object, GameplaySettings& settings)
@@ -176,7 +192,7 @@ namespace SmallCaliber::UI
             ReadFlag(object, "is_tape_always_visible", settings.isTapeAlwaysVisible);
             ReadFlag(object, "is_aim_assist_on", settings.isAimAssistOn);
             ReadFlag(object, "is_camera_shake_on", settings.isCameraShakeOn);
-            ReadNumberInRange(object, "camera_look_percent", 0, 100, settings.cameraLook);
+            ReadFlag(object, "is_camera_following_aim", settings.isCameraFollowingAim);
         }
 
         void ReadControlSettings(const JSON& object, ControlSettings& settings)
@@ -259,7 +275,6 @@ namespace SmallCaliber::UI
              }},
             {"post_effects",
              {
-                 {"tone_curve", Renderer::ToneCurveNames[static_cast<std::size_t>(settings.postEffects.toneCurve)]},
                  {"sharpness_percent", settings.postEffects.sharpness},
                  {"sharpness_with_dlss_percent", settings.postEffects.sharpnessWithDLSS},
                  {"is_vignette_on", settings.postEffects.isVignetteOn},
@@ -274,7 +289,12 @@ namespace SmallCaliber::UI
                  {"is_tape_always_visible", settings.gameplay.isTapeAlwaysVisible},
                  {"is_aim_assist_on", settings.gameplay.isAimAssistOn},
                  {"is_camera_shake_on", settings.gameplay.isCameraShakeOn},
-                 {"camera_look_percent", settings.gameplay.cameraLook},
+                 {"is_camera_following_aim", settings.gameplay.isCameraFollowingAim},
+             }},
+            {"editor",
+             {
+                 {"inspector_width_percent", settings.editor.inspectorWidth},
+                 {"catalog_height_percent", settings.editor.catalogHeight},
              }},
             {"controls",
              {
@@ -326,6 +346,8 @@ namespace SmallCaliber::UI
             ReadPostEffectSettings(*postEffects, settings.postEffects);
         if (const auto gameplay = root.find("gameplay"); gameplay != root.end() && gameplay->is_object())
             ReadGameplaySettings(*gameplay, settings.gameplay);
+        if (const auto editor = root.find("editor"); editor != root.end() && editor->is_object())
+            ReadEditorSettings(*editor, settings.editor);
         if (const auto controls = root.find("controls"); controls != root.end() && controls->is_object())
             ReadControlSettings(*controls, settings.controls);
         if (const auto audio = root.find("audio"); audio != root.end() && audio->is_object())

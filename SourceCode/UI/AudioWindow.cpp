@@ -136,7 +136,7 @@ namespace SmallCaliber::UI
 
         if (ImGui::Begin("Audio", &m_isVisible, ImGuiWindowFlags_NoCollapse))
         {
-            ImGui::SeparatorText("Global Settings");
+            ImGui::SeparatorText("Global settings");
             DrawVolume("Master", settings.master);
             DrawVolume("Music", settings.music);
             DrawVolume("Ambient", settings.ambient);
@@ -156,7 +156,7 @@ namespace SmallCaliber::UI
             ImGui::SameLine();
             const auto isOn = [](bool value) { return value; };
             ImGui::BeginDisabled(std::ranges::none_of(m_isMuted, isOn) && std::ranges::none_of(m_isSolo, isOn));
-            if (ImGui::Button("Clear Mute and Solo"))
+            if (ImGui::Button("Clear mute and solo"))
             {
                 m_isMuted.fill(false);
                 m_isSolo.fill(false);

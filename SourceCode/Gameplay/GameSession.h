@@ -73,7 +73,7 @@ namespace SmallCaliber::Gameplay
         void SetAimSize(float size) noexcept; // 1 is the usual one
         void SetAimAssist(bool isOn);
         void SetCameraShake(bool isOn) noexcept;
-        void SetCameraLook(float share) noexcept; // How far the camera follows the aim: from 0 to 1
+        void SetCameraFollowingAim(bool isFollowing) noexcept;
         void SetTapeVisibility(TapeVisibility visibility) noexcept;
 
         // The light that the designer of the level has chosen.
@@ -103,6 +103,18 @@ namespace SmallCaliber::Gameplay
         };
 
         [[nodiscard]] std::vector<EnemyDriving> GetEnemyDriving() const;
+
+        // The rectangle on the ground with which a tank or a wreck touches everything else.
+        struct HullShape
+        {
+            glm::vec2 place{0.0f}; // X and Z
+            float heading = 0.0f;  // Like World::Placement::heading
+            glm::vec2 size{0.0f};
+            bool isPlayer = false;
+            bool isWreck = false;
+        };
+
+        [[nodiscard]] std::vector<HullShape> GetHullShapes(float interpolationFactor) const;
 
         // What an enemy sees and hears now.
         struct EnemySensing
@@ -279,7 +291,7 @@ namespace SmallCaliber::Gameplay
         World::LevelCamera m_camera;
         float m_aimSize = 1.0f;
         bool m_isCameraShakeOn = true;
-        float m_cameraLook = 1.0f; // See SetCameraLook()
+        bool m_isCameraFollowingAim = true;
         TapeVisibility m_tapeVisibility = TapeVisibility::NearPlayers;
 
         // Since the start of the level at the last two ticks, in seconds.

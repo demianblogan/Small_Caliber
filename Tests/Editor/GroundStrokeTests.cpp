@@ -48,6 +48,28 @@ namespace SmallCaliber::Editor
         EXPECT_NEAR(Read(stroke, {14.5f, 5.0f}).dirt, 0.0f, Tolerance);
     }
 
+    TEST(GroundStrokeTests, OnlyAnUnevenEdgeRunsInAndOut)
+    {
+        const auto findChanges = [](int unevenness)
+        {
+            GroundStroke stroke(nullptr, MapSize,
+                                GroundBrush{.radius = 5.0f, .softnessInPercent = 0, .unevennessInPercent = unevenness});
+            stroke.Add({-15.0f, 0.0f}, {15.0f, 0.0f});
+
+            // Along a line near the edge.
+            int count = 0;
+            for (float x = -14.0f; x < 14.0f; x += 0.25f)
+                if (Read(stroke, {x, 4.7f}).dirt < 0.5f)
+                    ++count;
+            EXPECT_NEAR(Read(stroke, {0.0f, 0.0f}).dirt, 1.0f, Tolerance);
+
+            return count;
+        };
+
+        EXPECT_EQ(findChanges(0), 0);
+        EXPECT_GT(findChanges(100), 10);
+    }
+
     TEST(GroundStrokeTests, SoftEdgeStaysSoftWhenTheWayIsRepeated)
     {
         GroundStroke stroke(nullptr, MapSize, GroundBrush{.radius = 4.0f});

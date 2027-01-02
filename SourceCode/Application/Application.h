@@ -77,7 +77,7 @@ namespace SmallCaliber
         // For how many seconds the report at the end of the level has been shown. Empty while there is none.
         [[nodiscard]] std::optional<float> FindReportAge() const;
 
-        // Such as "Level 1: The Scouts". Levels that do not belong to the campaign have no number.
+        // Such as "Level 1. Tanker Initiation". Levels that do not belong to the campaign have no number.
         [[nodiscard]] std::string GetLevelTitle() const;
 
         // What the first player wants in this frame, with the device that they use.

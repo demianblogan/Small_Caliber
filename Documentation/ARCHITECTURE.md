@@ -165,8 +165,7 @@ per pixel as an ordinary picture. The tone mapping then fades bright light softl
 into white and converts the colors to sRGB. The interface comes after it, so its
 colors stay exactly as they were chosen.
 
-There are three tone curves: ACES (the default), Neutral and AgX. The window **Post
-Effects** of the developer console switches between them while the game runs. The tape
+The tone curve is always ACES. Two others were tried, see [ART_DIRECTION.md](ART_DIRECTION.md). The tape
 has no light of its own, so its colors are matched to ACES.
 
 **The light** belongs to the level: a `SceneLight` says where the sun or the moon stands,
@@ -365,20 +364,19 @@ what the TAA has softened and takes 0.7 ms at 1920 × 1080. Without anti-aliasin
 used: it would only show the steps at the edges more clearly. DLSS has a strength of its own,
 0 % at first: its picture is sharp already, and 90 % shows dots at its edges. The vignette costs nothing that
 could be measured. The aim and the interface are drawn later, so neither changes them. In the menu
-**Graphics → Post Effects** the vignette is only switched on or off; its strength is always the same. The sharpening has a
-slider in the window that opens there.
+**Graphics → Post effects** the vignette is only switched on or off; its strength is always the same. The sharpening has
+the slider **Sharpness** in **Graphics → Anti-aliasing**, because it only gives back what the anti-aliasing takes.
 
 **When the player is hit**, `HitShock` jumps up at once and fades away in less than a second. Then the same pass makes
 the edges darker and moves red and blue apart, more and more towards the corners, while the middle stays clear. The camera
 is pushed in the direction of the shell. A usual shell of 10 gives about two thirds of the full strength. The darkness belongs to
-the switch **Vignette**, the colors have their own, **Chromatic Aberration at Hits**, and the push belongs to **Camera
-Shake**. The two strengths share one value of 32 bits, because the root signature is full: Direct3D allows 64 values.
+the switch **Vignette**, the colors have their own, **Chromatic aberration**, and the push belongs to **Camera shake**.
 
 **Bloom.** Usually everything that is brighter than some limit glows, but then white flowers and the sun
 on the water would do it, too. Here the `Glow`s are drawn once more, alone, into a picture with only 270 rows, and
 compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
 light, and the tone mapping adds 15 % of it. The number of rows is always the same, so the haze is equally wide on
-every screen. **Graphics → Post Effects → Bloom** switches it off.
+every screen. **Graphics → Post effects → Bloom** switches it off.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the
@@ -455,7 +453,8 @@ The grass throws no real shadow. Instead `Ground.hlsl` makes the ground between 
 nothing and shows how deep the grass is. The shadows of tanks and walls do fall on the blades, with fewer samples
 than on the ground.
 
-The grass costs about a quarter of the time of a frame, so **Graphics → Volumetric Grass** turns it off. Then
+The grass costs about a quarter of the time of a frame, so **Graphics → Volumetric grass and crops** turns it off,
+together with the stubble of a field. Then
 `Ground.hlsl` draws the painted meadow without the dark ground, and the tracks as prints in it.
 
 **Tracks** stay until the level starts anew. `TrackMap` is a picture of the whole level from above, with about
@@ -763,7 +762,7 @@ goes to the log and into a message. Restoring everything on the card would be
 much code for a rare case.
 
 **Anti-aliasing and upscaling.** The player chooses one of three or none in
-**Graphics → Anti-Aliasing**. Other kinds of anti-aliasing are not planned:
+**Graphics → Anti-aliasing**. Other kinds of anti-aliasing are not planned:
 
 | Choice   | Works on                      | What it does                                   |
 |----------|-------------------------------|------------------------------------------------|
@@ -850,8 +849,10 @@ what is near the picture has to be drawn.
   holds it never leaves it, also not in a fight, and only turns its turret. A patrol goes round if its
   route is closed, otherwise back and forth. `FollowRoutes` only names the next point of a `RouteDriving`, and
   the tank finds the way there itself. At the points between it does not stop.
-- **The menu Driving** of the developer console shows the map in colors and the way from the player to the mouse. With
-  *Send Enemies*, a right click on an enemy chooses it, and one on the ground sends it there.
+- **The menu Enemy AI** of the developer console shows what the enemies know. *Show passability map* paints the map, explains
+  its colors in a window and draws the hulls of all tanks and wrecks as rectangles, *Draw route to mouse pointer* shows the
+  way from the player with its length. With *Send enemies*, a right click on an enemy chooses it, and one on the ground
+  sends it there.
 - **Aiming.** `FindAim` looks for the place on the ground under the mouse. If the mouse is on something that stops
   shells, it takes the place at the height of the barrel instead, because a shell flies at this height. `TankGun::shellWay`
   lets the shell come down right there. If a tank stands shortly behind the aim, the shell flies on to it; the
@@ -934,7 +935,7 @@ what is near the picture has to be drawn.
   cart falls apart at the first one. Their logs and sacks are nodes that share a few meshes
   (`MeshCopy` in PaletteModel.py), so the video card draws all of them at once. For the check of a level they do not close a way.
 - **Recoil of the camera.** `LevelCamera::Kick` pushes the picture away from the shot for a moment, about 10 pixels in Full HD.
-  The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera Shake** switches it off, and the
+  The turret and the aim use `GetSteadyCamera`, so the aim stays on its target. **Gameplay → Camera shake** switches it off, and the
   blows against trees with it.
 - **Hits.** `FlyingShells::Update()` returns where shells have ended in this tick. The physics only knows bodies; the component
   `Solid` says to which thing a body belongs and what it is made of. `AddShellImpact` makes the explosion: fire, light, smoke
@@ -963,7 +964,7 @@ what is near the picture has to be drawn.
 - **The note with the missions** has three parts in `UI`: `MissionNoteMotion` decides when it comes out and when a change is
   written, `MissionNoteLayout` divides long texts into lines, so that none ever runs into its number, and
   `DrawMissionNote` draws both the note and the bookmarks. Dear ImGui writes only straight, so the finished note is moved and
-  turned as a whole. **Missions → Show Example** in the developer console shows every kind of mission without a level.
+  turned as a whole.
 - **The end of a level.** `FindOutcome` looks after every tick whether all main missions are done or no player is left.
   Then `GameSession` keeps a `LevelResult` with the time and the `BattleCounts` that nothing changes any more: the missions
   stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
@@ -997,7 +998,7 @@ what is near the picture has to be drawn.
   as by the editor: every object has one line, and what is as usual (no rotation, the ordinary size) is left out.
 - **Painted ground** (`World::PaintedGround`) is a picture beside the level, `LevelGround.png`, with 4 pixels per
   meter and its middle at the origin. Red is earth, green is sand, blue is meadow, and where it is black, nothing is
-  painted. The game lays the patches of the file first, then this picture, then roads, then water. Black edges are cut
+  painted. The game lays the patches of the file first, then roads, then this picture, then water. Black edges are cut
   off, and a level without paint has no picture. Alpha is stubble, but the other way round: an opaque picture has none.
   The example shows a part of `Level.json`:
 
@@ -1034,13 +1035,12 @@ what is near the picture has to be drawn.
   water that end behind the border go on over the edge of the map by themselves.
 - **`Assets/Levels/Campaign.json`** lists the levels in the order in which they are played, by the names of their
   folders, and the game starts with the first one. Every other folder is a level for trying things out.
-- **The menu Levels** of the developer console starts any of them without a restart of the game, and **Reload** reads the
-  file of the current one again. If the file has a mistake, the game goes on with the old level and the log opens with the line of
+- **The menu Levels** of the developer console shows the titles of the levels and starts any of them without a restart of the
+  game. To choose the current one reads its file again. If the file has a mistake, the game goes on with the old level and the log opens with the line of
   the mistake. While the game runs from the project, it reads the levels there and not the copies next to the
   program, so a change needs no build. `RenderSystem::RemoveModels` takes the last level off the video card.
   Every texture has memory of its own and never that of an older one, see `ResourceUploader::CreateTexture`.
-- `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. `Zigzag` is a small one for
-  trying a border with corners that point into the level. Nothing can drive over the border, whatever its shape. The camera
+- `SmallCaliber.exe --level <name>` plays the level in the folder `Assets/Levels/<name>`. Nothing can drive over the border, whatever its shape. The camera
   stops only at the rectangle around it, so at an inner corner it shows up to half a picture of what lies behind the tape.
 - **Levels are made in the editor** (section 13) or by hand in a text editor, also in both at the same time.
 - **Two commands help to make a level** without driving through it:
@@ -1050,7 +1050,6 @@ what is near the picture has to be drawn.
     The tests check every level, too.
   - `SmallCaliber.exe --level <name> --picture` takes a picture of the whole level from straight above, with its whole tape,
     and closes. The picture is in the folder `LevelPictures` next to the game.
-- The ground that is painted in the editor will be a picture beside this file (planned for 0.4).
 - **`Settings.json`** is in `%APPDATA%/Alone Bull/Small Caliber/`. It is written
   whenever a setting changes. A value that makes no sense is replaced by the
   default and reported in the log.
@@ -1058,7 +1057,7 @@ what is near the picture has to be drawn.
   in a special mode. The settings of the player stay as they are.
 - `SmallCaliber.exe --measure` uses no file, see *Measuring on another computer*.
 - **Balance** is in `Assets/Balance/`, in Git and in the archive for players. The
-  window **Tanks** of the developer console changes `Tanks.json` while the game
+  window **Units** of the developer console changes `Tanks.json` while the game
   runs, with a tab for the player and for every kind of enemy. *Save* writes to the copy next to the game and, if the game runs from
   the build folder, also to the project; *Reset* goes back to what was saved
   last.
@@ -1161,9 +1160,14 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   arrows move it, the middle or the right button of the mouse pulls the ground, the wheel zooms to
   the point under the mouse. Key 1 goes back to the distance of the game, key 2 shows the whole
   level. Farther away, a white frame shows what the player would see there.
-- **Two views**, key 3: *Fast* has flat grass, no shadows of the sun, no ambient occlusion
-  and no anti-aliasing; *Final* is the picture of the player with their settings. The settings
+- **The menu View** has both distances and the graphics of the scene, key 3: *Low* has flat grass, no shadows of the sun, no
+  ambient occlusion and no anti-aliasing; *High* is the picture of the player with their settings. The settings
   themselves do not change.
+- **The panels have fixed places**, as in Unity: a bar at the top, tabs at the bottom and the inspector at the right. Each is a
+  side bar of the viewport, so the later ones get the room that the earlier ones leave. The inspector (`Inspector`) shows
+  whatever is chosen, in sections. Its rows (`UI/PropertyRows`) have the name at the left and the field at the right;
+  the windows of the developer console use the same rows. The inner edges of the inspector and of the panel with the tiles
+  can be pulled (`PanelEdge`), and a double click gives back the usual size. The sizes are kept in the settings.
 - **An item** (`Gameplay::LevelItem`) is one thing that the designer has placed: a tree, but also a
   whole fence or a whole grove. Every entity of the level knows its item (`ItemPart`), so the mouse
   finds a grove by any of its trees.
@@ -1171,48 +1175,56 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   old one, `LevelHistory` keeps all of them for undo and redo, and `GameSession::Rebuild` builds
   the level again: models and textures stay on the video card, the map of the ground is sent only
   if it is different. That takes about 60 ms.
-- **The tools** are buttons at the left, and only one of them works at a time. `SelectTool` changes what
-  is there, `PlaceTool` adds new things: the designer chooses one in the catalog at the bottom, it
-  hangs at the mouse as it will look, and every click leaves one on the level. Plants and rocks
-  get a random direction and a random size, so that no two look the same.
+- **Selecting is always possible.** A tab at the bottom opens one tool: `PlaceTool`, `CurveTool`, `GroundTool` or `LevelTool`.
+  In every frame the open tool is asked first, and it says whether the mouse belongs to it, for example because a thing hangs at
+  the mouse. If not, `SelectTool` gets it, and as soon as it selects something the panel closes. The right button and
+  Escape let go of what hangs at the mouse.
+- **New things** are chosen from tiles with pictures (`Tiles`). One hangs at the mouse as it will look, and every click leaves one
+  on the level. Plants and rocks get a random direction and a random size, so that no two look the same.
+- **Ctrl+C and Ctrl+V** keep the copied things in a small level of their own (`PasteItems`), so they can also be pasted into another
+  level. Their middle comes to the mouse.
 - **The catalog** (`ThingCatalog`) knows every plant, prop and enemy that can be placed. The game takes
   its pictures itself when the tool is opened for the first time (`CatalogPictures`): one hidden
   frame with all things side by side, so a new model needs no picture of its own.
-- **The tab Sets** places groves with a brush (`GroveBrush`): a click makes a round one, a stroke a long
+  The groups are wide on purpose (nature, buildings, goods, units), because the same barrel stands in a camp, a town and a desert.
+- **The group Nature sets** places groves with a brush (`GroveBrush`): a click makes a round one, a stroke a long
   one. The plants are seen before, grown on the real ground of the level by `GrowGroves`. Where nothing
-  would grow, no grove is added. **Take Apart** in the window of a selected grove makes single plants
+  would grow, no grove is added. **Split into single plants** in the inspector of a grove makes single plants
   and rocks of it (`TakeGrovesApart`), at the same places.
-- **The order of an enemy** is chosen in the window of the selected tank (`RouteTool`, a part of `SelectTool`): *Stand*,
-  *Hold*, *Patrol* or *Drive to*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
+- **The order of an enemy** is chosen in the inspector of the selected tank (`RouteTool`, a part of `SelectTool`): *Idle* (`Stand` in the
+  file), *Hold position*, *Patrol* or *Drive to a point*. Every click puts one more point of the route on the level, and a click on the tank closes the circle.
   Points are pulled with the mouse, a double click on the line makes a new one, and Del removes one. The line is the real way of
   the tank, searched by `FindWay`; a point that it cannot reach is red, and the check of the level reports it, too.
 - **Fences** go from post to post in whole sections. A new one begins at the post of another one if the
-  mouse is near it, and Shift turns it in steps of 15 degrees.
+  mouse is near it, and Shift turns it in steps of 15 degrees. Where two fences meet only one post stands:
+  `CollectProps` leaves the other one out.
 - **Roads, brooks and rivers** belong to `CurveTool`. For it all three are the same (`Curve`): points with a
   smooth curve through them, drawn click by click, so a road can also become a river. While a point is
-  pulled only lines are seen, and the ground follows when the mouse lets go. Behind the border a stream goes on by itself, therefore the window says when
+  pulled only lines are seen, and the ground follows when the mouse lets go. Behind the border a stream goes on by itself, therefore the inspector says when
   an end of the water would be seen inside of the level.
-- **Fords and bridges** are placed on the chosen stream with one click. `FindCrossing` puts them into the middle
+- **Fords and bridges.** A ford is placed on the chosen brook with one click, a bridge comes from the catalog like every other
+  thing. Near water it lies down by itself (Shift turns that off). `FindCrossing` puts both into the middle
   of the water, and a bridge across it, or along a road that crosses the water nearby. In the file a bridge is a
   thing like any other, but `GetCurve` finds the bridges that lie on a stream. So they go along when its
   points are pulled, keep their angle to the water, and disappear together with it. The bridge has one length;
   a river of more than 10 m (`MaxBridgedWidth`) cannot get one.
-- **The brush for the ground** is `GroundTool`: meadow, earth or sand, round or square, with a soft edge. A
+- **The brush for the ground** is `GroundTool`: meadow, earth, sand or stubble, round or square, with a soft edge and an uneven one. At 0 %
+  the shape is clean; otherwise its edge is moved by soft random hills, which are a part of the paint. Paint covers
+  patches and roads, so a part of a road can be wiped away, and only water stays on top. A
   `GroundStroke` keeps for every pixel how much of the new paint lies there and takes the most of it, so the edge
   stays soft when the way crosses itself. The ground follows the mouse in every frame:
   `GroundMap::CreatePart` makes a map of only the changed pieces of 8 × 8 m, `PaintGround` lays all layers on
   it, and `RenderSystem::UpdateGroundMap` copies them into the texture. This takes 10 to 20 ms, and the whole level is built
   again only when the button is released. A part has exactly the pixels of the whole map, which a test checks.
-- **What belongs to the whole level** is changed by `LevelTool`: its title, its border, the starts of the
-  tanks and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
+- **What belongs to the whole level** is changed by `LevelTool`: its title, its border, how far the land
+  goes on outside of it (`land_margin`, everything farther away is hidden in the editor), and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
   on a side makes a new corner, Del removes one, and every side can have a tape or none.
 - **A border that a level file would refuse is never made.** The file and the editor ask the same
   function, `FindBorderMistake`. While such a border is pulled it is red and says why.
-- **The light** has the same sliders as the developer console (`DrawLightControls`) and three starting
-  points: *Sunny Day*, *Evening* and *Night*. It is seen at once, but becomes a step of the history only when
-  the mouse lets go.
-- **Check Level** shows what `CheckLevel` finds. Every problem knows its place, and a click on it takes
+- **The light** has the same sliders as the developer console (`DrawLightControls`). It is seen at once, but becomes a step of
+  the history only when the mouse lets go.
+- **The search for mistakes** shows what `CheckLevel` finds. Every problem knows its place, and a click on it takes
   the camera there. After the next change the list goes away, because it may be wrong by then.
 - **While the mouse holds something**, `SelectTool` only shows the things at their new places. The
   level is built again when the button is released. Then the water flows around a moved rock, and
@@ -1226,8 +1238,10 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   editor offers the changes the next time. It also asks before it leaves a level with changes.
 - **Another program may change the file** at the same time, a text editor or Git. The editor looks
   once per second and asks which of both levels should stay.
-- **The window Levels** opens a level, orders the campaign, and makes, copies and renames levels.
-  `TestGround` keeps its name because the measurements need it. Levels are deleted only by hand.
+- **The window Level list** loads, creates and renames levels and orders the campaign. A click only chooses a level. Renaming changes the
+  title; the folder keeps the name that it got from the first title (`FindFolderName`), so the campaign and saved games
+  do not notice it. *Delete* asks first and moves the folder to the recycle bin of Windows. The last level of the campaign
+  and `TestGround` cannot be deleted.
 - The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
   and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.
 

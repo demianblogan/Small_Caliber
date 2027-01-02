@@ -150,4 +150,18 @@ namespace SmallCaliber::Editor
         ExpectNear(FindItemMiddle(copied.level, copied.copies[0]), glm::vec2(3.0f, 2.0f));
         EXPECT_FLOAT_EQ(copied.level.plants[0].x, 2.0f);
     }
+
+    TEST(LevelChangesTests, CopiedThingsCanBePastedIntoAnotherLevel)
+    {
+        Level source;
+        source.playerPlace = {1.0f, 1.0f};
+        source.props = {Gameplay::PropPlace{.kind = Gameplay::PropKind::Barrel, .x = 2.0f, .z = 3.0f}};
+        const std::vector<LevelItem> items = CollectItems(source);
+
+        const CopiedItems pasted = PasteItems(Level{}, source, items, {10.0f, -5.0f});
+
+        ASSERT_EQ(pasted.copies.size(), 1U); // Without the player
+        EXPECT_EQ(Gameplay::GetItemPlace(pasted.level, pasted.copies.front()).place, glm::vec2(12.0f, -2.0f));
+        EXPECT_EQ(pasted.level.playerPlace, Level{}.playerPlace);
+    }
 }

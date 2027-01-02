@@ -61,6 +61,22 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(catalog->otherLevels, (std::vector<std::string>{"Empty", "Zigzag"}));
     }
 
+    TEST_F(LevelCatalogTests, TitleOfTheFileIsShown)
+    {
+        WriteCampaign(R"({"levels": ["Forest", "River"]})");
+        for (const std::string_view name : {"Forest", "River", "Meadow"})
+            AddLevel(name);
+        ASSERT_TRUE(Core::WriteTextFile(GetLevelPath(m_directory, "River"), R"({"title": "The Wide River"})").has_value());
+        ASSERT_TRUE(Core::WriteTextFile(GetLevelPath(m_directory, "Meadow"), R"({"title": "A Meadow"})").has_value());
+
+        const auto catalog = LoadLevelCatalog(m_directory);
+
+        ASSERT_TRUE(catalog.has_value()) << catalog.error();
+        EXPECT_EQ(GetTitleWithNumber(*catalog, "River"), "Level 2. The Wide River");
+        EXPECT_EQ(GetTitleWithNumber(*catalog, "Meadow"), "A Meadow");
+        EXPECT_EQ(GetTitleWithNumber(*catalog, "Forest"), "Level 1. Forest"); // Its file has no title
+    }
+
     TEST_F(LevelCatalogTests, MissingLevelIsNamed)
     {
         WriteCampaign(R"({"levels": ["Forest"]})");

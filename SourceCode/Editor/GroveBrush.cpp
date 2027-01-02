@@ -1,6 +1,7 @@
 #include "Editor/GroveBrush.h"
 
 #include "Editor/GroveChanges.h"
+#include "UI/PropertyRows.h"
 
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
@@ -84,13 +85,17 @@ namespace SmallCaliber::Editor
 
     void GroveBrush::DrawNumbers()
     {
-        ImGui::DragFloat("Radius", &m_radius, 0.1f, MinRadius, MaxRadius, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragInt("Density", &m_densityInPercent, 1.0f, Gameplay::MinGroveDensity, Gameplay::MaxGroveDensity, "%d %%",
-                       ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragInt("Variant", &m_seed, 0.1f, 1, Gameplay::MaxGroveSeed, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Another number puts the plants at other places");
-        ImGui::Checkbox("Random Variant", &m_isSeedRandom);
-        ImGui::SetItemTooltip("Every grove gets another one");
+        // The brush is read in every frame, so nobody has to know what was changed.
+        static_cast<void>(UI::DrawNumberRow(
+            "Radius", m_radius, UI::NumberLimits{.min = MinRadius, .max = MaxRadius, .step = 0.5f, .format = "%.1f m"}));
+        static_cast<void>(UI::DrawNumberRow(
+            "Density", m_densityInPercent,
+            UI::NumberLimits{
+                .min = Gameplay::MinGroveDensity, .max = Gameplay::MaxGroveDensity, .step = 5.0f, .format = "%d %%"}));
+        static_cast<void>(UI::DrawNumberRow("Variant", m_seed,
+                                            UI::NumberLimits{.min = 1.0f, .max = Gameplay::MaxGroveSeed, .format = "%d"},
+                                            "Another number puts the plants at other places"));
+        static_cast<void>(UI::DrawCheckboxRow("Random variant", m_isSeedRandom, "Every grove gets another one"));
     }
 
     Gameplay::Grove GroveBrush::CreateGrove() const

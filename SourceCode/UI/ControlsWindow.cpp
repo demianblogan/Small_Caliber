@@ -48,7 +48,7 @@ namespace SmallCaliber::UI
             // What follows "##" is not shown.
             ImGui::SetNextItemWidth(width);
             ImGui::SliderInt("##DeadZone", &deadZonePercent, ControlSettings::MinDeadZone, ControlSettings::MaxDeadZone,
-                             "Dead Zone %d%%", ImGuiSliderFlags_AlwaysClamp);
+                             "Dead zone %d%%", ImGuiSliderFlags_AlwaysClamp);
             ImGui::PopID();
         }
     }
@@ -79,9 +79,9 @@ namespace SmallCaliber::UI
             if (ImGui::BeginTable("Sticks", 2, ImGuiTableFlags_SizingFixedFit))
             {
                 ImGui::TableNextColumn();
-                DrawStick("Left: Drive", gamepad.leftStick, settings.leftDeadZone);
+                DrawStick("Left: drive", gamepad.leftStick, settings.leftDeadZone);
                 ImGui::TableNextColumn();
-                DrawStick("Right: Aim", gamepad.rightStick, settings.rightDeadZone);
+                DrawStick("Right: aim", gamepad.rightStick, settings.rightDeadZone);
                 ImGui::EndTable();
             }
             ImGui::Separator();
@@ -89,7 +89,7 @@ namespace SmallCaliber::UI
             // The changes are saved by themselves, as in the window Gameplay.
             const ControlSettings defaults;
             ImGui::BeginDisabled(settings == defaults);
-            if (ImGui::Button("Reset to Defaults"))
+            if (ImGui::Button("Reset to defaults"))
                 settings = defaults;
             ImGui::EndDisabled();
         }

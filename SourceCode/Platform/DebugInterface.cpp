@@ -67,6 +67,12 @@ namespace SmallCaliber::Platform
             ImGui::StyleColorsDark(&style);
             style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.5f); // The usual one is glaring
             MakeGreen(style);
+
+            // The chosen tab has to be seen at once, and by default it has almost the color of the others.
+            style.Colors[ImGuiCol_Tab] = ImVec4(0.13f, 0.18f, 0.15f, 1.0f);
+            style.Colors[ImGuiCol_TabHovered] = ImVec4(0.12f, 0.45f, 0.22f, 1.0f);
+            style.Colors[ImGuiCol_TabSelected] = ImVec4(0.06f, 0.62f, 0.20f, 1.0f);
+            style.Colors[ImGuiCol_TabSelectedOverline] = ImVec4(0.55f, 1.00f, 0.65f, 1.0f);
             style.ScaleAllSizes(scale);
             style.FontSizeBase = FontSize;
             style.FontScaleDpi = scale;
@@ -81,7 +87,8 @@ namespace SmallCaliber::Platform
 
         // By default the library writes the places of its windows into the current directory.
         ImGui::GetIO().IniFilename = nullptr;
-        LoadFontFile("JetBrainsMonoRegular.ttf"); // Without it the tools still work, with the font of the library
+        ImGui::GetIO().ConfigDragClickToInputText = true; // A click on a number lets one type it
+        LoadFontFile("JetBrainsMonoRegular.ttf");         // Without it the tools still work, with the font of the library
 
         if (!ImGui_ImplSDL3_InitForD3D(window.GetSDLWindow()))
         {

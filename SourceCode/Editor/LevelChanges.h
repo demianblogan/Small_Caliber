@@ -54,7 +54,11 @@ namespace SmallCaliber::Editor
         std::vector<Gameplay::LevelItem> copies;
     };
 
-    // The copies lie beside the originals. The player is not copied.
+    // Puts things of another level there, also if they have been deleted from it since. The player is not copied.
+    [[nodiscard]] CopiedItems PasteItems(const Gameplay::Level& level, const Gameplay::Level& source,
+                                         std::span<const Gameplay::LevelItem> items, glm::vec2 shift);
+
+    // The copies lie beside the originals.
     [[nodiscard]] CopiedItems CopyItems(const Gameplay::Level& level, std::span<const Gameplay::LevelItem> items,
                                         glm::vec2 shift);
 }

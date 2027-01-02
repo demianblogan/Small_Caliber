@@ -1,5 +1,8 @@
 #include "Editor/LevelEditor.h"
 
+#include "Editor/Inspector.h"
+#include "Editor/PanelEdge.h"
+#include "Editor/Tiles.h"
 #include "Gameplay/LevelBuilding.h"
 #include "Input/Key.h"
 
@@ -7,13 +10,50 @@
 #include <imgui.h>
 #include <imgui_internal.h> // For the bar below the one of the developer console
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <string>
 #include <utility>
 
 namespace SmallCaliber::Editor
 {
+    namespace
+    {
+        // A button with a curved arrow, as everybody knows it from other editors.
+        bool DrawArrowButton(const char* name, bool isToTheLeft)
+        {
+            constexpr float Radius = 0.3f; // All sizes are in heights of the button
+            constexpr float TipSize = 0.19f;
+            constexpr float LineWidth = 0.09f;
+            constexpr float Pi = std::numbers::pi_v<float>;
+
+            const float size = ImGui::GetFrameHeight();
+            const ImVec2 corner = ImGui::GetCursorScreenPos();
+            const bool isPressed = ImGui::Button(name, ImVec2(size * 1.3f, size));
+            const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+            const ImVec2 middle(corner.x + size * 0.65f, corner.y + size * 0.56f);
+            const float side = isToTheLeft ? -1.0f : 1.0f;
+
+            // Over the top, from the tip to the other side and a little down.
+            ImDrawList* drawList = ImGui::GetWindowDrawList();
+            if (isToTheLeft)
+                drawList->PathArcTo(middle, size * Radius, Pi, Pi * 2.25f);
+            else
+                drawList->PathArcTo(middle, size * Radius, Pi * 2.0f, Pi * 0.75f);
+            drawList->PathStroke(color, size * LineWidth);
+
+            const ImVec2 end(middle.x + side * size * Radius, middle.y);
+            drawList->AddTriangleFilled(ImVec2(end.x - size * TipSize, end.y - size * 0.03f),
+                                        ImVec2(end.x + size * TipSize, end.y - size * 0.03f),
+                                        ImVec2(end.x, end.y + size * TipSize * 1.3f), color);
+
+            return isPressed;
+        }
+    }
+
     void LevelEditor::Open(LevelLocation location, Gameplay::Level level, const glm::vec3& point)
     {
         m_fileTool.Open(std::move(location), level);
@@ -67,7 +107,11 @@ namespace SmallCaliber::Editor
             devices.keyboard.IsKeyHeld(Input::Key::LeftShift) || devices.keyboard.IsKeyHeld(Input::Key::RightShift);
         const bool isUndoPressed = m_undoPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Z)) && isControlHeld;
         const bool isRedoPressed = m_redoPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Y)) && isControlHeld;
+        const bool isCancelPressed = m_cancelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Escape));
         const bool isFastViewPressed = m_fastViewPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Number3));
+
+        const bool isUndoWanted = std::exchange(m_isUndoWanted, false);
+        const bool isRedoWanted = std::exchange(m_isRedoWanted, false);
 
         if (isDrivePressed && IsOpen() && !IsToolBusy() && !m_fileTool.IsAsking())
             SwitchTo(IsEditing() ? Mode::Driving : Mode::Editing);
@@ -85,40 +129,57 @@ namespace SmallCaliber::Editor
         if (isFastViewPressed)
             m_isViewFast = !m_isViewFast;
         MoveCamera(devices, aspectRatio, seconds);
-        if (!IsToolBusy() && (isRedoPressed || (isUndoPressed && isShiftHeld)))
+        if (!IsToolBusy() && (isRedoWanted || isRedoPressed || (isUndoPressed && isShiftHeld)))
         {
             Redo();
             return; // The level has to be built again before a tool looks at it
         }
-        if (!IsToolBusy() && isUndoPressed)
+        if (!IsToolBusy() && (isUndoWanted || isUndoPressed))
         {
             Undo();
             return;
         }
 
         const Renderer::Camera camera = m_camera.GetCamera(aspectRatio);
+        const bool isSelectionBusy = m_selectTool.IsChanging();
+        if (!isSelectionBusy && UpdateTool(devices, camera, aspectRatio, session))
+        {
+            m_selectTool.Rest();
+            return;
+        }
+
+        const bool isAnythingSelected = !m_selectTool.GetSelection().empty();
+        m_selectTool.Update(devices, camera, aspectRatio, m_history, session);
+
+        // Who takes something on the level does not need the panel any more.
+        const bool isPanelLeft = isCancelPressed && !isAnythingSelected && !isSelectionBusy;
+        if (m_tool != Tool::None && (!m_selectTool.GetSelection().empty() || isPanelLeft))
+        {
+            m_tool = Tool::None;
+            m_placeTool.Reset();
+            m_groundTool.Reset();
+            StopTools();
+        }
+    }
+
+    bool LevelEditor::UpdateTool(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
+                                 Gameplay::GameSession& session)
+    {
         switch (m_tool)
         {
-            case Tool::Select:
-                m_selectTool.Update(devices, camera, aspectRatio, m_history, session);
+            case Tool::None:
                 break;
             case Tool::Place:
-                if (!m_placeTool.Update(devices, camera, aspectRatio, m_history))
-                    SwitchTo(Tool::Select);
-                break;
+                return m_placeTool.Update(devices, camera, aspectRatio, m_history);
             case Tool::Curve:
-                if (!m_curveTool.Update(devices, camera, aspectRatio, m_history))
-                    SwitchTo(Tool::Select);
-                break;
+                return m_curveTool.Update(devices, camera, aspectRatio, m_history);
             case Tool::Ground:
-                if (!m_groundTool.Update(devices, camera, aspectRatio, m_history, session))
-                    SwitchTo(Tool::Select);
-                break;
+                return m_groundTool.Update(devices, camera, aspectRatio, m_history, session);
             case Tool::Level:
-                if (!m_levelTool.Update(devices, camera, aspectRatio, m_history))
-                    SwitchTo(Tool::Select);
-                break;
+                return m_levelTool.Update(devices, camera, aspectRatio, m_history);
         }
+
+        return false;
     }
 
     std::expected<void, std::string> LevelEditor::PrepareTool(Renderer::RenderSystem& renderSystem,
@@ -128,7 +189,11 @@ namespace SmallCaliber::Editor
         if (IsOpen())
             if (const auto shown = m_groundTool.ShowChange(m_history.GetLevel(), renderSystem, session); !shown.has_value())
                 return shown;
-        if (!IsEditing() || m_tool != Tool::Place)
+        if (!IsEditing())
+            return {};
+        if ((m_tool == Tool::Curve || m_tool == Tool::Ground) && !m_groundPictures.has_value())
+            m_groundPictures = GroundPictures::Load(renderSystem);
+        if (m_tool != Tool::Place)
             return {};
 
         if (const auto loaded = session.LoadAllModels(renderSystem); !loaded.has_value())
@@ -211,32 +276,28 @@ namespace SmallCaliber::Editor
         scene.antiAliasing = Renderer::AntiAliasing::Off;
     }
 
-    void LevelEditor::Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session)
+    void LevelEditor::Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session,
+                           UI::EditorSettings& settings)
     {
         if (IsEditing())
         {
             const Renderer::Camera camera = m_camera.GetCamera(aspectRatio);
+            const World::LevelSize size = Gameplay::CalculateLevelSize(m_history.GetLevel());
+            const auto margin = static_cast<float>(m_levelTool.GetLandMargin(m_history.GetLevel()));
+            LevelPainter::HideOutside(camera, aspectRatio, glm::vec2(size.width, size.depth) + margin * 2.0f);
             if (m_camera.IsFartherThanPlayer())
                 DrawPlayerView(LevelPainter(camera, aspectRatio), aspectRatio);
+
+            // In this order, because every one of them leaves the room of the earlier ones free.
             DrawBar(aspectRatio);
-            DrawTools();
+            DrawTabs(settings);
+            SetInspectorWidth(settings.inspectorWidth);
             m_rangeView.Draw(LevelPainter(camera, aspectRatio), m_selectTool.GetShownLevel(m_history),
                              m_levelTool.GetSenseConditions(m_history.GetLevel()), session.GetUsualRanges(),
                              m_selectTool.GetSelection());
-            if (m_tool == Tool::Select)
-                m_selectTool.Draw(camera, aspectRatio, m_history, session);
-            else if (m_tool == Tool::Curve)
-                m_curveTool.Draw(camera, aspectRatio, m_history);
-            else if (m_tool == Tool::Ground)
-                m_groundTool.Draw(camera, aspectRatio);
-            else if (m_tool == Tool::Level)
-            {
-                m_levelTool.Draw(camera, aspectRatio, m_history);
-                if (const std::optional<glm::vec2> place = m_levelTool.TakeShownPlace(); place.has_value())
-                    m_camera.ShowPoint(glm::vec3(place->x, 0.0f, place->y));
-            }
-            else if (m_arePicturesUsable)
-                m_placeTool.Draw(camera, aspectRatio, *m_catalogPictures);
+            m_selectTool.Draw(camera, aspectRatio, m_history, session);
+            DrawTool(camera, aspectRatio);
+            settings.inspectorWidth = GetInspectorWidth();
             m_fileTool.Draw(catalog, m_history.GetLevel());
         }
         else if (IsOpen())
@@ -255,10 +316,12 @@ namespace SmallCaliber::Editor
         StopTools();
     }
 
-    void LevelEditor::SwitchTo(Tool tool) noexcept
+    void LevelEditor::Open(Tool tool) noexcept
     {
         m_tool = tool;
         m_selectTool.Reset();
+        m_placeTool.Reset();
+        m_groundTool.Reset();
         StopTools();
     }
 
@@ -266,7 +329,7 @@ namespace SmallCaliber::Editor
     {
         m_placeTool.Stop();
         m_curveTool.Reset();
-        m_groundTool.Reset();
+        m_groundTool.Stop();
         m_levelTool.Reset();
     }
 
@@ -274,12 +337,16 @@ namespace SmallCaliber::Editor
     {
         StopTools();
         m_selectTool.Undo(m_history);
+        if (m_tool != Tool::None)
+            m_selectTool.Reset(); // The panel stays open
     }
 
     void LevelEditor::Redo()
     {
         StopTools();
         m_selectTool.Redo(m_history);
+        if (m_tool != Tool::None)
+            m_selectTool.Reset(); // The panel stays open
     }
 
     void LevelEditor::MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds)
@@ -297,7 +364,7 @@ namespace SmallCaliber::Editor
         const bool isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
         const glm::vec2 mouse = FindMouse();
         const bool isWheelTaken =
-            (m_tool == Tool::Place && m_placeTool.IsUsingWheel()) || (m_tool == Tool::Ground && GroundTool::IsUsingWheel());
+            (m_tool == Tool::Place && m_placeTool.IsUsingWheel()) || (m_tool == Tool::Ground && m_groundTool.IsUsingWheel());
         if (const float steps = ImGui::GetIO().MouseWheel; steps != 0.0f && isMouseOverLevel && !isWheelTaken)
             m_camera.Zoom(steps, mouse, aspectRatio);
         m_camera.Update(seconds);
@@ -324,24 +391,25 @@ namespace SmallCaliber::Editor
         const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().WindowPadding.y * 2.0f;
         if (ImGui::BeginViewportSideBar("Editor Bar", ImGui::GetMainViewport(), ImGuiDir_Up, height, Flags))
         {
-            if (ImGui::Button("Close"))
+            if (ImGui::Button("Close editor"))
                 Close();
             ImGui::SameLine();
             ImGui::BeginDisabled(!m_history.CanUndo() || IsToolBusy());
-            if (ImGui::Button("Undo"))
-                Undo();
+            if (DrawArrowButton("##Undo", true))
+                m_isUndoWanted = true;
             ImGui::EndDisabled();
+            ImGui::SetItemTooltip("Undo (Ctrl+Z)");
             ImGui::SameLine();
             ImGui::BeginDisabled(!m_history.CanRedo() || IsToolBusy());
-            if (ImGui::Button("Redo"))
-                Redo();
+            if (DrawArrowButton("##Redo", false))
+                m_isRedoWanted = true;
             ImGui::EndDisabled();
+            ImGui::SetItemTooltip("Redo (Ctrl+Y)");
             ImGui::SameLine();
             m_fileTool.DrawInBar(m_history.GetLevel(), IsToolBusy());
 
             // The other buttons stand at the right end.
-            const std::array Labels{RangeView::GetBarLabel(), "Fast",      "Final", "Game Camera (1)",
-                                    "Whole Level (2)",        "Drive (F5)"};
+            const std::array Labels{RangeView::GetBarLabel(), "View", "Test drive (F5)"};
             const ImGuiStyle& style = ImGui::GetStyle();
             float width = style.ItemSpacing.x * static_cast<float>(Labels.size() - 1) + style.WindowPadding.x;
             for (const char* label : Labels)
@@ -350,53 +418,127 @@ namespace SmallCaliber::Editor
 
             m_rangeView.DrawInBar();
             ImGui::SameLine();
-            if (DrawChoice(Labels[1], m_isViewFast))
-                m_isViewFast = true;
-            ImGui::SetItemTooltip("Flat grass and no shadows, for building. Key 3 changes the view");
+            DrawViewMenu(aspectRatio);
             ImGui::SameLine();
-            if (DrawChoice(Labels[2], !m_isViewFast))
-                m_isViewFast = false;
-            ImGui::SetItemTooltip("As the player will see it. Key 3 changes the view");
-            ImGui::SameLine();
-            if (ImGui::Button(Labels[3]))
-                m_camera.ShowGameView();
-            ImGui::SameLine();
-            if (ImGui::Button(Labels[4]))
-                m_camera.ShowWholeLevel(aspectRatio);
-            ImGui::SameLine();
-            if (ImGui::Button(Labels[5]))
+            if (ImGui::Button(Labels[2]))
                 SwitchTo(Mode::Driving);
+            ImGui::SetItemTooltip("Play the level as it is now. F5 leads back to the editor");
         }
         ImGui::End();
     }
 
-    void LevelEditor::DrawTools()
+    void LevelEditor::DrawViewMenu(float aspectRatio)
     {
-        constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize |
-                                           ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                                           ImGuiWindowFlags_NoFocusOnAppearing;
+        constexpr const char* MenuName = "View of the level";
 
-        const ImVec2 corner = ImGui::GetMainViewport()->WorkPos;
-        const float distance = ImGui::GetFontSize() * 0.5f;
-        ImGui::SetNextWindowPos(ImVec2(corner.x + distance, corner.y + distance));
-        if (ImGui::Begin("Tools", nullptr, Flags))
+        if (ImGui::Button("View"))
+            ImGui::OpenPopup(MenuName);
+        if (!ImGui::BeginPopup(MenuName))
+            return;
+
+        ImGui::SeparatorText("Camera");
+        if (ImGui::MenuItem("As near as in the game", "1"))
+            m_camera.ShowGameView();
+        if (ImGui::MenuItem("Whole level", "2"))
+            m_camera.ShowWholeLevel(aspectRatio);
+
+        ImGui::SeparatorText("Scene graphics (3)");
+        if (ImGui::RadioButton("Low: flat grass, no shadows, fast", m_isViewFast))
+            m_isViewFast = true;
+        if (ImGui::RadioButton("High: as the player sees it", !m_isViewFast))
+            m_isViewFast = false;
+        ImGui::EndPopup();
+    }
+
+    void LevelEditor::DrawTabs(UI::EditorSettings& settings)
+    {
+        struct Tab
         {
+            const char* name;
+            Tool tool;
+        };
+
+        constexpr std::array Tabs{Tab{"Objects", Tool::Place}, Tab{"Roads and water", Tool::Curve},
+                                  Tab{"Ground", Tool::Ground}, Tab{"Level settings", Tool::Level}};
+        constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
+
+        // In a smaller window the level should still be seen above the panel.
+        constexpr float MaxShare = 0.6f;
+
+        const float spacing = ImGui::GetStyle().ItemSpacing.y;
+        const float rowHeight = ImGui::GetFrameHeight();
+        const float unit = ImGui::GetFontSize() / 100.0f;
+        const bool hasTiles = m_tool == Tool::Place || m_tool == Tool::Curve || m_tool == Tool::Ground;
+        const float minTilesHeight = unit * UI::EditorSettings::MinCatalogHeight;
+        const float maxTilesHeight = std::max(ImGui::GetMainViewport()->Size.y * MaxShare, minTilesHeight);
+        float tilesHeight = m_tool == Tool::Place ? m_placeTool.CalculateThingsHeight() : CalculateTilesHeight(1);
+        if (settings.catalogHeight > 0)
+            tilesHeight = unit * static_cast<float>(settings.catalogHeight);
+        tilesHeight = std::clamp(tilesHeight, minTilesHeight, maxTilesHeight);
+
+        // The tabs are always there, with the groups of the things above them.
+        float height = rowHeight + ImGui::GetStyle().WindowPadding.y * 2.0f;
+        if (m_tool == Tool::Place)
+            height += spacing + rowHeight;
+        if (hasTiles)
+            height += spacing + tilesHeight;
+        if (ImGui::BeginViewportSideBar("Editor Tabs", ImGui::GetMainViewport(), ImGuiDir_Down, height, Flags))
+        {
+            if (hasTiles)
+            {
+                float shownHeight = tilesHeight;
+                if (const PanelPull pull = DrawPanelEdge(ImGuiDir_Down, shownHeight, minTilesHeight, maxTilesHeight);
+                    pull.isReset)
+                    settings.catalogHeight = 0;
+                else if (pull.isChanged)
+                    settings.catalogHeight =
+                        std::min(static_cast<int>(std::lround(shownHeight / unit)), UI::EditorSettings::MaxCatalogHeight);
+            }
+
+            if (m_tool == Tool::Place && m_arePicturesUsable)
+                m_placeTool.DrawCatalog(*m_catalogPictures, tilesHeight);
+            else if (m_tool == Tool::Curve && m_groundPictures.has_value())
+                m_curveTool.DrawTiles(*m_groundPictures, tilesHeight);
+            else if (m_tool == Tool::Ground && m_groundPictures.has_value())
+                m_groundTool.DrawTiles(*m_groundPictures, tilesHeight);
+
+            // The tabs are always at the edge of the screen, so they stay under the mouse when a panel opens.
+            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - ImGui::GetFrameHeight());
             ImGui::BeginDisabled(IsToolBusy());
-            if (DrawChoice("Select ", m_tool == Tool::Select) && m_tool != Tool::Select)
-                SwitchTo(Tool::Select);
-            if (DrawChoice("Objects", m_tool == Tool::Place) && m_tool != Tool::Place)
-                SwitchTo(Tool::Place);
-            if (DrawChoice("Roads  ", m_tool == Tool::Curve) && m_tool != Tool::Curve)
-                SwitchTo(Tool::Curve);
-            ImGui::SetItemTooltip("Roads, brooks and rivers");
-            if (DrawChoice("Ground ", m_tool == Tool::Ground) && m_tool != Tool::Ground)
-                SwitchTo(Tool::Ground);
-            ImGui::SetItemTooltip("Meadow, earth and sand");
-            if (DrawChoice("Level  ", m_tool == Tool::Level) && m_tool != Tool::Level)
-                SwitchTo(Tool::Level);
+            for (const Tab& tab : Tabs)
+            {
+                if (tab.tool != Tabs.front().tool)
+                    ImGui::SameLine();
+                if (DrawChoice(tab.name, m_tool == tab.tool))
+                    Open(m_tool == tab.tool ? Tool::None : tab.tool);
+            }
             ImGui::EndDisabled();
         }
         ImGui::End();
+    }
+
+    void LevelEditor::DrawTool(const Renderer::Camera& camera, float aspectRatio)
+    {
+        switch (m_tool)
+        {
+            case Tool::None:
+                break;
+            case Tool::Place:
+                if (m_arePicturesUsable)
+                    m_placeTool.Draw(camera, aspectRatio, m_history.GetLevel());
+                break;
+            case Tool::Curve:
+                m_curveTool.Draw(camera, aspectRatio, m_history);
+                break;
+            case Tool::Ground:
+                m_groundTool.Draw(camera, aspectRatio);
+                break;
+            case Tool::Level:
+                m_levelTool.Draw(camera, aspectRatio, m_history);
+                if (const std::optional<glm::vec2> place = m_levelTool.TakeShownPlace(); place.has_value())
+                    m_camera.ShowPoint(glm::vec3(place->x, 0.0f, place->y));
+                break;
+        }
     }
 
     bool LevelEditor::IsToolBusy() const noexcept

@@ -28,8 +28,9 @@ namespace SmallCaliber::Editor
     {
         GroundMaterial material = GroundMaterial::Dirt;
         BrushShape shape = BrushShape::Round;
-        float radius = 3.0f;        // In meters. Half of the side of a square
-        int softnessInPercent = 50; // The part of the radius where the paint becomes thinner
+        float radius = 3.0f;         // In meters. Half of the side of a square
+        int softnessInPercent = 50;  // The part of the radius where the paint becomes thinner
+        int unevennessInPercent = 0; // How far the edge runs in and out. At 0 it is a clean circle or square
     };
 
     // A rectangle on the ground.

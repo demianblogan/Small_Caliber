@@ -47,7 +47,7 @@ namespace SmallCaliber::Gameplay
             }
 
         const bool isBush = GetParam() >= PlantKind::Hazel;
-        EXPECT_GT(highest, isBush ? 0.8f : 3.0f);
+        EXPECT_GT(highest, isBush ? 0.7f : 3.0f);
         EXPECT_LT(highest, isBush ? 2.0f : 7.5f);
     }
 
@@ -65,7 +65,8 @@ namespace SmallCaliber::Gameplay
 
     INSTANTIATE_TEST_SUITE_P(AllKinds, PlantModelTests,
                              testing::Values(PlantKind::Oak, PlantKind::Pine, PlantKind::Birch, PlantKind::Spruce,
-                                             PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper),
+                                             PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper, PlantKind::Elder,
+                                             PlantKind::Heather),
                              [](const testing::TestParamInfo<PlantKind>& kind)
                              { return std::string(PlantNames[std::to_underlying(kind.param)]); });
 }

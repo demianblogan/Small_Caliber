@@ -814,14 +814,15 @@ namespace SmallCaliber::Gameplay
 
         Level ReadLevel(LevelReader& reader, const JSON& root)
         {
-            reader.CheckKeys(root,
-                             {"title", "light", "border", "player", "sight_percent", "hearing_percent", "enemies", "missions",
-                              "star_seconds", "roads", "patches", "streams", "groves", "objects", "fences", "blocks"});
+            reader.CheckKeys(root, {"title", "light", "border", "land_margin", "player", "sight_percent", "hearing_percent",
+                                    "enemies", "missions", "star_seconds", "roads", "patches", "streams", "groves", "objects",
+                                    "fences", "blocks"});
 
             Level level;
             level.title = reader.ReadText(root, "title");
             level.light = ReadLight(reader, root);
             level.border = ReadBorder(reader, root);
+            level.landMargin = reader.ReadWholeNumberOr(root, "land_margin", MinLandMargin, MaxLandMargin, UsualLandMargin);
             if (const JSON* const player = reader.FindNeeded(root, "player"); player != nullptr)
             {
                 reader.CheckKeys(*player, {"place", "heading_degrees"});
@@ -890,6 +891,8 @@ namespace SmallCaliber::Gameplay
         root["title"] = level.title;
         root["light"] = ConvertLight(level.light);
         root["border"] = ConvertList(level.border, ConvertCorner);
+        if (level.landMargin != UsualLandMargin)
+            root["land_margin"] = level.landMargin;
         root["player"] = std::move(player);
         if (level.senseConditions.sight != 100)
             root["sight_percent"] = level.senseConditions.sight;

@@ -31,14 +31,16 @@ namespace SmallCaliber::Gameplay
         };
 
         // The large ones come first: small ones find a place between them, but not the other way round.
-        constexpr std::array BirchGrove{Member{PlantKind::Birch, 5.0f, 1.3f}, Member{PlantKind::Hazel, 2.0f, 0.9f},
-                                        Member{PlantKind::DogRose, 1.5f, 0.8f}};
+        constexpr std::array BirchGrove{Member{PlantKind::Birch, 5.0f, 1.3f}, Member{PlantKind::Hazel, 1.2f, 0.9f},
+                                        Member{PlantKind::Elder, 0.8f, 0.9f}, Member{PlantKind::DogRose, 1.5f, 0.8f}};
         constexpr std::array FirForest{Member{PlantKind::Pine, 2.2f, 2.0f}, Member{PlantKind::Spruce, 5.0f, 1.3f},
-                                       Member{PlantKind::Juniper, 1.5f, 0.8f}};
+                                       Member{PlantKind::Juniper, 0.9f, 0.8f}, Member{PlantKind::Heather, 1.1f, 0.8f}};
         constexpr std::array OldForest{Member{PlantKind::Oak, 2.8f, 2.4f}, Member{PlantKind::Pine, 0.8f, 2.0f},
-                                       Member{PlantKind::Birch, 1.5f, 1.3f}, Member{PlantKind::Hazel, 2.5f, 0.9f}};
-        constexpr std::array Bushes{Member{PlantKind::Hazel, 4.0f, 0.9f}, Member{PlantKind::DogRose, 4.0f, 0.8f},
-                                    Member{PlantKind::Juniper, 3.0f, 0.8f}};
+                                       Member{PlantKind::Birch, 1.5f, 1.3f}, Member{PlantKind::Hazel, 1.4f, 0.9f},
+                                       Member{PlantKind::Elder, 1.1f, 0.9f}};
+        constexpr std::array Bushes{Member{PlantKind::Hazel, 2.4f, 0.9f}, Member{PlantKind::Elder, 2.0f, 0.9f},
+                                    Member{PlantKind::DogRose, 2.8f, 0.8f}, Member{PlantKind::Juniper, 2.0f, 0.8f},
+                                    Member{PlantKind::Heather, 2.0f, 0.8f}};
         constexpr std::array Rocks{Member{PropKind::Boulder, 1.5f, 1.9f, 0.7f, 1.2f},
                                    Member{PropKind::FlatBoulder, 1.5f, 1.9f, 0.6f, 1.1f},
                                    Member{PropKind::Boulder, 2.5f, 0.8f, 0.2f, 0.4f}};

@@ -15,9 +15,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
-#include <format>
+#include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 namespace SmallCaliber::Editor
@@ -27,21 +26,52 @@ namespace SmallCaliber::Editor
 
     namespace
     {
+        constexpr ImU32 ClosedColor = IM_COL32(255, 40, 30, 110);
+        constexpr ImU32 SmallTreeColor = IM_COL32(20, 90, 30, 150);
+        constexpr ImU32 LightColor = IM_COL32(255, 140, 0, 120);
+        constexpr ImU32 WaterColor = IM_COL32(40, 120, 255, 110);
+        constexpr ImU32 NarrowColor = IM_COL32(255, 230, 0, 70);
+
+        constexpr ImU32 PlayerColor = IM_COL32(255, 255, 255, 130);
+        constexpr ImU32 EnemyColor = IM_COL32(220, 60, 255, 130);
+        constexpr ImU32 WreckColor = IM_COL32(20, 20, 20, 150);
+
+        constexpr ImU32 Opaque = IM_COL32_A_MASK;
+
         // 0 for open ground.
         ImU32 ChooseColor(const DrivingMap& map, glm::ivec2 cell)
         {
             if (map.IsClosed(cell))
-                return IM_COL32(255, 40, 30, 110);
+                return ClosedColor;
             if (map.IsBlockedBy(Hindrance::SmallTree, cell))
-                return IM_COL32(20, 90, 30, 150);
+                return SmallTreeColor;
             if (map.IsBlockedBy(Hindrance::Light, cell))
-                return IM_COL32(255, 140, 0, 120);
+                return LightColor;
             if (map.IsWet(cell))
-                return IM_COL32(40, 120, 255, 110);
+                return WaterColor;
             if (map.IsNarrow(cell))
-                return IM_COL32(255, 230, 0, 70);
+                return NarrowColor;
 
             return 0;
+        }
+
+        // Nothing if a part of it is behind the camera.
+        void DrawQuad(const LevelPainter& painter, const std::array<glm::vec2, 4>& corners, ImU32 color, bool hasEdge)
+        {
+            std::array<ImVec2, 4> places;
+            for (std::size_t index = 0; index < corners.size(); ++index)
+            {
+                const std::optional<ImVec2> place = painter.FindPlace(PutOnGround(corners[index]));
+                if (!place.has_value())
+                    return;
+
+                places[index] = *place;
+            }
+
+            ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+            drawList->AddQuadFilled(places[0], places[1], places[2], places[3], color);
+            if (hasEdge)
+                drawList->AddQuad(places[0], places[1], places[2], places[3], color | Opaque, ImGui::GetFontSize() * 0.12f);
         }
 
         // Neighbors of the same color become one stripe: single cells would be thousands.
@@ -53,17 +83,8 @@ namespace SmallCaliber::Editor
             {
                 const glm::vec2 start = map.GetPlace(first) - DrivingMap::CellSize * 0.5f;
                 const glm::vec2 size(static_cast<float>(end - first.x) * DrivingMap::CellSize, DrivingMap::CellSize);
-                std::array<ImVec2, 4> corners;
-                for (std::size_t index = 0; index < corners.size(); ++index)
-                {
-                    const glm::vec2 share(index == 1 || index == 2 ? 1.0f : 0.0f, index >= 2 ? 1.0f : 0.0f);
-                    const std::optional<ImVec2> place = painter.FindPlace(PutOnGround(start + size * share));
-                    if (!place.has_value())
-                        return;
-
-                    corners[index] = *place;
-                }
-                ImGui::GetBackgroundDrawList()->AddQuadFilled(corners[0], corners[1], corners[2], corners[3], color);
+                DrawQuad(painter, {start, start + glm::vec2(size.x, 0.0f), start + size, start + glm::vec2(0.0f, size.y)},
+                         color, false);
             };
 
             const glm::ivec2 first = glm::max(map.FindCell(middle - ViewReach), glm::ivec2(0));
@@ -84,6 +105,74 @@ namespace SmallCaliber::Editor
                     color = next;
                 }
             }
+        }
+
+        void DrawHulls(const LevelPainter& painter, std::span<const Gameplay::GameSession::HullShape> hulls)
+        {
+            for (const Gameplay::GameSession::HullShape& hull : hulls)
+            {
+                // The heading is 0 when the tank looks to -Z and grows counter-clockwise.
+                const glm::vec2 right = glm::vec2(std::cos(hull.heading), -std::sin(hull.heading)) * hull.size.x * 0.5f;
+                const glm::vec2 back = glm::vec2(std::sin(hull.heading), std::cos(hull.heading)) * hull.size.y * 0.5f;
+                const ImU32 color = hull.isWreck ? WreckColor : hull.isPlayer ? PlayerColor : EnemyColor;
+                DrawQuad(painter,
+                         {hull.place - right - back, hull.place + right - back, hull.place + right + back,
+                          hull.place - right + back},
+                         color, true);
+            }
+        }
+
+        void DrawLegend()
+        {
+            struct Entry
+            {
+                ImU32 color = 0;
+                const char* text = nullptr;
+            };
+
+            constexpr std::array GroundEntries{
+                Entry{.color = ClosedColor, .text = "Closed: the middle of a tank cannot get here"},
+                Entry{.color = NarrowColor, .text = "Narrow: open, but right beside something closed"},
+                Entry{.color = LightColor, .text = "Light things: the tank crushes them"},
+                Entry{.color = SmallTreeColor, .text = "Small trees: they fall, but slow the tank down"},
+                Entry{.color = WaterColor, .text = "Shallow water: the tank drives through it"},
+                Entry{.color = 0, .text = "No color: open ground"},
+            };
+            constexpr std::array HullEntries{
+                Entry{.color = PlayerColor, .text = "Your tank"},
+                Entry{.color = EnemyColor, .text = "Enemy"},
+                Entry{.color = WreckColor, .text = "Wreck: it can be pushed away"},
+            };
+            const auto drawEntries = [](std::span<const Entry> entries)
+            {
+                const float size = ImGui::GetTextLineHeight();
+                for (const Entry& entry : entries)
+                {
+                    const ImVec2 corner = ImGui::GetCursorScreenPos();
+                    const ImVec2 end(corner.x + size, corner.y + size);
+                    if (entry.color != 0)
+                        ImGui::GetWindowDrawList()->AddRectFilled(corner, end, entry.color | Opaque);
+                    ImGui::GetWindowDrawList()->AddRect(corner, end, IM_COL32(255, 255, 255, 110));
+                    ImGui::Dummy(ImVec2(size, size));
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted(entry.text);
+                }
+            };
+
+            // At first at the right edge: the windows of the console open at the left.
+            const ImVec2 screen = ImGui::GetMainViewport()->Size;
+            ImGui::SetNextWindowPos(ImVec2(screen.x - ImGui::GetFontSize(), screen.y * 0.5f), ImGuiCond_FirstUseEver,
+                                    ImVec2(1.0f, 0.5f));
+            constexpr ImGuiWindowFlags Flags =
+                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoFocusOnAppearing;
+            if (ImGui::Begin("Passability map", nullptr, Flags))
+            {
+                ImGui::SeparatorText("Ground");
+                drawEntries(GroundEntries);
+                ImGui::SeparatorText("Hulls: what touches other things");
+                drawEntries(HullEntries);
+            }
+            ImGui::End();
         }
 
         void DrawWay(const LevelPainter& painter, std::span<const glm::vec2> points, bool isComplete)
@@ -150,19 +239,23 @@ namespace SmallCaliber::Editor
             const std::chrono::duration<float, std::milli> searchTime = Core::Clock::now() - searchStart;
 
             DrawWay(painter, way.points, way.isComplete);
-            const std::string text = std::format("{:.1f} m, found in {:.2f} ms{}", Gameplay::CalculateLength(way),
-                                                 searchTime.count(), way.isComplete ? "" : ", the goal cannot be reached");
+            if (ImGui::GetIO().WantCaptureMouse)
+                return; // The mouse is in a window, which may have a tooltip of its own
 
-            // Beside the mouse, but never over the right edge of the picture.
-            const ImVec2 mouse = ImGui::GetIO().MousePos;
-            const float gap = ImGui::GetFontSize();
-            const float lastX = ImGui::GetIO().DisplaySize.x - ImGui::CalcTextSize(text.c_str()).x - gap;
-            LevelPainter::DrawText(ImVec2(std::min(mouse.x + gap, lastX), mouse.y + gap), text.c_str());
+            // Hangs at the mouse and never leaves the picture.
+            if (ImGui::BeginTooltip())
+            {
+                ImGui::Text("Distance: %.1f m", static_cast<double>(Gameplay::CalculateLength(way)));
+                ImGui::Text("Search time: %.2f ms", static_cast<double>(searchTime.count()));
+                if (!way.isComplete)
+                    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "This place cannot be reached");
+                ImGui::EndTooltip();
+            }
         }
     }
 
     void DrivingView::Draw(const UI::DrivingViewSettings& settings, Gameplay::GameSession& session,
-                           const Renderer::Camera& camera, float aspectRatio)
+                           const Renderer::Camera& camera, float aspectRatio, float interpolationFactor)
     {
         if (!settings.isMapVisible && !settings.isWayVisible && !settings.areSensesVisible && !settings.isSending)
             return;
@@ -170,7 +263,11 @@ namespace SmallCaliber::Editor
         const LevelPainter painter(camera, aspectRatio);
         const glm::vec2 mouse = FindMouseOnGround(camera, aspectRatio);
         if (settings.isMapVisible)
+        {
             DrawMap(painter, session.GetDrivingMap(), glm::vec2(camera.target.x, camera.target.z));
+            DrawHulls(painter, session.GetHullShapes(interpolationFactor));
+            DrawLegend();
+        }
         if (settings.areSensesVisible)
             DrawSenses(painter, session.GetEnemySensing());
         if (settings.isWayVisible)
@@ -193,8 +290,13 @@ namespace SmallCaliber::Editor
         if (m_chosenEnemy.has_value())
             painter.DrawOutline(CreateEllipse(enemies[*m_chosenEnemy].place, glm::vec2(TankRadius), 0.0f), PlaceMarkColor,
                                 PlaceMarkWidth);
-        LevelPainter::DrawHint(m_chosenEnemy.has_value() ? "Right click: send the tank there, or choose another one"
-                                                         : "Right click on an enemy: choose it");
+
+        const ImGuiViewport& viewport = *ImGui::GetMainViewport();
+        const float textHeight = ImGui::GetFontSize();
+        LevelPainter::DrawText(
+            ImVec2(viewport.WorkPos.x + textHeight, viewport.WorkPos.y + viewport.WorkSize.y - textHeight * 2.0f),
+            m_chosenEnemy.has_value() ? "Right click: send the tank there, or choose another one"
+                                      : "Right click on an enemy: choose it");
 
         if (!ImGui::IsMouseClicked(ImGuiMouseButton_Right) || ImGui::GetIO().WantCaptureMouse)
             return;

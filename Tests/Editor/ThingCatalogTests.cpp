@@ -87,4 +87,10 @@ namespace SmallCaliber::Editor
         EXPECT_EQ(FindFencePost(level, {6.8f, 0.1f}, 0.8f), glm::vec2(7.0f, 0.0f));
         EXPECT_FALSE(FindFencePost(level, {3.0f, 0.0f}, 0.8f).has_value());
     }
+
+    TEST(ThingCatalogTests, NamesAreShownAsOrdinaryWords)
+    {
+        EXPECT_EQ(CreateShownName("DogRose"), "Dog rose");
+        EXPECT_EQ(CreateShownName("Oak"), "Oak");
+    }
 }

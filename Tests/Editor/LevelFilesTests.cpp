@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <expected>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -48,12 +49,20 @@ namespace SmallCaliber::Editor
         };
     }
 
-    TEST_F(LevelFilesTests, OnlyPlainNewNamesAreAllowed)
+    TEST_F(LevelFilesTests, FolderIsNamedAfterTheTitle)
     {
-        for (const std::string_view name : {"Bridge", "Level2", "a"})
-            EXPECT_TRUE(CheckNewLevelName(m_directory, name).has_value()) << name;
-        for (const std::string_view name : {"", "2Level", "My Level", "..", "A/B", "Уровень", "River", "rIVER"})
-            EXPECT_FALSE(CheckNewLevelName(m_directory, name).has_value()) << name;
+        EXPECT_EQ(FindFolderName(m_directory, "Forest edge"), "ForestEdge");
+        EXPECT_EQ(FindFolderName(m_directory, "../A/B: 2!"), "AB2");
+        EXPECT_EQ(FindFolderName(m_directory, "Опушка"), "Level"); // Folders have only English letters
+    }
+
+    TEST_F(LevelFilesTests, FolderOfAnotherLevelIsNeverTaken)
+    {
+        for (const std::string_view title : {"River", "rIVER"})
+        {
+            const std::string name = FindFolderName(m_directory, title);
+            EXPECT_FALSE(std::filesystem::exists(m_directory / name)) << name;
+        }
     }
 
     TEST_F(LevelFilesTests, NewLevelCanBeSavedAndLoaded)
@@ -65,27 +74,37 @@ namespace SmallCaliber::Editor
         EXPECT_EQ(level->border.size(), 4U);
     }
 
-    TEST_F(LevelFilesTests, RenamedLevelKeepsItsPlaceInTheCampaign)
+    TEST_F(LevelFilesTests, DeletedLevelLeavesTheCampaign)
     {
-        ASSERT_TRUE(RenameLevel(m_directory, m_campaign, "River", "Bridge").has_value());
+        const auto remove = [](const std::filesystem::path& folder) -> std::expected<void, std::string>
+        {
+            EXPECT_EQ(folder.filename(), "River");
+            std::filesystem::remove_all(folder);
 
-        EXPECT_EQ(LoadCatalog().campaign, (std::vector<std::string>{"Bridge", "Forest"}));
-        EXPECT_FALSE(std::filesystem::exists(m_directory / "River"));
+            return {};
+        };
+
+        ASSERT_TRUE(DeleteLevel(m_directory, LoadCatalog(), "River", remove).has_value());
+
+        EXPECT_EQ(LoadCatalog().campaign, std::vector<std::string>{"Forest"});
+        EXPECT_FALSE(LoadCatalog().titles.contains("River"));
     }
 
-    TEST_F(LevelFilesTests, LevelOutsideOfTheCampaignCanBeRenamed)
+    TEST_F(LevelFilesTests, LastLevelOfTheCampaignAndTheOneForMeasurementsStay)
     {
-        ASSERT_TRUE(RenameLevel(m_directory, m_campaign, "Zigzag", "Maze").has_value());
+        const Gameplay::LevelCatalog catalog{.campaign = {"River"}, .otherLevels = {"Zigzag", "TestGround"}, .titles = {}};
 
-        EXPECT_EQ(LoadCatalog().campaign, m_campaign);
-        EXPECT_EQ(LoadCatalog().otherLevels, std::vector<std::string>{"Maze"});
+        EXPECT_FALSE(CanBeDeleted(catalog, "River"));
+        EXPECT_FALSE(CanBeDeleted(catalog, "TestGround"));
+        EXPECT_TRUE(CanBeDeleted(catalog, "Zigzag"));
     }
 
-    TEST_F(LevelFilesTests, OtherLevelIsNeverReplaced)
+    TEST_F(LevelFilesTests, RenamedLevelStaysInItsFolder)
     {
-        EXPECT_FALSE(RenameLevel(m_directory, m_campaign, "River", "Zigzag").has_value());
+        ASSERT_TRUE(ChangeTitle(m_directory, "River", "Опушка").has_value());
 
         EXPECT_EQ(LoadCatalog().campaign, m_campaign);
-        EXPECT_EQ(LoadCatalog().otherLevels, std::vector<std::string>{"Zigzag"});
+        EXPECT_EQ(LoadCatalog().titles.at("River"), "Опушка");
+        EXPECT_EQ(LoadCatalog().titles.at("Forest"), "Forest");
     }
 }

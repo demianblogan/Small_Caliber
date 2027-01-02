@@ -17,7 +17,7 @@ namespace SmallCaliber::UI
     };
 
     // In the order of the values.
-    inline constexpr std::array<std::string_view, 3> PerformanceDisplayNames{"Off", "FPS Only", "Detailed"};
+    inline constexpr std::array<std::string_view, 3> PerformanceDisplayNames{"Off", "FPS only", "Detailed"};
 
     // How the picture comes to the screen. What is in it belongs to GraphicsSettings.
     struct DisplaySettings

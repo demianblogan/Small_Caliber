@@ -264,6 +264,19 @@ namespace SmallCaliber::Gameplay
         EXPECT_NE(missing.error().find("Missing.json"), std::string::npos);
     }
 
+    TEST(LevelFileTests, UnusualLandMarginIsSaved)
+    {
+        auto level = ParseLevel(WholeLevel);
+        ASSERT_TRUE(level.has_value()) << level.error();
+        EXPECT_EQ(level->landMargin, UsualLandMargin);
+
+        level->landMargin = MaxLandMargin;
+        const auto loaded = ParseLevel(ConvertToJSON(*level));
+
+        ASSERT_TRUE(loaded.has_value()) << loaded.error();
+        EXPECT_EQ(loaded->landMargin, MaxLandMargin);
+    }
+
     TEST(LevelFileTests, BrokenPictureOfTheGroundIsReported)
     {
         const std::filesystem::path folder = std::filesystem::temp_directory_path() / "SmallCaliberPaintedLevelTests";

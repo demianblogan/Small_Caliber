@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/GroundPictures.h"
 #include "Editor/GroundStroke.h"
 #include "Editor/LevelHistory.h"
 #include "Gameplay/GameSession.h"
@@ -21,10 +22,13 @@ namespace SmallCaliber::Editor
     class GroundTool
     {
     public:
-        // Gives up the stroke. The brush stays as it is.
+        // Lets go of the brush. Its numbers stay as they are.
         void Reset() noexcept;
 
-        // Called once per frame. Returns false if the designer wants to leave the tool.
+        // Gives up only the stroke: the level has changed in another way.
+        void Stop() noexcept;
+
+        // Called once per frame. Returns true if the brush hangs at the mouse, so nobody else may use it.
         [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                                   LevelHistory& history, const Gameplay::GameSession& session);
 
@@ -32,7 +36,7 @@ namespace SmallCaliber::Editor
         [[nodiscard]] bool IsChanging() const noexcept;
 
         // The wheel changes the brush now and not the view.
-        [[nodiscard]] static bool IsUsingWheel() noexcept;
+        [[nodiscard]] bool IsUsingWheel() const noexcept;
 
         // Brings to the screen what the brush has changed since the last call, or takes a stroke away that was given up.
         // Called once per frame, also while another tool is used.
@@ -40,14 +44,18 @@ namespace SmallCaliber::Editor
                                                                   Renderer::RenderSystem& renderSystem,
                                                                   Gameplay::GameSession& session);
 
-        // The brush at the mouse and the window with its numbers.
+        // The brush at the mouse and its numbers in the inspector.
         void Draw(const Renderer::Camera& camera, float aspectRatio);
+
+        // What can be painted, for the panel that is open already. A click takes the brush.
+        void DrawTiles(const GroundPictures& pictures, float height);
 
     private:
         void Commit(LevelHistory& history);
-        void DrawWindow();
+        void DrawInspector();
 
-        GroundBrush m_brush;
+        GroundBrush m_brush{.softnessInPercent = 30, .unevennessInPercent = 40};
+        bool m_isBrushTaken = false;
         glm::vec2 m_mouseOnGround{0.0f};
         bool m_isMouseOverLevel = false;
 

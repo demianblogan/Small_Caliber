@@ -306,7 +306,7 @@ namespace SmallCaliber::Gameplay
         return props;
     }
 
-    void AddFence(const FenceRow& row, std::vector<PropPlace>& places)
+    void AddFence(const FenceRow& row, std::vector<PropPlace>& places, bool hasLastPost)
     {
         assert(row.section == PropKind::RailFence || row.section == PropKind::PicketFence);
 
@@ -322,6 +322,9 @@ namespace SmallCaliber::Gameplay
 
         for (int section = 0; section < row.sectionCount; ++section)
             add(row.section, (static_cast<float>(section) + 0.5f) * FenceSectionLength); // Its middle
+
+        if (!hasLastPost)
+            return;
 
         const PropKind post = row.section == PropKind::RailFence ? PropKind::RailFencePost : PropKind::PicketFencePost;
         add(post, static_cast<float>(row.sectionCount) * FenceSectionLength);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/CurveChanges.h"
+#include "Editor/GroundPictures.h"
 #include "Editor/LevelHistory.h"
 #include "Editor/LevelPainter.h"
 #include "Gameplay/Level.h"
@@ -24,15 +25,19 @@ namespace SmallCaliber::Editor
         // Nothing is chosen, held or drawn any more.
         void Reset() noexcept;
 
-        // Called once per frame. Returns false if the designer wants to leave the tool.
+        // Called once per frame. Returns true if the mouse and the keys of this frame belong to the lines, and nobody else may
+        // use them.
         [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                                   LevelHistory& history);
 
         // True while a change is not in the history yet. Nothing else may touch the level then.
         [[nodiscard]] bool IsChanging() const noexcept;
 
-        // All curves and the window with the numbers of the chosen one.
+        // All curves, and the numbers of the chosen one in the inspector.
         void Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history);
+
+        // What can be drawn, for the panel that is open already. A click begins a new line.
+        void DrawTiles(const GroundPictures& pictures, float height);
 
     private:
         // What the left button does as long as it is held.
@@ -66,12 +71,15 @@ namespace SmallCaliber::Editor
             bool isEnterPressed = false;
         };
 
-        void StartDrawing(CurveKind kind);
+        // Nothing is drawn or held: the mouse and the keys choose a line, or remove a part of it.
+        [[nodiscard]] bool ChooseOrDelete(const LevelPainter& painter, const Keys& keys, LevelHistory& history);
+
+        void StartDrawing(CurveKind kind, bool hasGrassStrip);
         void ContinueDrawing(const LevelPainter& painter, const Keys& keys, LevelHistory& history);
 
         void PressButton(const LevelPainter& painter, const Gameplay::Level& level, bool isShiftHeld);
         void HoldPoint(NewPoint added);
-        void PlaceCrossing(LevelHistory& history);
+        void PlaceFord(LevelHistory& history);
         void Move(const Gameplay::Level& level);
         void Delete(LevelHistory& history);
 
@@ -86,11 +94,14 @@ namespace SmallCaliber::Editor
         [[nodiscard]] std::optional<CrossingID> FindCrossingAtMouse(const Curve& curve) const;
         [[nodiscard]] std::optional<CurveID> FindCurve(const LevelPainter& painter, const Gameplay::Level& level) const;
 
+        [[nodiscard]] bool IsAnythingAtMouse(const LevelPainter& painter, const Gameplay::Level& level) const;
+
         void DrawCurves(const LevelPainter& painter, const Gameplay::Level& level) const;
         void DrawChangedCurve(const LevelPainter& painter, const Curve& curve) const;
-        void DrawWindow(LevelHistory& history);
+        void DrawInspector(LevelHistory& history);
         void DrawNumbers(LevelHistory& history);
-        void DrawCrossingButtons(Curve& curve);
+        void DrawCrossing(Curve& curve);
+        void DrawButtons(LevelHistory& history, const Curve& curve);
         static void DrawFord(const LevelPainter& painter, glm::vec2 place, ImU32 color);
         static void DrawBridge(const LevelPainter& painter, const BridgePlace& bridge, ImU32 color);
 
@@ -102,7 +113,7 @@ namespace SmallCaliber::Editor
         std::optional<CurveID> m_chosenCurve;
         std::optional<std::size_t> m_chosenPoint;
         std::optional<CrossingID> m_chosenCrossing; // Never together with a point
-        std::optional<CrossingKind> m_newCrossing;  // Hangs at the mouse until it is placed
+        bool m_isFordNew = false;                   // It hangs at the mouse until it is placed
 
         // Not in the history yet: the chosen curve with its changes, or a new one that is drawn.
         std::optional<Curve> m_draft;

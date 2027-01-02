@@ -5,7 +5,6 @@
 #include "Editor/LevelPainter.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelCheck.h"
-#include "Gameplay/LevelItems.h"
 #include "Input/InputDevices.h"
 #include "Input/PressDetector.h"
 #include "Renderer/Camera.h"
@@ -21,8 +20,8 @@
 
 namespace SmallCaliber::Editor
 {
-    // Changes what belongs to the whole level: its title, its border, the places where tanks start, and its light. It also
-    // says what is wrong with the level.
+    // Changes what belongs to the whole level: its title, its border, its land and its light. It also says what is wrong with
+    // the level.
     class LevelTool
     {
     public:
@@ -32,7 +31,8 @@ namespace SmallCaliber::Editor
         // The level has become another one: what the check has found may be wrong now.
         void ForgetProblems() noexcept;
 
-        // Called once per frame. Returns false if the designer wants to leave the tool.
+        // Called once per frame. Returns true if the mouse and the keys of this frame belong to the border, and nobody else
+        // may use them.
         [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                                   LevelHistory& history);
 
@@ -48,7 +48,10 @@ namespace SmallCaliber::Editor
         // Once after the designer has clicked on a problem: the camera should go there.
         [[nodiscard]] std::optional<glm::vec2> TakeShownPlace() noexcept;
 
-        // The border, the tanks and the window with everything else.
+        // The same for the land outside of the border, in meters.
+        [[nodiscard]] int GetLandMargin(const Gameplay::Level& level) const noexcept;
+
+        // The border, the tanks and everything else in the inspector.
         void Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history);
 
     private:
@@ -58,7 +61,6 @@ namespace SmallCaliber::Editor
             None,
             MovingCorner,
             MovingSide,
-            MovingTank,
         };
 
         void PressButton(const LevelPainter& painter, const Gameplay::Level& level);
@@ -75,14 +77,13 @@ namespace SmallCaliber::Editor
         // What the mouse points at, or nothing.
         [[nodiscard]] static std::optional<std::size_t> FindCorner(const LevelPainter& painter, const Border& border);
         [[nodiscard]] std::optional<std::size_t> FindSide(const LevelPainter& painter, const Border& border) const;
-        [[nodiscard]] static std::optional<Gameplay::LevelItem> FindTank(const LevelPainter& painter,
-                                                                         const Gameplay::Level& level);
 
         void DrawBorder(const LevelPainter& painter, const Gameplay::Level& level) const;
-        void DrawTanks(const LevelPainter& painter, const Gameplay::Level& level) const;
-        void DrawWindow(LevelHistory& history);
+        static void DrawTanks(const LevelPainter& painter, const Gameplay::Level& level);
+        void DrawInspector(LevelHistory& history);
         void DrawTitle(LevelHistory& history);
         void DrawBorderNumbers(LevelHistory& history);
+        void DrawLand(LevelHistory& history);
         void DrawLight(LevelHistory& history);
         void DrawSenseConditions(LevelHistory& history);
         void DrawProblems(const LevelHistory& history);
@@ -95,11 +96,10 @@ namespace SmallCaliber::Editor
         // At most one of them. A side has the number of its first corner.
         std::optional<std::size_t> m_chosenCorner;
         std::optional<std::size_t> m_chosenSide;
-        std::optional<Gameplay::LevelItem> m_heldTank;
 
         // Not in the history yet.
         std::optional<Border> m_newBorder;
-        std::optional<glm::vec2> m_newTankPlace;
+        std::optional<int> m_newLandMargin;
         std::optional<Renderer::SceneLight> m_newLight;
         std::optional<Gameplay::SenseConditions> m_newConditions;
 

@@ -6,6 +6,7 @@
 #include <glm/vec2.hpp>
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -16,6 +17,7 @@ namespace SmallCaliber::Editor
     // the section of a fence, which comes in rows.
     using ThingKind = std::variant<Gameplay::PlantKind, Gameplay::PropKind, Gameplay::EnemyKind, Gameplay::GroveKind>;
 
+    // The groups say what a thing is and not where it is used: a barrel stands in a camp, in a town and in a desert.
     struct ThingGroup
     {
         std::string_view name;
@@ -28,7 +30,11 @@ namespace SmallCaliber::Editor
     // As in the file of the level.
     [[nodiscard]] std::string_view GetThingName(const ThingKind& kind) noexcept;
 
+    // For people: "Dog rose" for "DogRose".
+    [[nodiscard]] std::string CreateShownName(std::string_view name);
+
     [[nodiscard]] bool IsFence(const ThingKind& kind) noexcept;
+    [[nodiscard]] bool IsBridge(const ThingKind& kind) noexcept;
 
     // Tanks and bridges have only one size. The size of fences and groves is no factor.
     [[nodiscard]] bool HasSizes(const ThingKind& kind) noexcept;
@@ -40,12 +46,18 @@ namespace SmallCaliber::Editor
     // small and round.
     [[nodiscard]] Gameplay::Level AddThing(const Gameplay::Level& level, const ThingKind& kind,
                                            const Gameplay::ItemPlace& place);
+
+    // A row that would begin where another one begins is turned around: every section brings its first post along, and two of
+    // them would stand in each other.
     [[nodiscard]] Gameplay::Level AddFence(const Gameplay::Level& level, const Gameplay::FenceRow& row);
 
     // A row from the start in the direction of the end, with as many whole sections as fit best, at least one. With a step
     // its angle is a multiple of it, in degrees.
     [[nodiscard]] Gameplay::FenceRow CreateFenceRow(Gameplay::PropKind section, glm::vec2 start, glm::vec2 end,
                                                     std::optional<float> angleStep);
+
+    // The same row from its last post to the first one.
+    [[nodiscard]] Gameplay::FenceRow TurnAround(const Gameplay::FenceRow& row);
 
     // Where the last post stands.
     [[nodiscard]] glm::vec2 FindFenceEnd(const Gameplay::FenceRow& row);

@@ -1,10 +1,13 @@
 #include "Editor/LevelTool.h"
 
+#include "Editor/Inspector.h"
 #include "Editor/LevelChanges.h"
 #include "Gameplay/LevelBorder.h"
 #include "Gameplay/LevelBuilding.h"
+#include "Gameplay/LevelItems.h"
 #include "Input/Key.h"
 #include "UI/LightControls.h"
+#include "UI/PropertyRows.h"
 
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
@@ -17,7 +20,6 @@
 namespace SmallCaliber::Editor
 {
     using Gameplay::BorderCorner;
-    using Gameplay::ItemPlace;
     using Gameplay::Level;
     using Gameplay::LevelItem;
 
@@ -34,46 +36,6 @@ namespace SmallCaliber::Editor
         constexpr float LineWidth = 0.2f;
         constexpr float CornerSize = 0.4f;
         constexpr float TankSize = 0.5f;
-
-        struct LightPreset
-        {
-            const char* name;
-            Renderer::SceneLight light;
-        };
-
-        // Only where to begin: the designer changes everything afterwards.
-        constexpr std::array LightPresets{
-            LightPreset{"Sunny Day",
-                        {.sun = {.heightInDegrees = 45.0f,
-                                 .headingInDegrees = 128.0f,
-                                 .color = {1.0f, 0.914f, 0.786f},
-                                 .brightness = 4.2f},
-                         .sky = {.zenithColor = {0.195f, 0.275f, 0.43f},
-                                 .horizonColor = {0.42f, 0.47f, 0.52f},
-                                 .groundColor = {0.08f, 0.1f, 0.04f},
-                                 .brightness = 1.0f},
-                         .clouds = {.shadowStrength = 30}}},
-            LightPreset{"Evening",
-                        {.sun = {.heightInDegrees = 20.0f,
-                                 .headingInDegrees = 255.0f,
-                                 .color = {1.0f, 0.6f, 0.32f},
-                                 .brightness = 4.5f},
-                         .sky = {.zenithColor = {0.16f, 0.19f, 0.36f},
-                                 .horizonColor = {0.5f, 0.36f, 0.3f},
-                                 .groundColor = {0.08f, 0.075f, 0.04f},
-                                 .brightness = 0.9f},
-                         .clouds = {.shadowStrength = 20}}},
-            LightPreset{"Night",
-                        {.sun = {.heightInDegrees = 50.0f,
-                                 .headingInDegrees = 40.0f,
-                                 .color = {0.55f, 0.7f, 1.0f},
-                                 .brightness = 1.6f},
-                         .sky = {.zenithColor = {0.07f, 0.11f, 0.23f},
-                                 .horizonColor = {0.12f, 0.155f, 0.25f},
-                                 .groundColor = {0.025f, 0.035f, 0.035f},
-                                 .brightness = 1.0f},
-                         .clouds = {.shadowStrength = 20}}},
-        };
     }
 
     void LevelTool::Reset() noexcept
@@ -81,9 +43,8 @@ namespace SmallCaliber::Editor
         m_action = Action::None;
         m_chosenCorner.reset();
         m_chosenSide.reset();
-        m_heldTank.reset();
         m_newBorder.reset();
-        m_newTankPlace.reset();
+        m_newLandMargin.reset();
         m_newLight.reset();
         m_newConditions.reset();
         m_isTitleTyped = false;
@@ -106,12 +67,12 @@ namespace SmallCaliber::Editor
         const bool isCancelPressed = m_cancelPress.Update(devices.keyboard.IsKeyHeld(Key::Escape));
         const bool isDeletePressed = m_deletePress.Update(devices.keyboard.IsKeyHeld(Key::Delete));
         const bool isColorChosen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
-        if (isCancelPressed && !isColorChosen) // The window of the color is closed by a click beside it
+        const bool isAnythingChosen = m_chosenCorner.has_value() || m_chosenSide.has_value() || IsChanging();
+        if (isCancelPressed && !isColorChosen && isAnythingChosen) // The window of the color is closed by a click beside it
         {
-            const bool isAnythingChosen = m_chosenCorner.has_value() || m_chosenSide.has_value() || IsChanging();
             Reset();
 
-            return isAnythingChosen;
+            return true;
         }
 
         m_isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
@@ -128,21 +89,27 @@ namespace SmallCaliber::Editor
             return true;
         }
 
-        if (IsChanging()) // In the window
+        if (IsChanging()) // In the inspector
             return true;
-
         if (isDeletePressed && m_chosenCorner.has_value())
+        {
             RemoveChosenCorner(history);
-        else if (m_isMouseOverLevel && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-            PressButton(LevelPainter(camera, aspectRatio), history.GetLevel());
+            return true;
+        }
 
-        return true;
+        const LevelPainter painter(camera, aspectRatio);
+        const Border& border = history.GetLevel().border;
+        const bool isClicked = m_isMouseOverLevel && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+        if (isClicked)
+            PressButton(painter, history.GetLevel());
+
+        return m_isMouseOverLevel && (FindCorner(painter, border).has_value() || FindSide(painter, border).has_value());
     }
 
     bool LevelTool::IsChanging() const noexcept
     {
         return m_action != Action::None || m_newBorder.has_value() || m_newLight.has_value() || m_newConditions.has_value() ||
-               m_isTitleTyped;
+               m_newLandMargin.has_value() || m_isTitleTyped;
     }
 
     const std::optional<Renderer::SceneLight>& LevelTool::GetNewLight() const noexcept
@@ -170,12 +137,7 @@ namespace SmallCaliber::Editor
             const glm::vec2 place = (*m_problems)[*m_shownProblem].place;
             painter.DrawOutline(CreateEllipse(place, glm::vec2(Radius), 0.0f), MistakeColor, LineWidth);
         }
-        DrawWindow(history);
-
-        LevelPainter::DrawHint(m_action == Action::None
-                                   ? "Drag a corner, a side or a tank: move   Double click on a side: new corner   "
-                                     "Del: remove the corner   Esc: stop"
-                                   : "Shift: without straight sides   Esc: give it up");
+        DrawInspector(history);
     }
 
     void LevelTool::PressButton(const LevelPainter& painter, const Level& level)
@@ -186,13 +148,6 @@ namespace SmallCaliber::Editor
         if (m_chosenCorner.has_value())
         {
             m_action = Action::MovingCorner;
-            return;
-        }
-
-        m_heldTank = FindTank(painter, level);
-        if (m_heldTank.has_value())
-        {
-            m_action = Action::MovingTank;
             return;
         }
 
@@ -236,9 +191,6 @@ namespace SmallCaliber::Editor
             case Action::MovingSide:
                 m_newBorder = MoveSide(level.border, *m_chosenSide, shift);
                 break;
-            case Action::MovingTank:
-                m_newTankPlace = Gameplay::GetItemPlace(level, *m_heldTank).place + shift;
-                break;
         }
     }
 
@@ -247,14 +199,6 @@ namespace SmallCaliber::Editor
         m_action = Action::None;
         if (m_newBorder.has_value())
             CommitBorder(history, *std::exchange(m_newBorder, std::nullopt));
-        if (m_newTankPlace.has_value())
-        {
-            ItemPlace place = Gameplay::GetItemPlace(history.GetLevel(), *m_heldTank);
-            place.place = *m_newTankPlace;
-            history.Add(SetItemPlace(history.GetLevel(), *m_heldTank, place), {}, {});
-        }
-        m_newTankPlace.reset();
-        m_heldTank.reset();
     }
 
     void LevelTool::CommitBorder(LevelHistory& history, Border border)
@@ -301,18 +245,6 @@ namespace SmallCaliber::Editor
         return std::nullopt;
     }
 
-    std::optional<LevelItem> LevelTool::FindTank(const LevelPainter& painter, const Level& level)
-    {
-        for (const LevelItem& item : CollectItems(level))
-        {
-            const bool isTank = item.kind == LevelItem::Kind::Player || item.kind == LevelItem::Kind::Enemy;
-            if (isTank && painter.IsMouseAt(PutOnGround(Gameplay::GetItemPlace(level, item).place)))
-                return item;
-        }
-
-        return std::nullopt;
-    }
-
     void LevelTool::DrawBorder(const LevelPainter& painter, const Level& level) const
     {
         const Border& border = GetBorder(level);
@@ -323,9 +255,7 @@ namespace SmallCaliber::Editor
         const std::optional<std::size_t> hoveredCorner =
             isAnythingHovered ? FindCorner(painter, border) : std::optional<std::size_t>();
         const std::optional<std::size_t> hoveredSide =
-            isAnythingHovered && !hoveredCorner.has_value() && !FindTank(painter, level).has_value()
-                ? FindSide(painter, border)
-                : std::nullopt;
+            isAnythingHovered && !hoveredCorner.has_value() ? FindSide(painter, border) : std::nullopt;
 
         const auto findColor = [&](bool isChosen, bool isHovered, ImU32 color)
         {
@@ -352,7 +282,7 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void LevelTool::DrawTanks(const LevelPainter& painter, const Level& level) const
+    void LevelTool::DrawTanks(const LevelPainter& painter, const Level& level)
     {
         for (const LevelItem& item : CollectItems(level))
         {
@@ -360,8 +290,7 @@ namespace SmallCaliber::Editor
             if (!isPlayer && item.kind != LevelItem::Kind::Enemy)
                 continue;
 
-            const bool isMoved = m_newTankPlace.has_value() && m_heldTank == item;
-            const glm::vec3 place = PutOnGround(isMoved ? *m_newTankPlace : Gameplay::GetItemPlace(level, item).place);
+            const glm::vec3 place = PutOnGround(Gameplay::GetItemPlace(level, item).place);
             painter.DrawDot(place, TankSize, isPlayer ? PlayerColor : EnemyColor);
             if (const std::optional<ImVec2> onScreen = painter.FindPlace(place); onScreen.has_value())
             {
@@ -372,29 +301,31 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void LevelTool::DrawWindow(LevelHistory& history)
+    int LevelTool::GetLandMargin(const Level& level) const noexcept
     {
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        const float fontSize = ImGui::GetFontSize();
-        ImGui::SetNextWindowPos(
-            ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - fontSize, viewport->WorkPos.y + fontSize * 0.5f),
-            ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
+        return m_newLandMargin.value_or(level.landMargin);
+    }
 
-        // The window is long. Where it does not fit into the picture, it can be scrolled.
-        const float width = fontSize * 22.0f;
-        ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, viewport->WorkSize.y - fontSize));
-        if (ImGui::Begin("Level", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+    void LevelTool::DrawInspector(LevelHistory& history)
+    {
+        if (BeginInspector("Level settings", {}))
         {
             // The mouse on the level may change the same numbers at this moment.
             ImGui::BeginDisabled(m_action != Action::None);
             DrawTitle(history);
-            DrawBorderNumbers(history);
-            DrawLight(history);
-            DrawSenseConditions(history);
-            DrawProblems(history);
+            if (BeginSection("Border for tanks"))
+                DrawBorderNumbers(history);
+            if (BeginSection("Land"))
+                DrawLand(history);
+            if (BeginSection("Light"))
+                DrawLight(history);
+            if (BeginSection("Senses of all enemies"))
+                DrawSenseConditions(history);
+            if (BeginSection("Search for mistakes"))
+                DrawProblems(history);
             ImGui::EndDisabled();
         }
-        ImGui::End();
+        EndInspector();
     }
 
     void LevelTool::DrawTitle(LevelHistory& history)
@@ -404,7 +335,11 @@ namespace SmallCaliber::Editor
             m_title.fill('\0');
             history.GetLevel().title.copy(m_title.data(), m_title.size() - 1);
         }
-        ImGui::InputText("Title", m_title.data(), m_title.size());
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Title");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputText("##Title", m_title.data(), m_title.size());
         m_isTitleTyped = ImGui::IsItemActive();
         if (!ImGui::IsItemDeactivatedAfterEdit() || m_title.front() == '\0' || history.GetLevel().title == m_title.data())
             return;
@@ -414,9 +349,31 @@ namespace SmallCaliber::Editor
         history.Add(std::move(level), {}, {});
     }
 
+    void LevelTool::DrawLand(LevelHistory& history)
+    {
+        const World::LevelSize size = Gameplay::CalculateLevelSize(history.GetLevel());
+        int margin = GetLandMargin(history.GetLevel());
+        if (UI::DrawNumberRow(
+                "Outside of the border", margin,
+                UI::NumberLimits{.min = Gameplay::MinLandMargin, .max = Gameplay::MaxLandMargin, .format = "%d m"},
+                "So far the ground can be painted and covered with things beyond the border"))
+            m_newLandMargin = margin;
+        ImGui::Text("The whole land: %.0f x %.0f m", size.width + static_cast<float>(margin * 2),
+                    size.depth + static_cast<float>(margin * 2));
+
+        // A number is finished when its field is let go.
+        if (!m_newLandMargin.has_value() || ImGui::IsAnyItemActive())
+            return;
+
+        Level level = history.GetLevel();
+        level.landMargin = *std::exchange(m_newLandMargin, std::nullopt);
+        if (level.landMargin != history.GetLevel().landMargin)
+            history.Add(std::move(level), {}, {});
+    }
+
     void LevelTool::DrawBorderNumbers(LevelHistory& history)
     {
-        ImGui::SeparatorText("Border");
+        ImGui::TextWrapped("No tank can leave it. Yellow sides have a tape, blue ones have none.");
         const Border& border = GetBorder(history.GetLevel());
         glm::vec2 lowest = border.front().place;
         glm::vec2 highest = lowest;
@@ -429,34 +386,35 @@ namespace SmallCaliber::Editor
 
         if (m_chosenCorner.has_value() && *m_chosenCorner < border.size())
         {
+            constexpr UI::NumberLimits PlaceLimits{
+                .min = -Gameplay::MaxLevelReach, .max = Gameplay::MaxLevelReach, .step = 0.5f, .format = "%.2f m"};
+
             glm::vec2 place = border[*m_chosenCorner].place;
-            bool isMoved = ImGui::DragFloat("Corner X", &place.x, 0.1f, -Gameplay::MaxLevelReach, Gameplay::MaxLevelReach,
-                                            "%.2f m", ImGuiSliderFlags_AlwaysClamp);
-            isMoved |= ImGui::DragFloat("Corner Z", &place.y, 0.1f, -Gameplay::MaxLevelReach, Gameplay::MaxLevelReach,
-                                        "%.2f m", ImGuiSliderFlags_AlwaysClamp);
+            bool isMoved = UI::DrawNumberRow("Corner position X", place.x, PlaceLimits);
+            isMoved |= UI::DrawNumberRow("Corner position Z", place.y, PlaceLimits);
             if (isMoved)
                 m_newBorder = MoveCorner(border, *m_chosenCorner, place);
             else if (m_newBorder.has_value() && m_action == Action::None && !ImGui::IsAnyItemActive())
                 CommitBorder(history, *std::exchange(m_newBorder, std::nullopt)); // The field was let go
 
             ImGui::BeginDisabled(IsChanging());
-            if (ImGui::Button("Remove Corner"))
+            if (ImGui::Button("Remove the corner"))
                 RemoveChosenCorner(history);
             ImGui::EndDisabled();
         }
         else if (m_chosenSide.has_value() && *m_chosenSide < border.size())
         {
             bool hasTape = border[*m_chosenSide].hasTape;
-            if (ImGui::Checkbox("Tape on this Side", &hasTape))
+            if (UI::DrawCheckboxRow("Tape on this side", hasTape,
+                                    "Without it something else has to show that nobody can drive on"))
             {
                 Border changed = border;
                 changed[*m_chosenSide].hasTape = hasTape;
                 CommitBorder(history, std::move(changed));
             }
-            ImGui::SetItemTooltip("Without it something else has to show that nobody can drive on");
         }
         else
-            ImGui::TextDisabled("Choose a corner or a side");
+            DrawKeys("Drag a corner or a side: move it\nDouble click on a side: new corner");
 
         if (!m_mistake.empty())
         {
@@ -478,15 +436,6 @@ namespace SmallCaliber::Editor
             history.Add(std::move(level), {}, {});
         };
 
-        ImGui::SeparatorText("Start the Light From");
-        for (std::size_t index = 0; index < LightPresets.size(); ++index)
-        {
-            if (index > 0)
-                ImGui::SameLine();
-            if (ImGui::Button(LightPresets[index].name))
-                commit(LightPresets[index].light);
-        }
-
         Renderer::SceneLight light = m_newLight.value_or(history.GetLevel().light);
         const Renderer::SceneLight before = light;
         UI::DrawLightControls(light);
@@ -507,14 +456,12 @@ namespace SmallCaliber::Editor
     {
         using Gameplay::SenseConditions;
 
-        ImGui::SeparatorText("Senses of the Enemies");
         SenseConditions conditions = GetSenseConditions(history.GetLevel());
-        bool isChanged = ImGui::DragInt("Sight", &conditions.sight, 0.5f, SenseConditions::Min, SenseConditions::Max, "%d %%",
-                                        ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("At night or in fog everybody sees less far");
-        isChanged |= ImGui::DragInt("Hearing", &conditions.hearing, 0.5f, SenseConditions::Min, SenseConditions::Max, "%d %%",
-                                    ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Rain drowns engines and shots");
+        constexpr UI::NumberLimits Limits{
+            .min = SenseConditions::Min, .max = SenseConditions::Max, .step = 5.0f, .format = "%d %%"};
+
+        bool isChanged = UI::DrawNumberRow("Sight", conditions.sight, Limits, "At night or in fog everybody sees less far");
+        isChanged |= UI::DrawNumberRow("Hearing", conditions.hearing, Limits, "Rain drowns engines and shots");
         if (isChanged)
             m_newConditions = conditions;
 
@@ -533,9 +480,10 @@ namespace SmallCaliber::Editor
 
     void LevelTool::DrawProblems(const LevelHistory& history)
     {
-        ImGui::SeparatorText("Check");
+        ImGui::TextWrapped("Finds tanks that start in an obstacle, in the water or outside of the border, points of a route "
+                           "that cannot be reached, and open sides of the border.");
         ImGui::BeginDisabled(IsChanging());
-        if (ImGui::Button("Check Level"))
+        if (ImGui::Button("Search", ImVec2(-1.0f, 0.0f)))
         {
             m_problems = Gameplay::CheckLevel(history.GetLevel());
             m_shownProblem.reset();
@@ -547,7 +495,7 @@ namespace SmallCaliber::Editor
         if (m_problems->empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text, ChosenColor);
-            ImGui::TextWrapped("Everything is good: the starts are free and all tanks can be reached");
+            ImGui::TextWrapped("No mistakes: all tanks stand free and can be reached");
             ImGui::PopStyleColor();
             return;
         }

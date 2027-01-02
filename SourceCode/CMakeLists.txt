@@ -91,6 +91,8 @@ add_library(SmallCaliberCore STATIC
     Editor/EditorCamera.h
     Editor/FileTool.cpp
     Editor/FileTool.h
+    Editor/GroundPictures.cpp
+    Editor/GroundPictures.h
     Editor/GroundStroke.cpp
     Editor/GroundStroke.h
     Editor/GroundTool.cpp
@@ -99,6 +101,8 @@ add_library(SmallCaliberCore STATIC
     Editor/GroveBrush.h
     Editor/GroveChanges.cpp
     Editor/GroveChanges.h
+    Editor/Inspector.cpp
+    Editor/Inspector.h
     Editor/LevelChanges.cpp
     Editor/LevelChanges.h
     Editor/LevelDocument.cpp
@@ -115,6 +119,8 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelTool.h
     Editor/LevelsWindow.cpp
     Editor/LevelsWindow.h
+    Editor/PanelEdge.cpp
+    Editor/PanelEdge.h
     Editor/PlaceTool.cpp
     Editor/PlaceTool.h
     Editor/RangeView.cpp
@@ -127,6 +133,8 @@ add_library(SmallCaliberCore STATIC
     Editor/SelectTool.h
     Editor/ThingCatalog.cpp
     Editor/ThingCatalog.h
+    Editor/Tiles.cpp
+    Editor/Tiles.h
 
     Gameplay/AimAssist.cpp
     Gameplay/AimAssist.h
@@ -302,6 +310,8 @@ add_library(SmallCaliberCore STATIC
     Platform/Gamepads.h
     Platform/ProcessorName.cpp
     Platform/ProcessorName.h
+    Platform/RecycleBin.cpp
+    Platform/RecycleBin.h
     Platform/SDLLibrary.cpp
     Platform/SDLLibrary.h
     Platform/ScreenMode.h
@@ -452,6 +462,7 @@ add_library(SmallCaliberCore STATIC
     UI/EnemyBars.h
     UI/EnemyBarsMotion.cpp
     UI/EnemyBarsMotion.h
+    UI/EditorSettings.h
     UI/GameplaySettings.h
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
@@ -476,21 +487,19 @@ add_library(SmallCaliberCore STATIC
     UI/MissionNoteLayout.h
     UI/MissionNoteMotion.cpp
     UI/MissionNoteMotion.h
-    UI/MissionsMenu.cpp
-    UI/MissionsMenu.h
     UI/PaperShapes.cpp
     UI/PaperShapes.h
     UI/PerformanceView.cpp
     UI/PerformanceView.h
-    UI/TanksWindow.cpp
-    UI/TanksWindow.h
-    UI/PostEffectsWindow.cpp
-    UI/PostEffectsWindow.h
+    UI/PropertyRows.cpp
+    UI/PropertyRows.h
     UI/ScreenShapes.cpp
     UI/ScreenShapes.h
     UI/Settings.h
     UI/SettingsFile.cpp
     UI/SettingsFile.h
+    UI/UnitsWindow.cpp
+    UI/UnitsWindow.h
 
     World/Components.h
     World/GroundMap.cpp

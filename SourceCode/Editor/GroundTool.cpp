@@ -1,7 +1,10 @@
 #include "Editor/GroundTool.h"
 
+#include "Editor/Inspector.h"
 #include "Editor/LevelPainter.h"
+#include "Editor/Tiles.h"
 #include "Input/Key.h"
+#include "UI/PropertyRows.h"
 #include "World/PaintedGround.h"
 
 #include <glm/vec3.hpp>
@@ -12,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <utility>
+#include <vector>
 
 namespace SmallCaliber::Editor
 {
@@ -26,12 +30,14 @@ namespace SmallCaliber::Editor
             GroundMaterial material;
             const char* name;
             ImU32 color;
+            GroundPicture picture;
         };
 
-        constexpr std::array Materials{MaterialText{GroundMaterial::Meadow, "Meadow", IM_COL32(140, 255, 110, 255)},
-                                       MaterialText{GroundMaterial::Dirt, "Dirt", IM_COL32(222, 160, 110, 255)},
-                                       MaterialText{GroundMaterial::Sand, "Sand", IM_COL32(255, 228, 140, 255)},
-                                       MaterialText{GroundMaterial::Stubble, "Stubble", IM_COL32(255, 196, 70, 255)}};
+        constexpr std::array Materials{
+            MaterialText{GroundMaterial::Meadow, "Meadow", IM_COL32(140, 255, 110, 255), GroundPicture::Meadow},
+            MaterialText{GroundMaterial::Dirt, "Dirt", IM_COL32(222, 160, 110, 255), GroundPicture::Dirt},
+            MaterialText{GroundMaterial::Sand, "Sand", IM_COL32(255, 228, 140, 255), GroundPicture::Sand},
+            MaterialText{GroundMaterial::Stubble, "Stubble", IM_COL32(255, 196, 70, 255), GroundPicture::Stubble}};
 
         void Extend(std::optional<GroundArea>& area, const std::optional<GroundArea>& other)
         {
@@ -56,6 +62,12 @@ namespace SmallCaliber::Editor
 
     void GroundTool::Reset() noexcept
     {
+        Stop();
+        m_isBrushTaken = false;
+    }
+
+    void GroundTool::Stop() noexcept
+    {
         if (!m_stroke.has_value())
             return;
 
@@ -68,12 +80,17 @@ namespace SmallCaliber::Editor
     {
         constexpr float Growth = 1.1f; // Of one step of the wheel
 
-        if (m_cancelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Escape)))
+        const bool isCancelPressed = m_cancelPress.Update(devices.keyboard.IsKeyHeld(Input::Key::Escape)) || IsRightClicked();
+        if (!m_isBrushTaken)
+            return false;
+        if (isCancelPressed)
         {
-            const bool wasPainting = IsChanging();
-            Reset();
+            if (IsChanging())
+                Stop();
+            else
+                Reset();
 
-            return wasPainting;
+            return true;
         }
 
         m_isMouseOverLevel = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMousePosValid();
@@ -108,9 +125,9 @@ namespace SmallCaliber::Editor
         return m_stroke.has_value();
     }
 
-    bool GroundTool::IsUsingWheel() noexcept
+    bool GroundTool::IsUsingWheel() const noexcept
     {
-        return !ImGui::GetIO().KeyCtrl;
+        return m_isBrushTaken && !ImGui::GetIO().KeyCtrl;
     }
 
     std::expected<void, std::string> GroundTool::ShowChange(const Gameplay::Level& level, Renderer::RenderSystem& renderSystem,
@@ -149,6 +166,9 @@ namespace SmallCaliber::Editor
         constexpr float InnerWidth = 0.07f;
         constexpr float MinInnerRadius = 0.1f;
 
+        if (!m_isBrushTaken)
+            return;
+
         if (m_isMouseOverLevel || IsChanging())
         {
             const LevelPainter painter(camera, aspectRatio);
@@ -160,45 +180,61 @@ namespace SmallCaliber::Editor
             if (m_brush.softnessInPercent > 0 && innerRadius > MinInnerRadius)
                 DrawBrush(painter, m_brush.shape, m_mouseOnGround, innerRadius, color, InnerWidth);
         }
-        DrawWindow();
-        LevelPainter::DrawHint(IsChanging() ? "Release: done   Esc: give it up"
-                                            : "Drag: paint   Wheel: size   Ctrl+Wheel: zoom   Ctrl+Z: undo   Esc: stop");
+        DrawInspector();
     }
 
-    void GroundTool::DrawWindow()
+    void GroundTool::DrawTiles(const GroundPictures& pictures, float height)
     {
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        const float fontSize = ImGui::GetFontSize();
-        ImGui::SetNextWindowPos(
-            ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - fontSize, viewport->WorkPos.y + fontSize * 0.5f),
-            ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
-        ImGui::SetNextWindowSizeConstraints(ImVec2(fontSize * 18.0f, 0.0f), ImVec2(fontSize * 18.0f, viewport->WorkSize.y));
-        if (ImGui::Begin("Ground", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        std::vector<Tile> tiles;
+        for (const MaterialText& material : Materials)
+            tiles.push_back(Tile{.name = material.name,
+                                 .picture = pictures.Find(material.picture),
+                                 .isChosen = m_isBrushTaken && m_brush.material == material.material});
+
+        ImGui::BeginDisabled(IsChanging());
+        ImGui::BeginChild("Tiles", ImVec2(0.0f, height));
+        const int pressed = Editor::DrawTiles(tiles);
+        ImGui::EndChild();
+        ImGui::EndDisabled();
+        if (pressed < 0)
+            return;
+
+        m_isBrushTaken = !tiles[static_cast<std::size_t>(pressed)].isChosen; // The second click lets go of it
+        m_brush.material = Materials.at(static_cast<std::size_t>(pressed)).material;
+    }
+
+    void GroundTool::DrawInspector()
+    {
+        using UI::DrawNumberRow;
+        using UI::NumberLimits;
+
+        constexpr NumberLimits ShareLimits{.min = 0.0f, .max = 100.0f, .step = 5.0f, .format = "%d %%"};
+
+        // The brush is read in every frame, so nobody has to know what was changed.
+        if (BeginInspector(std::ranges::find(Materials, m_brush.material, &MaterialText::material)->name,
+                           "Brush for the ground"))
         {
             ImGui::BeginDisabled(IsChanging());
-            ImGui::SeparatorText("Paint");
-            for (std::size_t index = 0; index < Materials.size(); ++index)
+            if (BeginSection("Brush"))
             {
-                if (index > 0)
-                    ImGui::SameLine();
-                if (DrawChoice(Materials[index].name, m_brush.material == Materials[index].material))
-                    m_brush.material = Materials[index].material;
+                UI::DrawRowName("Shape");
+                if (DrawChoice("Round", m_brush.shape == BrushShape::Round))
+                    m_brush.shape = BrushShape::Round;
+                ImGui::SameLine();
+                if (DrawChoice("Square", m_brush.shape == BrushShape::Square))
+                    m_brush.shape = BrushShape::Square;
+                static_cast<void>(
+                    DrawNumberRow("Radius", m_brush.radius,
+                                  NumberLimits{.min = MinRadius, .max = MaxRadius, .step = 0.5f, .format = "%.1f m"}));
+                static_cast<void>(DrawNumberRow("Soft edge", m_brush.softnessInPercent, ShareLimits,
+                                                "How much of the radius becomes thinner. At 0 the edge is sharp"));
+                static_cast<void>(DrawNumberRow("Uneven edge", m_brush.unevennessInPercent, ShareLimits,
+                                                "Makes the edge run in and out, as in nature. At 0 the shape is clean"));
             }
-            ImGui::TextWrapped(
-                "Roads and water stay on top. Meadow takes everything else away. Stubble is a field after the harvest.");
-
-            ImGui::SeparatorText("Brush");
-            if (DrawChoice("Round", m_brush.shape == BrushShape::Round))
-                m_brush.shape = BrushShape::Round;
-            ImGui::SameLine();
-            if (DrawChoice("Square", m_brush.shape == BrushShape::Square))
-                m_brush.shape = BrushShape::Square;
-            ImGui::PushItemWidth(fontSize * 11.0f);
-            ImGui::DragFloat("Radius", &m_brush.radius, 0.05f, MinRadius, MaxRadius, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::DragInt("Softness", &m_brush.softnessInPercent, 1.0f, 0, 100, "%d %%", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::PopItemWidth();
+            ImGui::TextWrapped("Paint covers patches and roads, so Meadow wipes them away. Only water stays on top.");
             ImGui::EndDisabled();
+            DrawKeys("Drag: paint\nWheel: radius\nCtrl + wheel: zoom\nRight click or Esc: let go of the brush");
         }
-        ImGui::End();
+        EndInspector();
     }
 }

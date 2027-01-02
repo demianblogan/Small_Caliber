@@ -1,7 +1,9 @@
 #include "Editor/RangeView.h"
 
+#include "Editor/Inspector.h"
 #include "Gameplay/EnemyPost.h"
 #include "Gameplay/LevelItems.h"
+#include "UI/PropertyRows.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -34,15 +36,28 @@ namespace SmallCaliber::Editor
         struct RangeLook
         {
             const char* name = nullptr;
+            const char* meaning = nullptr;
             ImU32 color = 0;
         };
 
         constexpr std::array Looks{
-            RangeLook{.name = "Sees the player", .color = IM_COL32(255, 235, 90, 255)},
-            RangeLook{.name = "Hears an engine", .color = IM_COL32(255, 150, 50, 255)},
-            RangeLook{.name = "Hears shots and shells", .color = IM_COL32(90, 190, 255, 255)},
-            RangeLook{.name = "Post: looks after a noise", .color = IM_COL32(120, 255, 130, 255)},
-            RangeLook{.name = "Pursuit: chases the player", .color = IM_COL32(255, 100, 220, 255)},
+            RangeLook{.name = "Sight radius",
+                      .meaning = "So far the enemy sees the player, in front of its barrel",
+                      .color = IM_COL32(255, 235, 90, 255)},
+            RangeLook{.name = "Engine hearing radius",
+                      .meaning = "So far the enemy hears the engine of the player's tank, to all sides",
+                      .color = IM_COL32(255, 150, 50, 255)},
+            RangeLook{.name = "Shot hearing radius",
+                      .meaning = "So far the enemy hears the shots of the player and the explosions of their shells",
+                      .color = IM_COL32(90, 190, 255, 255)},
+            RangeLook{.name = "Noise search radius",
+                      .meaning =
+                          "The enemy has heard something but sees nobody: it drives there to look, but not farther from "
+                          "its position than this",
+                      .color = IM_COL32(120, 255, 130, 255)},
+            RangeLook{.name = "Max pursuit radius",
+                      .meaning = "The enemy sees the player and follows them, but not farther from its position than this",
+                      .color = IM_COL32(255, 100, 220, 255)},
         };
 
         constexpr float LineWidth = 0.13f; // In heights of the text
@@ -137,29 +152,31 @@ namespace SmallCaliber::Editor
 
     const char* RangeView::GetBarLabel() noexcept
     {
-        return "Ranges";
+        return "Enemy senses";
     }
 
     void RangeView::DrawInBar()
     {
-        constexpr const char* PopupName = "Ranges of the enemies";
+        constexpr const char* PopupName = "Radii around the enemies";
 
         if (ImGui::Button(GetBarLabel()))
             ImGui::OpenPopup(PopupName);
-        ImGui::SetItemTooltip("Circles around the enemies: how far they see, hear and drive");
+        ImGui::SetItemTooltip("Which radii around the enemies are shown");
 
         if (!ImGui::BeginPopup(PopupName))
             return;
 
+        ImGui::SeparatorText("Shown radii");
         for (std::size_t index = 0; index < Looks.size(); ++index)
         {
             ImGui::PushStyleColor(ImGuiCol_CheckMark, Looks.at(index).color);
             ImGui::PushStyleColor(ImGuiCol_Text, Looks.at(index).color);
             ImGui::Checkbox(Looks.at(index).name, &m_areVisible.at(index));
             ImGui::PopStyleColor(2);
+            ImGui::SetItemTooltip("%s", Looks.at(index).meaning);
         }
-        ImGui::Separator();
-        if (ImGui::RadioButton("Selected enemies", m_owner == Owner::Selected))
+        ImGui::SeparatorText("Around");
+        if (ImGui::RadioButton("The selected enemy", m_owner == Owner::Selected))
             m_owner = Owner::Selected;
         if (ImGui::RadioButton("All enemies", m_owner == Owner::Everybody))
             m_owner = Owner::Everybody;
@@ -185,47 +202,52 @@ namespace SmallCaliber::Editor
 
     bool DrawRangeFields(EnemyPlace& enemy, UsualRanges usualRanges)
     {
-        // In the order of Gameplay::EnemyRangeProperties.
-        struct Field
-        {
-            const char* name;
-            const char* format;
-        };
+        if (!BeginSection("Senses"))
+            return false;
 
-        constexpr std::array Fields{
-            Field{"Sight", "%.1f m"},      Field{"Sight Angle", "%.0f deg"}, Field{"Hears Engine", "%.1f m"},
-            Field{"Hears Shot", "%.1f m"}, Field{"Post", "%.1f m"},          Field{"Pursuit", "%.1f m"},
-        };
-        static_assert(Fields.size() == Gameplay::EnemyRangeProperties.size());
-
-        ImGui::SeparatorText("Ranges");
         const EnemyRanges& usual = usualRanges[std::to_underlying(enemy.kind)];
         bool hasOwnRanges = enemy.ownRanges.has_value();
-        bool isChanged = ImGui::Checkbox("Own Ranges", &hasOwnRanges);
-        ImGui::SetItemTooltip("Otherwise the enemy has the numbers of its kind, see the window Tanks");
+        bool isChanged = UI::DrawCheckboxRow("Override usual values", hasOwnRanges,
+                                             "Otherwise the enemy has the numbers of its kind, see the window Units");
         if (isChanged)
             enemy.ownRanges = hasOwnRanges ? std::optional(usual) : std::nullopt;
 
         EnemyRanges ranges = enemy.ownRanges.value_or(usual);
-        ImGui::BeginDisabled(!hasOwnRanges);
-        for (std::size_t index = 0; index < Fields.size(); ++index)
+        const auto drawNumber = [&](const char* name, const char* meaning, float EnemyRanges::* number)
         {
-            const Gameplay::EnemyRangeProperty& property = Gameplay::EnemyRangeProperties.at(index);
-            const bool isPursuit = property.value == &EnemyRanges::pursuitRadius;
-            ImGui::BeginDisabled(isPursuit && enemy.isPursuitEndless);
-            float value = ranges.*property.value / property.unit;
-            if (ImGui::DragFloat(Fields.at(index).name, &value, 0.1f, property.min, property.max, Fields.at(index).format,
-                                 ImGuiSliderFlags_AlwaysClamp))
-            {
-                ranges.*property.value = value * property.unit;
-                enemy.ownRanges = ranges;
-                isChanged = true;
-            }
-            ImGui::EndDisabled();
-        }
+            const Gameplay::EnemyRangeProperty& property =
+                *std::ranges::find(Gameplay::EnemyRangeProperties, number, &Gameplay::EnemyRangeProperty::value);
+            const bool isAngle = number == &EnemyRanges::sightAngle;
+            float value = ranges.*number / property.unit;
+            if (!UI::DrawNumberRow(name, value,
+                                   UI::NumberLimits{.min = property.min,
+                                                    .max = property.max,
+                                                    .step = isAngle ? 5.0f : 1.0f,
+                                                    .format = isAngle ? "%.0f deg" : "%.1f m"},
+                                   meaning))
+                return;
+
+            ranges.*number = value * property.unit;
+            enemy.ownRanges = ranges;
+            isChanged = true;
+        };
+        const auto drawRadius = [&](RangeKind kind, float EnemyRanges::* number)
+        {
+            const RangeLook& look = Looks.at(std::to_underlying(kind));
+            drawNumber(look.name, look.meaning, number);
+        };
+
+        ImGui::BeginDisabled(!hasOwnRanges);
+        drawRadius(RangeKind::Sight, &EnemyRanges::sightRadius);
+        drawNumber("Sight angle", "360 degrees: it sees to all sides", &EnemyRanges::sightAngle);
+        drawRadius(RangeKind::Engine, &EnemyRanges::engineRadius);
+        drawRadius(RangeKind::Shot, &EnemyRanges::shotRadius);
+        drawRadius(RangeKind::Post, &EnemyRanges::postRadius);
+        ImGui::BeginDisabled(enemy.isPursuitEndless);
+        drawRadius(RangeKind::Pursuit, &EnemyRanges::pursuitRadius);
         ImGui::EndDisabled();
-        isChanged |= ImGui::Checkbox("Endless Pursuit", &enemy.isPursuitEndless);
-        ImGui::SetItemTooltip("Chases the player over the whole level");
+        ImGui::EndDisabled();
+        isChanged |= UI::DrawCheckboxRow("Endless pursuit", enemy.isPursuitEndless, "Follows the player over the whole level");
 
         return isChanged;
     }

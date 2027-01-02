@@ -2,9 +2,12 @@
 
 #include "Core/Math/Angle.h"
 #include "Editor/GroveChanges.h"
+#include "Editor/Inspector.h"
 #include "Editor/LevelChanges.h"
 #include "Editor/RangeView.h"
+#include "Editor/ThingCatalog.h"
 #include "Input/Key.h"
+#include "UI/PropertyRows.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -17,6 +20,7 @@
 #include <format>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace SmallCaliber::Editor
@@ -53,6 +57,29 @@ namespace SmallCaliber::Editor
         glm::vec3 FindHandle(glm::vec2 middle, float radius)
         {
             return PutOnGround(middle + HandleDirection * radius);
+        }
+
+        std::string_view DescribeKind(LevelItem::Kind kind)
+        {
+            switch (kind)
+            {
+                case LevelItem::Kind::Player:
+                    return "Start of the player's tank";
+                case LevelItem::Kind::Enemy:
+                    return "Enemy tank";
+                case LevelItem::Kind::Plant:
+                    return "Plant";
+                case LevelItem::Kind::Prop:
+                    return "Object";
+                case LevelItem::Kind::Fence:
+                    return "Fence";
+                case LevelItem::Kind::Grove:
+                    return "Nature set";
+                case LevelItem::Kind::Block:
+                    return "Block";
+            }
+
+            return {};
         }
 
         // Counter-clockwise from above, 0 leads to the right.
@@ -114,6 +141,11 @@ namespace SmallCaliber::Editor
             PressButton(painter, isShiftHeld, history, session);
     }
 
+    void SelectTool::Rest() noexcept
+    {
+        m_hovered.reset();
+    }
+
     bool SelectTool::IsChanging() const noexcept
     {
         return m_action != Action::None || m_changedLevel.has_value() || m_routeTool.IsChanging();
@@ -138,14 +170,7 @@ namespace SmallCaliber::Editor
         DrawMarks(painter, history, session);
         m_routeTool.Draw(painter, GetShownLevel(history), session);
         if (!m_selection.empty())
-            DrawWindow(history, session);
-
-        const char* const routeHint = m_routeTool.GetHint();
-        LevelPainter::DrawHint(
-            routeHint != nullptr ? routeHint
-            : m_selection.empty()
-                ? "Click: select   Drag: select with a frame   Shift: add   Right button: move the view   Wheel: zoom"
-                : "Drag: move   R or the ring: turn, with Shift by 15 degrees   Ctrl+D: copy   Del: delete   Ctrl+Z: undo");
+            DrawInspector(history, session);
     }
 
     const Selection& SelectTool::GetSelection() const noexcept
@@ -235,7 +260,9 @@ namespace SmallCaliber::Editor
         // All of them always, so that a key that was held before does not count.
         const auto isHeld = [&devices](Key key) { return devices.keyboard.IsKeyHeld(key); };
         const bool isControlHeld = isHeld(Key::LeftControl) || isHeld(Key::RightControl);
-        const bool isCopyPressed = m_copyPress.Update(isHeld(Key::D)) && isControlHeld;
+        const bool isDuplicatePressed = m_duplicatePress.Update(isHeld(Key::D)) && isControlHeld;
+        const bool isCopyPressed = m_copyPress.Update(isHeld(Key::C)) && isControlHeld;
+        const bool isPastePressed = m_pastePress.Update(isHeld(Key::V)) && isControlHeld;
         const bool isDeletePressed = m_deletePress.Update(isHeld(Key::Delete));
         const bool isCancelPressed = m_cancelPress.Update(isHeld(Key::Escape));
         const bool isTurnPressed = m_turnPress.Update(isHeld(Key::R)) && !isControlHeld;
@@ -251,8 +278,12 @@ namespace SmallCaliber::Editor
 
         if (isCancelPressed)
             m_selection.clear();
+        else if (isDuplicatePressed)
+            Duplicate(history);
         else if (isCopyPressed)
-            Copy(history);
+            Copy(history.GetLevel());
+        else if (isPastePressed && !ImGui::GetIO().WantCaptureMouse)
+            Paste(history);
         else if (isDeletePressed)
             Delete(history);
         else if (isTurnPressed && !m_selection.empty())
@@ -411,7 +442,7 @@ namespace SmallCaliber::Editor
         m_changedLevel.reset();
     }
 
-    void SelectTool::Copy(LevelHistory& history)
+    void SelectTool::Duplicate(LevelHistory& history)
     {
         constexpr glm::vec2 Shift(1.5f, 1.5f); // In meters: the copy is seen at once
 
@@ -421,6 +452,28 @@ namespace SmallCaliber::Editor
 
         history.Add(std::move(copied.level), m_selection, copied.copies);
         m_selection = std::move(copied.copies);
+    }
+
+    void SelectTool::Copy(const Level& level)
+    {
+        CopiedItems copied = PasteItems(Level{}, level, m_selection, glm::vec2(0.0f));
+        if (copied.copies.empty())
+            return;
+
+        m_copiedLevel = std::move(copied.level);
+        m_copiedItems = std::move(copied.copies);
+    }
+
+    void SelectTool::Paste(LevelHistory& history)
+    {
+        if (m_copiedItems.empty())
+            return;
+
+        // Their middle comes to the mouse.
+        const glm::vec2 shift = m_mouseOnGround - FindMiddle(m_copiedLevel, m_copiedItems);
+        CopiedItems pasted = PasteItems(history.GetLevel(), m_copiedLevel, m_copiedItems, shift);
+        history.Add(std::move(pasted.level), m_selection, pasted.copies);
+        m_selection = std::move(pasted.copies);
     }
 
     void SelectTool::Delete(LevelHistory& history)
@@ -470,101 +523,116 @@ namespace SmallCaliber::Editor
         }
     }
 
-    void SelectTool::DrawWindow(LevelHistory& history, Gameplay::GameSession& session)
+    void SelectTool::DrawInspector(LevelHistory& history, Gameplay::GameSession& session)
     {
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        const float fontSize = ImGui::GetFontSize();
-        ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - fontSize, viewport->WorkPos.y + fontSize),
-                                ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
-        ImGui::SetNextWindowSize(ImVec2(fontSize * 20.0f, 0.0f));
-        if (ImGui::Begin("Selection", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
+        Level level = GetShownLevel(history);
+        const bool isSingle = m_selection.size() == 1;
+        const std::string name =
+            isSingle ? CreateShownName(GetItemName(level, m_selection.front())) : std::format("{} things", m_selection.size());
+        if (BeginInspector(name, isSingle ? DescribeKind(m_selection.front().kind) : std::string_view()))
         {
-            Level level = GetShownLevel(history);
-            if (m_selection.size() == 1)
+            if (isSingle)
             {
-                const std::string_view name = GetItemName(level, m_selection.front());
-                ImGui::TextUnformatted(name.data(), name.data() + name.size());
                 // The mouse on the level may change the same numbers at this moment.
                 ImGui::BeginDisabled(m_action != Action::None || m_routeTool.IsChanging());
                 if (DrawNumbers(level, session))
                     Show(std::move(level), history, session);
                 ImGui::EndDisabled();
             }
-            else
-                ImGui::Text("%zu things", m_selection.size());
-
-            const bool isOnlyPlayer = m_selection.size() == 1 && m_selection.front().kind == LevelItem::Kind::Player;
-            ImGui::BeginDisabled(isOnlyPlayer || IsChanging());
-            if (ImGui::Button("Copy"))
-                Copy(history);
-            ImGui::SameLine();
-            if (ImGui::Button("Delete"))
-                Delete(history);
-            if (std::ranges::contains(m_selection, LevelItem::Kind::Grove, &LevelItem::kind))
-            {
-                ImGui::SameLine();
-                if (ImGui::Button("Take Apart"))
-                    TakeApart(history, session);
-                ImGui::SetItemTooltip("Makes single plants of the grove, to move and delete them one by one");
-            }
-            ImGui::EndDisabled();
+            DrawButtons(history, session);
         }
-        ImGui::End();
+        EndInspector();
 
         // A number is finished when its field is let go.
         if (m_changedLevel.has_value() && m_action == Action::None && !ImGui::IsAnyItemActive())
             Commit(history);
     }
 
+    void SelectTool::DrawButtons(LevelHistory& history, const Gameplay::GameSession& session)
+    {
+        const bool isOnlyPlayer = m_selection.size() == 1 && m_selection.front().kind == LevelItem::Kind::Player;
+        if (isOnlyPlayer || !BeginSection("Actions")) // A level has exactly one player
+            return;
+
+        const ImVec2 size(-1.0f, 0.0f);
+        ImGui::BeginDisabled(IsChanging());
+        if (std::ranges::contains(m_selection, LevelItem::Kind::Grove, &LevelItem::kind))
+        {
+            if (ImGui::Button("Split into single plants", size))
+                TakeApart(history, session);
+            ImGui::SetItemTooltip("The plants stay where they are, but each becomes a thing of its own.\n"
+                                  "For the rare case that one tree of a grove has to be moved or deleted");
+        }
+        if (ImGui::Button("Duplicate (Ctrl+D)", size))
+            Duplicate(history);
+        if (ImGui::Button("Delete (Del)", size))
+            Delete(history);
+        ImGui::EndDisabled();
+    }
+
     bool SelectTool::DrawNumbers(Level& level, const Gameplay::GameSession& session)
     {
-        const LevelItem& item = m_selection.front();
-        ItemPlace place = Gameplay::GetItemPlace(level, item);
+        using UI::DrawNumberRow;
+        using UI::NumberLimits;
 
-        bool isPlaceChanged = ImGui::DragFloat("X", &place.place.x, 0.05f, -Gameplay::MaxLevelReach, Gameplay::MaxLevelReach,
-                                               "%.2f m", ImGuiSliderFlags_AlwaysClamp);
-        isPlaceChanged |= ImGui::DragFloat("Z", &place.place.y, 0.05f, -Gameplay::MaxLevelReach, Gameplay::MaxLevelReach,
-                                           "%.2f m", ImGuiSliderFlags_AlwaysClamp);
-        isPlaceChanged |= ImGui::DragFloat("Rotation", &place.headingInDegrees, 0.5f, 0.0f, 0.0f, "%.1f deg");
-        const bool isThing = item.kind == LevelItem::Kind::Plant || item.kind == LevelItem::Kind::Prop;
-        if (isThing && CanGrow(level, item))
+        constexpr NumberLimits PlaceLimits{
+            .min = -Gameplay::MaxLevelReach, .max = Gameplay::MaxLevelReach, .step = 0.5f, .format = "%.2f m"};
+
+        const LevelItem& item = m_selection.front();
+        bool isChanged = false;
+        if (BeginSection("Transform"))
         {
-            float percent = place.scale * 100.0f;
-            if (ImGui::DragFloat("Size", &percent, 0.5f, Gameplay::MinThingScale * 100.0f, Gameplay::MaxThingScale * 100.0f,
-                                 "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
+            ItemPlace place = Gameplay::GetItemPlace(level, item);
+            bool isPlaceChanged = DrawNumberRow("Position X", place.place.x, PlaceLimits, "To the right");
+            isPlaceChanged |= DrawNumberRow("Position Z", place.place.y, PlaceLimits, "Down on the screen");
+            isPlaceChanged |=
+                DrawNumberRow("Rotation Y", place.headingInDegrees, NumberLimits{.step = 5.0f, .format = "%.1f deg"},
+                              "Around the vertical axis, counter-clockwise");
+            const bool isThing = item.kind == LevelItem::Kind::Plant || item.kind == LevelItem::Kind::Prop;
+            if (isThing && CanGrow(level, item))
+                isPlaceChanged |= DrawNumberRow(
+                    "Scale", place.scale,
+                    NumberLimits{
+                        .min = Gameplay::MinThingScale, .max = Gameplay::MaxThingScale, .step = 0.05f, .format = "%.2f"},
+                    "1 is the ordinary size");
+            if (isPlaceChanged)
+                level = SetItemPlace(level, item, place);
+            isChanged = isPlaceChanged;
+
+            if (item.kind == LevelItem::Kind::Block)
             {
-                place.scale = percent / 100.0f;
-                isPlaceChanged = true;
+                constexpr NumberLimits SizeLimits{
+                    .min = Gameplay::MinBlockSize, .max = Gameplay::MaxBlockSize, .step = 0.5f, .format = "%.1f m"};
+
+                glm::vec3& size = level.blocks[item.index].size;
+                isChanged |= DrawNumberRow("Size X", size.x, SizeLimits);
+                isChanged |= DrawNumberRow("Size Y", size.y, SizeLimits);
+                isChanged |= DrawNumberRow("Size Z", size.z, SizeLimits);
             }
         }
-        if (isPlaceChanged)
-            level = SetItemPlace(level, item, place);
 
-        bool isSizeChanged = false;
-        if (item.kind == LevelItem::Kind::Fence)
-            isSizeChanged = ImGui::DragInt("Sections", &level.fences[item.index].sectionCount, 0.1f, 1,
-                                           Gameplay::MaxFenceSectionCount, "%d", ImGuiSliderFlags_AlwaysClamp);
-        else if (item.kind == LevelItem::Kind::Grove)
+        if (item.kind == LevelItem::Kind::Grove && BeginSection("Grove"))
         {
+            constexpr NumberLimits RadiusLimits{
+                .min = Gameplay::MinEllipseRadius, .max = Gameplay::MaxEllipseRadius, .step = 0.5f, .format = "%.1f m"};
+
             Gameplay::Grove& grove = level.groves[item.index];
-            isSizeChanged = ImGui::DragFloat2("Radii", &grove.radii.x, 0.1f, Gameplay::MinEllipseRadius,
-                                              Gameplay::MaxEllipseRadius, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
-            isSizeChanged |= ImGui::DragInt("Density", &grove.densityInPercent, 1.0f, Gameplay::MinGroveDensity,
-                                            Gameplay::MaxGroveDensity, "%d %%", ImGuiSliderFlags_AlwaysClamp);
-            isSizeChanged |=
-                ImGui::DragInt("Variant", &grove.seed, 0.1f, 1, Gameplay::MaxGroveSeed, "%d", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Another number puts the plants at other places");
+            isChanged |= DrawNumberRow("Radius X", grove.radii.x, RadiusLimits);
+            isChanged |= DrawNumberRow("Radius Z", grove.radii.y, RadiusLimits);
+            isChanged |= DrawNumberRow(
+                "Density", grove.densityInPercent,
+                NumberLimits{
+                    .min = Gameplay::MinGroveDensity, .max = Gameplay::MaxGroveDensity, .step = 5.0f, .format = "%d %%"});
+            isChanged |=
+                DrawNumberRow("Variant", grove.seed, NumberLimits{.min = 1.0f, .max = Gameplay::MaxGroveSeed, .format = "%d"},
+                              "Another number puts the plants at other places");
         }
-        else if (item.kind == LevelItem::Kind::Block)
-            isSizeChanged = ImGui::DragFloat3("Size", &level.blocks[item.index].size.x, 0.05f, Gameplay::MinBlockSize,
-                                              Gameplay::MaxBlockSize, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
-        bool isEnemyChanged = false;
         if (item.kind == LevelItem::Kind::Enemy)
         {
-            isEnemyChanged = m_routeTool.DrawFields(level.enemies[item.index]);
-            isEnemyChanged |= DrawRangeFields(level.enemies[item.index], session.GetUsualRanges());
+            isChanged |= m_routeTool.DrawFields(level.enemies[item.index]);
+            isChanged |= DrawRangeFields(level.enemies[item.index], session.GetUsualRanges());
         }
 
-        return isPlaceChanged || isSizeChanged || isEnemyChanged;
+        return isChanged;
     }
 }

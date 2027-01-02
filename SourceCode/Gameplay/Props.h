@@ -136,8 +136,8 @@ namespace SmallCaliber::Gameplay
 
     constexpr float FenceSectionLength = 2.0f; // In meters, as in Tools/Props/MakeProps.py
 
-    // Appends all sections and the last post.
-    void AddFence(const FenceRow& row, std::vector<PropPlace>& places);
+    // Appends all sections, and the last post unless another fence has one there already.
+    void AddFence(const FenceRow& row, std::vector<PropPlace>& places, bool hasLastPost = true);
 
     // A rock with a smaller scale is so low that a tank drives over it.
     constexpr float MinObstacleScale = 0.5f;

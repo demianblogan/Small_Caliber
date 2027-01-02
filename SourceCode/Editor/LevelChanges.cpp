@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <type_traits>
 #include <utility>
 
 namespace SmallCaliber::Editor
@@ -260,19 +261,29 @@ namespace SmallCaliber::Editor
         return changed;
     }
 
-    CopiedItems CopyItems(const Level& level, std::span<const LevelItem> items, glm::vec2 shift)
+    CopiedItems PasteItems(const Level& level, const Level& source, std::span<const LevelItem> items, glm::vec2 shift)
     {
         CopiedItems copied{.level = level, .copies = {}};
+        Level originals = source; // It may be the same level, whose lists grow
         for (const LevelItem& item : items)
             VisitList(copied.level, item.kind,
                       [&](auto& list)
                       {
-                          const auto original = list[item.index]; // The list may move in the memory when it grows
-                          list.push_back(original);
+                          VisitList(originals, item.kind,
+                                    [&](auto& originalList)
+                                    {
+                                        if constexpr (std::is_same_v<decltype(list), decltype(originalList)>)
+                                            list.push_back(originalList[item.index]);
+                                    });
                           copied.copies.push_back(LevelItem{item.kind, list.size() - 1});
                       });
         copied.level = ChangeItems(copied.level, copied.copies, ItemChange{.shift = shift});
 
         return copied;
+    }
+
+    CopiedItems CopyItems(const Level& level, std::span<const LevelItem> items, glm::vec2 shift)
+    {
+        return PasteItems(level, level, items, shift);
     }
 }

@@ -27,6 +27,8 @@ namespace SmallCaliber::Gameplay
         Hazel,
         DogRose,
         Juniper,
+        Elder,
+        Heather,
     };
 
     // What happens when a tank drives into the plant.
@@ -54,8 +56,8 @@ namespace SmallCaliber::Gameplay
     [[nodiscard]] const PlantTraits& GetPlantTraits(PlantKind kind) noexcept;
 
     // In the order of PlantKind: the names of the files in Assets/Models.
-    inline constexpr std::array<std::string_view, 7> PlantNames{"Oak",   "Pine",    "Birch",  "Spruce",
-                                                                "Hazel", "DogRose", "Juniper"};
+    inline constexpr std::array<std::string_view, 9> PlantNames{"Oak",     "Pine",    "Birch", "Spruce", "Hazel",
+                                                                "DogRose", "Juniper", "Elder", "Heather"};
 
     // One plant of a level.
     struct PlantPlace
