@@ -93,9 +93,14 @@ namespace SmallCaliber::Editor
     {
         m_camera.SetLevelSize(Gameplay::CalculateLevelSize(level));
         m_history.Start(std::move(level));
-        m_levelTool.ForgetProblems();
+        m_levelTool.StartLevel();
         m_selectTool.Reset();
         StopTools();
+    }
+
+    bool LevelEditor::IsLevelChanged() const noexcept
+    {
+        return m_fileTool.IsLevelChanged();
     }
 
     bool LevelEditor::IsOpen() const noexcept
@@ -236,6 +241,8 @@ namespace SmallCaliber::Editor
             StopTools();
             m_history.Add(std::move(*level), {}, {});
         }
+        if (const std::optional<Gameplay::LevelTexts> texts = m_fileTool.TakeNewTexts(); texts.has_value())
+            m_history.ReplaceTexts(*texts);
         if (!m_history.TakeChange())
             return std::nullopt;
 

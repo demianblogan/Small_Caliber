@@ -1031,7 +1031,7 @@ what is near the picture has to be drawn.
   destroyed, the bar falls off the screen and comes back with the new start. The bar is drawn with the shapes of Dear ImGui
   behind the windows of the tools.
 - **Missions** (`Mission`) are written in the level, and `UpdateMissions` looks after every tick how far the player has come
-  (`MissionState`). `DestroyEnemies` counts all enemies or those of one kind. `ReachPlace` wants a player in a circle, and a main
+  (`MissionState`). `DestroyTargets` counts all enemies, or those whose ids it names. `ReachPlace` wants a player in a circle, and a main
   mission of this kind waits for the main missions before it. The states also know a time and a failure, for the levels that
   will need them.
 - **The light at a place to reach** (`MissionSigns`) needs nothing in the level file but the mission. The place is a green
@@ -1046,11 +1046,20 @@ what is near the picture has to be drawn.
 - **The end of a level.** `FindOutcome` looks after every tick whether all main missions are done or no player is left.
   Then `GameSession` keeps a `LevelResult` with the time and the `BattleCounts` that nothing changes any more: the missions
   stay as they are, and shells no longer harm the player. `FindStars` tells which stars were won.
+- **The best results** (`BestResultsFile`) lie in `BestResults.json` beside the settings of the player, by the names of the levels:
+  the shortest time and every star that was ever won, also if they come from different tries. Levels that were never won are not
+  there. A test drive of the editor, a level with changes that are not saved, and measurements do not count. A file with a mistake
+  never stops the game: it is copied to `BestResults.broken.json`, and what makes sense in it is used. The menu Levels of the
+  developer console shows the results and can reset them.
 - **The report at the end of a level** (`DrawLevelReport`) comes 2 seconds later, and nobody can drive or shoot then. Like the
   note, it is laid out by a part that needs no window (`LevelReportLayout`) and shares its paper, pens and letters with the
   note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie
   over plain letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and
   only if it began there, so nobody restarts by accident while firing.
+- **From level to level.** *Continue* starts the next level of `Campaign.json` (`FindNextLevel`) at the beginning of the next
+  frame, on the same way as the menu Levels. After the last one `DrawCampaignEnd` draws the sheet "To be continued" in place of
+  the report. The button is pale in a test drive of the editor, in a level with changes that are not saved, and outside of the
+  campaign. At the start of the game `FindLevelToPlay` chooses the first level without a best result, or the last level.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.
@@ -1083,12 +1092,13 @@ what is near the picture has to be drawn.
   ```json
   "border": [{"place": [-20, -40]}, {"place": [20, -40], "has_tape": false}, {"place": [20, 40]}, {"place": [-20, 40]}],
   "enemies": [
-      {"kind": "Scout", "place": [5, -30], "heading_degrees": 180},
+      {"kind": "Scout", "id": 1, "place": [5, -30], "heading_degrees": 180},
       {"kind": "Scout", "place": [-9, -20], "order": "Patrol", "route": [[9, -20], [9, -10]], "is_route_closed": true}
   ],
   "missions": [
-      {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
-      {"kind": "ReachPlace", "title": "Reach the camp", "is_hidden": true, "place": [3, -30], "radius": 7}
+      {"type": "DestroyTargets", "text": "DestroyScouts"},
+      {"type": "DestroyTargets", "text": "DestroyGuard", "targets": [1]},
+      {"type": "ReachPlace", "text": "ReachCamp", "is_hidden": true, "place": [3, -30], "radius": 7}
   ],
   "star_seconds": 120,
   "roads": [{"width": 4.4, "has_grass_strip": true, "points": [[0, 40], [2.5, 0], [-3, -40]]}],
@@ -1102,8 +1112,13 @@ what is near the picture has to be drawn.
   enemy may have its own `"ranges"`, with all of the keys that its kind has in `Tanks.json`, and `"is_pursuit_endless"`.
   Missions are in the order of the note; one with `"is_hidden"` appears when those before it are done, and
   `"is_additional"` puts it below the dashed line. Who wins within `"star_seconds"` gets a star; a level without it has
-  no such star. `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
+  no such star. `"targets"` names the `"id"` of single enemies;
+  without it all of them are meant. A mission without a type, a text or a target is not finished: the game leaves it out, and the check of the levels reports it.
+  `"sight_percent"` and `"hearing_percent"` of the level change the ranges of everybody. A
   level with a mistake is not loaded, and the message names the line.
+- **The texts of a level** (`LevelTexts`) lie beside it in `Texts.json`, and a mission has only the name of its text. Every text
+  has its languages side by side, so that a translator sees all of them: `"ReachCamp": {"english": "Reach the camp"}`. People write
+  this file, never the editor, which only lets one choose a text and reads the file again as soon as it has changed.
 - **A grove** is an ellipse full of plants that belong together: `BirchGrove`, `FirForest`, `OldForest`, `Bushes` or
   `Rocks`. The file has only its one line, and `GrowGroves` places the trees whenever the level is loaded, always in the
   same way; another `seed` gives other places. The density goes from 10 to 200 percent: 100 is an ordinary forest, 200 a wall
@@ -1299,6 +1314,13 @@ developer console and not of the menus of the game. It opens from the bar of the
   goes on outside of it (`land_margin`, everything farther away is hidden in the editor), and its light. Corners and sides of the border are pulled with the mouse, and a corner snaps
   into one row with its neighbors, so that right angles need no care (Shift turns that off). A double click
   on a side makes a new corner, Del removes one, and every side can have a tape or none.
+- **The missions** are a part of the same panel, `MissionSection`: the main and the additional ones in two lists, as on the note of
+  the player, and below them the fields of the chosen one. `MissionChanges` has the rules without the interface: a mission
+  that gets another type keeps only what this type needs, and each of the two lists has an order of its own. The time for the star
+  is there, too. The place of a mission and its circle are pulled on the level, and single targets are clicked. The editor gives a
+  tank its id and takes it away when no mission needs it (`TidyTargets`).
+- **A mission at a supply crate** has exactly the place of the crate. A place that is pulled near one takes its place (Shift turns
+  that off), and when the crate is moved later, `LevelChanges` moves the mission, too.
 - **A border that a level file would refuse is never made.** The file and the editor ask the same
   function, `FindBorderMistake`. While such a border is pulled it is red and says why.
 - **The light** has the same sliders as the developer console (`DrawLightControls`). It is seen at once, but becomes a step of

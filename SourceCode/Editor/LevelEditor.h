@@ -45,6 +45,9 @@ namespace SmallCaliber::Editor
         void SetLevel(Gameplay::Level level);
 
         [[nodiscard]] bool IsOpen() const noexcept;
+
+        // The level is not as in its file.
+        [[nodiscard]] bool IsLevelChanged() const noexcept;
         [[nodiscard]] bool IsEditing() const noexcept; // Open and not driving
 
         // Reads the keys and the mouse. Called once per frame, after Platform::DebugInterface::StartFrame().

@@ -79,7 +79,7 @@ namespace SmallCaliber::Gameplay
             }
 
             const Renderer::ModelData crateModel = LoadCrate();
-            const std::vector<Mission> missions{{.kind = MissionKind::ReachPlace, .title = "Place", .place = Camp}};
+            const std::vector<Mission> missions{{.type = MissionType::ReachPlace, .text = "Place", .place = Camp}};
             std::vector<MissionState> states{{.title = "Place", .isReachable = true}};
             entt::registry registry;
             Physics::PhysicsWorld physics;

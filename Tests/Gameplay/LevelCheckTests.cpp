@@ -46,6 +46,36 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    TEST(LevelCheckTests, MissionsHaveToBePossible)
+    {
+        Level level = CreateGoodLevel();
+        level.texts = {{"All", "Destroy all"}, {"Camp", "Reach the camp"}};
+        level.missions = {{.type = MissionType::DestroyTargets, .text = "All", .targets = std::vector<int>()},
+                          {.type = MissionType::ReachPlace, .text = "Camp", .place = {100.0f, 0.0f}}};
+        const std::string text = Check(level);
+        EXPECT_TRUE(Contains(text, "main mission 1 has no targets")) << text;
+        EXPECT_TRUE(Contains(text, "main mission 2 has a place that the player cannot reach")) << text;
+
+        level.missions = {{.type = MissionType::ReachPlace, .text = "Camp", .isAdditional = true, .place = {5.0f, 0.0f}}};
+        EXPECT_EQ(Check(level), "There is no main mission, so nobody can win\n");
+    }
+
+    TEST(LevelCheckTests, MissionsHaveToBeFinished)
+    {
+        Level level = CreateGoodLevel();
+        level.texts = {{"All", "Destroy all"}};
+        level.missions = {{.type = MissionType::DestroyTargets, .text = "All"}};
+        EXPECT_EQ(Check(level), "");
+
+        level.missions = {{.text = "All"},
+                          {.type = MissionType::DestroyTargets, .isAdditional = true},
+                          {.type = MissionType::ReachPlace, .text = "Camp"}};
+        const std::string text = Check(level);
+        EXPECT_TRUE(Contains(text, "main mission 1 has no type")) << text;
+        EXPECT_TRUE(Contains(text, "additional mission 1 has no text")) << text;
+        EXPECT_TRUE(Contains(text, "main mission 2 has the text \"Camp\"")) << text;
+    }
+
     TEST(LevelCheckTests, NothingIsWrongWithAGoodLevel)
     {
         EXPECT_EQ(Check(CreateGoodLevel()), "");

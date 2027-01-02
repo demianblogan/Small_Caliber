@@ -9,6 +9,7 @@
 #include "Core/Time/FrameLimiter.h"
 #include "Editor/DrivingView.h"
 #include "Editor/LevelEditor.h"
+#include "Gameplay/BestResults.h"
 #include "Gameplay/GameSession.h"
 #include "Gameplay/Level.h"
 #include "Gameplay/LevelCatalog.h"
@@ -29,6 +30,7 @@
 #include "UI/DeveloperConsole.h"
 #include "UI/EnemyBarsMotion.h"
 #include "UI/InterfaceSounds.h"
+#include "UI/LevelReport.h"
 #include "UI/MissionNoteMotion.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
@@ -62,20 +64,29 @@ namespace SmallCaliber
             std::filesystem::path directory;
             Gameplay::LevelCatalog catalog;
             std::string current;
-            Gameplay::Level level; // The current one, as the editor has changed it
+            Gameplay::Level level;  // The current one, as the editor has changed it
+            bool isAsInFile = true; // Otherwise it is not the level that other players know
 
             // For changes in the editor that are not saved yet. Empty if there is no folder for the settings either.
             std::filesystem::path autosaveDirectory;
         };
 
         Application(Core::LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
-                    Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                    Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem, Audio::SoundMixFile soundMixFile,
-                    Gameplay::TankBalanceFile balanceFile, Levels levels, Gameplay::GameSession gameSession,
-                    std::optional<MeasuringRun> measuringRun, bool isTakingPicture);
+                    Gameplay::BestResultsFile bestResultsFile, Platform::SDLLibrary SDLLibrary, Platform::Window window,
+                    Platform::DebugInterface debugInterface, Renderer::RenderSystem renderSystem,
+                    Audio::SoundSystem soundSystem, Audio::SoundMixFile soundMixFile, Gameplay::TankBalanceFile balanceFile,
+                    Levels levels, Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun,
+                    bool isTakingPicture);
 
         // For how many seconds the report at the end of the level has been shown. Empty while there is none.
         [[nodiscard]] std::optional<float> FindReportAge() const;
+
+        // Draws the report at the end of the level, or the sheet after the last level, and does what its buttons ask for.
+        // Empty while there is none.
+        [[nodiscard]] std::optional<UI::LevelReportState> DrawReport();
+
+        // Only in the campaign. A test drive of the editor stays in its level, and changes that are not saved are not lost.
+        [[nodiscard]] bool CanContinue() const;
 
         // Such as "Level 1. Tanker Initiation". Levels that do not belong to the campaign have no number.
         [[nodiscard]] std::string GetLevelTitle() const;
@@ -92,9 +103,9 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
 
-        // Plays the level that was chosen in the developer console or in the editor. Its file is read anew, also if it is the
-        // same level. After a mistake in the file the game goes on as before, and the log says what is wrong. Has to come
-        // before anything of the frame is prepared, because the models of the last level are gone then.
+        // Plays the level that was chosen in the report, in the developer console or in the editor. Its file is read anew,
+        // also if it is the same level. After a mistake in the file the game goes on as before, and the log says what is
+        // wrong. Has to come before anything of the frame is prepared, because the models of the last level are gone then.
         [[nodiscard]] std::expected<void, std::string> StartChosenLevel(float aspectRatio);
 
         // Shows the current level in the editor, at the place where the player is.
@@ -115,6 +126,9 @@ namespace SmallCaliber
         [[nodiscard]] std::expected<void, std::string> StartMeasuredBattle(float aspectRatio);
         void FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize);
 
+        // Once after a victory. A test drive of the editor and a level with changes that are not saved do not count.
+        void KeepResult();
+
         // Lets the player hear what has happened in the ticks of this frame, and what goes on. The time is the one since the
         // last frame.
         void PlaySounds(float seconds);
@@ -132,6 +146,8 @@ namespace SmallCaliber
         Core::LogHistory* m_logHistory = nullptr; // Never empty; a reference could not be moved
         UI::SettingsFile m_settingsFile;
         UI::Settings m_settings;
+        Gameplay::BestResultsFile m_bestResultsFile;
+        bool m_isResultKept = false; // The one of the current battle
 
         // Destroyed from the last to the first: the renderer, then what it draws into, then SDL.
         Platform::SDLLibrary m_SDLLibrary;
@@ -162,7 +178,11 @@ namespace SmallCaliber
         UI::MissionNoteMotion m_missionNoteMotion;
         Input::Binding m_missionBinding{.primary = Input::Key::Tab, .alternative = Input::GamepadButton::DirectionUp};
         Input::PressDetector m_missionPress;
-        bool m_isRestartWanted = false; // At the beginning of the next frame
+        bool m_isRestartWanted = false;           // At the beginning of the next frame
+        std::optional<std::string> m_wantedLevel; // Likewise, with its name
+
+        // At which age of the report the sheet after the last level has taken its place.
+        std::optional<float> m_campaignEndStart;
         ImFont* m_numberFont = nullptr; // Both belong to m_debugInterface
         ImFont* m_handwriting = nullptr;
         UI::PerformanceView m_performanceView;

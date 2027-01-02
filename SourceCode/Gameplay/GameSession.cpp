@@ -270,7 +270,7 @@ namespace SmallCaliber::Gameplay
             const entt::entity enemy =
                 AddTank(registry, physics, model.handle, model.rig, LevelItem{LevelItem::Kind::Enemy, index}, OtherColor,
                         CreateStartPlace(place.place, place.headingInDegrees));
-            registry.emplace<Enemy>(enemy, Enemy{.kind = place.kind, .ownRanges = place.ownRanges});
+            registry.emplace<Enemy>(enemy, Enemy{.kind = place.kind, .ownRanges = place.ownRanges, .id = place.id});
             registry.emplace<TankDamage>(enemy, CreateTankDamage(place.kind));
             registry.emplace<LookingAround>(enemy);
             registry.emplace<EnemySenses>(enemy);
@@ -295,9 +295,10 @@ namespace SmallCaliber::Gameplay
         , m_border(level.border)
         , m_playerStart(CreateStartPlace(level.playerPlace, level.playerHeadingInDegrees))
         , m_enemies(level.enemies)
-        , m_missions(level.missions)
-        , m_missionStates(StartMissions(level.missions, level.enemies))
-        , m_missionSigns(level.missions, m_registry, m_ground)
+        , m_texts(level.texts)
+        , m_missions(CollectFinishedMissions(level))
+        , m_missionStates(StartMissions(m_missions, m_enemies, m_texts))
+        , m_missionSigns(m_missions, m_registry, m_ground)
         , m_starSeconds(level.starSeconds)
         , m_counts{.enemies = static_cast<int>(level.enemies.size())}
         , m_senseConditions(level.senseConditions)
@@ -422,7 +423,7 @@ namespace SmallCaliber::Gameplay
         AddPlayer(m_registry, m_physics, m_models.player, m_playerStart);
         AddEnemies(m_registry, m_physics, m_models.enemies, m_enemies);
         SetBalance(m_balance);
-        m_missionStates = StartMissions(m_missions, m_enemies);
+        m_missionStates = StartMissions(m_missions, m_enemies, m_texts);
         m_lastWreckKind.reset();
         m_counts = BattleCounts{.enemies = static_cast<int>(m_enemies.size())};
         m_result.reset();
@@ -811,7 +812,7 @@ namespace SmallCaliber::Gameplay
         const std::vector<MissionState> previousStates = m_missionStates;
         UpdateMissions(m_missions, m_registry, m_missionStates);
         for (std::size_t index = 0; index < m_missions.size(); ++index)
-            if (m_missions[index].kind == MissionKind::ReachPlace && m_missionStates[index].result == MissionResult::Done &&
+            if (m_missions[index].type == MissionType::ReachPlace && m_missionStates[index].result == MissionResult::Done &&
                 previousStates[index].result != MissionResult::Done)
                 m_newSounds.push_back(
                     {.sound = m_missionSigns.HasCrate(index) ? Audio::Sound::CrateReward : Audio::Sound::Circle});

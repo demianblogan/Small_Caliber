@@ -265,8 +265,9 @@ namespace SmallCaliber::UI
                                 const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                                 const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                                 Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
-                                const Gameplay::LevelCatalog& levels, std::string_view currentLevel, bool isEditorOpen,
-                                Audio::SoundMix& soundMix, Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem,
+                                const Gameplay::LevelCatalog& levels, const Gameplay::BestResults& bestResults,
+                                std::string_view currentLevel, bool isEditorOpen, Audio::SoundMix& soundMix,
+                                Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem,
                                 Core::LogHistory& logHistory)
     {
         if (m_isVisible)
@@ -292,7 +293,7 @@ namespace SmallCaliber::UI
                 ImGui::Separator();
                 DrawEnemyAIMenu(m_drivingView);
                 ImGui::Separator();
-                m_levelsMenu.Draw(levels, currentLevel);
+                m_levelsMenu.Draw(levels, bestResults, currentLevel);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Editor", nullptr, isEditorOpen))
                     m_isEditorSwitched = true;
@@ -320,6 +321,11 @@ namespace SmallCaliber::UI
     bool DeveloperConsole::TakeRestart() noexcept
     {
         return m_levelsMenu.TakeRestart();
+    }
+
+    bool DeveloperConsole::TakeResultReset() noexcept
+    {
+        return m_levelsMenu.TakeResultReset();
     }
 
     bool DeveloperConsole::TakeEditorSwitch() noexcept

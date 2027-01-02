@@ -137,7 +137,7 @@ The planned technologies; each is added when it is first needed.
 | **0.3** | **Light**         | ✅     |
 | **0.4** | **Living World**  | ✅     |
 | **0.5** | **First Battle**  | ✅     |
-| 0.6     | First Campaign    | 💭     |
+| 0.6     | First Campaign    | 🔨     |
 | 0.7     | Desert            | 💭     |
 | 0.8     | Winter            | 💭     |
 | 0.9     | Ruined City       | 💭     |

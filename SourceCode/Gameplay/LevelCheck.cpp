@@ -241,6 +241,55 @@ namespace SmallCaliber::Gameplay
                                          point});
             }
         }
+
+        // The editor shows two lists, so each has its own numbers.
+        std::vector<std::string> NameMissions(const Level& level)
+        {
+            int mainCount = 0;
+            int additionalCount = 0;
+            std::vector<std::string> names;
+            for (const Mission& mission : level.missions)
+                names.push_back(mission.isAdditional ? std::format("The additional mission {}", ++additionalCount)
+                                                     : std::format("The main mission {}", ++mainCount));
+
+            return names;
+        }
+
+        void CheckMissions(const Level& level, std::vector<LevelProblem>& problems)
+        {
+            const std::vector<std::string> names = NameMissions(level);
+            for (std::size_t index = 0; index < names.size(); ++index)
+            {
+                const Mission& mission = level.missions[index];
+                const std::string& name = names[index];
+                if (!mission.type.has_value())
+                    problems.push_back(LevelProblem{.message = name + " has no type"});
+                if (mission.text.empty())
+                    problems.push_back(LevelProblem{.message = name + " has no text"});
+                else if (!level.texts.contains(mission.text))
+                    problems.push_back(LevelProblem{
+                        .message = std::format("{} has the text \"{}\", which is not in Texts.json", name, mission.text)});
+
+                const bool hasTargets = mission.targets.has_value() ? !mission.targets->empty() : !level.enemies.empty();
+                if (mission.type == MissionType::DestroyTargets && !hasTargets)
+                    problems.push_back(LevelProblem{.message = name + " has no targets"});
+            }
+
+            // A level without any missions is only for trying things out.
+            if (!level.missions.empty() && !std::ranges::contains(level.missions, false, &Mission::isAdditional))
+                problems.push_back(LevelProblem{.message = "There is no main mission, so nobody can win"});
+        }
+
+        // The player has to come into the circle, and not to its middle: a crate stands there.
+        void CheckMissionPlaces(const Level& level, const ReachedCells& reached, std::vector<LevelProblem>& problems)
+        {
+            const std::vector<std::string> names = NameMissions(level);
+            for (std::size_t index = 0; index < names.size(); ++index)
+                if (const Mission& mission = level.missions[index];
+                    mission.type == MissionType::ReachPlace && !reached.Contains(mission.place, mission.radius))
+                    problems.push_back(
+                        LevelProblem{names[index] + " has a place that the player cannot reach", mission.place});
+        }
     }
 
     std::vector<LevelProblem> CheckLevel(const Level& level)
@@ -253,6 +302,7 @@ namespace SmallCaliber::Gameplay
             starts.push_back(Start{std::format("The enemy at {}", Format(enemy.place)), enemy.place});
 
         std::vector<LevelProblem> problems;
+        CheckMissions(level, problems);
         std::vector<bool> areFree;
         for (std::size_t index = 0; index < starts.size(); ++index)
         {
@@ -275,6 +325,7 @@ namespace SmallCaliber::Gameplay
             if (areFree[index] && !reached.Contains(starts[index].place, DrivingMap::CellSize))
                 problems.push_back(
                     LevelProblem{std::format("{} cannot be reached by the player", starts[index].name), starts[index].place});
+        CheckMissionPlaces(level, reached, problems);
         CheckOpenSides(level, reached, problems);
         CheckRoutes(level, CreateDrivingMap(surroundings, true), problems);
 

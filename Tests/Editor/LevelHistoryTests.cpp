@@ -24,6 +24,23 @@ namespace SmallCaliber::Editor
         const Selection Second{LevelItem{LevelItem::Kind::Prop, 2}};
     }
 
+    TEST(LevelHistoryTests, UndoDoesNotBringBackOldTexts)
+    {
+        LevelHistory history;
+        history.Start(CreateLevel("A"));
+        history.Add(CreateLevel("B"), {}, {});
+        static_cast<void>(history.TakeChange());
+
+        const Gameplay::LevelTexts texts{{"Camp", "Reach the camp"}};
+        history.ReplaceTexts(texts);
+        EXPECT_TRUE(history.TakeChange());
+        EXPECT_EQ(history.GetLevel().texts, texts);
+
+        history.Undo();
+        EXPECT_EQ(history.GetLevel().title, "A");
+        EXPECT_EQ(history.GetLevel().texts, texts);
+    }
+
     TEST(LevelHistoryTests, GoesBackAndForthTogetherWithTheSelection)
     {
         LevelHistory history;

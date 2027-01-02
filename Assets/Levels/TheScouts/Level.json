@@ -34,9 +34,9 @@
         {"kind": "Scout", "place": [7.95, -103.5], "heading_degrees": 172, "order": "Hold"}
     ],
     "missions": [
-        {"kind": "DestroyEnemies", "title": "Destroy all Scouts", "enemy": "Scout"},
-        {"kind": "ReachPlace", "title": "Reach the Scout camp", "place": [3, -122], "radius": 7},
-        {"kind": "ReachPlace", "title": "Find the supply crate", "is_additional": true, "place": [36.2, -87], "radius": 5.5}
+        {"type": "DestroyTargets", "text": "DestroyScouts"},
+        {"type": "ReachPlace", "text": "ReachCamp", "place": [3, -122], "radius": 7},
+        {"type": "ReachPlace", "text": "FindCrate", "is_additional": true, "place": [36.2, -87], "radius": 5.5}
     ],
     "star_seconds": 90,
     "roads": [

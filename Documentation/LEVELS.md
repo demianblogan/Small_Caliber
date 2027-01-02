@@ -23,13 +23,14 @@ change from one block to the next is sharp.
 
 | # | Place                                              | Time and weather     | Task                         | Extra task |
 |---|----------------------------------------------------|----------------------|------------------------------|------------|
-| 1 | Meadows that lead into a forest                    | Sunny day            | Destroy the scouts           | Find the crate with supplies |
-| 2 | A small camp of our own with obstacles             | Afternoon            | Survive the waves            | Destroy the communication station |
-| 3 | The enemy's base on an island between rivers       | Evening              | Free the prisoner and escape | Destroy the four fuel tanks |
-| 4 | Fields of wheat                                    | Deep rainy night     | Reach our base in time       | Stay unnoticed |
-| 5 | Our central base in a swamp                        | Cloudy day           | Defend the base              | Keep three turrets alive |
+| 1 | Meadows that lead into a forest                    | Noon, clear, calm    | Destroy the scouts           | Find the crate with supplies |
+| 2 | A small camp of our own with obstacles             | Towards evening, the sun begins to sink; more clouds and wind, the first leaves fall | Survive the waves            | Destroy the communication station |
+| 3 | The enemy's base on an island between rivers       | Evening, cloudy; light rain, a stronger wind | Free the prisoner and escape | Destroy the four fuel tanks |
+| 4 | Fields of wheat                                    | Deep night; heavy rain, an even stronger wind, many leaves, thunder comes nearer | Reach our base in time       | Stay unnoticed |
+| 5 | Our central base in a swamp                        | Early morning; a downpour and a storm with lightning, no fog | Defend the base              | Keep three turrets alive |
 
-- The same grass grows on all five; light and weather make the difference.
+- The same grass grows on all five; light and weather make the difference. **The weather grows worse from level to level**, but does
+  not change within a level for now.
 - **The extra task** gives the third star, and it makes the **next level** easier, see
   [DESIGN.md](DESIGN.md#missions).
 - **The maps below are plans** and not exact: the levels are made in the editor and change while they are
@@ -96,6 +97,7 @@ through it and can try it, too.
 | 3    | 5 Scouts | Above, through the mud and the brooks  |
 | 4    | 6 Scouts | All three sides                        |
 
+- **New: the Boomer.** It comes together with the Scouts; in which waves and how many is decided when the level is built.
 - The next wave comes after 45 s, even if the last one is not destroyed yet, so nobody can wait forever.
 - At the upper left the player sees the wave ("Current wave 1/4") and, below it, the enemies on the map: an icon of a tank
   with their number at its lower right. The time until the next wave is shown, too.
@@ -127,7 +129,7 @@ prisoner is held there.
 - **The hangars never run empty.** The player has to understand that this fight cannot be won and that it is time to flee.
   Only the number of tanks that drive at the same time is limited, for the sake of the computer; for
   each one that is destroyed the next one comes.
-- **New:** the Boomer, and tanks on patrol.
+- **New:** the prisoner, hangars that send tanks, and explosions that hurt everything around them.
 
 | Enemies before the alarm | Where                                  |
 |--------------------------|----------------------------------------|

@@ -36,9 +36,15 @@ namespace SmallCaliber::Gameplay
         std::optional<float> secondsLeft;
     };
 
-    // For the start of a level, in the order of the missions.
+    // It has a type and targets, and its text is there.
+    [[nodiscard]] bool IsFinished(const Mission& mission, const LevelTexts& texts);
+
+    // What the game plays: it leaves out the missions that the designer has not finished.
+    [[nodiscard]] std::vector<Mission> CollectFinishedMissions(const Level& level);
+
+    // For the start of a level, in the order of the missions. All of them have to be finished, here and below.
     [[nodiscard]] std::vector<MissionState> StartMissions(std::span<const Mission> missions,
-                                                          std::span<const EnemyPlace> enemies);
+                                                          std::span<const EnemyPlace> enemies, const LevelTexts& texts);
 
     // Looks at the tanks once per tick. What is done stays done.
     void UpdateMissions(std::span<const Mission> missions, const entt::registry& registry, std::span<MissionState> states);

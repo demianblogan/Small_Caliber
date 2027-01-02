@@ -3,7 +3,7 @@
 #include "Gameplay/LevelResult.h"
 #include "Gameplay/Missions.h"
 
-#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -17,20 +17,31 @@ namespace SmallCaliber::UI
     [[nodiscard]] std::optional<float> FindLevelReportAge(const std::optional<Gameplay::LevelResult>& result,
                                                           double levelTime);
 
-    // How far the report is, for its sounds.
+    enum class ReportButton : std::uint8_t
+    {
+        MainMenu,
+        Restart,
+        Continue,
+        FirstLevel, // On the sheet after the last level
+    };
+
+    // What the player does with the report, and how far it is, for its sounds.
     struct LevelReportState
     {
-        bool isRestartClicked = false;
-        std::optional<std::size_t> hoveredButton; // Only one that can be clicked
-        float stampAge = -1.0f;                   // In seconds since the stamp was pressed on it, below 0 before that
-        int starCount = 0;                        // The won stars that are there already
+        std::optional<ReportButton> clickedButton;
+        std::optional<ReportButton> hoveredButton; // Only one that can be clicked
+        float stampAge = -1.0f;                    // In seconds since the stamp was pressed on it, below 0 before that
+        int starCount = 0;                         // The won stars that are there already
     };
 
     // Draws the report at the end of a level over the darkened game: a sheet of paper with a stamp and buttons below it.
-    // What was drawn
-    // over the game before fades away. Called like DrawArmorBar(). Without a font, the one of the tools is used.
+    // What was drawn over the game before fades away. Without canContinue the button for it is pale. Called like
+    // DrawArmorBar(). Without a font, the one of the tools is used.
     [[nodiscard]] LevelReportState DrawLevelReport(const Gameplay::LevelResult& result,
                                                    std::span<const Gameplay::MissionState> missions,
-                                                   std::string_view levelTitle, float age, ImFont* handwriting,
-                                                   ImFont* numberFont);
+                                                   std::string_view levelTitle, bool canContinue, float age,
+                                                   ImFont* handwriting, ImFont* numberFont);
+
+    // Takes the place of the report when there is no next level yet. It only has a button to the first one.
+    [[nodiscard]] LevelReportState DrawCampaignEnd(float age, ImFont* handwriting, ImFont* numberFont);
 }

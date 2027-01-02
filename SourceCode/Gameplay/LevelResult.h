@@ -38,6 +38,8 @@ namespace SmallCaliber::Gameplay
         bool isFast = false;
         bool isUntouched = false; // Not hit once
         bool isAdditionalDone = false;
+
+        [[nodiscard]] bool operator==(const LevelStars&) const = default;
     };
 
     // Whether the level is won or lost. Empty while the player has something to do; a level without main missions cannot be

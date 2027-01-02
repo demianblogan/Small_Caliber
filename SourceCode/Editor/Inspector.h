@@ -1,5 +1,7 @@
 #pragma once
 
+#include <imgui.h>
+
 #include <string_view>
 
 namespace SmallCaliber::Editor
@@ -18,6 +20,13 @@ namespace SmallCaliber::Editor
 
     // A part of the panel with a name. A click on the name hides it. Returns true if it is open.
     [[nodiscard]] bool BeginSection(const char* name);
+
+    // A smaller name inside of a section, with a line behind it.
+    void DrawSubheading(const char* name);
+
+    // A text that can be clicked and breaks into lines if it is long. The number is its own one in the list. Returns true
+    // after a click.
+    [[nodiscard]] bool DrawTextChoice(int number, const char* text, bool isChosen, ImU32 color);
 
     // Small gray lines below each other: what the mouse and the keys do at this moment.
     void DrawKeys(const char* text);

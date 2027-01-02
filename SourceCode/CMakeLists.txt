@@ -119,6 +119,10 @@ add_library(SmallCaliberCore STATIC
     Editor/LevelTool.h
     Editor/LevelsWindow.cpp
     Editor/LevelsWindow.h
+    Editor/MissionChanges.cpp
+    Editor/MissionChanges.h
+    Editor/MissionSection.cpp
+    Editor/MissionSection.h
     Editor/PanelEdge.cpp
     Editor/PanelEdge.h
     Editor/PlaceTool.cpp
@@ -142,6 +146,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/AimMarks.h
     Gameplay/BattleScene.cpp
     Gameplay/BattleScene.h
+    Gameplay/BestResults.cpp
+    Gameplay/BestResults.h
     Gameplay/BorderTape.cpp
     Gameplay/BorderTape.h
     Gameplay/Breakables.cpp
@@ -203,6 +209,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/LevelCheck.h
     Gameplay/LevelFile.cpp
     Gameplay/LevelFile.h
+    Gameplay/LevelTexts.cpp
+    Gameplay/LevelTexts.h
     Gameplay/LevelItems.cpp
     Gameplay/LevelItems.h
     Gameplay/LevelResult.cpp

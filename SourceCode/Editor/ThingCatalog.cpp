@@ -132,7 +132,11 @@ namespace SmallCaliber::Editor
             changed.props.push_back(Gameplay::PropPlace{.kind = std::get<PropKind>(kind)});
         }
 
-        return SetItemPlace(changed, item, place);
+        // The new thing comes from the origin, and a mission that is there must not go along with it.
+        changed = SetItemPlace(changed, item, place);
+        changed.missions = level.missions;
+
+        return changed;
     }
 
     Level AddFence(const Level& level, const FenceRow& row)

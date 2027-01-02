@@ -24,6 +24,10 @@ namespace SmallCaliber::Editor
         // The level after a change, and what was selected before and after it. What was undone before is gone then.
         void Add(Gameplay::Level level, Selection before, Selection after);
 
+        // The texts are not changed in the editor, but another program may write their file. All states get the new ones, so
+        // undoing never brings back the old ones.
+        void ReplaceTexts(const Gameplay::LevelTexts& texts);
+
         [[nodiscard]] bool CanUndo() const noexcept;
         [[nodiscard]] bool CanRedo() const noexcept;
 

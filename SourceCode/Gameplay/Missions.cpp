@@ -11,21 +11,22 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <iterator>
 
 namespace SmallCaliber::Gameplay
 {
     namespace
     {
-        bool IsMeant(const Mission& mission, EnemyKind kind)
+        bool IsMeant(const Mission& mission, std::optional<int> id)
         {
-            return !mission.enemy.has_value() || *mission.enemy == kind;
+            return !mission.targets.has_value() || (id.has_value() && std::ranges::contains(*mission.targets, *id));
         }
 
-        int CountEnemies(const Mission& mission, const entt::registry& registry)
+        int CountTargets(const Mission& mission, const entt::registry& registry)
         {
             int count = 0;
             for (const auto [tank, enemy] : registry.view<const Enemy>().each())
-                if (IsMeant(mission, enemy.kind))
+                if (IsMeant(mission, enemy.id))
                     ++count;
 
             return count;
@@ -41,18 +42,37 @@ namespace SmallCaliber::Gameplay
         }
     }
 
-    std::vector<MissionState> StartMissions(std::span<const Mission> missions, std::span<const EnemyPlace> enemies)
+    bool IsFinished(const Mission& mission, const LevelTexts& texts)
+    {
+        const bool hasTargets = !mission.targets.has_value() || !mission.targets->empty();
+
+        return mission.type.has_value() && hasTargets && texts.contains(mission.text);
+    }
+
+    std::vector<Mission> CollectFinishedMissions(const Level& level)
+    {
+        std::vector<Mission> missions;
+        std::ranges::copy_if(level.missions, std::back_inserter(missions),
+                             [&level](const Mission& mission) { return IsFinished(mission, level.texts); });
+
+        return missions;
+    }
+
+    std::vector<MissionState> StartMissions(std::span<const Mission> missions, std::span<const EnemyPlace> enemies,
+                                            const LevelTexts& texts)
     {
         std::vector<MissionState> states;
         for (const Mission& mission : missions)
         {
+            assert(IsFinished(mission, texts));
+
             MissionState& state = states.emplace_back();
-            state.title = mission.title;
+            state.title = texts.at(mission.text);
             state.isAdditional = mission.isAdditional;
             state.isHidden = mission.isHidden;
-            if (mission.kind == MissionKind::DestroyEnemies)
+            if (mission.type == MissionType::DestroyTargets)
                 state.total = static_cast<int>(
-                    std::ranges::count_if(enemies, [&](const EnemyPlace& enemy) { return IsMeant(mission, enemy.kind); }));
+                    std::ranges::count_if(enemies, [&](const EnemyPlace& enemy) { return IsMeant(mission, enemy.id); }));
         }
 
         return states;
@@ -75,13 +95,13 @@ namespace SmallCaliber::Gameplay
             if (state.result == MissionResult::Open)
             {
                 bool isDone = false;
-                switch (mission.kind)
+                switch (*mission.type)
                 {
-                    case MissionKind::DestroyEnemies:
-                        state.count = std::clamp(state.total - CountEnemies(mission, registry), 0, state.total);
+                    case MissionType::DestroyTargets:
+                        state.count = std::clamp(state.total - CountTargets(mission, registry), 0, state.total);
                         isDone = state.count == state.total;
                         break;
-                    case MissionKind::ReachPlace:
+                    case MissionType::ReachPlace:
                         state.isReachable = isTurn || (mission.isAdditional && !mission.isHidden);
                         isDone = state.isReachable && IsPlayerThere(mission, registry);
                         break;

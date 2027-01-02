@@ -121,6 +121,29 @@ namespace SmallCaliber::Editor
         EXPECT_FALSE(nextDocument.LoadAutosave()->has_value());
     }
 
+    TEST_F(LevelDocumentTests, NewTextsAreFoundAndBelongToTheCopy)
+    {
+        EXPECT_FALSE(m_document.LoadNewTexts()->has_value());
+
+        const std::filesystem::path path = Gameplay::GetLevelTextsPath(GetPath());
+        ASSERT_TRUE(Core::WriteTextFile(path, R"({"Camp": {"english": "Reach the camp"}})").has_value());
+        const Gameplay::LevelTexts expected{{"Camp", "Reach the camp"}};
+        const auto texts = m_document.LoadNewTexts();
+        ASSERT_TRUE(texts.has_value()) << texts.error();
+        EXPECT_EQ(*texts, expected);
+        EXPECT_FALSE(m_document.LoadNewTexts()->has_value());
+        EXPECT_FALSE(m_document.IsChanged()); // They are no change of the level
+
+        ASSERT_TRUE(m_document.Update(CreateChangedLevel()).has_value());
+        const auto autosave = m_document.LoadAutosave();
+        ASSERT_TRUE(autosave.has_value()) << autosave.error();
+        EXPECT_FALSE(autosave->has_value()); // It is what the editor shows
+
+        LevelDocument nextDocument;
+        Open(nextDocument);
+        EXPECT_EQ((*nextDocument.LoadAutosave())->texts, expected);
+    }
+
     TEST_F(LevelDocumentTests, SavedLevelIsInItsFileAndHasNoAutosave)
     {
         ASSERT_TRUE(m_document.Update(CreateChangedLevel()).has_value());

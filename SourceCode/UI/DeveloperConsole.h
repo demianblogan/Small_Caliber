@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/BestResults.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Input/Gamepad.h"
 #include "Platform/DisplayResolutions.h"
@@ -37,8 +38,9 @@ namespace SmallCaliber::UI
                   const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                   const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, const Gameplay::LevelCatalog& levels,
-                  std::string_view currentLevel, bool isEditorOpen, Audio::SoundMix& soundMix,
-                  Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem, Core::LogHistory& logHistory);
+                  const Gameplay::BestResults& bestResults, std::string_view currentLevel, bool isEditorOpen,
+                  Audio::SoundMix& soundMix, Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem,
+                  Core::LogHistory& logHistory);
 
         // True once after the editor of the levels was chosen in the bar: it opens or closes.
         [[nodiscard]] bool TakeEditorSwitch() noexcept;
@@ -48,6 +50,9 @@ namespace SmallCaliber::UI
 
         // True once after "Restart current level" was chosen there.
         [[nodiscard]] bool TakeRestart() noexcept;
+
+        // True once after the best results of all levels were to be forgotten there.
+        [[nodiscard]] bool TakeResultReset() noexcept;
 
         // What was chosen in the menu Enemy AI.
         [[nodiscard]] const DrivingViewSettings& GetDrivingView() const noexcept;
