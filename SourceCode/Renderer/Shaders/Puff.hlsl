@@ -1,5 +1,6 @@
 // Draws soft balls of dust and smoke. Each is a flat square that faces the camera, but it takes the light like a lumpy ball.
 
+#include "EffectDepth.hlsli"
 #include "Lighting.hlsli"
 #include "Particle.hlsli"
 
@@ -59,6 +60,14 @@ PixelInput VertexMain(uint corner : SV_VertexID, uint index : SV_InstanceID)
 
 PixelOutput PixelMain(PixelInput input)
 {
+    PixelOutput output;
+    if (IsHidden(input.position.xy, input.position.z))
+    {
+        output.color = 0.0;
+
+        return output;
+    }
+
     // How many large and small lumps are on a half of the puff.
     static const float LargeLumps = 1.9;
     static const float SmallLumps = 4.2;
@@ -89,7 +98,6 @@ PixelOutput PixelMain(PixelInput input)
     const float sunShare = saturate((dot(normal, Sun.directionToSun) + Wrap) / (1.0 + Wrap));
     const float3 light = Sun.color / Pi * (sunShare * input.sunVisibility) + CalculateSky(normal, 1.0) + input.lampLight;
 
-    PixelOutput output;
     output.color = float4(input.color.rgb * light, input.color.a * coverage);
 
     return output;

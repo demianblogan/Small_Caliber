@@ -42,8 +42,8 @@ namespace SmallCaliber::Renderer
         constexpr UINT MaxDrawValueCount =
             std::max({ValueCount<BatchConstants>, ValueCount<TapeConstants>, ValueCount<ShadowTilesConstants>,
                       ValueCount<AmbientOcclusionConstants>, ValueCount<AmbientOcclusionBlurConstants>,
-                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<GlowConstants>, ValueCount<BloomBlurConstants>,
-                      ValueCount<ToneMappingConstants>});
+                      ValueCount<TemporalAntiAliasingConstants>, ValueCount<GlowConstants>, ValueCount<SoftEffectsConstants>,
+                      ValueCount<BloomBlurConstants>, ValueCount<ToneMappingConstants>});
 
         // Direct3D allows no more in one root signature. An address counts as two values: sky, ground and instances.
         constexpr UINT AddressCount = 3;
@@ -173,6 +173,12 @@ namespace SmallCaliber::Renderer
             blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;
             blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
         }
+        if (description.isTransparent || description.isGlowing)
+        {
+            // The target keeps how much it hides in the end, for the soft effects.
+            blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
+            blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+        }
         if (description.hasCoverageByChannel)
         {
             blend.RenderTarget[0].BlendEnable = TRUE;
@@ -277,6 +283,11 @@ namespace SmallCaliber::Renderer
     }
 
     void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const GlowConstants& constants)
+    {
+        SetRootConstants(commandList, RootParameter::Draw, constants);
+    }
+
+    void GraphicsPipeline::SetConstants(ID3D12GraphicsCommandList* commandList, const SoftEffectsConstants& constants)
     {
         SetRootConstants(commandList, RootParameter::Draw, constants);
     }

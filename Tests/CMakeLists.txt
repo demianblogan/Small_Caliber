@@ -120,6 +120,7 @@ add_executable(SmallCaliberTests
     Renderer/ModelDataTests.cpp
     Renderer/PostEffectSettingsTests.cpp
     Renderer/SceneLightTests.cpp
+    Renderer/ScreenAreaTests.cpp
     Renderer/ShadowTilesTests.cpp
     Renderer/SunViewTests.cpp
     Renderer/TextureDataTests.cpp

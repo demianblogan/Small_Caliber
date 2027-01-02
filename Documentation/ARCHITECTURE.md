@@ -154,7 +154,10 @@ nothing of Direct3D, so tests can check it.
 | Cloud map    | Cloud map                  | Which part of the sun the clouds let through  |
 | Depth and motion | Scene depth, motion    | The depth of the scene, and how far every pixel has moved |
 | Ambient occlusion, and its blur | Occlusion | How much of the sky every pixel sees          |
-| Scene        | Scene color                | Everything that has a place in the world      |
+| Scene        | Scene color                | Everything solid in the world, and the water  |
+| Fire and smoke | Soft effects             | Smoke, flames and balls of fire, in half the size of the picture |
+| Fire and smoke over scene | Scene color   | Lays them over the scene in its full size     |
+| Scene over smoke | Scene color            | Sparks, flashes, signs, half transparent things and the tape |
 | Temporal anti-aliasing | Smooth scene     | Puts the last pictures together, see below    |
 | FSR or DLSS  | Upscaled scene             | The same with the library of AMD or NVIDIA, in place of the TAA; stretches a smaller scene |
 | Tape         | Upscaled scene             | Only with FSR and DLSS: the tape over the finished scene |
@@ -380,6 +383,13 @@ on the water would do it, too. Here the `Glow`s are drawn once more, alone, into
 compared with the depth of the scene, so that a wall hides them. Two blurs, to the sides and up and down, spread the
 light, and the tone mapping adds 15 % of it. The number of rows is always the same, so the haze is equally wide on
 every screen. **Graphics → Post effects → Bloom** switches it off.
+
+**Fire and smoke** lie over each other in many layers and are the most expensive part of a battle from near. They are soft, so
+they are drawn into a picture of their own (`SoftEffects`) with half as many rows and columns as the picture on the screen.
+FSR and DLSS may draw the scene that small already; then both have the same size. This picture has no depth of its own: the
+shaders ask the one of the scene (`EffectDepth.hlsli`). `SoftEffects.hlsl` enlarges it and leaves out neighbors that lie at
+another distance, or the smoke behind a tank would flow over its edge. It only looks at the rectangle in which something burns
+(`ScreenArea`). Sparks and the flashes of shots have thin lines and keep the full size.
 
 **What is drawn** is described by a `Scene`: the camera and a list of objects, each
 with a model, a place and a color. The game fills it anew for every frame, so the

@@ -27,6 +27,7 @@
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderTexture.h"
 #include "Renderer/ResourceUploader.h"
+#include "Renderer/ScreenArea.h"
 #include "Renderer/ShadowTiles.h"
 #include "Renderer/SunView.h"
 #include "Renderer/SwapChain.h"
@@ -49,6 +50,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -71,6 +73,9 @@ namespace SmallCaliber::Renderer
         // Of the scene before the tone mapping. Light can be much brighter than the white of the screen, and these numbers
         // reach up to 65000 in the same four bytes per pixel that an ordinary picture has.
         constexpr DXGI_FORMAT SceneFormat = DXGI_FORMAT_R11G11B10_FLOAT;
+
+        // Of fire and smoke alone. They need an alpha, which says how much of the scene they hide.
+        constexpr DXGI_FORMAT SoftEffectFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 
         // Pixels at a side of the shadow map. In the usual picture one of them is about 3 cm of the ground.
         constexpr int ShadowMapSize = 2048;
@@ -130,6 +135,8 @@ namespace SmallCaliber::Renderer
             Debris,
             Puff,
             Flame,
+            FireBall,
+            SoftEffects,
             Glow,
             Beacon,
             TransparentMesh,
@@ -225,17 +232,10 @@ namespace SmallCaliber::Renderer
                     .depthFormat = RenderTexture::DepthFormat,
                 },
                 GraphicsPipelineDescription{
-                    .shaderName = "Puff",
-                    .isTransparent = true,
-                    .renderTargetFormat = SceneFormat,
-                    .depthFormat = RenderTexture::DepthFormat,
-                },
-                GraphicsPipelineDescription{
-                    .shaderName = "Flame",
-                    .isGlowing = true,
-                    .renderTargetFormat = SceneFormat,
-                    .depthFormat = RenderTexture::DepthFormat,
-                },
+                    .shaderName = "Puff", .isTransparent = true, .renderTargetFormat = SoftEffectFormat},
+                GraphicsPipelineDescription{.shaderName = "Flame", .isGlowing = true, .renderTargetFormat = SoftEffectFormat},
+                GraphicsPipelineDescription{.shaderName = "Glow", .isGlowing = true, .renderTargetFormat = SoftEffectFormat},
+                GraphicsPipelineDescription{.shaderName = "SoftEffects", .isGlowing = true, .renderTargetFormat = SceneFormat},
                 GraphicsPipelineDescription{
                     .shaderName = "Glow",
                     .isGlowing = true,
@@ -305,6 +305,22 @@ namespace SmallCaliber::Renderer
                 constants.blastDirections[index] = glm::vec4(wave.direction, 0.0f, 0.0f);
             }
             constants.blastCount = static_cast<std::uint32_t>(count);
+        }
+
+        // What the shaders of everything that takes light need.
+        struct LightConstants
+        {
+            CameraConstants camera;
+            SunConstants sun;
+            OcclusionConstants occlusion;
+        };
+
+        // Of the picture of fire and smoke: half of the picture on the screen. An upscaler may draw the scene so small already
+        // that even smaller flames would lose their shape.
+        Platform::WindowSize CalculateSoftEffectSize(Platform::WindowSize sceneSize, Platform::WindowSize pictureSize)
+        {
+            return Platform::WindowSize{.width = std::min(sceneSize.width, (pictureSize.width + 1) / 2),
+                                        .height = std::min(sceneSize.height, (pictureSize.height + 1) / 2)};
         }
 
         // Rounded up, so that the last row and column are covered, too.
@@ -386,8 +402,12 @@ namespace SmallCaliber::Renderer
         std::optional<TrackMap> trackMap;         // The same
         std::optional<WaterSurface> waterSurface; // For all levels, empty only at first
         std::optional<Texture> flameNoise;        // The same
-        std::optional<WindState> lastWind;        // Of the last frame, empty before the first one
-        DrawList drawList;                        // Kept between frames: it remembers where everything was
+
+        // The glows of the scene in this frame: first the balls of fire, which belong to the soft effects, then the others.
+        std::vector<Glow> sortedGlows;
+        std::size_t fireBallCount = 0;
+        std::optional<WindState> lastWind; // Of the last frame, empty before the first one
+        DrawList drawList;                 // Kept between frames: it remembers where everything was
 
         // Of the camera in the last frame, without the jitter. Empty before the first frame.
         SunView sunView; // Of the frame in work
@@ -725,13 +745,19 @@ namespace SmallCaliber::Renderer
         void DrawRectangles(PipelineKind pipeline, const UploadBuffer& buffer, std::size_t count,
                             const CameraConstants& cameraConstants) const
         {
+            DrawRectangles(pipeline, buffer.GetAddress(), count, cameraConstants);
+        }
+
+        void DrawRectangles(PipelineKind pipeline, D3D12_GPU_VIRTUAL_ADDRESS elements, std::size_t count,
+                            const CameraConstants& cameraConstants) const
+        {
             if (count == 0)
                 return;
 
             constexpr UINT VertexCount = 6;
             BindPipeline(pipeline);
             GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-            GraphicsPipeline::SetInstances(commandList.Get(), buffer.GetAddress());
+            GraphicsPipeline::SetInstances(commandList.Get(), elements);
             commandList->DrawInstanced(VertexCount, static_cast<UINT>(count), 0, 0);
         }
 
@@ -820,18 +846,19 @@ namespace SmallCaliber::Renderer
             commandList->DrawInstanced(VertexCount, 1, 0, 0);
         }
 
-        // Everything that takes light, in linear numbers.
-        void DrawScene(const Scene& scene, const CameraConstants& cameraConstants, const SunConstants& sunConstants,
-                       const OcclusionConstants& occlusionConstants) const
+        void BindLitPipeline(PipelineKind pipeline, const LightConstants& light) const
         {
-            const auto bindPipeline = [&](PipelineKind pipeline)
-            {
-                BindPipeline(pipeline);
-                GraphicsPipeline::SetConstants(commandList.Get(), cameraConstants);
-                GraphicsPipeline::SetConstants(commandList.Get(), sunConstants);
-                GraphicsPipeline::SetConstants(commandList.Get(), occlusionConstants);
-                GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
-            };
+            BindPipeline(pipeline);
+            GraphicsPipeline::SetConstants(commandList.Get(), light.camera);
+            GraphicsPipeline::SetConstants(commandList.Get(), light.sun);
+            GraphicsPipeline::SetConstants(commandList.Get(), light.occlusion);
+            GraphicsPipeline::SetSky(commandList.Get(), frames[frameIndex].sky.GetAddress());
+        }
+
+        // Everything that takes light and is not soft, in linear numbers.
+        void DrawScene(const Scene& scene, const LightConstants& light) const
+        {
+            const auto bindPipeline = [&](PipelineKind pipeline) { BindLitPipeline(pipeline, light); };
 
             bindPipeline(PipelineKind::Mesh);
             GraphicsPipeline::SetInstances(commandList.Get(), frames[frameIndex].instances.GetAddress());
@@ -857,25 +884,65 @@ namespace SmallCaliber::Renderer
             bindPipeline(PipelineKind::SurfaceMark);
             GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
             DrawRectangles(PipelineKind::SurfaceMark, frames[frameIndex].surfaceMarks, scene.surfaceMarks.size(),
-                           cameraConstants);
+                           light.camera);
             bindPipeline(PipelineKind::Debris);
-            DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), cameraConstants);
-            bindPipeline(PipelineKind::Puff);
-            DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), cameraConstants);
-            if (!scene.flames.empty())
+            DrawRectangles(PipelineKind::Debris, frames[frameIndex].debris, scene.debris.size(), light.camera);
+        }
+
+        // Where DrawSoftEffects() draws.
+        [[nodiscard]] ScreenArea FindSoftEffectArea(const Scene& scene, const glm::mat4& viewProjection) const
+        {
+            // The squares stand in front of their things, and a flame leans with the wind.
+            constexpr float PuffRoom = 1.7f;
+            constexpr float FlameRoom = 1.5f;
+            constexpr float BallLift = 0.4f;
+
+            ScreenArea area;
+            for (const Puff& puff : scene.puffs)
+                area.Add(viewProjection, puff.position, puff.radius * PuffRoom);
+            for (const Flame& flame : scene.flames)
             {
-                bindPipeline(PipelineKind::Flame);
-                GraphicsPipeline::SetConstants(commandList.Get(),
-                                               GlowConstants{.noiseTexture = flameNoise->GetDescriptorIndex()});
-                GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
-                DrawRectangles(PipelineKind::Flame, frames[frameIndex].flames, scene.flames.size(), cameraConstants);
+                float lean = 0.0f;
+                for (const glm::vec2& side : flame.spine)
+                    lean = std::max(lean, glm::length(side));
+                area.Add(viewProjection, flame.position, (flame.height * 1.2f + flame.radius * 1.5f + lean) * FlameRoom);
             }
+            for (const Glow& ball : sortedGlows | std::views::take(fireBallCount))
+                area.Add(viewProjection, ball.position, glm::length(glm::vec2(ball.halfLength, ball.halfWidth)) + BallLift);
+
+            return area;
+        }
+
+        // Smoke, flames and the balls of explosions, into a picture of their own. They fill large parts of the screen and lie
+        // over each other, so they cost more than all the rest of a battle.
+        void DrawSoftEffects(const Scene& scene, const LightConstants& light, const GlowConstants& constants) const
+        {
+            BindLitPipeline(PipelineKind::Puff, light);
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
+            DrawRectangles(PipelineKind::Puff, frames[frameIndex].puffs, scene.puffs.size(), light.camera);
+
+            BindLitPipeline(PipelineKind::Flame, light);
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
+            GraphicsPipeline::SetGround(commandList.Get(), frames[frameIndex].ground.GetAddress());
+            DrawRectangles(PipelineKind::Flame, frames[frameIndex].flames, scene.flames.size(), light.camera);
+
+            BindLitPipeline(PipelineKind::FireBall, light);
+            GraphicsPipeline::SetConstants(commandList.Get(), constants);
+            DrawRectangles(PipelineKind::FireBall, frames[frameIndex].glows, fireBallCount, light.camera);
+        }
+
+        // What is seen over the smoke: sparks and flashes, whose thin lines need every pixel, signs and half transparent
+        // things.
+        void DrawSceneOverSmoke(const Scene& scene, const LightConstants& light) const
+        {
+            const auto bindPipeline = [&](PipelineKind pipeline) { BindLitPipeline(pipeline, light); };
 
             bindPipeline(PipelineKind::Glow);
             GraphicsPipeline::SetConstants(commandList.Get(), GlowConstants{});
-            DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows, scene.glows.size(), cameraConstants);
+            DrawRectangles(PipelineKind::Glow, frames[frameIndex].glows.GetAddress() + fireBallCount * sizeof(Glow),
+                           sortedGlows.size() - fireBallCount, light.camera);
             bindPipeline(PipelineKind::Beacon);
-            DrawRectangles(PipelineKind::Beacon, frames[frameIndex].beacons, scene.beacons.size(), cameraConstants);
+            DrawRectangles(PipelineKind::Beacon, frames[frameIndex].beacons, scene.beacons.size(), light.camera);
 
             // Last, over everything that is seen through them.
             if (std::ranges::none_of(drawList.batches, [](const DrawBatch& batch) { return batch.transparent.count > 0; }))
@@ -889,6 +956,42 @@ namespace SmallCaliber::Renderer
                 DrawBatches(&DrawBatch::transparent,
                             pipeline == PipelineKind::TransparentMesh ? MeshDetail::Full : MeshDetail::ShapeOnly);
             }
+        }
+
+        // Draws fire and smoke into a smaller picture and lays it over the scene.
+        void AddSoftEffectPasses(const Scene& scene, const glm::mat4& viewProjection,
+                                 const std::function<LightConstants()>& getLight, std::vector<GraphTexture> inputs,
+                                 GraphTexture sceneColor, GraphTexture sceneDepth, Platform::WindowSize pictureSize)
+        {
+            const std::optional<ScreenArea::Rectangle> area = FindSoftEffectArea(scene, viewProjection).FindPixels(sceneSize);
+            if (!area.has_value())
+                return;
+
+            const Platform::WindowSize size = CalculateSoftEffectSize(sceneSize, pictureSize);
+            const glm::vec2 depthScale(static_cast<float>(sceneSize.width) / static_cast<float>(size.width),
+                                       static_cast<float>(sceneSize.height) / static_cast<float>(size.height));
+            const GraphTexture effects = renderGraph.AddTexture("Soft effects", {.size = size, .format = SoftEffectFormat});
+
+            inputs.push_back(sceneDepth);
+            renderGraph.AddPass({.name = "Fire and smoke", .colorTarget = effects, .inputs = std::move(inputs)},
+                                [=, this, &scene]
+                                {
+                                    DrawSoftEffects(scene, getLight(),
+                                                    GlowConstants{.depthScale = depthScale,
+                                                                  .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth),
+                                                                  .noiseTexture = flameNoise->GetDescriptorIndex()});
+                                });
+            renderGraph.AddPass(
+                {.name = "Fire and smoke over scene", .colorTarget = sceneColor, .inputs = {effects, sceneDepth}},
+                [=, this]
+                {
+                    const D3D12_RECT rectangle{area->lowest.x, area->lowest.y, area->highest.x, area->highest.y};
+                    commandList->RSSetScissorRects(1, &rectangle);
+                    DrawPicture(PipelineKind::SoftEffects,
+                                SoftEffectsConstants{.depthScale = depthScale,
+                                                     .effectTexture = renderGraph.GetDescriptorIndex(effects),
+                                                     .depthTexture = renderGraph.GetDescriptorIndex(sceneDepth)});
+                });
         }
 
         // Smooths the scene with the results of the last frames. There are two textures: one holds the last result, the other
@@ -1197,23 +1300,32 @@ namespace SmallCaliber::Renderer
                 scenePass.inputs.push_back(*occlusion);
             }
 
-            renderGraph.AddPass(std::move(scenePass),
+            const auto getLight = [&]
+            {
+                SunConstants passConstants = sunConstants;
+                if (shadowMap.has_value())
+                {
+                    passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
+                    passConstants.shadowTiles = renderGraph.GetDescriptorIndex(*shadowTiles);
+                }
+                if (cloudMap.has_value())
+                    passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
+                const OcclusionConstants occlusionConstants{
+                    .occlusionTexture =
+                        occlusion.has_value() ? renderGraph.GetDescriptorIndex(*occlusion) : OcclusionConstants::NoOcclusion,
+                    .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
+                };
+                return LightConstants{.camera = cameraConstants, .sun = passConstants, .occlusion = occlusionConstants};
+            };
+            RenderPassDescription lastScenePass = scenePass;
+            lastScenePass.name = "Scene over smoke";
+            renderGraph.AddPass(scenePass, [&] { DrawScene(scene, getLight()); });
+            AddSoftEffectPasses(scene, cameraConstants.viewProjection, getLight, scenePass.inputs, sceneColor, sceneDepth,
+                                size);
+            renderGraph.AddPass(std::move(lastScenePass),
                                 [&]
                                 {
-                                    SunConstants passConstants = sunConstants;
-                                    if (shadowMap.has_value())
-                                    {
-                                        passConstants.shadowMap = renderGraph.GetDescriptorIndex(*shadowMap);
-                                        passConstants.shadowTiles = renderGraph.GetDescriptorIndex(*shadowTiles);
-                                    }
-                                    if (cloudMap.has_value())
-                                        passConstants.cloudMap = renderGraph.GetDescriptorIndex(*cloudMap);
-                                    const OcclusionConstants occlusionConstants{
-                                        .occlusionTexture = occlusion.has_value() ? renderGraph.GetDescriptorIndex(*occlusion)
-                                                                                  : OcclusionConstants::NoOcclusion,
-                                        .strength = static_cast<float>(scene.lighting.occlusionStrength) / 100.0f,
-                                    };
-                                    DrawScene(scene, cameraConstants, passConstants, occlusionConstants);
+                                    DrawSceneOverSmoke(scene, getLight());
                                     if (!IsUpscalerUsed())
                                         DrawTape(PipelineKind::Tape, scene, steadyCamera);
                                 });
@@ -1334,7 +1446,11 @@ namespace SmallCaliber::Renderer
                 return written;
             if (const auto written = frame.flames.Write(device, std::as_bytes(std::span(scene.flames))); !written.has_value())
                 return written;
-            if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(scene.glows))); !written.has_value())
+            sortedGlows = scene.glows;
+            const auto others =
+                std::ranges::stable_partition(sortedGlows, [](const Glow& glow) { return glow.kind == Glow::Kind::Fire; });
+            fireBallCount = sortedGlows.size() - others.size();
+            if (const auto written = frame.glows.Write(device, std::as_bytes(std::span(sortedGlows))); !written.has_value())
                 return written;
             if (const auto written = frame.beacons.Write(device, std::as_bytes(std::span(scene.beacons)));
                 !written.has_value())
