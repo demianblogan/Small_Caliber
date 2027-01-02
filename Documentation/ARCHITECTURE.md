@@ -1056,6 +1056,10 @@ what is near the picture has to be drawn.
   note (`PaperShapes`). The print of the stamp is no picture: about two thousand small gaps in the color of the paper lie
   over plain letters, so any text in any language gets ragged edges. A click counts when the finger leaves the button, and
   only if it began there, so nobody restarts by accident while firing.
+- **From level to level.** *Continue* starts the next level of `Campaign.json` (`FindNextLevel`) at the beginning of the next
+  frame, on the same way as the menu Levels. After the last one `DrawCampaignEnd` draws the sheet "To be continued" in place of
+  the report. The button is pale in a test drive of the editor, in a level with changes that are not saved, and outside of the
+  campaign. At the start of the game `FindLevelToPlay` chooses the first level without a best result, or the last level.
 - **Fire** (`Fire`, `Burning`) is only seen. The pixel shader walks through the volume of every flame and reads a noise from
   a texture that is made at the start (`FlameNoise`), so no flame is a picture. The gas keeps the speed that it had at the
   metal, and the air takes it along slowly: gusts bend a flame from below, and the bend rises. A flame is also a lamp.

@@ -30,6 +30,7 @@
 #include "UI/DeveloperConsole.h"
 #include "UI/EnemyBarsMotion.h"
 #include "UI/InterfaceSounds.h"
+#include "UI/LevelReport.h"
 #include "UI/MissionNoteMotion.h"
 #include "UI/PerformanceView.h"
 #include "UI/Settings.h"
@@ -80,6 +81,13 @@ namespace SmallCaliber
         // For how many seconds the report at the end of the level has been shown. Empty while there is none.
         [[nodiscard]] std::optional<float> FindReportAge() const;
 
+        // Draws the report at the end of the level, or the sheet after the last level, and does what its buttons ask for.
+        // Empty while there is none.
+        [[nodiscard]] std::optional<UI::LevelReportState> DrawReport();
+
+        // Only in the campaign. A test drive of the editor stays in its level, and changes that are not saved are not lost.
+        [[nodiscard]] bool CanContinue() const;
+
         // Such as "Level 1. Tanker Initiation". Levels that do not belong to the campaign have no number.
         [[nodiscard]] std::string GetLevelTitle() const;
 
@@ -95,9 +103,9 @@ namespace SmallCaliber
         // One step of the simulation. All steps have the same length. The aspect ratio of the picture is width / height.
         void FixedUpdate(float aspectRatio);
 
-        // Plays the level that was chosen in the developer console or in the editor. Its file is read anew, also if it is the
-        // same level. After a mistake in the file the game goes on as before, and the log says what is wrong. Has to come
-        // before anything of the frame is prepared, because the models of the last level are gone then.
+        // Plays the level that was chosen in the report, in the developer console or in the editor. Its file is read anew,
+        // also if it is the same level. After a mistake in the file the game goes on as before, and the log says what is
+        // wrong. Has to come before anything of the frame is prepared, because the models of the last level are gone then.
         [[nodiscard]] std::expected<void, std::string> StartChosenLevel(float aspectRatio);
 
         // Shows the current level in the editor, at the place where the player is.
@@ -170,7 +178,11 @@ namespace SmallCaliber
         UI::MissionNoteMotion m_missionNoteMotion;
         Input::Binding m_missionBinding{.primary = Input::Key::Tab, .alternative = Input::GamepadButton::DirectionUp};
         Input::PressDetector m_missionPress;
-        bool m_isRestartWanted = false; // At the beginning of the next frame
+        bool m_isRestartWanted = false;           // At the beginning of the next frame
+        std::optional<std::string> m_wantedLevel; // Likewise, with its name
+
+        // At which age of the report the sheet after the last level has taken its place.
+        std::optional<float> m_campaignEndStart;
         ImFont* m_numberFont = nullptr; // Both belong to m_debugInterface
         ImFont* m_handwriting = nullptr;
         UI::PerformanceView m_performanceView;

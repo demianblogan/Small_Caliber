@@ -83,6 +83,13 @@ namespace SmallCaliber::Gameplay
         return std::exchange(known->second, best) != best;
     }
 
+    const std::string& FindLevelToPlay(std::span<const std::string> campaign, const BestResults& results)
+    {
+        const auto open = std::ranges::find_if(campaign, [&](const std::string& level) { return !results.contains(level); });
+
+        return open != campaign.end() ? *open : campaign.back();
+    }
+
     std::string ConvertToJSON(const BestResults& results)
     {
         JSON levels = JSON::object();

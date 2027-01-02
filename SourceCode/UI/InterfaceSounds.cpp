@@ -50,7 +50,7 @@ namespace SmallCaliber::UI
             }
             if (report->hoveredButton.has_value() && report->hoveredButton != previous.hoveredButton)
                 m_sounds.push_back({.sound = Sound::Hover});
-            if (report->isRestartClicked)
+            if (report->clickedButton.has_value())
                 m_sounds.push_back({.sound = Sound::Button});
         }
         m_report = report;

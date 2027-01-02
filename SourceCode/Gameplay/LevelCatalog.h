@@ -3,6 +3,7 @@
 #include <expected>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +25,9 @@ namespace SmallCaliber::Gameplay
 
     // Such as "Level 1. Tanker Initiation". A level outside of the campaign has no number.
     [[nodiscard]] std::string GetTitleWithNumber(const LevelCatalog& catalog, std::string_view name);
+
+    // The level of the campaign after this one. Empty after the last one and for a level outside of the campaign.
+    [[nodiscard]] std::optional<std::string> FindNextLevel(const LevelCatalog& catalog, std::string_view name);
 
     // The names in Campaign.json. Returns a message if the text makes no sense.
     [[nodiscard]] std::expected<std::vector<std::string>, std::string> ParseCampaign(std::string_view JSONText);

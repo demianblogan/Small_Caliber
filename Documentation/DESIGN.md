@@ -229,7 +229,7 @@ star stands beside the time of the player. The buttons are *Main Menu*, *Restart
 *Main Menu* waits for version 0.7. *Restart* has no key on purpose.
 
 ***Continue* leads to the next level.** After the last one that exists comes a sheet of paper, "To be continued", with a button that
-leads back to level 1.
+leads back to level 1. The game starts with the first level that was not won yet, or with the last one if all are won.
 
 **The best result of every level is saved**: the best time and every star that was ever won. It decides the reward for the
 extra task, also if the last try was worse.

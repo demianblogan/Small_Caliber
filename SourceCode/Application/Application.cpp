@@ -95,7 +95,8 @@ namespace SmallCaliber
             return (projectDirectory.empty() ? gameDirectory : projectDirectory) / "Assets" / "Levels";
         }
 
-        std::string ChooseFirstLevel(const LaunchOptions& options, const Gameplay::LevelCatalog& catalog)
+        std::string ChooseFirstLevel(const LaunchOptions& options, const Gameplay::LevelCatalog& catalog,
+                                     const Gameplay::BestResults& bestResults)
         {
             if (!options.levelName.empty())
                 return options.levelName;
@@ -105,7 +106,7 @@ namespace SmallCaliber
             if (!options.isBattle && (options.isMeasuring || options.isSceneHeavy))
                 return std::string(Gameplay::TestLevelName);
 
-            return catalog.campaign.front();
+            return Gameplay::FindLevelToPlay(catalog.campaign, bestResults);
         }
 
         std::filesystem::path GetMeasurementFolder(const LaunchOptions& options, const std::string& levelName)
@@ -164,7 +165,10 @@ namespace SmallCaliber
         if (!levelCatalog.has_value())
             return std::unexpected(levelCatalog.error());
 
-        std::string levelName = ChooseFirstLevel(options, *levelCatalog);
+        // Beside the settings, and like them neither read nor written while measuring.
+        Gameplay::BestResultsFile bestResultsFile(settingsPath.empty() ? settingsPath
+                                                                       : settingsPath.parent_path() / "BestResults.json");
+        std::string levelName = ChooseFirstLevel(options, *levelCatalog, bestResultsFile.GetResults());
         std::expected<Gameplay::Level, std::string> level =
             Gameplay::LoadLevel(Gameplay::GetLevelPath(levelDirectory, levelName));
         if (!level.has_value())
@@ -207,9 +211,6 @@ namespace SmallCaliber
                                  std::move(*steps));
         }
 
-        // Beside the settings, and like them neither read nor written while measuring.
-        Gameplay::BestResultsFile bestResultsFile(settingsPath.empty() ? settingsPath
-                                                                       : settingsPath.parent_path() / "BestResults.json");
         Application application(
             logHistory, std::move(settingsFile), settings, std::move(bestResultsFile), std::move(*SDLLibrary),
             std::move(*window), std::move(*debugInterface), std::move(*renderSystem), CreateSoundSystem(options),
@@ -388,6 +389,39 @@ namespace SmallCaliber
                                        : m_levels.level.title;
     }
 
+    std::optional<UI::LevelReportState> Application::DrawReport()
+    {
+        const std::optional<float> age = FindReportAge();
+        if (!age.has_value())
+        {
+            m_campaignEndStart.reset(); // A level has begun
+            return std::nullopt;
+        }
+
+        const UI::LevelReportState state =
+            m_campaignEndStart.has_value()
+                ? UI::DrawCampaignEnd(*age - *m_campaignEndStart, m_handwriting, m_numberFont)
+                : UI::DrawLevelReport(*m_gameSession.GetResult(), m_gameSession.GetMissions(), GetLevelTitle(), CanContinue(),
+                                      *age, m_handwriting, m_numberFont);
+        if (state.clickedButton == UI::ReportButton::Restart)
+            m_isRestartWanted = true;
+        else if (state.clickedButton == UI::ReportButton::FirstLevel)
+            m_wantedLevel = m_levels.catalog.campaign.front();
+        else if (state.clickedButton == UI::ReportButton::Continue)
+        {
+            m_wantedLevel = Gameplay::FindNextLevel(m_levels.catalog, m_levels.current);
+            if (!m_wantedLevel.has_value())
+                m_campaignEndStart = *age;
+        }
+
+        return state;
+    }
+
+    bool Application::CanContinue() const
+    {
+        return !m_editor.IsOpen() && m_levels.isAsInFile && std::ranges::contains(m_levels.catalog.campaign, m_levels.current);
+    }
+
     void Application::UpdateZoom()
     {
         // Read in any case, or what is done in the editor would move the camera of the game later.
@@ -406,7 +440,9 @@ namespace SmallCaliber
 
     std::expected<void, std::string> Application::StartChosenLevel(float aspectRatio)
     {
-        std::optional<std::string> name = m_console.TakeChosenLevel();
+        std::optional<std::string> name = std::exchange(m_wantedLevel, std::nullopt);
+        if (std::optional<std::string> chosen = m_console.TakeChosenLevel(); chosen.has_value())
+            name = std::move(chosen);
         if (m_editor.IsOpen())
         {
             if (name.has_value())
@@ -437,6 +473,7 @@ namespace SmallCaliber
             return std::unexpected(gameSession.error());
 
         m_gameSession = std::move(*gameSession);
+        m_isResultKept = false;
         m_light = m_gameSession.GetLevelLight();
         const bool isSameLevel = m_levels.current == *name;
         m_levels.current = std::move(*name);
@@ -490,7 +527,10 @@ namespace SmallCaliber
         if (m_console.TakeResultReset())
             m_bestResultsFile.Reset();
         if (m_editor.TakeRestart() || m_console.TakeRestart() || isRestartWanted)
+        {
             m_gameSession.Restart(aspectRatio);
+            m_isResultKept = false;
+        }
         if (m_editor.IsOpen())
         {
             m_levels.current = m_editor.GetLevelName();
@@ -607,12 +647,7 @@ namespace SmallCaliber
     void Application::KeepResult()
     {
         const std::optional<Gameplay::LevelResult>& result = m_gameSession.GetResult();
-        if (!result.has_value())
-        {
-            m_isResultKept = false;
-            return;
-        }
-        if (std::exchange(m_isResultKept, true) || m_editor.IsOpen() || !m_levels.isAsInFile)
+        if (!result.has_value() || std::exchange(m_isResultKept, true) || m_editor.IsOpen() || !m_levels.isAsInFile)
             return;
 
         m_bestResultsFile.Add(m_levels.current, *result, Gameplay::FindStars(*result, m_gameSession.GetMissions()));
@@ -713,14 +748,10 @@ namespace SmallCaliber
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio,
                                m_fixedTimestep.GetInterpolationFactor());
         }
-        std::optional<UI::LevelReportState> report;
-        if (const std::optional<float> reportAge = FindReportAge(); reportAge.has_value())
-        {
-            report = UI::DrawLevelReport(*m_gameSession.GetResult(), m_gameSession.GetMissions(), GetLevelTitle(), *reportAge,
-                                         m_handwriting, m_numberFont);
-            m_isRestartWanted |= report->isRestartClicked;
-        }
+        const std::optional<UI::LevelReportState> report = DrawReport();
         m_interfaceSounds.WatchReport(report);
+        if (report.has_value() && report->clickedButton == UI::ReportButton::Continue)
+            m_interfaceSounds.WatchReport(std::nullopt); // The next sheet is another one
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession,
                       m_settings.editor); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());

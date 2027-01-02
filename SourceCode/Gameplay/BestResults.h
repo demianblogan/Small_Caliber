@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,9 @@ namespace SmallCaliber::Gameplay
     // Takes what is better than before. Returns false if nothing is, or if the level was lost.
     [[nodiscard]] bool AddResult(BestResults& results, std::string_view level, const LevelResult& result,
                                  const LevelStars& stars);
+
+    // Where the game goes on: the first level that was never won, or the last one. There must be at least one level.
+    [[nodiscard]] const std::string& FindLevelToPlay(std::span<const std::string> campaign, const BestResults& results);
 
     [[nodiscard]] std::string ConvertToJSON(const BestResults& results);
 

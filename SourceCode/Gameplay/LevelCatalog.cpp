@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cassert>
 #include <format>
+#include <iterator>
+#include <optional>
 #include <system_error>
 #include <utility>
 
@@ -36,6 +38,15 @@ namespace SmallCaliber::Gameplay
 
         return level != catalog.campaign.end() ? std::format("Level {}. {}", level - catalog.campaign.begin() + 1, title)
                                                : title;
+    }
+
+    std::optional<std::string> FindNextLevel(const LevelCatalog& catalog, std::string_view name)
+    {
+        const auto level = std::ranges::find(catalog.campaign, name);
+        if (level == catalog.campaign.end() || std::next(level) == catalog.campaign.end())
+            return std::nullopt;
+
+        return *std::next(level);
     }
 
     std::expected<std::vector<std::string>, std::string> ParseCampaign(std::string_view JSONText)

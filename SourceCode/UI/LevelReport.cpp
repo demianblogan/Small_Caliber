@@ -594,9 +594,10 @@ namespace SmallCaliber::UI
 
         struct Button
         {
+            ReportButton action;
             std::string_view text;
             bool isMain;      // With a color of its own
-            bool isAvailable; // The others are pale and do nothing yet
+            bool isAvailable; // The others are pale and do nothing
         };
 
         struct ButtonState
@@ -653,8 +654,8 @@ namespace SmallCaliber::UI
         }
 
         // The middle is the one of the upper edge.
-        void DrawButtons(ImDrawList& list, glm::vec2 middle, float scale, const Font& font, bool isWon, float age,
-                         LevelReportState& state)
+        void DrawButtons(ImDrawList& list, glm::vec2 middle, float scale, const Font& font, std::span<const Button> buttons,
+                         bool isWon, float age, LevelReportState& state)
         {
             constexpr float Gap = 22.0f;
             constexpr float TextMargin = 36.0f;
@@ -663,11 +664,6 @@ namespace SmallCaliber::UI
 
             if (age <= 0.0f)
                 return;
-
-            std::vector<Button> buttons{Button{.text = "Main Menu", .isMain = false, .isAvailable = false},
-                                        Button{.text = "Restart", .isMain = !isWon, .isAvailable = true}};
-            if (isWon)
-                buttons.push_back(Button{.text = "Continue", .isMain = true, .isAvailable = false});
 
             std::vector<float> widths;
             float fullWidth = -Gap;
@@ -685,8 +681,9 @@ namespace SmallCaliber::UI
                 const ButtonState button =
                     DrawButton(list, view, font, buttons[index], widths[index], isWon, age >= Schedule::ButtonTime);
                 if (button.isHovered)
-                    state.hoveredButton = index;
-                state.isRestartClicked |= button.isClicked; // The only one that does something
+                    state.hoveredButton = buttons[index].action;
+                if (button.isClicked)
+                    state.clickedButton = buttons[index].action;
                 view = view.Move(glm::vec2(widths[index] + Gap, 0.0f));
             }
             MoveDrawn(list, firstVertex, View{}, View{.origin = glm::vec2(0.0f, Way * scale * (1.0f - share))}, share);
@@ -717,7 +714,8 @@ namespace SmallCaliber::UI
     }
 
     LevelReportState DrawLevelReport(const LevelResult& result, std::span<const MissionState> missions,
-                                     std::string_view levelTitle, float age, ImFont* handwriting, ImFont* numberFont)
+                                     std::string_view levelTitle, bool canContinue, float age, ImFont* handwriting,
+                                     ImFont* numberFont)
     {
         constexpr float ScreenHeight = 1080.0f;
         constexpr float ScreenMargin = 40.0f;
@@ -753,8 +751,67 @@ namespace SmallCaliber::UI
 
         LevelReportState state{.stampAge = age - schedule.stamp,
                                .starCount = CountShownStars(result, missions, age - schedule.stars)};
-        DrawButtons(list, glm::vec2(screen.x * 0.5f, top + (layout.height + ButtonGap) * scale), scale, buttonFont,
+
+        std::vector<Button> buttons{
+            Button{.action = ReportButton::MainMenu, .text = "Main Menu", .isMain = false, .isAvailable = false},
+            Button{.action = ReportButton::Restart, .text = "Restart", .isMain = !result.isWon, .isAvailable = true}};
+        if (result.isWon)
+            buttons.push_back(
+                Button{.action = ReportButton::Continue, .text = "Continue", .isMain = true, .isAvailable = canContinue});
+        DrawButtons(list, glm::vec2(screen.x * 0.5f, top + (layout.height + ButtonGap) * scale), scale, buttonFont, buttons,
                     result.isWon, age - schedule.buttons, state);
+
+        return state;
+    }
+
+    LevelReportState DrawCampaignEnd(float age, ImFont* handwriting, ImFont* numberFont)
+    {
+        constexpr glm::vec2 Size(900.0f, 470.0f);
+        constexpr float ButtonGap = 50.0f;
+        constexpr float ButtonStart = 0.6f; // When the sheet lies still
+        constexpr float TitleSize = 92.0f;
+        constexpr float TitleLine = 190.0f;
+        constexpr float TextSize = 38.0f;
+        constexpr float TextLine = 290.0f;
+        constexpr float LineHeight = 51.0f;
+        constexpr std::string_view Title = "To be continued...";
+        constexpr std::array<std::string_view, 2> Lines{"You have won all levels that are ready.",
+                                                        "The next ones are on their way."};
+
+        const Font noteFont = UseHandwriting(handwriting);
+        const float scale = CalculateScale();
+        const glm::vec2 screen(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
+        const float top = (screen.y - (Size.y + ButtonGap + ButtonHeight) * scale) * 0.5f;
+
+        // The report has darkened the game already.
+        ImDrawList& list = *ImGui::GetBackgroundDrawList();
+        MoveDrawn(list, 0, View{}, View{}, 0.0f);
+        DrawShade(list, screen, Black, 1.0f);
+
+        // In the corner of the screen first, like the report.
+        const int firstVertex = list.VtxBuffer.Size;
+        const View drawn{.scale = scale};
+        const auto findStart = [&](std::string_view text, float size)
+        { return (Size.x - MeasureWidth(noteFont, text, size)) * 0.5f; };
+        Clip::DrawBack(list, drawn);
+        DrawPaper(list, drawn, Size);
+        DrawPaperHeading(list, drawn, noteFont, glm::vec2(findStart(Title, TitleSize), TitleLine), Title, TitleSize,
+                         DarkRedInk);
+        float y = TextLine;
+        for (const std::string_view line : Lines)
+        {
+            Write(list, drawn, noteFont, glm::vec2(findStart(line, TextSize), y), line, TextSize, ToColor(Ink));
+            y += LineHeight;
+        }
+        Clip::DrawFront(list, drawn);
+        MoveDrawn(list, firstVertex, drawn,
+                  PlaceSheet(glm::vec2(screen.x * 0.5f, top + Size.y * scale * 0.5f), Size, scale, age, -1.0f), 1.0f);
+
+        LevelReportState state;
+        constexpr std::array Buttons{
+            Button{.action = ReportButton::FirstLevel, .text = "Back to Level 1", .isMain = true, .isAvailable = true}};
+        DrawButtons(list, glm::vec2(screen.x * 0.5f, top + (Size.y + ButtonGap) * scale), scale, UseNumberFont(numberFont),
+                    Buttons, true, age - ButtonStart, state);
 
         return state;
     }

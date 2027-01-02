@@ -97,11 +97,12 @@ namespace SmallCaliber::UI
             sounds.WatchReport(LevelReportState{.stampAge = 1.0f});
             EXPECT_FALSE(sounds.Take().empty()); // The sheet and the stamp
 
-            sounds.WatchReport(LevelReportState{.hoveredButton = 1, .stampAge = 1.0f});
-            sounds.WatchReport(LevelReportState{.hoveredButton = 1, .stampAge = 1.0f});
+            sounds.WatchReport(LevelReportState{.hoveredButton = ReportButton::Restart, .stampAge = 1.0f});
+            sounds.WatchReport(LevelReportState{.hoveredButton = ReportButton::Restart, .stampAge = 1.0f});
             EXPECT_EQ(Count(sounds.Take(), Sound::Hover), 1);
 
-            sounds.WatchReport(LevelReportState{.isRestartClicked = true, .hoveredButton = 1, .stampAge = 1.0f});
+            sounds.WatchReport(LevelReportState{
+                .clickedButton = ReportButton::Restart, .hoveredButton = ReportButton::Restart, .stampAge = 1.0f});
             EXPECT_EQ(Count(sounds.Take(), Sound::Button), 1);
         }
     }

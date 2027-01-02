@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,6 +76,15 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(GetTitleWithNumber(*catalog, "River"), "Level 2. The Wide River");
         EXPECT_EQ(GetTitleWithNumber(*catalog, "Meadow"), "A Meadow");
         EXPECT_EQ(GetTitleWithNumber(*catalog, "Forest"), "Level 1. Forest"); // Its file has no title
+    }
+
+    TEST(CampaignTests, NextLevelIsFound)
+    {
+        const LevelCatalog catalog{.campaign = {"River", "Forest"}, .otherLevels = {"Meadow"}, .titles = {}};
+
+        EXPECT_EQ(FindNextLevel(catalog, "River"), "Forest");
+        EXPECT_EQ(FindNextLevel(catalog, "Forest"), std::nullopt);
+        EXPECT_EQ(FindNextLevel(catalog, "Meadow"), std::nullopt);
     }
 
     TEST_F(LevelCatalogTests, MissingLevelIsNamed)

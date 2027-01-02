@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace SmallCaliber::Gameplay
 {
@@ -50,6 +51,15 @@ namespace SmallCaliber::Gameplay
         EXPECT_TRUE(AddResult(results, "Camp", LevelResult{.isWon = true, .time = 80.0}, {}));
         EXPECT_EQ(results.at("Camp").seconds, 80);
         EXPECT_TRUE(results.at("Camp").stars.isFast);
+    }
+
+    TEST(BestResultsTests, GameGoesOnWithTheFirstLevelThatWasNotWon)
+    {
+        const std::vector<std::string> campaign{"Camp", "River", "Sea"};
+
+        EXPECT_EQ(FindLevelToPlay(campaign, {}), "Camp");
+        EXPECT_EQ(FindLevelToPlay(campaign, {{"Camp", {}}, {"Sea", {}}}), "River");
+        EXPECT_EQ(FindLevelToPlay(campaign, {{"Camp", {}}, {"River", {}}, {"Sea", {}}}), "Sea");
     }
 
     TEST(BestResultsTests, SurvivesTheWayThroughTheFile)
