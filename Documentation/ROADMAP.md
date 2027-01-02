@@ -206,7 +206,7 @@ the editor.
 
 | # | Branch          | Status | Steps                                                                     |
 |---|-----------------|--------|---------------------------------------------------------------------------|
-| 1 | `feat/campaign` | 🔨     | The missions of a level are set in the editor, and their places are moved on the map; the best result of every level is saved; *Continue* leads to the next level, after the last one to a sheet "To be continued" |
+| 1 | `feat/campaign` | ✅     | The missions of a level are set in the editor, and their places are moved on the map; the best result of every level is saved; *Continue* leads to the next level, after the last one to a sheet "To be continued" |
 | 2 | `feat/tutorial` | ⏳     | A book that stops the game and explains it, with moving pictures; markers on the road that open further pages |
 | 3 | `feat/level-2`  | ⏳     | Time of day; clouds, wind and the first falling leaves; waves, the bonus armor, the reward for the crate of level 1, mud, the communication station, the Boomer |
 | 4 | `feat/level-3`  | ⏳     | The models of the base; many lights at the same time; light rain and a stronger wind, clean edges of FSR behind fire and rain; the prisoner, the alarm, the hangars, the fuel tanks |
