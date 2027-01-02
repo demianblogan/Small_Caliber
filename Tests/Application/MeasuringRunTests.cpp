@@ -91,12 +91,12 @@ namespace SmallCaliber
             "DLSS Quality (67%), convolutional",
             "DLSS Balanced (58%), convolutional",
             "DLSS Performance (50%), convolutional",
-            "DLSS Ultra Performance (33%), convolutional",
+            "DLSS Ultra performance (33%), convolutional",
             "DLSS DLAA (100%), transformer",
             "DLSS Quality (67%), transformer",
             "DLSS Balanced (58%), transformer",
             "DLSS Performance (50%), transformer",
-            "DLSS Ultra Performance (33%), transformer",
+            "DLSS Ultra performance (33%), transformer",
         };
         EXPECT_EQ(names, expected);
     }

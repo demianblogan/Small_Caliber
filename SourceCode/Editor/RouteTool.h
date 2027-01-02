@@ -38,9 +38,6 @@ namespace SmallCaliber::Editor
         // For the window of the selection. Returns true if the enemy was changed.
         [[nodiscard]] bool DrawFields(Gameplay::EnemyPlace& enemy);
 
-        // What the mouse and the keys do now, or nullptr if they do not belong to the route.
-        [[nodiscard]] const char* GetHint() const noexcept;
-
     private:
         struct Keys
         {

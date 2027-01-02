@@ -3,6 +3,7 @@
 #include "Core/Files/BinaryFile.h"
 #include "Core/Logging/Log.h"
 #include "Platform/ExecutableDirectory.h"
+#include "Platform/InterfaceLook.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -22,7 +23,7 @@ namespace SmallCaliber::Platform
     namespace
     {
         // The height of a line of text in pixels at a scale of 100%.
-        constexpr float FontSize = 16.0f;
+        constexpr float FontSize = 15.0f;
 
         ImFont* LoadFontFile(std::string_view fileName)
         {
@@ -40,33 +41,12 @@ namespace SmallCaliber::Platform
             return ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data, static_cast<int>(file->size()), FontSize);
         }
 
-        // The library is blue by default. Its blue colors become green and a little darker, so that white text on them stays
-        // readable; gray and the warm colors stay.
-        void MakeGreen(ImGuiStyle& style)
-        {
-            constexpr float Green = 0.36f;
-            constexpr float Brightness = 0.7f;
-
-            for (ImVec4& color : style.Colors)
-            {
-                float hue = 0.0f;
-                float saturation = 0.0f;
-                float value = 0.0f;
-                ImGui::ColorConvertRGBtoHSV(color.x, color.y, color.z, hue, saturation, value);
-
-                const bool isBlue = saturation > 0.2f && hue > 0.5f && hue < 0.75f;
-                if (isBlue)
-                    ImGui::ColorConvertHSVtoRGB(Green, saturation, value * Brightness, color.x, color.y, color.z);
-            }
-        }
-
         // Sizes can only be multiplied, so every change of the scale starts from the sizes of the library.
         void ApplyStyle(float scale)
         {
             ImGuiStyle style;
             ImGui::StyleColorsDark(&style);
-            style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.5f); // The usual one is glaring
-            MakeGreen(style);
+            ApplyLook(style);
             style.ScaleAllSizes(scale);
             style.FontSizeBase = FontSize;
             style.FontScaleDpi = scale;
@@ -81,7 +61,9 @@ namespace SmallCaliber::Platform
 
         // By default the library writes the places of its windows into the current directory.
         ImGui::GetIO().IniFilename = nullptr;
-        LoadFontFile("JetBrainsMonoRegular.ttf"); // Without it the tools still work, with the font of the library
+        ImGui::GetIO().ConfigDragClickToInputText = true; // A click on a number lets one type it
+        LoadFontFile("Exo2Regular.ttf");                  // Without it the tools still work, with the font of the library
+        SetHeadingFont(LoadFontFile("Exo2Bold.ttf"));
 
         if (!ImGui_ImplSDL3_InitForD3D(window.GetSDLWindow()))
         {
@@ -138,6 +120,12 @@ namespace SmallCaliber::Platform
         }
 
         ImGui::NewFrame();
+    }
+
+    void DebugInterface::FinishFrame() const
+    {
+        ImGui::Render();
+        PaintGradients(*ImGui::GetDrawData());
     }
 
     ImFont* DebugInterface::LoadFont(std::string_view fileName) const

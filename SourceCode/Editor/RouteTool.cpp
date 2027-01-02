@@ -1,11 +1,13 @@
 #include "Editor/RouteTool.h"
 
+#include "Editor/Inspector.h"
 #include "Editor/LevelChanges.h"
 #include "Editor/RouteChanges.h"
 #include "Gameplay/DrivingMap.h"
 #include "Gameplay/GroundShapes.h"
 #include "Gameplay/WaySearch.h"
 #include "Input/Key.h"
+#include "UI/PropertyRows.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -88,7 +90,7 @@ namespace SmallCaliber::Editor
 
         // Always, so that a key that was held before does not count.
         const Keys keys{
-            .isCancelPressed = m_cancelPress.Update(devices.keyboard.IsKeyHeld(Key::Escape)),
+            .isCancelPressed = m_cancelPress.Update(devices.keyboard.IsKeyHeld(Key::Escape)) || IsRightClicked(),
             .isDeletePressed = m_deletePress.Update(devices.keyboard.IsKeyHeld(Key::Delete)),
             .isEnterPressed = m_enterPress.Update(devices.keyboard.IsKeyHeld(Key::Enter)),
         };
@@ -309,65 +311,75 @@ namespace SmallCaliber::Editor
         {
             EnemyOrder order;
             const char* name;
+            const char* meaning;
         };
 
-        constexpr std::array Orders{OrderText{EnemyOrder::Stand, "Stand"}, OrderText{EnemyOrder::Hold, "Hold"},
-                                    OrderText{EnemyOrder::Patrol, "Patrol"}, OrderText{EnemyOrder::DriveTo, "Drive to"}};
+        constexpr std::array Orders{
+            OrderText{EnemyOrder::Stand, "Idle",
+                      "Stands and waits. When it notices the player it fights, drives around and follows them, and comes back "
+                      "afterwards."},
+            OrderText{EnemyOrder::Hold, "Hold position",
+                      "Never leaves its place, also not in a fight: it only turns its turret and shoots."},
+            OrderText{EnemyOrder::Patrol, "Patrol",
+                      "Drives along its route again and again. When it notices the player it fights, and goes on afterwards."},
+            OrderText{EnemyOrder::DriveTo, "Drive to a point", "Drives along its route once and stays at the last point."}};
 
-        ImGui::SeparatorText("Order");
+        if (!BeginSection("Behavior"))
+            return false;
+
         bool isChanged = false;
         const bool isWaitingForPoint = m_isDrawing && enemy.route.empty();
         const EnemyOrder shownOrder = isWaitingForPoint ? m_newOrder : enemy.order;
-        for (const OrderText& text : Orders)
+        const OrderText& shown = *std::ranges::find(Orders, shownOrder, &OrderText::order);
+        UI::DrawRowName("Order");
+        if (ImGui::BeginCombo("##Order", shown.name))
         {
-            if (text.order != EnemyOrder::Stand)
-                ImGui::SameLine();
-            if (!DrawChoice(text.name, text.order == shownOrder) || text.order == shownOrder)
-                continue;
-
-            if (Gameplay::NeedsRoute(text.order) && enemy.route.empty())
+            for (const OrderText& text : Orders)
             {
-                // The level gets the order together with the first point: a file cannot hold one without a route.
-                m_newOrder = text.order;
-                m_isDrawing = true;
-                continue;
+                const bool isPressed = ImGui::Selectable(text.name, text.order == shownOrder);
+                ImGui::SetItemTooltip("%s", text.meaning);
+                if (!isPressed || text.order == shownOrder)
+                    continue;
+
+                if (Gameplay::NeedsRoute(text.order) && enemy.route.empty())
+                {
+                    // The level gets the order together with the first point: a file cannot hold one without a route.
+                    m_newOrder = text.order;
+                    m_isDrawing = true;
+                    continue;
+                }
+                m_isDrawing = false;
+                m_chosenPoint.reset();
+                isChanged = enemy.order != text.order;
+                SetOrder(enemy, text.order);
             }
-            m_isDrawing = false;
-            m_chosenPoint.reset();
-            isChanged = enemy.order != text.order;
-            SetOrder(enemy, text.order);
+            ImGui::EndCombo();
         }
-        if (shownOrder == EnemyOrder::Hold)
-            ImGui::TextWrapped("It never leaves its place, also not in a fight.");
+        ImGui::TextWrapped("%s", shown.meaning);
         if (!Gameplay::NeedsRoute(shownOrder))
             return isChanged;
 
         if (shownOrder == EnemyOrder::Patrol)
         {
             ImGui::BeginDisabled(enemy.route.empty());
-            isChanged |= ImGui::Checkbox("Close the Circle", &enemy.isRouteClosed);
+            isChanged |=
+                UI::DrawCheckboxRow("Closed circle", enemy.isRouteClosed,
+                                    "From the last point the tank drives to its start. Otherwise it goes back and forth");
             ImGui::EndDisabled();
-            ImGui::SetItemTooltip("From the last point the tank drives to its start. Otherwise it goes back and forth");
         }
-        if (DrawChoice(m_isDrawing ? "Done" : "Add Points", m_isDrawing))
+        if (DrawChoice(m_isDrawing ? "Finish the route" : "Add points to the route", m_isDrawing))
         {
             m_isDrawing = !m_isDrawing;
             m_chosenPoint.reset();
         }
         if (std::ranges::contains(m_pieces, false, &Piece::isPossible))
             ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "The tank cannot reach a point");
+        if (m_isDrawing)
+            DrawKeys("Click on the ground: next point\nClick on the tank: closed circle\nDel: take the last point back\n"
+                     "Right click or Esc: finish");
+        else if (!enemy.route.empty())
+            DrawKeys("Drag a point: move it\nDouble click on the line: new point\nDel: remove the chosen point");
 
         return isChanged;
-    }
-
-    const char* RouteTool::GetHint() const noexcept
-    {
-        if (m_isDrawing)
-            return "Click: next point   Click on the tank: close the circle   Del: take the last point back   "
-                   "Double click, Enter or Esc: finish";
-        if (m_chosenPoint.has_value())
-            return "Drag: move the point   Del: remove it   Double click on the line: new point   Esc: stop";
-
-        return nullptr;
     }
 }

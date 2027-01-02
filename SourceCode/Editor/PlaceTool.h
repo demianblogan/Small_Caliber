@@ -26,10 +26,13 @@ namespace SmallCaliber::Editor
     class PlaceTool
     {
     public:
+        // Nothing hangs at the mouse any more.
+        void Reset() noexcept;
+
         // Lets go of a fence or a grove that has been begun: the level has changed in another way.
         void Stop() noexcept;
 
-        // Called once per frame. Returns false if the designer wants to leave the tool.
+        // Called once per frame. Returns true if something hangs at the mouse, so nobody else may use it.
         [[nodiscard]] bool Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                                   LevelHistory& history);
 
@@ -39,8 +42,15 @@ namespace SmallCaliber::Editor
         // Shows the thing at the mouse. The session must have all models.
         void AddPreview(const Gameplay::Level& level, const Gameplay::GameSession& session, Renderer::Scene& scene);
 
-        // The catalog and the window with the numbers of the thing.
-        void Draw(const Renderer::Camera& camera, float aspectRatio, const CatalogPictures& pictures);
+        // What hangs at the mouse, and its numbers in the inspector.
+        void Draw(const Renderer::Camera& camera, float aspectRatio, const Gameplay::Level& level);
+
+        // The groups and the tiles of all things, for the panel that is open already.
+        // The tiles get the height.
+        void DrawCatalog(const CatalogPictures& pictures, float height);
+
+        // What the tiles of the chosen group need, but not more than two rows.
+        [[nodiscard]] float CalculateThingsHeight() const;
 
     private:
         void Choose(const ThingKind& kind);
@@ -52,23 +62,23 @@ namespace SmallCaliber::Editor
         // Where the thing goes that hangs at the mouse.
         [[nodiscard]] glm::vec2 FindPlace(const Gameplay::Level& level) const;
 
+        // A bridge that is near enough to water lies down across it by itself.
+        void LayBridge(const Gameplay::Level& level);
+
         void Click(LevelHistory& history);
 
         // Nothing if there is nothing to be placed at this moment.
         [[nodiscard]] std::optional<Gameplay::Level> CreatePreview() const;
 
-        // Returns the height of the window.
-        float DrawCatalog(const CatalogPictures& pictures);
-        void DrawWindow();
+        void DrawInspector();
         void DrawThingNumbers();
-        [[nodiscard]] const char* GetHint() const;
 
         std::size_t m_group = 0;
         std::optional<ThingKind> m_kind;
 
         float m_headingInDegrees = 0.0f;
         bool m_isHeadingRandom = false;
-        float m_sizeInPercent = 100.0f;
+        float m_scale = 1.0f;
         bool m_isSizeRandom = false;
         float m_sizeVariation = 1.0f; // The random part, a factor
         float m_gridStep = 0.0f;      // In meters, 0 without a grid
@@ -77,7 +87,8 @@ namespace SmallCaliber::Editor
         bool m_isMouseOverLevel = false;
         glm::vec2 m_mouseOnGround{0.0f};
         glm::vec2 m_place{0.0f};
-        bool m_isAngleSnapped = false;
+        bool m_isShiftHeld = false;            // Round angles for a fence, and a bridge does not look for water
+        bool m_isBridgeLaid = false;           // Over water
         std::optional<glm::vec2> m_fenceStart; // Its first post stands already
         Renderer::Bounds m_previewBounds;
         GroveBrush m_brush;

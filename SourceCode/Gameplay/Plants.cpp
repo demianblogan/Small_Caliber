@@ -23,6 +23,8 @@ namespace SmallCaliber::Gameplay
             PlantTraits{PlantSize::Bush, 0.0f, 1.6f, 1.25f, 0.8f, {0.062f, 0.142f, 0.025f}, 0.19f, 0.15f, 0.041f},
             PlantTraits{PlantSize::Bush, 0.0f, 1.2f, 1.00f, 0.6f, {0.042f, 0.122f, 0.030f}, 0.14f, 0.11f, 0.041f},
             PlantTraits{PlantSize::Bush, 0.0f, 1.7f, 0.90f, 0.7f, {0.128f, 0.200f, 0.088f}, 0.12f, 0.10f, 0.041f},
+            PlantTraits{PlantSize::Bush, 0.0f, 1.8f, 1.15f, 0.9f, {0.075f, 0.155f, 0.032f}, 0.19f, 0.15f, 0.041f},
+            PlantTraits{PlantSize::Bush, 0.0f, 0.9f, 1.10f, 0.4f, {0.092f, 0.150f, 0.052f}, 0.10f, 0.06f, 0.035f},
         };
     }
 

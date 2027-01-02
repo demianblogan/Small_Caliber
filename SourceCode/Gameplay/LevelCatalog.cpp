@@ -15,6 +15,29 @@ namespace SmallCaliber::Gameplay
 {
     using JSON = nlohmann::json;
 
+    namespace
+    {
+        // Only the title, because the whole level is large. A level with a mistake is called by its folder.
+        std::string ReadTitle(const std::filesystem::path& path, const std::string& name)
+        {
+            const std::expected<std::string, std::string> text = Core::ReadTextFile(path);
+            const JSON root = text.has_value() ? JSON::parse(*text, nullptr, false) : JSON();
+            const auto title = root.is_object() ? root.find("title") : root.end();
+
+            return title != root.end() && title->is_string() ? title->get<std::string>() : name;
+        }
+    }
+
+    std::string GetTitleWithNumber(const LevelCatalog& catalog, std::string_view name)
+    {
+        const auto found = catalog.titles.find(name);
+        const std::string title = found != catalog.titles.end() ? found->second : std::string(name);
+        const auto level = std::ranges::find(catalog.campaign, name);
+
+        return level != catalog.campaign.end() ? std::format("Level {}. {}", level - catalog.campaign.begin() + 1, title)
+                                               : title;
+    }
+
     std::expected<std::vector<std::string>, std::string> ParseCampaign(std::string_view JSONText)
     {
         const JSON root = JSON::parse(JSONText, nullptr, false);
@@ -68,6 +91,10 @@ namespace SmallCaliber::Gameplay
                 catalog.otherLevels.push_back(name);
         }
         std::ranges::sort(catalog.otherLevels);
+
+        for (const std::vector<std::string>* names : {&catalog.campaign, &catalog.otherLevels})
+            for (const std::string& name : *names)
+                catalog.titles.emplace(name, ReadTitle(GetLevelPath(directory, name), name));
 
         return catalog;
     }

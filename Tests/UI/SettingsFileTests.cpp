@@ -29,8 +29,7 @@ namespace SmallCaliber::UI
                          .isOcclusionOn = false,
                          .occlusionStrength = 90,
                          .occlusionRadius = 210},
-            .postEffects = {.toneCurve = Renderer::ToneCurve::AgX,
-                            .sharpness = 80,
+            .postEffects = {.sharpness = 80,
                             .sharpnessWithDLSS = 30,
                             .isVignetteOn = false,
                             .isBloomOn = false,
@@ -43,7 +42,7 @@ namespace SmallCaliber::UI
                     .isAimAssistOn = false,
                     .isTapeAlwaysVisible = true,
                     .isCameraShakeOn = false,
-                    .cameraLook = 40,
+                    .isCameraFollowingAim = false,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
             .audio = {.master = 80, .effects = 70, .ambient = 60, .UI = 50, .music = 0},
@@ -56,6 +55,7 @@ namespace SmallCaliber::UI
                     .hiddenLevels = {true, true},
                     .hiddenCategories = {false, false, true},
                 },
+            .editor = {.inspectorWidth = 1500, .catalogHeight = 900},
         };
     }
 
@@ -142,11 +142,11 @@ namespace SmallCaliber::UI
         EXPECT_EQ(ParseSettings(R"({"lighting": {"occlusion_strength_percent": -1, "occlusion_radius_cm": 29}})"), Settings{});
     }
 
-    TEST(SettingsFileTests, UnknownToneCurveIsDefault)
+    TEST(SettingsFileTests, NamesWithOtherCapitalsAreKnown)
     {
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Linear"}})"), Settings{});
-        EXPECT_EQ(ParseSettings(R"({"post_effects": {"tone_curve": "Neutral"}})"),
-                  Settings{.postEffects = {.toneCurve = Renderer::ToneCurve::Neutral}});
+        EXPECT_EQ(ParseSettings(R"({"display": {"show_performance": "FPS Only"}})"),
+                  Settings{.display = {.performanceDisplay = PerformanceDisplay::FPSOnly}});
+        EXPECT_EQ(ParseSettings(R"({"display": {"show_performance": "FPS"}})"), Settings{});
     }
 
     TEST(SettingsFileTests, WrongStrengthOfAnEffectIsDefault)

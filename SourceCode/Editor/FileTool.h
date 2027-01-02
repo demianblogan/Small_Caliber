@@ -47,7 +47,7 @@ namespace SmallCaliber::Editor
         // A question is on the screen. Nothing else can be done until it is answered.
         [[nodiscard]] bool IsAsking() const noexcept;
 
-        // The buttons and the name of the level, called inside of the bar of the editor.
+        // The buttons and the title of the level, called inside of the bar of the editor.
         void DrawInBar(const Gameplay::Level& level, bool isToolBusy);
 
         // The list of the levels and the question.
@@ -60,6 +60,7 @@ namespace SmallCaliber::Editor
             SaveBeforeLeaving,
             RestoreAutosave,
             LoadOutsideChange,
+            DeleteLevel,
             Mistake, // Only says what has not worked
         };
 
@@ -69,8 +70,11 @@ namespace SmallCaliber::Editor
         // Returns true if another program has changed the file and there is a question about it now.
         bool FindOutsideChange();
 
-        void Do(LevelsWindow::Request request, const Gameplay::LevelCatalog& catalog, const Gameplay::Level& level);
-        void DrawQuestion(const Gameplay::Level& level);
+        void Do(LevelsWindow::Request request, const Gameplay::Level& level);
+
+        // The open level is left for the first one that stays.
+        void Delete(const Gameplay::LevelCatalog& catalog);
+        void DrawQuestion(const Gameplay::LevelCatalog& catalog, const Gameplay::Level& level);
         void ReportMistake(std::string message);
 
         LevelDocument m_document;
@@ -79,6 +83,7 @@ namespace SmallCaliber::Editor
         Question m_question = Question::None;
         std::string m_mistake;
         std::string m_requestedLevel;                  // For SaveBeforeLeaving
+        std::string m_unwantedLevel;                   // For DeleteLevel
         std::optional<Gameplay::Level> m_offeredLevel; // For RestoreAutosave and LoadOutsideChange
 
         std::optional<std::string> m_chosenLevel;

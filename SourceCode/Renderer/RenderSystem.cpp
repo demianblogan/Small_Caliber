@@ -38,7 +38,6 @@
 #include "Renderer/Wind.h"
 
 #include <glm/mat4x4.hpp>
-#include <glm/packing.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <algorithm>
@@ -1241,14 +1240,12 @@ namespace SmallCaliber::Renderer
                         PipelineKind::ToneMapping,
                         ToneMappingConstants{
                             .sceneTexture = renderGraph.GetDescriptorIndex(finishedScene),
-                            .curve = static_cast<std::uint32_t>(scene.postEffects.toneCurve),
                             .sharpness = static_cast<float>(GetUsedSharpness(scene.postEffects, antiAliasing)) / 100.0f,
                             .vignette = scene.postEffects.isVignetteOn ? VignetteStrength : 0.0f,
                             .bloomTexture =
                                 bloom.has_value() ? renderGraph.GetDescriptorIndex(*bloom) : ToneMappingConstants::NoBloom,
-                            .shock = glm::packHalf2x16(glm::vec2(
-                                scene.postEffects.isVignetteOn ? scene.shock : 0.0f,
-                                scene.postEffects.isChromaticAberrationOn ? scene.shock * AberrationStrength : 0.0f)),
+                            .shock = scene.postEffects.isVignetteOn ? scene.shock : 0.0f,
+                            .aberration = scene.postEffects.isChromaticAberrationOn ? scene.shock * AberrationStrength : 0.0f,
                         });
                 });
 

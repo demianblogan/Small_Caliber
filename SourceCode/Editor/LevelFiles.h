@@ -1,25 +1,31 @@
 #pragma once
 
 #include "Gameplay/Level.h"
+#include "Gameplay/LevelCatalog.h"
 
-#include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace SmallCaliber::Editor
 {
-    // Says why there cannot be a new level with this name: it becomes the name of a folder, and nothing may be there yet.
-    [[nodiscard]] std::expected<void, std::string> CheckNewLevelName(const std::filesystem::path& directory,
-                                                                     std::string_view name);
+    // The folder for a new level: the English letters and the digits of its title, "ForestEdge" for "Forest edge". A title
+    // without any becomes "Level", and a number comes to the end if there is such a folder already.
+    [[nodiscard]] std::string FindFolderName(const std::filesystem::path& directory, std::string_view title);
 
     // An empty meadow on a summer day, with the tape around it and the player in the middle.
-    [[nodiscard]] Gameplay::Level CreateNewLevel(std::string_view name);
+    [[nodiscard]] Gameplay::Level CreateNewLevel(std::string_view title);
 
-    // Renames the folder of the level, and its name in the campaign if it is there. After a mistake everything is as before.
-    [[nodiscard]] std::expected<void, std::string> RenameLevel(const std::filesystem::path& directory,
-                                                               const std::vector<std::string>& campaign, std::string_view name,
-                                                               std::string_view newName);
+    // Gives the level in the folder another title. The folder keeps its name, so nothing else has to change.
+    [[nodiscard]] std::expected<void, std::string> ChangeTitle(const std::filesystem::path& directory, std::string_view name,
+                                                               std::string title);
+
+    // Takes the level out of the campaign and lets the function remove its folder. The last level of the campaign and the one
+    // for measurements have to stay.
+    [[nodiscard]] bool CanBeDeleted(const Gameplay::LevelCatalog& catalog, std::string_view name);
+    [[nodiscard]] std::expected<void, std::string> DeleteLevel(
+        const std::filesystem::path& directory, const Gameplay::LevelCatalog& catalog, std::string_view name,
+        const std::function<std::expected<void, std::string>(const std::filesystem::path&)>& removeFolder);
 }

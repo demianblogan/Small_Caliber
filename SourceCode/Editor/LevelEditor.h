@@ -4,6 +4,7 @@
 #include "Editor/CurveTool.h"
 #include "Editor/EditorCamera.h"
 #include "Editor/FileTool.h"
+#include "Editor/GroundPictures.h"
 #include "Editor/GroundTool.h"
 #include "Editor/LevelDocument.h"
 #include "Editor/LevelHistory.h"
@@ -21,6 +22,7 @@
 #include "Renderer/Camera.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Scene.h"
+#include "UI/EditorSettings.h"
 
 #include <glm/vec3.hpp>
 
@@ -77,8 +79,10 @@ namespace SmallCaliber::Editor
         // Shows the level as the editor sees it instead of the player, also the settings of the picture.
         void ChangeScene(const Gameplay::GameSession& session, Renderer::Scene& scene, float aspectRatio);
 
-        // The bar and everything that lies over the level.
-        void Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session);
+        // The bar, the panels and everything that lies over the level.
+        // The designer may pull the panels to other sizes.
+        void Draw(const Gameplay::LevelCatalog& catalog, float aspectRatio, Gameplay::GameSession& session,
+                  UI::EditorSettings& settings);
 
     private:
         enum class Mode
@@ -90,7 +94,7 @@ namespace SmallCaliber::Editor
 
         enum class Tool
         {
-            Select,
+            None, // Things are selected, which is also possible as long as nothing hangs at the mouse
             Place,
             Curve,
             Ground,
@@ -98,11 +102,19 @@ namespace SmallCaliber::Editor
         };
 
         void SwitchTo(Mode mode) noexcept;
-        void SwitchTo(Tool tool) noexcept;
+        void Open(Tool tool) noexcept;
+
+        // Returns true if the mouse and the keys of this frame belong to the open tool.
+        [[nodiscard]] bool UpdateTool(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
+                                      Gameplay::GameSession& session);
         void StartHistory(Gameplay::Level level);
         void MoveCamera(const Input::InputDevices& devices, float aspectRatio, float seconds);
         void DrawBar(float aspectRatio);
-        void DrawTools();
+        void DrawViewMenu(float aspectRatio);
+
+        // The tabs at the lower edge. What can be placed or drawn is above them.
+        void DrawTabs(UI::EditorSettings& settings);
+        void DrawTool(const Renderer::Camera& camera, float aspectRatio);
 
         // Whatever they hold is given up. The selection stays.
         void StopTools() noexcept;
@@ -117,7 +129,7 @@ namespace SmallCaliber::Editor
         bool m_isRestartNeeded = false;
         bool m_isViewFast = true;
         LevelHistory m_history;
-        Tool m_tool = Tool::Select;
+        Tool m_tool = Tool::None;
         SelectTool m_selectTool;
         PlaceTool m_placeTool;
         CurveTool m_curveTool;
@@ -126,9 +138,16 @@ namespace SmallCaliber::Editor
         RangeView m_rangeView;
         std::optional<CatalogPictures> m_catalogPictures; // Taken when they are needed for the first time
         bool m_arePicturesUsable = false;                 // Also the models of the level are there
+        std::optional<GroundPictures> m_groundPictures;
         FileTool m_fileTool;
         EditorCamera m_camera;
         std::optional<glm::vec3> m_heldPoint; // The point of the ground that the mouse pulls
+
+        Input::PressDetector m_cancelPress;
+        // The buttons of the bar do their work in the next Update(). While the editor is drawn, the things still stand where
+        // they were, and the marks around them would be wrong for one frame.
+        bool m_isUndoWanted = false;
+        bool m_isRedoWanted = false;
 
         Input::PressDetector m_undoPress;
         Input::PressDetector m_redoPress;

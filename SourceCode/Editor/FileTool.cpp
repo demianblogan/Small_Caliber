@@ -4,9 +4,12 @@
 #include "Editor/LevelFiles.h"
 #include "Gameplay/LevelFile.h"
 #include "Input/Key.h"
+#include "Platform/RecycleBin.h"
+#include "UI/Windows.h"
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <expected>
 #include <format>
 #include <utility>
@@ -112,13 +115,13 @@ namespace SmallCaliber::Editor
     void FileTool::DrawInBar(const Level& level, bool isToolBusy)
     {
         ImGui::BeginDisabled(!IsLevelChanged() || isToolBusy);
-        if (ImGui::Button("Save"))
+        if (ImGui::Button("Save level"))
             Save(level);
         ImGui::EndDisabled();
         ImGui::SetItemTooltip("Ctrl+S");
         ImGui::SameLine();
         ImGui::BeginDisabled(isToolBusy);
-        if (ImGui::Button("Levels"))
+        if (ImGui::Button("Level list"))
         {
             m_levelsWindow.Toggle();
             m_isCatalogChanged = m_levelsWindow.IsVisible(); // Somebody may have added a level
@@ -126,17 +129,17 @@ namespace SmallCaliber::Editor
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::Text("%s%s", GetLocation().name.c_str(), IsLevelChanged() ? " (not saved)" : "");
+        ImGui::Text("%s%s", level.title.c_str(), IsLevelChanged() ? " (not saved)" : "");
     }
 
     void FileTool::Draw(const Gameplay::LevelCatalog& catalog, const Level& level)
     {
         if (std::optional<LevelsWindow::Request> request = m_levelsWindow.Draw(catalog, GetLocation().name);
             request.has_value() && !IsAsking())
-            Do(std::move(*request), catalog, level);
+            Do(std::move(*request), level);
 
         if (IsAsking())
-            DrawQuestion(level);
+            DrawQuestion(catalog, level);
     }
 
     bool FileTool::Save(const Level& level)
@@ -176,62 +179,87 @@ namespace SmallCaliber::Editor
         return true;
     }
 
-    void FileTool::Do(LevelsWindow::Request request, const Gameplay::LevelCatalog& catalog, const Level& level)
+    void FileTool::Do(LevelsWindow::Request request, const Level& level)
     {
         using Kind = LevelsWindow::Request::Kind;
 
         const std::filesystem::path& directory = GetLocation().directory;
-        if (request.kind == Kind::Open)
+        if (request.kind == Kind::Load)
         {
             RequestLevel(std::move(request.name));
             return;
         }
 
+        if (request.kind == Kind::Delete)
+        {
+            m_unwantedLevel = std::move(request.name);
+            m_question = Question::DeleteLevel;
+            return;
+        }
+
+        if (request.kind == Kind::Rename && request.name == GetLocation().name)
+        {
+            // It may have other changes that are not saved yet, so this is one more of them, which can be undone.
+            m_newLevel = level;
+            m_newLevel->title = std::move(request.title);
+            return;
+        }
+
         std::expected<void, std::string> result;
+        if (request.kind == Kind::Create)
+            request.name = FindFolderName(directory, request.title);
         if (request.kind == Kind::ChangeCampaign)
             result = Gameplay::SaveCampaign(directory, request.campaign);
         else if (request.kind == Kind::Rename)
-            result = RenameLevel(directory, catalog.campaign, GetLocation().name, request.name)
-                         .and_then([&] { return m_document.Rename(request.name, level); });
+            result = ChangeTitle(directory, request.name, std::move(request.title));
         else
-            result = CheckNewLevelName(directory, request.name)
-                         .and_then(
-                             [&]
-                             {
-                                 return Gameplay::SaveLevel(Gameplay::GetLevelPath(directory, request.name),
-                                                            request.kind == Kind::Copy ? level : CreateNewLevel(request.name));
-                             });
+            result = Gameplay::SaveLevel(Gameplay::GetLevelPath(directory, request.name), CreateNewLevel(request.title));
 
         m_isCatalogChanged = true;
         if (!result.has_value())
             ReportMistake(std::move(result.error()));
         else if (request.kind == Kind::Create)
             RequestLevel(std::move(request.name));
-        else if (request.kind == Kind::Copy)
-        {
-            // The changes belong to the copy now, and the first level is as in its file.
-            m_document.RemoveAutosave();
-            LevelLocation location = GetLocation();
-            location.name = std::move(request.name);
-            m_document.Open(std::move(location), level);
-        }
     }
 
-    void FileTool::DrawQuestion(const Level& level)
+    void FileTool::Delete(const Gameplay::LevelCatalog& catalog)
     {
-        constexpr const char* Title = "Level Editor";
+        const LevelLocation& location = GetLocation();
+        m_isCatalogChanged = true;
+        if (const auto deleted = DeleteLevel(location.directory, catalog, m_unwantedLevel, Platform::MoveToRecycleBin);
+            !deleted.has_value())
+        {
+            ReportMistake(deleted.error());
+            return;
+        }
+
+        Log::Write(LogCategory::Gameplay, LogLevel::Info, "The level {} was deleted", m_unwantedLevel);
+        if (m_unwantedLevel != location.name)
+        {
+            // Otherwise a new level with this name would get the old changes.
+            LevelDocument::RemoveAutosave(LevelLocation{
+                .directory = location.directory, .autosaveDirectory = location.autosaveDirectory, .name = m_unwantedLevel});
+            return;
+        }
+
+        const auto isOther = [this](const std::string& name) { return name != m_unwantedLevel; };
+        m_isAutosaveUnwanted = true;
+        m_chosenLevel = *std::ranges::find_if(catalog.campaign, isOther); // CanBeDeleted() has looked that there is one
+    }
+
+    void FileTool::DrawQuestion(const Gameplay::LevelCatalog& catalog, const Level& level)
+    {
+        constexpr const char* Title = "Level editor";
 
         if (!ImGui::IsPopupOpen(Title))
             ImGui::OpenPopup(Title);
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        if (!ImGui::BeginPopupModal(Title, nullptr,
-                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
-                                        ImGuiWindowFlags_NoSavedSettings))
+        if (!UI::BeginDialog(Title,
+                             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings))
             return;
 
         // The answer may lead to the next question, which is shown in the next frame.
         const Question question = std::exchange(m_question, Question::None);
-        const std::string& name = GetLocation().name;
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 36.0f);
         bool isAnswered = true;
         switch (question)
@@ -240,14 +268,14 @@ namespace SmallCaliber::Editor
                 break;
 
             case Question::SaveBeforeLeaving:
-                ImGui::Text("The level %s has changes that are not saved.", name.c_str());
+                ImGui::Text("The level \"%s\" has changes that are not saved.", level.title.c_str());
                 ImGui::Spacing();
                 if (ImGui::Button("Save"))
                 {
                     if (Save(level))
                         m_chosenLevel = std::move(m_requestedLevel);
                 }
-                else if (ImGui::SameLine(); ImGui::Button("Do Not Save"))
+                else if (ImGui::SameLine(); ImGui::Button("Do not save"))
                 {
                     m_isAutosaveUnwanted = true;
                     m_chosenLevel = std::move(m_requestedLevel);
@@ -257,27 +285,42 @@ namespace SmallCaliber::Editor
                 break;
 
             case Question::RestoreAutosave:
-                ImGui::Text("Last time the level %s had changes that were not saved.", name.c_str());
+                ImGui::Text("Last time the level \"%s\" had changes that were not saved.", level.title.c_str());
                 ImGui::Spacing();
-                if (ImGui::Button("Restore Them"))
+                if (ImGui::Button("Restore them"))
                     m_newLevel = std::exchange(m_offeredLevel, std::nullopt);
-                else if (ImGui::SameLine(); ImGui::Button("Delete Them"))
+                else if (ImGui::SameLine(); ImGui::Button("Delete them"))
                     m_document.RemoveAutosave();
                 else
                     isAnswered = false;
                 break;
 
             case Question::LoadOutsideChange:
-                ImGui::Text("Another program has changed the file of the level %s.", name.c_str());
+                ImGui::Text("Another program has changed the file of the level \"%s\".", level.title.c_str());
                 ImGui::Spacing();
-                if (ImGui::Button("Load the File"))
+                if (ImGui::Button("Load the file"))
                     m_newLevel = std::exchange(m_offeredLevel, std::nullopt);
-                else if (ImGui::SameLine(); ImGui::Button("Keep the Level of the Editor"))
+                else if (ImGui::SameLine(); ImGui::Button("Keep the level of the editor"))
                     KeepChange(level);
                 else
                     isAnswered = false;
                 ImGui::TextDisabled("After loading, Undo brings the level of the editor back.");
                 break;
+
+            case Question::DeleteLevel:
+            {
+                const auto title = catalog.titles.find(m_unwantedLevel);
+                ImGui::Text("Delete the level \"%s\"?",
+                            title != catalog.titles.end() ? title->second.c_str() : m_unwantedLevel.c_str());
+                ImGui::TextDisabled("Its folder %s goes to the recycle bin of Windows. Undo does not bring it back.",
+                                    m_unwantedLevel.c_str());
+                ImGui::Spacing();
+                if (ImGui::Button("Delete"))
+                    Delete(catalog);
+                else if (ImGui::SameLine(); !ImGui::Button("Cancel"))
+                    isAnswered = false;
+                break;
+            }
 
             case Question::Mistake:
                 ImGui::TextUnformatted(m_mistake.c_str());
@@ -291,7 +334,7 @@ namespace SmallCaliber::Editor
             m_question = question;
         else
             ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        UI::EndDialog();
     }
 
     void FileTool::ReportMistake(std::string message)

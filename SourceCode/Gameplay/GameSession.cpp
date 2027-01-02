@@ -490,9 +490,9 @@ namespace SmallCaliber::Gameplay
         m_isCameraShakeOn = isOn;
     }
 
-    void GameSession::SetCameraLook(float share) noexcept
+    void GameSession::SetCameraFollowingAim(bool isFollowing) noexcept
     {
-        m_cameraLook = share;
+        m_isCameraFollowingAim = isFollowing;
     }
 
     void GameSession::SetTapeVisibility(TapeVisibility visibility) noexcept
@@ -613,6 +613,22 @@ namespace SmallCaliber::Gameplay
         return enemies;
     }
 
+    std::vector<GameSession::HullShape> GameSession::GetHullShapes(float interpolationFactor) const
+    {
+        std::vector<HullShape> shapes;
+        for (const auto [tank, rig] : m_registry.view<const TankRig>().each())
+        {
+            const World::Placement placement = World::InterpolatePlacement(m_registry, tank, interpolationFactor);
+            shapes.push_back(HullShape{.place = glm::vec2(placement.position.x, placement.position.z),
+                                       .heading = placement.heading,
+                                       .size = rig.hullSize,
+                                       .isPlayer = m_registry.all_of<Player>(tank),
+                                       .isWreck = m_registry.all_of<TankWreck>(tank)});
+        }
+
+        return shapes;
+    }
+
     std::vector<GameSession::EnemySensing> GameSession::GetEnemySensing() const
     {
         std::vector<EnemySensing> enemies;
@@ -726,7 +742,7 @@ namespace SmallCaliber::Gameplay
             m_ticksToMapUpdate = TicksBetweenMapUpdates;
         }
 
-        m_camera.Look(FindLook(m_registry) * m_cameraLook);
+        m_camera.Look(m_isCameraFollowingAim ? FindLook(m_registry) : glm::vec2(0.0f));
         m_camera.Update(FindPlayers(), aspectRatio, seconds);
         FadeCrowns(m_registry, m_camera.GetCamera(aspectRatio, 1.0f).position, seconds);
 

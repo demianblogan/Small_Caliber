@@ -21,7 +21,7 @@ namespace SmallCaliber::UI
 
         void DrawScreenModeMenu(DisplaySettings& settings)
         {
-            if (!ImGui::BeginMenu("Screen Mode"))
+            if (!ImGui::BeginMenu("Screen mode"))
                 return;
 
             for (std::size_t index = 0; index < Platform::ScreenModeNames.size(); ++index)
@@ -37,7 +37,7 @@ namespace SmallCaliber::UI
         void DrawResolutionMenu(DisplaySettings& settings, const Platform::DisplayResolutions& resolutions)
         {
             // Gray without a border: the picture is as large as the screen then.
-            if (!ImGui::BeginMenu("Display Resolution", settings.screenMode == Platform::ScreenMode::Windowed))
+            if (!ImGui::BeginMenu("Display resolution", settings.screenMode == Platform::ScreenMode::Windowed))
                 return;
 
             const Platform::WindowSize current =
@@ -96,9 +96,29 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawAntiAliasingMenu(GraphicsSettings& settings, const Renderer::AntiAliasingSupport& support)
+        // Gray without anti-aliasing, because nothing has made the picture softer then. DLSS has a strength of its own.
+        void DrawSharpness(Renderer::PostEffectSettings& settings, Renderer::AntiAliasing antiAliasing)
         {
-            if (!ImGui::BeginMenu("Anti-Aliasing"))
+            const bool isDLSSChosen = antiAliasing == Renderer::AntiAliasing::DLSS;
+            const Renderer::PostEffectSettings defaults;
+            const int defaultSharpness = isDLSSChosen ? defaults.sharpnessWithDLSS : defaults.sharpness;
+            int& sharpness = isDLSSChosen ? settings.sharpnessWithDLSS : settings.sharpness;
+
+            ImGui::BeginDisabled(antiAliasing == Renderer::AntiAliasing::Off);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+            ImGui::SliderInt("Sharpness", &sharpness, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SameLine();
+            ImGui::BeginDisabled(sharpness == defaultSharpness);
+            if (ImGui::Button("Reset"))
+                sharpness = defaultSharpness;
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+        }
+
+        void DrawAntiAliasingMenu(GraphicsSettings& settings, Renderer::PostEffectSettings& postEffects,
+                                  const Renderer::AntiAliasingSupport& support)
+        {
+            if (!ImGui::BeginMenu("Anti-aliasing"))
                 return;
 
             for (const Renderer::AntiAliasing kind : {Renderer::AntiAliasing::Off, Renderer::AntiAliasing::TAA})
@@ -109,6 +129,8 @@ namespace SmallCaliber::UI
             }
             DrawFSRMenu(settings, support.isFSRAvailable);
             DrawDLSSMenu(settings, support.isDLSSAvailable);
+            ImGui::Separator();
+            DrawSharpness(postEffects, settings.antiAliasing);
 
             ImGui::EndMenu();
         }
@@ -130,7 +152,7 @@ namespace SmallCaliber::UI
         {
             // Gray while the limit is not used.
             const bool isEnabled = !settings.isVSyncOn;
-            if (!ImGui::BeginMenu("FPS Limit", isEnabled))
+            if (!ImGui::BeginMenu("FPS limit", isEnabled))
                 return;
 
             for (const int limit : FPSLimits)
@@ -145,7 +167,7 @@ namespace SmallCaliber::UI
 
         void DrawPerformanceMenu(DisplaySettings& settings)
         {
-            if (!ImGui::BeginMenu("Show Performance"))
+            if (!ImGui::BeginMenu("Show performance"))
                 return;
 
             for (std::size_t index = 0; index < PerformanceDisplayNames.size(); ++index)
@@ -161,7 +183,7 @@ namespace SmallCaliber::UI
 
         void DrawScaleMenu(DisplaySettings& settings)
         {
-            if (!ImGui::BeginMenu("UI Scale"))
+            if (!ImGui::BeginMenu("UI scale"))
                 return;
 
             for (const int scale : ConsoleScales)
@@ -189,44 +211,41 @@ namespace SmallCaliber::UI
             ImGui::EndMenu();
         }
 
-        void DrawPostEffectsMenu(Renderer::PostEffectSettings& settings, PostEffectsWindow& window)
+        void DrawPostEffectsMenu(Renderer::PostEffectSettings& settings)
         {
-            if (!ImGui::BeginMenu("Post Effects"))
+            if (!ImGui::BeginMenu("Post effects"))
                 return;
 
             ImGui::MenuItem("Vignette", nullptr, &settings.isVignetteOn);
             ImGui::MenuItem("Bloom", nullptr, &settings.isBloomOn);
-            ImGui::MenuItem("Chromatic Aberration at Hits", nullptr, &settings.isChromaticAberrationOn);
-            if (ImGui::MenuItem("Tone Curve and Sharpening", nullptr, window.IsVisible()))
-                window.Toggle();
+            ImGui::MenuItem("Chromatic aberration", nullptr, &settings.isChromaticAberrationOn);
 
             ImGui::EndMenu();
         }
 
-        void DrawDrivingMenu(DrivingViewSettings& settings)
+        void DrawEnemyAIMenu(DrivingViewSettings& settings)
         {
-            if (!ImGui::BeginMenu("Driving"))
+            if (!ImGui::BeginMenu("Enemy AI"))
                 return;
 
-            ImGui::MenuItem("Show Map", nullptr, &settings.isMapVisible);
-            ImGui::MenuItem("Show Way to Mouse", nullptr, &settings.isWayVisible);
-            ImGui::MenuItem("Show Senses of Enemies", nullptr, &settings.areSensesVisible);
-            ImGui::MenuItem("Send Enemies", "Right Click", &settings.isSending);
+            ImGui::MenuItem("Show passability map", nullptr, &settings.isMapVisible);
+            ImGui::MenuItem("Draw route to mouse pointer", nullptr, &settings.isWayVisible);
+            ImGui::MenuItem("Show enemy senses", nullptr, &settings.areSensesVisible);
+            ImGui::MenuItem("Send enemies", "Right click", &settings.isSending);
             ImGui::EndMenu();
         }
 
         void DrawGraphicsMenu(GraphicsSettings& settings, Renderer::PostEffectSettings& postEffects,
-                              const Renderer::AntiAliasingSupport& support, LightingWindow& lightingWindow,
-                              PostEffectsWindow& postEffectsWindow)
+                              const Renderer::AntiAliasingSupport& support, LightingWindow& lightingWindow)
         {
             if (!ImGui::BeginMenu("Graphics"))
                 return;
 
-            DrawAntiAliasingMenu(settings, support);
+            DrawAntiAliasingMenu(settings, postEffects, support);
             if (ImGui::MenuItem("Lighting", nullptr, lightingWindow.IsVisible()))
                 lightingWindow.Toggle();
-            DrawPostEffectsMenu(postEffects, postEffectsWindow);
-            ImGui::MenuItem("Volumetric Grass", nullptr, &settings.isGrassVolumetric);
+            DrawPostEffectsMenu(postEffects);
+            ImGui::MenuItem("Volumetric grass and crops", nullptr, &settings.isGrassVolumetric);
 
             ImGui::EndMenu();
         }
@@ -257,7 +276,7 @@ namespace SmallCaliber::UI
                 // In a menu bar a separator is a vertical line.
                 DrawDisplayMenu(settings.display, resolutions);
                 ImGui::Separator();
-                DrawGraphicsMenu(settings.graphics, settings.postEffects, support, m_lightingWindow, m_postEffectsWindow);
+                DrawGraphicsMenu(settings.graphics, settings.postEffects, support, m_lightingWindow);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Gameplay", nullptr, m_gameplayWindow.IsVisible()))
                     m_gameplayWindow.Toggle();
@@ -265,17 +284,15 @@ namespace SmallCaliber::UI
                 if (ImGui::MenuItem("Controls", nullptr, m_controlsWindow.IsVisible()))
                     m_controlsWindow.Toggle();
                 ImGui::Separator();
-                if (ImGui::MenuItem("Tanks", nullptr, m_tanksWindow.IsVisible()))
-                    m_tanksWindow.Toggle();
+                if (ImGui::MenuItem("Units", nullptr, m_unitsWindow.IsVisible()))
+                    m_unitsWindow.Toggle();
                 ImGui::Separator();
                 if (ImGui::MenuItem("Audio", nullptr, m_audioWindow.IsVisible()))
                     m_audioWindow.Toggle();
                 ImGui::Separator();
-                DrawDrivingMenu(m_drivingView);
+                DrawEnemyAIMenu(m_drivingView);
                 ImGui::Separator();
                 m_levelsMenu.Draw(levels, currentLevel);
-                ImGui::Separator();
-                m_missionsMenu.Draw();
                 ImGui::Separator();
                 if (isEditorOpen.has_value())
                 {
@@ -289,14 +306,12 @@ namespace SmallCaliber::UI
             }
 
             m_lightingWindow.Draw(settings.lighting, light, levelLight);
-            m_postEffectsWindow.Draw(settings.postEffects, settings.graphics.antiAliasing);
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
-            m_tanksWindow.Draw(balance, balanceFile);
+            m_unitsWindow.Draw(balance, balanceFile);
             m_audioWindow.Draw(settings.audio, soundMix, soundMixFile, soundSystem);
         }
 
-        m_missionsMenu.Update(ImGui::GetIO().DeltaTime);
         m_logWindow.Draw(settings.logWindow, logHistory);
     }
 
@@ -308,11 +323,6 @@ namespace SmallCaliber::UI
     bool DeveloperConsole::TakeRestart() noexcept
     {
         return m_levelsMenu.TakeRestart();
-    }
-
-    std::span<const Gameplay::MissionState> DeveloperConsole::GetExampleMissions() const noexcept
-    {
-        return m_missionsMenu.GetExample();
     }
 
     bool DeveloperConsole::TakeEditorSwitch() noexcept

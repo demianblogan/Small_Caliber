@@ -6,11 +6,13 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SmallCaliber::Editor
 {
-    // The list of all levels: opens them, orders the campaign, makes new levels. It only says what the designer wants.
+    // The list of all levels: loads and renames them, orders the campaign, makes new levels. It only says what the designer
+    // wants.
     class LevelsWindow
     {
     public:
@@ -18,15 +20,16 @@ namespace SmallCaliber::Editor
         {
             enum class Kind
             {
-                Open,
+                Load,
                 Create,
-                Copy,   // The level that is open now, as it is shown
-                Rename, // Also the level that is open now
+                Rename,
+                Delete,
                 ChangeCampaign,
             };
 
-            Kind kind = Kind::Open;
-            std::string name;                  // Of the level to open, or the new name
+            Kind kind = Kind::Load;
+            std::string name;                  // Of the folder of the level, empty for a new one
+            std::string title;                 // The new one
             std::vector<std::string> campaign; // Only for ChangeCampaign
         };
 
@@ -37,9 +40,25 @@ namespace SmallCaliber::Editor
         [[nodiscard]] std::optional<Request> Draw(const Gameplay::LevelCatalog& catalog, const std::string& currentLevel);
 
     private:
-        static constexpr std::size_t MaxNameLength = 40;
+        // The small window that asks for a title.
+        enum class Dialog
+        {
+            None,
+            Create,
+            Rename,
+        };
+
+        void DrawLevel(const Gameplay::LevelCatalog& catalog, const std::string& name, const std::string& currentLevel);
+        void DrawButtons(const Gameplay::LevelCatalog& catalog, const std::string& currentLevel,
+                         std::optional<Request>& request);
+        void OpenDialog(Dialog dialog, std::string_view title);
+        void DrawDialog(std::optional<Request>& request);
+
+        static constexpr std::size_t MaxTitleLength = 64; // In bytes
 
         bool m_isVisible = false;
-        std::array<char, MaxNameLength + 1> m_newName{}; // Dear ImGui writes into it, with a zero at the end
+        std::string m_chosenLevel; // A click on a level only chooses it
+        Dialog m_dialog = Dialog::None;
+        std::array<char, MaxTitleLength> m_title{}; // Dear ImGui writes into it, with a zero at the end
     };
 }

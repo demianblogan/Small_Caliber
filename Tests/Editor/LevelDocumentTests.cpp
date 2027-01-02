@@ -231,13 +231,4 @@ namespace SmallCaliber::Editor
         EXPECT_TRUE(m_document.Save(m_level).has_value());
         EXPECT_TRUE(Gameplay::LoadLevel(GetPath()).has_value());
     }
-
-    TEST_F(LevelDocumentTests, AutosaveGetsTheNewName)
-    {
-        ASSERT_TRUE(m_document.Update(CreateChangedLevel()).has_value());
-        ASSERT_TRUE(m_document.Rename("Field", CreateChangedLevel()).has_value());
-
-        EXPECT_FALSE(std::filesystem::exists(m_directory / "Autosaves" / "Meadow.json"));
-        EXPECT_TRUE(std::filesystem::exists(m_directory / "Autosaves" / "Field.json"));
-    }
 }

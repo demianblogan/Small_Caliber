@@ -187,12 +187,18 @@ namespace SmallCaliber::Gameplay
         glm::vec3 color{1.0f}; // In linear numbers
     };
 
+    // The player sees less of the land outside of the border than the smallest one shows.
+    inline constexpr int MinLandMargin = 16;
+    inline constexpr int UsualLandMargin = 24;
+    inline constexpr int MaxLandMargin = 50;
+
     // Everything that the designer of a level has decided. How it is written to a file is in LevelFile.h.
     struct Level
     {
         std::string title;
         Renderer::SceneLight light;
         std::vector<BorderCorner> border;
+        int landMargin = UsualLandMargin; // How far the land goes on outside of the border, in meters
 
         glm::vec2 playerPlace{0.0f};
         float playerHeadingInDegrees = 0.0f;
@@ -203,7 +209,7 @@ namespace SmallCaliber::Gameplay
 
         std::vector<Road> roads;
         std::vector<GroundPatch> patches;
-        World::PaintedGround paintedGround; // Over the patches and under the roads. Has a file of its own
+        World::PaintedGround paintedGround; // Over the patches and the roads. Has a file of its own
         std::vector<Stream> streams;
 
         std::vector<Grove> groves;

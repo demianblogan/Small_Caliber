@@ -32,21 +32,17 @@ namespace SmallCaliber::Gameplay
         // Red, green, blue and the amount of paint, as in the color texture of a model.
         using Color = std::array<std::uint8_t, 4>;
 
-        // The ground map is larger than the level by this on every side, in meters. The player sees much less of it, but a
-        // view of the whole level shows about so much.
-        constexpr float MapMargin = 24.0f;
-
         // A road or a stream that ends behind the border goes straight on over the edge of the map, so its end is never seen.
-        std::vector<glm::vec2> ExtendOverEdge(std::span<const glm::vec2> points, const World::LevelSize& size)
+        std::vector<glm::vec2> ExtendOverEdge(std::span<const glm::vec2> points, const Level& level)
         {
-            constexpr float Extension = MapMargin * 1.5f;
-
-            const auto extend = [&size](glm::vec2 end, glm::vec2 before) -> std::optional<glm::vec2>
+            const World::LevelSize size = CalculateLevelSize(level);
+            const float extension = static_cast<float>(level.landMargin) * 1.5f;
+            const auto extend = [&](glm::vec2 end, glm::vec2 before) -> std::optional<glm::vec2>
             {
                 if (std::abs(end.x) < size.width * 0.5f && std::abs(end.y) < size.depth * 0.5f)
                     return std::nullopt;
 
-                return end + glm::normalize(end - before) * Extension;
+                return end + glm::normalize(end - before) * extension;
             };
 
             std::vector<glm::vec2> extended(points.begin(), points.end());
@@ -92,7 +88,7 @@ namespace SmallCaliber::Gameplay
             constexpr float FreeReach = 3.6f;
 
             const std::vector<glm::vec2> crossings = FindCrossings(level, stream);
-            const std::vector<glm::vec2> curve = World::CreateCurve(ExtendOverEdge(stream.points, CalculateLevelSize(level)));
+            const std::vector<glm::vec2> curve = World::CreateCurve(ExtendOverEdge(stream.points, level));
             for (std::size_t index = 0; index + CurveStep < curve.size(); index += CurveStep)
             {
                 if (std::ranges::any_of(crossings,
@@ -234,6 +230,35 @@ namespace SmallCaliber::Gameplay
                                     .highest = glm::vec3(reach, traits.height, reach)};
         }
 
+        glm::vec2 FindLastPost(const FenceRow& fence)
+        {
+            const float heading = glm::radians(fence.headingInDegrees);
+            const float length = static_cast<float>(fence.sectionCount) * FenceSectionLength;
+
+            return glm::vec2(fence.x, fence.z) + glm::vec2(std::cos(heading), -std::sin(heading)) * length;
+        }
+
+        // Where two fences meet, one post is enough: two of them would stand in each other, turned to different sides. Every
+        // section brings its first post along, so the last one of the other fence is left out.
+        bool HasLastPost(const Level& level, std::size_t number)
+        {
+            constexpr float Reach = 0.05f; // In meters. Places are rounded
+
+            const FenceRow& fence = level.fences[number];
+            const glm::vec2 post = FindLastPost(fence);
+            for (std::size_t index = 0; index < level.fences.size(); ++index)
+            {
+                const FenceRow& other = level.fences[index];
+                if (index == number || other.section != fence.section)
+                    continue;
+                if (glm::distance(glm::vec2(other.x, other.z), post) < Reach ||
+                    (index < number && glm::distance(FindLastPost(other), post) < Reach))
+                    return false;
+            }
+
+            return true;
+        }
+
         // Whose thing it is, in the order of CollectProps(). The small stones at the water belong to nobody.
         std::vector<LevelItem> FindOwnersOfProps(const Level& level)
         {
@@ -241,7 +266,8 @@ namespace SmallCaliber::Gameplay
             for (std::size_t index = 0; index < level.props.size(); ++index)
                 owners.push_back(LevelItem{LevelItem::Kind::Prop, index});
             for (std::size_t index = 0; index < level.fences.size(); ++index)
-                owners.insert(owners.end(), static_cast<std::size_t>(level.fences[index].sectionCount) + 1, // And a post
+                owners.insert(owners.end(),
+                              static_cast<std::size_t>(level.fences[index].sectionCount) + (HasLastPost(level, index) ? 1 : 0),
                               LevelItem{LevelItem::Kind::Fence, index});
 
             return owners;
@@ -312,8 +338,8 @@ namespace SmallCaliber::Gameplay
     std::vector<PropPlace> CollectProps(const Level& level)
     {
         std::vector<PropPlace> props = level.props;
-        for (const FenceRow& fence : level.fences)
-            AddFence(fence, props);
+        for (std::size_t index = 0; index < level.fences.size(); ++index)
+            AddFence(level.fences[index], props, HasLastPost(level, index));
         for (const Stream& stream : level.streams)
             if (stream.hasEdgeStones)
                 AddEdgeStones(level, stream, props);
@@ -324,7 +350,6 @@ namespace SmallCaliber::Gameplay
     void PaintGround(const Level& level, const Renderer::ImageData* paint, std::span<const PropPlace> props,
                      World::GroundMap& map)
     {
-        const World::LevelSize size = CalculateLevelSize(level);
         for (const GroundPatch& patch : level.patches)
         {
             // The map counts angles from X to Z, which is clockwise from above.
@@ -339,18 +364,20 @@ namespace SmallCaliber::Gameplay
                     break;
             }
         }
+        for (const Road& road : level.roads)
+            map.PaintRoad(ExtendOverEdge(road.points, level), road.width, road.hasGrassStrip);
+
+        // What a designer paints by hand covers everything except the water, so a part of a road can be wiped away.
         if (paint != nullptr)
             map.Paint(*paint);
-        for (const Road& road : level.roads)
-            map.PaintRoad(ExtendOverEdge(road.points, size), road.width, road.hasGrassStrip);
         for (const Stream& stream : level.streams)
             switch (stream.kind)
             {
                 case StreamKind::Brook:
-                    map.DigBrook(ExtendOverEdge(stream.points, size), stream.width, stream.fords);
+                    map.DigBrook(ExtendOverEdge(stream.points, level), stream.width, stream.fords);
                     break;
                 case StreamKind::River:
-                    map.DigRiver(ExtendOverEdge(stream.points, size), stream.width);
+                    map.DigRiver(ExtendOverEdge(stream.points, level), stream.width);
                     break;
             }
         for (const PropPlace& prop : props)
@@ -361,7 +388,7 @@ namespace SmallCaliber::Gameplay
     World::GroundMap CreateGroundMap(const Level& level, std::span<const PropPlace> props)
     {
         const World::LevelSize size = CalculateLevelSize(level);
-        World::GroundMap map(glm::vec2(size.width, size.depth) + MapMargin * 2.0f);
+        World::GroundMap map(glm::vec2(size.width, size.depth) + static_cast<float>(level.landMargin) * 2.0f);
         PaintGround(level, level.paintedGround.get(), props, map);
         AddWaterStones(props, map);
 

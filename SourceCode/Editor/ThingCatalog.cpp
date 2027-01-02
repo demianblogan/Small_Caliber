@@ -24,22 +24,23 @@ namespace SmallCaliber::Editor
     const std::vector<ThingGroup>& GetThingGroups()
     {
         static const std::vector<ThingGroup> Groups{
-            {"Sets", {GroveKind::BirchGrove, GroveKind::FirForest, GroveKind::OldForest, GroveKind::Bushes, GroveKind::Rocks}},
-            {"Trees", {PlantKind::Oak, PlantKind::Pine, PlantKind::Birch, PlantKind::Spruce}},
-            {"Bushes", {PlantKind::Hazel, PlantKind::DogRose, PlantKind::Juniper}},
-            {"Rocks", {PropKind::Boulder, PropKind::FlatBoulder}},
-            {"Fences", {PropKind::RailFence, PropKind::PicketFence}},
-            {"Forest",
-             {PropKind::LogPile, PropKind::ThickLogs, PropKind::Stump, PropKind::StumpWithAxe, PropKind::FallenTrunk,
-              PropKind::Mushrooms}},
-            {"Sawmill", {PropKind::SawShed, PropKind::SawBench, PropKind::PlankStack, PropKind::LogCart}},
-            {"Camp",
-             {PropKind::ArmyTent, PropKind::RidgeTent, PropKind::SandbagWall, PropKind::SandbagArc, PropKind::Crate,
-              PropKind::Barrel, PropKind::BlueBarrel, PropKind::Campfire, PropKind::AmmoBoxes, PropKind::RadioTable,
-              PropKind::CamouflageNet, PropKind::Lookout, PropKind::SupplyCrate}},
-            {"Meadow", {PropKind::HayBale, PropKind::HayCart, PropKind::Reeds}},
-            {"Road", {PropKind::Signpost, PropKind::WoodenBridge}},
-            {"Enemies", {EnemyKind::Scout, EnemyKind::Grunt}},
+            {"Nature sets",
+             {GroveKind::BirchGrove, GroveKind::FirForest, GroveKind::OldForest, GroveKind::Bushes, GroveKind::Rocks}},
+            {"Trees and bushes",
+             {PlantKind::Oak, PlantKind::Pine, PlantKind::Birch, PlantKind::Spruce, PlantKind::Hazel, PlantKind::DogRose,
+              PlantKind::Juniper, PlantKind::Elder, PlantKind::Heather}},
+            {"Other nature",
+             {PropKind::Boulder, PropKind::FlatBoulder, PropKind::Stump, PropKind::StumpWithAxe, PropKind::FallenTrunk,
+              PropKind::Mushrooms, PropKind::Reeds}},
+            {"Buildings",
+             {PropKind::ArmyTent, PropKind::RidgeTent, PropKind::CamouflageNet, PropKind::Lookout, PropKind::SawShed,
+              PropKind::WoodenBridge}},
+            {"Fences and walls", {PropKind::RailFence, PropKind::PicketFence, PropKind::SandbagWall, PropKind::SandbagArc}},
+            {"Goods and tools",
+             {PropKind::Crate, PropKind::Barrel, PropKind::BlueBarrel, PropKind::SupplyCrate, PropKind::AmmoBoxes,
+              PropKind::RadioTable, PropKind::Campfire, PropKind::Signpost, PropKind::SawBench, PropKind::PlankStack,
+              PropKind::LogPile, PropKind::ThickLogs, PropKind::LogCart, PropKind::HayBale, PropKind::HayCart}},
+            {"Units", {EnemyKind::Scout, EnemyKind::Grunt}},
         };
 
         return Groups;
@@ -58,15 +59,38 @@ namespace SmallCaliber::Editor
         return Gameplay::EnemyNames[std::to_underlying(*std::get_if<EnemyKind>(&kind))];
     }
 
+    std::string CreateShownName(std::string_view name)
+    {
+        std::string shown;
+        for (const char character : name)
+        {
+            const bool isLarge = character >= 'A' && character <= 'Z';
+            if (isLarge && !shown.empty())
+            {
+                shown += ' ';
+                shown += static_cast<char>(character - 'A' + 'a');
+            }
+            else
+                shown += character;
+        }
+
+        return shown;
+    }
+
     bool IsFence(const ThingKind& kind) noexcept
     {
         return kind == ThingKind(PropKind::RailFence) || kind == ThingKind(PropKind::PicketFence);
     }
 
+    bool IsBridge(const ThingKind& kind) noexcept
+    {
+        return kind == ThingKind(PropKind::WoodenBridge);
+    }
+
     bool HasSizes(const ThingKind& kind) noexcept
     {
         return !std::holds_alternative<EnemyKind>(kind) && !std::holds_alternative<GroveKind>(kind) && !IsFence(kind) &&
-               kind != ThingKind(PropKind::WoodenBridge);
+               !IsBridge(kind);
     }
 
     bool IsNatural(const ThingKind& kind) noexcept
@@ -113,12 +137,18 @@ namespace SmallCaliber::Editor
 
     Level AddFence(const Level& level, const FenceRow& row)
     {
+        constexpr float Reach = 0.05f; // In meters. Places are rounded
+
+        const bool isFirstPostThere =
+            std::ranges::any_of(level.fences, [&row](const FenceRow& other)
+                                { return glm::distance(glm::vec2(other.x, other.z), glm::vec2(row.x, row.z)) < Reach; });
+        const FenceRow added = isFirstPostThere ? TurnAround(row) : row;
         Level changed = level;
-        changed.fences.push_back(row);
+        changed.fences.push_back(added);
 
         // Rounds the numbers.
         return SetItemPlace(changed, LevelItem{LevelItem::Kind::Fence, changed.fences.size() - 1},
-                            ItemPlace{.place = glm::vec2(row.x, row.z), .headingInDegrees = row.headingInDegrees});
+                            ItemPlace{.place = glm::vec2(added.x, added.z), .headingInDegrees = added.headingInDegrees});
     }
 
     FenceRow CreateFenceRow(PropKind section, glm::vec2 start, glm::vec2 end, std::optional<float> angleStep)
@@ -135,6 +165,17 @@ namespace SmallCaliber::Editor
                         .z = start.y,
                         .headingInDegrees = heading,
                         .sectionCount = std::clamp(count, 1, Gameplay::MaxFenceSectionCount)};
+    }
+
+    FenceRow TurnAround(const FenceRow& row)
+    {
+        const glm::vec2 end = FindFenceEnd(row);
+        FenceRow turned = row;
+        turned.x = end.x;
+        turned.z = end.y;
+        turned.headingInDegrees += 180.0f;
+
+        return turned;
     }
 
     glm::vec2 FindFenceEnd(const FenceRow& row)

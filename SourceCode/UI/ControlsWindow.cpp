@@ -1,5 +1,7 @@
 #include "UI/ControlsWindow.h"
 
+#include "UI/Windows.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
@@ -48,7 +50,7 @@ namespace SmallCaliber::UI
             // What follows "##" is not shown.
             ImGui::SetNextItemWidth(width);
             ImGui::SliderInt("##DeadZone", &deadZonePercent, ControlSettings::MinDeadZone, ControlSettings::MaxDeadZone,
-                             "Dead Zone %d%%", ImGuiSliderFlags_AlwaysClamp);
+                             "Dead zone %d%%", ImGuiSliderFlags_AlwaysClamp);
             ImGui::PopID();
         }
     }
@@ -73,15 +75,15 @@ namespace SmallCaliber::UI
         const ImVec2 size = ImGui::GetMainViewport()->Size;
         ImGui::SetNextWindowPos(ImVec2(size.x - distance, size.y - distance), ImGuiCond_FirstUseEver, ImVec2(1.0f, 1.0f));
 
-        if (ImGui::Begin("Controls", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Controls", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             ImGui::SeparatorText(gamepad.isConnected ? "Gamepad" : "Gamepad: not connected");
             if (ImGui::BeginTable("Sticks", 2, ImGuiTableFlags_SizingFixedFit))
             {
                 ImGui::TableNextColumn();
-                DrawStick("Left: Drive", gamepad.leftStick, settings.leftDeadZone);
+                DrawStick("Left: drive", gamepad.leftStick, settings.leftDeadZone);
                 ImGui::TableNextColumn();
-                DrawStick("Right: Aim", gamepad.rightStick, settings.rightDeadZone);
+                DrawStick("Right: aim", gamepad.rightStick, settings.rightDeadZone);
                 ImGui::EndTable();
             }
             ImGui::Separator();
@@ -89,10 +91,10 @@ namespace SmallCaliber::UI
             // The changes are saved by themselves, as in the window Gameplay.
             const ControlSettings defaults;
             ImGui::BeginDisabled(settings == defaults);
-            if (ImGui::Button("Reset to Defaults"))
+            if (ImGui::Button("Reset to defaults"))
                 settings = defaults;
             ImGui::EndDisabled();
         }
-        ImGui::End();
+        EndWindow();
     }
 }

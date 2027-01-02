@@ -12,13 +12,10 @@
 #include "UI/LevelsMenu.h"
 #include "UI/LightingWindow.h"
 #include "UI/LogWindow.h"
-#include "UI/MissionsMenu.h"
-#include "UI/PostEffectsWindow.h"
 #include "UI/Settings.h"
-#include "UI/TanksWindow.h"
+#include "UI/UnitsWindow.h"
 
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 
@@ -49,13 +46,10 @@ namespace SmallCaliber::UI
         // The level that was chosen in the menu Levels since the last call. It may be the one that is played already.
         [[nodiscard]] std::optional<std::string> TakeChosenLevel() noexcept;
 
-        // True once after "Restart Current Level" was chosen there.
+        // True once after "Restart current level" was chosen there.
         [[nodiscard]] bool TakeRestart() noexcept;
 
-        // Shown instead of the missions of the level. Empty if the menu Missions does not ask for it.
-        [[nodiscard]] std::span<const Gameplay::MissionState> GetExampleMissions() const noexcept;
-
-        // What was chosen in the menu Driving.
+        // What was chosen in the menu Enemy AI.
         [[nodiscard]] const DrivingViewSettings& GetDrivingView() const noexcept;
 
         // What the window Audio lets the developer hear: it can mute sounds and play them.
@@ -68,12 +62,10 @@ namespace SmallCaliber::UI
         bool m_isVisible = false;
         bool m_isEditorSwitched = false;
         LevelsMenu m_levelsMenu;
-        MissionsMenu m_missionsMenu;
         LightingWindow m_lightingWindow;
-        PostEffectsWindow m_postEffectsWindow;
         GameplayWindow m_gameplayWindow;
         ControlsWindow m_controlsWindow;
-        TanksWindow m_tanksWindow;
+        UnitsWindow m_unitsWindow;
         AudioWindow m_audioWindow;
         DrivingViewSettings m_drivingView;
         LogWindow m_logWindow;

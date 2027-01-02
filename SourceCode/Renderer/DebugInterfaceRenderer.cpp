@@ -52,7 +52,6 @@ namespace SmallCaliber::Renderer
         // Creates the pipeline of the library in the first frame.
         ImGui_ImplDX12_NewFrame();
 
-        ImGui::Render();
         ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
     }
 }

@@ -35,6 +35,9 @@ namespace SmallCaliber::Editor
         void Update(const Input::InputDevices& devices, const Renderer::Camera& camera, float aspectRatio,
                     LevelHistory& history, Gameplay::GameSession& session);
 
+        // The mouse belongs to another tool in this frame: nothing is marked under it.
+        void Rest() noexcept;
+
         // True while a change is not in the history yet. Nothing else may touch the level then.
         [[nodiscard]] bool IsChanging() const noexcept;
 
@@ -42,7 +45,7 @@ namespace SmallCaliber::Editor
         void Undo(LevelHistory& history);
         void Redo(LevelHistory& history);
 
-        // Marks what is selected and shows its numbers in a window, where they can be changed.
+        // Marks what is selected and shows its numbers in the inspector, where they can be changed.
         void Draw(const Renderer::Camera& camera, float aspectRatio, LevelHistory& history, Gameplay::GameSession& session);
 
         [[nodiscard]] const Selection& GetSelection() const noexcept;
@@ -97,12 +100,18 @@ namespace SmallCaliber::Editor
         void Cancel(const LevelHistory& history, Gameplay::GameSession& session);
         void Commit(LevelHistory& history);
 
-        void Copy(LevelHistory& history);
+        void Duplicate(LevelHistory& history);
+
+        // What was copied stays until something else is copied, also when another level is opened.
+        void Copy(const Gameplay::Level& level);
+        void Paste(LevelHistory& history);
+
         void Delete(LevelHistory& history);
         void TakeApart(LevelHistory& history, const Gameplay::GameSession& session);
 
         void DrawMarks(const LevelPainter& painter, const LevelHistory& history, const Gameplay::GameSession& session) const;
-        void DrawWindow(LevelHistory& history, Gameplay::GameSession& session);
+        void DrawInspector(LevelHistory& history, Gameplay::GameSession& session);
+        void DrawButtons(LevelHistory& history, const Gameplay::GameSession& session);
 
         // Fields for the numbers of the only selected thing. Returns true if the level was changed.
         [[nodiscard]] bool DrawNumbers(Gameplay::Level& level, const Gameplay::GameSession& session);
@@ -110,6 +119,10 @@ namespace SmallCaliber::Editor
         Selection m_selection;
         std::optional<Gameplay::LevelItem> m_hovered;
         RouteTool m_routeTool;
+
+        // Only the copied things, and where they are in the lists of this level.
+        Gameplay::Level m_copiedLevel;
+        Selection m_copiedItems;
 
         Action m_action = Action::None;
         bool m_isTurningByKey = false;
@@ -121,7 +134,9 @@ namespace SmallCaliber::Editor
         ImVec2 m_startOnScreen;
 
         Input::PressDetector m_turnPress;
+        Input::PressDetector m_duplicatePress;
         Input::PressDetector m_copyPress;
+        Input::PressDetector m_pastePress;
         Input::PressDetector m_deletePress;
         Input::PressDetector m_cancelPress;
     };

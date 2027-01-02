@@ -37,7 +37,7 @@ change from one block to the next is sharp.
 - **Mud** slows a tank down by about 40 % and lets it sink in a little, and deep tracks stay behind. It appears first in
   level 2, where the player sees on one way what it does. It is built in version 0.6.
 
-### Level 1: the scouts ✅
+### Level 1: Tanker Initiation ✅
 
 <img src="Images/Levels/Level1.svg" width="330" alt="Map of level 1: a road from the start at the bottom past a field of wheat, over a brook and through a sawmill and a forest to the camp">
 
@@ -143,8 +143,8 @@ prisoner is held there.
 the prison, the stores, the garage, the barracks and the fuel tanks, and besides them barbed wire,
 concrete barriers, containers, trucks, searchlights, a siren on a pole, a generator, a radio mast and a flag. The models are made in version 0.6.
 
-Version 0.4 has a draft of the level by day with plain blocks for the buildings, in the folder `ThePrisoner`. It is not
-part of the campaign yet. The evening follows in 0.6.
+Version 0.4 had a draft of the level by day with plain blocks for the buildings. It was taken out in 0.5, until the level is
+built in 0.6, and is still in the history of Git: `Assets/Levels/ThePrisoner`.
 
 ### Level 4: the way home ✅
 

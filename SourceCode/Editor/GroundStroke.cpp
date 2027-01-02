@@ -1,5 +1,7 @@
 #include "Editor/GroundStroke.h"
 
+#include "World/GroundMap.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
@@ -89,8 +91,17 @@ namespace SmallCaliber::Editor
     {
         constexpr float PixelLength = 1.0f / World::PaintPixelsPerMeter;
 
-        const GroundArea area{.lowest = glm::min(start, end) - m_brush.radius - PixelLength,
-                              .highest = glm::max(start, end) + m_brush.radius + PixelLength};
+        // Large hills give the edge its shape, small ones its roughness. Both are in meters.
+        constexpr float MaxUnevenness = 1.6f;
+        constexpr float MaxUnevenShare = 0.35f; // Of the radius
+        constexpr float LargeHillsPerMeter = 0.55f;
+        constexpr float SmallHillsPerMeter = 1.7f;
+        constexpr float SmallShare = 0.35f;
+        const float unevenness = std::min(m_brush.radius * MaxUnevenShare, MaxUnevenness) *
+                                 static_cast<float>(m_brush.unevennessInPercent) / 100.0f;
+
+        const float reach = m_brush.radius + unevenness + PixelLength;
+        const GroundArea area{.lowest = glm::min(start, end) - reach, .highest = glm::max(start, end) + reach};
         const glm::vec2 size(m_image.width, m_image.height);
         const glm::ivec2 first(
             glm::clamp(glm::floor(area.lowest * World::PaintPixelsPerMeter + size * 0.5f), glm::vec2(0.0f), size));
@@ -103,7 +114,12 @@ namespace SmallCaliber::Editor
         for (int y = first.y; y < last.y; ++y)
             for (int x = first.x; x < last.x; ++x)
             {
-                const glm::vec2 way = (glm::vec2(x, y) + 0.5f - size * 0.5f) * PixelLength - start;
+                const glm::vec2 place = (glm::vec2(x, y) + 0.5f - size * 0.5f) * PixelLength;
+                glm::vec2 way = place - start;
+                if (unevenness > 0.0f)
+                    way += glm::mix(World::CalculateUnevenness(place, LargeHillsPerMeter),
+                                    World::CalculateUnevenness(place, SmallHillsPerMeter), SmallShare) *
+                           unevenness;
                 const float distance = m_brush.shape == BrushShape::Round ? CalculateRoundDistance(way, end - start)
                                                                           : CalculateSquareDistance(way, end - start);
                 const float share = 1.0f - glm::smoothstep(m_brush.radius - edgeWidth, m_brush.radius, distance);

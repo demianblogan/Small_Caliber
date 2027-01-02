@@ -10,9 +10,11 @@ namespace SmallCaliber::Input
     enum class Key : std::uint16_t
     {
         A = 4,
+        C = 6,
         D = 7,
         R = 21,
         S = 22,
+        V = 25,
         W = 26,
         Y = 28,
         Z = 29,

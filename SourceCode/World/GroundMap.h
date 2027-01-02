@@ -16,6 +16,10 @@ namespace SmallCaliber::World
     // Many short lines that together look like a smooth curve through the points, at least two.
     [[nodiscard]] std::vector<glm::vec2> CreateCurve(std::span<const glm::vec2> points);
 
+    // Soft random hills that are always the same at the same place, from -1 to 1 along X and along Z. An edge that is moved by
+    // them looks natural.
+    [[nodiscard]] glm::vec2 CalculateUnevenness(glm::vec2 place, float hillsPerMeter);
+
     // What the ground at one place consists of, from 0 to 1. The rest is meadow.
     struct GroundShares
     {
@@ -55,7 +59,8 @@ namespace SmallCaliber::World
         void PaintDirt(glm::vec2 center, glm::vec2 radii, float heading);
         void PaintSand(glm::vec2 center, glm::vec2 radii, float heading);
 
-        // What was painted by hand, see PaintedGround.h. It covers the earth and the sand that are there already.
+        // What was painted by hand, see PaintedGround.h. It covers everything that is there already. Its edges stay as they
+        // were painted.
         void Paint(const Renderer::ImageData& paint);
 
         // A brook along a smooth curve through all the points, at least two; the water flows from the first to the last one.
@@ -141,6 +146,7 @@ namespace SmallCaliber::World
         [[nodiscard]] bool IsPart() const noexcept;
 
         static constexpr Unevenness RoughEdge{.distance = 0.34f, .hillsPerMeter = 2.3f};
+        static constexpr Unevenness SmoothEdge{};
         static constexpr Unevenness WashedEdge{.distance = 0.24f, .hillsPerMeter = 0.8f}; // Water makes it round
 
         // Calls the function for every pixel of a rectangle with its place on the ground. The place is moved a little, back

@@ -125,6 +125,15 @@ namespace SmallCaliber::World
         }
     }
 
+    glm::vec2 CalculateUnevenness(glm::vec2 place, float hillsPerMeter)
+    {
+        constexpr float OtherPart = 40.0f; // Of the same hills
+
+        const glm::vec2 noise(CalculateNoise(place * hillsPerMeter), CalculateNoise(place * hillsPerMeter + OtherPart));
+
+        return noise * 2.0f - 1.0f;
+    }
+
     glm::vec2 FindPlaceOnBridge(const Bridge& bridge, glm::vec2 place)
     {
         const glm::vec2 way = place - bridge.place;
@@ -286,9 +295,9 @@ namespace SmallCaliber::World
 
     void GroundMap::Paint(const Renderer::ImageData& paint)
     {
-        const glm::vec2 reach = glm::vec2(paint.width, paint.height) * (0.5f / PaintPixelsPerMeter) +
-                                1.0f / PaintPixelsPerMeter + RoughEdge.distance;
-        VisitPixels(-reach, reach, RoughEdge,
+        const glm::vec2 reach =
+            glm::vec2(paint.width, paint.height) * (0.5f / PaintPixelsPerMeter) + 1.0f / PaintPixelsPerMeter;
+        VisitPixels(-reach, reach, SmoothEdge,
                     [&](std::size_t pixel, glm::vec2 place)
                     {
                         const PaintShares painted = ReadPaint(paint, place);
@@ -571,11 +580,9 @@ namespace SmallCaliber::World
             for (int x = first.x; x < last.x; ++x)
             {
                 const glm::vec2 place = (glm::vec2(x, y) + 0.5f) / pixelsPerMeter - m_size * 0.5f;
-                const glm::vec2 noise(CalculateNoise(place * unevenness.hillsPerMeter),
-                                      CalculateNoise(place * unevenness.hillsPerMeter + 40.0f));
                 visit(static_cast<std::size_t>(y - m_firstPixel.y) * static_cast<std::size_t>(m_image.width) +
                           static_cast<std::size_t>(x - m_firstPixel.x),
-                      place + (noise * 2.0f - 1.0f) * unevenness.distance);
+                      place + CalculateUnevenness(place, unevenness.hillsPerMeter) * unevenness.distance);
             }
         };
 

@@ -1,7 +1,7 @@
 # Makes the models of trees and bushes from nothing but random numbers: leaf by leaf. The same numbers come out every time, so
 # a model changes only when this file does.
 #
-#   python MakePlants.py <folder>
+#   python MakePlants.py <folder> [<names of the plants, without them all are made>]
 #
 # Every plant is a .glb file with the nodes Trunk (only trees) and Crown. The colors are in a small texture, the palette: a
 # column for each color, darker at the top and brighter at the bottom.
@@ -377,6 +377,35 @@ def MakeJuniper():
     return palette, None, crown
 
 
+def MakeElder():
+    """The tallest bush, with flat plates of small cream flowers."""
+    palette = Palette((.070, .150, .030), (.090, .180, .036), (.054, .125, .026), (.80, .74, .52))
+    random = numpy.random.default_rng(24)
+    lumps = (MakeRing(random, 4, 0.58, 0.62, 0.60, 0.95) + MakeRing(random, 3, 0.34, 1.15, 0.50, 0.85, turn=0.6) +
+             [((0, 0, 1.45), (0.42, 0.42, 0.34))])
+    mesh, crown = MakeCrown(lumps, (1, 1.16, 0.9), 0.27, 0.46, 0.36)
+    points, out, _ = crown.FindPlaces(random, 0.50, 0.25)
+    for index in random.permutation(len(points))[:13]:
+        face = Normalize(out[index] + (0, 0, 1.2))
+        side = Normalize(numpy.cross(face, (0.9, 0.2, 0.1)))
+        other = numpy.cross(face, side)
+        middle, size = points[index] + out[index] * 0.16, random.uniform(0.85, 1.15)
+        for angle in numpy.arange(6) * math.pi / 3 + random.uniform(0, 1):
+            place = middle + (side * math.cos(angle) + other * math.sin(angle)) * 0.13 * size
+            mesh.AddBall(place, numpy.array((0.085, 0.085, 0.05)) * size, 3, random.uniform(0.82, 1.1), 0)
+        mesh.AddBall(middle + face * 0.03, numpy.array((0.09, 0.09, 0.05)) * size, 3, 1.1, 0)
+    return palette, None, mesh
+
+
+def MakeHeather():
+    """A low, wide cushion of upright tips, and every third one is in flower."""
+    palette = Palette((.075, .135, .045), (.100, .165, .055), (.400, .120, .300))
+    random = numpy.random.default_rng(25)
+    lumps = (MakeRing(random, 6, 0.66, 0.28, 0.46, 1.0) + MakeRing(random, 3, 0.26, 0.44, 0.42, 1.0, turn=0.4))
+    crown, _ = MakeCrown(lumps, (1, 1.14, 0.9), 0.17, 0.30, 0.34, 0.088, 14, isUpright=True)
+    return palette, None, crown
+
+
 PLANTS = {
     "Oak": MakeOak,
     "Pine": MakePine,
@@ -385,6 +414,8 @@ PLANTS = {
     "Hazel": MakeHazel,
     "DogRose": MakeDogRose,
     "Juniper": MakeJuniper,
+    "Elder": MakeElder,
+    "Heather": MakeHeather,
 }
 
 
@@ -400,8 +431,9 @@ def SavePlant(folder, name):
 
 def Main():
     folder = Path(sys.argv[1])
+    names = sys.argv[2:] or list(PLANTS)
     with ProcessPoolExecutor(3) as pool:
-        for line in pool.map(SavePlant, [folder] * len(PLANTS), PLANTS):
+        for line in pool.map(SavePlant, [folder] * len(names), names):
             print(line)
 
 

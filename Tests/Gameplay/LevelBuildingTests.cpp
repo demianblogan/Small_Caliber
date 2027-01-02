@@ -101,7 +101,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_GT(map.ReadWaterDepth(glm::vec2(10.0f, 0.0f)), 0.2f);
     }
 
-    TEST(LevelBuildingTests, PaintLiesOverThePatchesAndUnderTheRoads)
+    TEST(LevelBuildingTests, PaintLiesOverThePatchesAndTheRoads)
     {
         Level level = CreateLevelWithBrook();
         level.streams.clear();
@@ -115,7 +115,41 @@ namespace SmallCaliber::Gameplay
         const World::GroundMap map = CreateGroundMap(level, {});
 
         EXPECT_FLOAT_EQ(map.Read(glm::vec2(10.0f, 0.0f)).sand, 0.0f);
-        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f, 0.0f)).dirt, 1.0f);
+        EXPECT_FLOAT_EQ(map.Read(glm::vec2(0.0f, 0.0f)).dirt, 0.0f);
+    }
+
+    TEST(LevelBuildingTests, LandGoesOnOutsideOfTheBorderAsFarAsTheLevelSays)
+    {
+        Level level = CreateLevelWithBrook();
+        const glm::vec2 usual = CreateGroundMap(level, {}).GetSize();
+        level.landMargin = UsualLandMargin + 10;
+
+        const glm::vec2 larger = CreateGroundMap(level, {}).GetSize();
+
+        EXPECT_FLOAT_EQ(larger.x, usual.x + 20.0f);
+        EXPECT_FLOAT_EQ(larger.y, usual.y + 20.0f);
+    }
+
+    TEST(LevelBuildingTests, FencesThatMeetShareOnePost)
+    {
+        constexpr FenceRow First{.section = PropKind::RailFence, .sectionCount = 2};
+        constexpr float Length = 2.0f * FenceSectionLength;
+        const auto countProps = [](const FenceRow& second)
+        {
+            Level level;
+            level.fences = {First, second};
+
+            return CollectProps(level).size();
+        };
+
+        // The second one goes on from the end, comes to the same end from the other side, and stands apart.
+        EXPECT_EQ(
+            countProps(FenceRow{.section = PropKind::RailFence, .x = Length, .headingInDegrees = 40.0f, .sectionCount = 2}),
+            5U);
+        EXPECT_EQ(countProps(FenceRow{
+                      .section = PropKind::RailFence, .x = Length * 2.0f, .headingInDegrees = 180.0f, .sectionCount = 2}),
+                  5U);
+        EXPECT_EQ(countProps(FenceRow{.section = PropKind::RailFence, .x = Length, .z = 1.0f, .sectionCount = 2}), 6U);
     }
 
     TEST(LevelBuildingTests, RoadsThatLeaveTheLevelReachTheEdgeOfTheMap)
@@ -160,8 +194,7 @@ namespace SmallCaliber::Gameplay
         EXPECT_EQ(ConvertToJSON(*level), *text);
     }
 
-    INSTANTIATE_TEST_SUITE_P(AllLevels, LevelsOfTheGameTests,
-                             testing::Values("TestGround", "ThePrisoner", "TheScouts", "Zigzag"),
+    INSTANTIATE_TEST_SUITE_P(AllLevels, LevelsOfTheGameTests, testing::Values("TestGround", "TheScouts"),
                              [](const testing::TestParamInfo<std::string>& name) { return name.param; });
 
     class TestGroundTests : public testing::Test

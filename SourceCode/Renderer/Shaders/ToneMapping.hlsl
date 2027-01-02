@@ -10,9 +10,6 @@ struct ToneMappingConstants
     // A place in the descriptor heap. The texture is as large as the picture.
     uint sceneTexture;
 
-    // The number of a ToneCurve.
-    uint curve;
-
     // From 0 to 1.
     float sharpness;
     float vignette;
@@ -21,8 +18,9 @@ struct ToneMappingConstants
     uint bloomTexture;
 
     // Only for a moment after a hit: from 0 to 1, and how far the colors drift apart in the corners, as a part of the size of
-    // the picture. Two numbers of 16 bits.
-    uint shock;
+    // the picture.
+    float shock;
+    float aberration;
 
     static const uint NoBloom = 0xFFFFFFFF;
 };
@@ -51,80 +49,14 @@ PixelInput VertexMain(uint corner : SV_VertexID)
     return output;
 }
 
-// All curves let bright light fade softly into white instead of cutting it off.
-
-// The curve of films, fitted by Krzysztof Narkowicz.
-min16float3 ApplyACES(min16float3 light)
+// The curve ACES of films, fitted by Krzysztof Narkowicz. Bright light fades softly into white instead of being cut off.
+min16float3 CompressBrightness(min16float3 light)
 {
     // Everything above it is white anyway, and the square would be too large for 16 bits.
     static const min16float Brightest = 100.0;
     light = min(light, Brightest);
 
     return saturate(light * (2.51 * light + 0.03) / (light * (2.43 * light + 0.59) + 0.14));
-}
-
-// "PBR Neutral" of Khronos. It changes only what is brighter than the start of the compression, so a surface keeps the
-// color that was painted.
-float3 ApplyNeutral(float3 light)
-{
-    // Every surface reflects 4 % of the light without its color. That makes colors paler, so it is taken away.
-    static const float Reflectance = 0.04;
-    static const float CompressionStart = 0.8 - Reflectance;
-    static const float Desaturation = 0.15;
-
-    const float darkest = min(light.r, min(light.g, light.b));
-    const float offset = darkest < 2.0 * Reflectance ? darkest - darkest * darkest / (4.0 * Reflectance) : Reflectance;
-    const float3 color = light - offset;
-
-    const float peak = max(color.r, max(color.g, color.b));
-    if (peak < CompressionStart)
-        return color;
-
-    // The brightest channel comes closer and closer to 1, the others keep their relation to it.
-    static const float Range = 1.0 - CompressionStart;
-    const float newPeak = 1.0 - Range * Range / (peak + Range - CompressionStart);
-    const float whiteness = 1.0 - 1.0 / (Desaturation * (peak - newPeak) + 1.0);
-
-    return lerp(color * newPeak / peak, newPeak, whiteness);
-}
-
-// AgX of Troy Sobotka, fitted by Benjamin Wrensch. The colors are mixed a little before the curve and separated after it,
-// so a bright color becomes pale and does not change into another one.
-float3 ApplyAgX(float3 light)
-{
-    static const float3x3 Mixing = {0.842479062, 0.0423282423, 0.0423756549, 0.0784336,  0.878468636,
-                                    0.0784336,   0.0792237451, 0.0791661275, 0.879142974};
-    static const float3x3 Separation = {1.196879005,   -0.0528968518, -0.0529716355, -0.0980208811, 1.15190313,
-                                        -0.0980434501, -0.0990297441, -0.0989611768, 1.151073673};
-
-    // The range of brightness, as powers of two.
-    static const float Darkest = -12.47393;
-    static const float Brightest = 4.026069;
-
-    const float3 mixedLight = max(mul(light, Mixing), 1e-10);
-    const float3 x = saturate((log2(mixedLight) - Darkest) / (Brightest - Darkest));
-
-    // A polynomial instead of the original table.
-    const float3 x2 = x * x;
-    const float3 x4 = x2 * x2;
-    const float3 curve = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
-
-    // The curve gives colors for the screen, but here linear numbers are needed.
-    return pow(saturate(mul(curve, Separation)), 2.2);
-}
-
-// The numbers are the ones of ToneCurve in PostEffectSettings.h.
-min16float3 CompressBrightness(min16float3 light)
-{
-    switch (Constants.curve)
-    {
-        case 1:
-            return min16float3(ApplyNeutral(light));
-        case 2:
-            return min16float3(ApplyAgX(light));
-        default:
-            return ApplyACES(light);
-    }
 }
 
 // Monitors expect sRGB, where the numbers grow like the eye sees brightness.
@@ -184,7 +116,7 @@ float CalculateVignette(float2 place)
 
     // After a hit the darkness comes closer to the middle, but never covers it.
     static const float ShockStrength = 0.8;
-    const float shock = f16tof32(Constants.shock) * ShockStrength * smoothstep(0.08, 0.95, distance);
+    const float shock = Constants.shock * ShockStrength * smoothstep(0.08, 0.95, distance);
 
     return (1.0 - Constants.vignette * distance * distance) * (1.0 - shock);
 }
@@ -214,9 +146,8 @@ PixelOutput PixelMain(PixelInput input)
     min16float3 toneColor = plainColor;
     if (Constants.sharpness > 0.0)
         toneColor = Sharpen(toneColor, texel, size, bloom);
-    const float aberration = f16tof32(Constants.shock >> 16);
-    [branch] if (aberration > 0.0) toneColor =
-        min16float3(saturate(toneColor + CalculateAberration(input.position.xy / size, aberration, plainColor, bloom)));
+    [branch] if (Constants.aberration > 0.0) toneColor = min16float3(
+        saturate(toneColor + CalculateAberration(input.position.xy / size, Constants.aberration, plainColor, bloom)));
     const float3 color = toneColor * CalculateVignette(input.position.xy / size);
 
     PixelOutput output;

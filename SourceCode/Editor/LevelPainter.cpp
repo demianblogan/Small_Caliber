@@ -1,13 +1,16 @@
 #include "Editor/LevelPainter.h"
 
 #include "Core/Math/Angle.h"
+#include "Platform/InterfaceLook.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <numbers>
 
 namespace SmallCaliber::Editor
@@ -27,6 +30,14 @@ namespace SmallCaliber::Editor
         const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, FindMouse(), 0.0f);
 
         return glm::vec2(point.x, point.z);
+    }
+
+    bool IsRightClicked()
+    {
+        const ImGuiIO& io = ImGui::GetIO();
+
+        return ImGui::IsMouseReleased(ImGuiMouseButton_Right) && !io.WantCaptureMouse && ImGui::IsMousePosValid() &&
+               io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Right] < io.MouseDragThreshold * io.MouseDragThreshold;
     }
 
     glm::vec3 PutOnGround(glm::vec2 place)
@@ -52,10 +63,10 @@ namespace SmallCaliber::Editor
     bool DrawChoice(const char* label, bool isChosen)
     {
         if (isChosen)
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+            Platform::PushChosenButton();
         const bool isPressed = ImGui::Button(label);
         if (isChosen)
-            ImGui::PopStyleColor();
+            Platform::PopChosenButton();
 
         return isPressed;
     }
@@ -135,19 +146,60 @@ namespace SmallCaliber::Editor
 
     void LevelPainter::DrawText(ImVec2 place, const char* text)
     {
+        constexpr ImU32 PlateColor = IM_COL32(12, 20, 15, 215);
+        constexpr float Room = 0.3f; // Around the text, in heights of it
+
+        const float room = ImGui::GetFontSize() * Room;
+        const ImVec2 size = ImGui::CalcTextSize(text);
         ImDrawList* drawList = ImGui::GetBackgroundDrawList();
-        for (const float x : {-1.0f, 1.0f})
-            for (const float y : {-1.0f, 1.0f})
-                drawList->AddText(ImVec2(place.x + x, place.y + y), IM_COL32_BLACK, text);
+        drawList->AddRectFilled(ImVec2(place.x - room * 1.5f, place.y - room),
+                                ImVec2(place.x + size.x + room * 1.5f, place.y + size.y + room), PlateColor, room);
         drawList->AddText(place, IM_COL32_WHITE, text);
     }
 
-    void LevelPainter::DrawHint(const char* text, float usedHeight)
+    void LevelPainter::HideOutside(const Renderer::Camera& camera, float aspectRatio, glm::vec2 size)
     {
-        const float fontSize = ImGui::GetFontSize();
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        DrawText(ImVec2(viewport->WorkPos.x + fontSize * 0.5f,
-                        viewport->WorkPos.y + viewport->WorkSize.y - usedHeight - fontSize * 1.5f),
-                 text);
+        constexpr ImU32 Color = IM_COL32(16, 22, 18, 255);
+        constexpr float Corner = 1.02f; // A little outside of the picture
+
+        glm::vec2 lowest = size * -0.5f;
+        glm::vec2 highest = size * 0.5f;
+        const glm::vec2 landLowest = lowest;
+        const glm::vec2 landHighest = highest;
+        for (const float x : {-Corner, Corner})
+            for (const float y : {-Corner, Corner})
+            {
+                const glm::vec3 point = Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(x, y), 0.0f);
+                lowest = glm::min(lowest, glm::vec2(point.x, point.z));
+                highest = glm::max(highest, glm::vec2(point.x, point.z));
+            }
+
+        // What is nearer than the lower edge of the picture may lie behind the camera and is not seen anyway.
+        const float nearest = Renderer::FindPointAtHeight(camera, aspectRatio, glm::vec2(0.0f, -Corner), 0.0f).z;
+        highest.y = nearest;
+
+        const LevelPainter painter(camera, aspectRatio);
+        const auto hide = [&](glm::vec2 from, glm::vec2 to)
+        {
+            to.y = std::min(to.y, nearest);
+            if (from.x >= to.x || from.y >= to.y)
+                return;
+
+            std::array<ImVec2, 4> corners;
+            const std::array points{from, glm::vec2(to.x, from.y), to, glm::vec2(from.x, to.y)};
+            for (std::size_t index = 0; index < points.size(); ++index)
+            {
+                const std::optional<ImVec2> place = painter.FindPlace(PutOnGround(points[index]));
+                if (!place.has_value())
+                    return;
+
+                corners[index] = *place;
+            }
+            ImGui::GetBackgroundDrawList()->AddConvexPolyFilled(corners.data(), static_cast<int>(corners.size()), Color);
+        };
+        hide(lowest, glm::vec2(highest.x, landLowest.y));
+        hide(glm::vec2(lowest.x, landHighest.y), highest);
+        hide(glm::vec2(lowest.x, landLowest.y), glm::vec2(landLowest.x, landHighest.y));
+        hide(glm::vec2(landHighest.x, landLowest.y), glm::vec2(highest.x, landHighest.y));
     }
 }

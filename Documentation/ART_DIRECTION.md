@@ -116,7 +116,7 @@ The camera looks from above, never turns and is far from every object. So:
   |-------------|---------------------------------------------------------------------------------|
   | Big trees   | Oak: wide, deep green. Pine: flat clouds of needles, dark green                 |
   | Small trees | Birch: three light tops on white trunks. Spruce: a dark pointed cone            |
-  | Bushes      | Hazel: large round leaves. Dog rose: a few pale flowers. Juniper: grey-green tips |
+  | Bushes      | Hazel: large round leaves. Dog rose: a few pale flowers. Juniper: grey-green tips. Elder: tall, with flat cream flowers. Heather: a low cushion, every third tip is pink |
 
   Their colors are in a small texture, the palette. `Trunk` and `Crown` are separate nodes; bushes have only
   a crown.

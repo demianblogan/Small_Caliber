@@ -19,6 +19,9 @@ namespace SmallCaliber::Editor
     // The point of the ground under the mouse, X and Z.
     [[nodiscard]] glm::vec2 FindMouseOnGround(const Renderer::Camera& camera, float aspectRatio);
 
+    // The right button was let go over the level, and it has not pulled the view: whatever hangs at the mouse is given up.
+    [[nodiscard]] bool IsRightClicked();
+
     // X and Z become a point of the world.
     [[nodiscard]] glm::vec3 PutOnGround(glm::vec2 place);
 
@@ -54,11 +57,11 @@ namespace SmallCaliber::Editor
         // Closed. The width is in heights of the text. Is left out if a part of it is behind the camera.
         void DrawOutline(std::span<const glm::vec3> points, ImU32 color, float width) const;
 
-        // White with a dark edge, readable on everything. The place is the one of its upper left corner.
+        // White on a dark plate, readable on everything. The place is the one of the upper left corner of the text.
         static void DrawText(ImVec2 place, const char* text);
 
-        // What the mouse and the keys do now, at the lower left corner. So many pixels under it are taken by a window.
-        static void DrawHint(const char* text, float usedHeight = 0.0f);
+        // Covers everything that is seen of the ground outside of a rectangle around the origin. The size is in meters.
+        static void HideOutside(const Renderer::Camera& camera, float aspectRatio, glm::vec2 size);
 
     private:
         glm::mat4 m_toPicture;

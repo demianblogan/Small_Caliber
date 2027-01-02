@@ -45,13 +45,14 @@ namespace SmallCaliber::Editor
             if (m_autosavedGround != level.paintedGround)
             {
                 m_autosavedGround.reset();
-                if (const auto saved = Gameplay::SavePaintedGround(GetAutosavePath(), level.paintedGround); !saved.has_value())
+                if (const auto saved = Gameplay::SavePaintedGround(GetAutosavePath(m_location), level.paintedGround);
+                    !saved.has_value())
                     return saved;
 
                 m_autosavedGround = level.paintedGround;
             }
 
-            return Core::WriteTextFile(GetAutosavePath(), m_current.text);
+            return Core::WriteTextFile(GetAutosavePath(m_location), m_current.text);
         }
 
         return {};
@@ -71,17 +72,9 @@ namespace SmallCaliber::Editor
         return {};
     }
 
-    std::expected<void, std::string> LevelDocument::Rename(std::string name, const Level& level)
-    {
-        RemoveAutosave();
-        m_location.name = std::move(name);
-
-        return Update(level);
-    }
-
     std::expected<std::optional<Level>, std::string> LevelDocument::LoadAutosave() const
     {
-        const std::filesystem::path path = GetAutosavePath();
+        const std::filesystem::path path = GetAutosavePath(m_location);
         std::error_code error;
         if (m_location.autosaveDirectory.empty() || !std::filesystem::is_regular_file(path, error))
             return std::nullopt;
@@ -98,12 +91,18 @@ namespace SmallCaliber::Editor
     void LevelDocument::RemoveAutosave() noexcept
     {
         m_autosavedGround.reset();
-        if (m_location.autosaveDirectory.empty())
+        RemoveAutosave(m_location);
+    }
+
+    void LevelDocument::RemoveAutosave(const LevelLocation& location) noexcept
+    {
+        if (location.autosaveDirectory.empty())
             return;
 
+        const std::filesystem::path path = GetAutosavePath(location);
         std::error_code error; // At worst the editor asks about the copy the next time
-        std::filesystem::remove(GetAutosavePath(), error);
-        std::filesystem::remove(Gameplay::GetPaintedGroundPath(GetAutosavePath()), error);
+        std::filesystem::remove(path, error);
+        std::filesystem::remove(Gameplay::GetPaintedGroundPath(path), error);
     }
 
     std::expected<std::optional<Level>, std::string> LevelDocument::LoadOutsideChange()
@@ -167,11 +166,11 @@ namespace SmallCaliber::Editor
         return Gameplay::GetLevelPath(m_location.directory, m_location.name);
     }
 
-    std::filesystem::path LevelDocument::GetAutosavePath() const
+    std::filesystem::path LevelDocument::GetAutosavePath(const LevelLocation& location)
     {
-        const std::u8string name(m_location.name.begin(), m_location.name.end()); // UTF-8 and not the code page of Windows
+        const std::u8string name(location.name.begin(), location.name.end()); // UTF-8 and not the code page of Windows
 
-        return m_location.autosaveDirectory / (name + u8".json");
+        return location.autosaveDirectory / (name + u8".json");
     }
 
     void LevelDocument::CompareContents()

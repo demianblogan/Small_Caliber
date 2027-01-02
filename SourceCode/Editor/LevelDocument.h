@@ -35,12 +35,12 @@ namespace SmallCaliber::Editor
 
         [[nodiscard]] std::expected<void, std::string> Save(const Gameplay::Level& level);
 
-        // The folder of the level has got another name.
-        [[nodiscard]] std::expected<void, std::string> Rename(std::string name, const Gameplay::Level& level);
-
         // The copy with changes that were never saved, if there is one and it differs from the level.
         [[nodiscard]] std::expected<std::optional<Gameplay::Level>, std::string> LoadAutosave() const;
         void RemoveAutosave() noexcept;
+
+        // The same for a level that is not open.
+        static void RemoveAutosave(const LevelLocation& location) noexcept;
 
         // What another program has written into the files since the last call, if it differs from the level. From then on the
         // level counts as changed.
@@ -70,7 +70,7 @@ namespace SmallCaliber::Editor
         [[nodiscard]] std::optional<FileTimes> ReadFileTimes() const;
 
         [[nodiscard]] std::filesystem::path GetPath() const;
-        [[nodiscard]] std::filesystem::path GetAutosavePath() const;
+        [[nodiscard]] static std::filesystem::path GetAutosavePath(const LevelLocation& location);
 
         // Comparing pictures takes too long for every frame.
         void CompareContents();

@@ -26,7 +26,7 @@ next*. It is reviewed after every release.
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
 | 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; all sounds of level 1; the editor gets a better look and becomes easier to understand |
-| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
+| 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next; the missions of a level are set in the editor, as soon as level 2 brings new kinds of them |
 | 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, the sounds of the new levels; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
@@ -118,7 +118,7 @@ wind and keeps the traces of the tank, made in the editor of the game.
 | 2 | `feat/grass`              | ✅     | Blades that sway in the wind; tanks press them down and leave tracks, also on dirt and sand, until the end of the level; the menu Graphics in the developer console, where the grass can be turned off |
 | 3 | `feat/driving-effects`   | ✅     | Dust behind the tracks; clods of earth and shreds of grass; smoke of the exhaust; the hull sways when the tank starts and brakes |
 | 4 | `feat/trees-and-bushes`   | ✅     | Two big trees that stop a tank and two small ones that it fells; three kinds of bushes that it crushes; all of them sway in the wind; crowns become half transparent above a tank; blows against trees are felt by the camera |
-| 5 | `feat/props`              | ✅     | Rocks that stop a tank; fences that it breaks into boards; what [level 1](LEVELS.md#level-1-the-scouts-) needs besides: piles of logs, stumps, sandbags and a large tent stop a tank; crates fall apart, barrels roll away or are crushed, hay and small tents are pressed flat, a signpost and a cold campfire are knocked over |
+| 5 | `feat/props`              | ✅     | Rocks that stop a tank; fences that it breaks into boards; what [level 1](LEVELS.md#level-1-tanker-initiation-) needs besides: piles of logs, stumps, sandbags and a large tent stop a tank; crates fall apart, barrels roll away or are crushed, hay and small tents are pressed flat, a signpost and a cold campfire are knocked over |
 | 6 | `feat/water`              | ✅     | A brook that a tank can cross and a deep, dark river that stops it; a wooden bridge; a tank stands lower in water and leans on banks and ramps; splashes, foam that the current carries away, dripping water and wet tracks. A lake waits for a level that needs it |
 | 7 | `feat/level-files`        | ✅     | Levels are read from text files; a border of any shape with tape along it; groves that grow out of one line; choosing and reloading levels in the developer console; a program that checks levels and a picture of a whole level from above |
 | 8 | `feat/level-editor`       | ✅     | The editor inside the game: things, fences, enemies and groves are placed from a catalog with pictures, moved, turned, copied and deleted, all with undo; F5 drives through the level at once; the border, the starts, the light and a check with a way to every problem; saving, and copies of changes that were not saved |
@@ -154,7 +154,7 @@ the editor.
 | 7 | `feat/hud`            | ✅     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
 | 8 | `feat/level-1`        | ✅     | Level 1 is 300 m long: a field of wheat, a sawmill that can be destroyed, barriers, a dense forest with a hidden path and a way around, a larger camp; firing from behind cover; the hull turns to its way; the camera looks where the player aims; light at the places to reach; the crate with supplies can be taken; with a gamepad the stick turns the turret, and the help with aiming is stronger |
 | 9 | `feat/audio`          | ✅     | The system for sounds: from which side and how far away, categories; the window **Audio** with the volume of every sound; all sounds of level 1 and its music |
-| 10| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 10| `feat/editor-look`    | ✅     | The developer console is tidied up: clear names, no options that nobody needs; it and the editor get a better look; the editor becomes easier to understand, with panels that have fixed places |
 | 11| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
 
 **Decided:**
@@ -177,7 +177,7 @@ the editor.
 - **Level 1 becomes longer**, 280 to 300 m, so that it takes one to two minutes: a meadow to practice, a mown field of wheat
   with one enemy, the brook, a sawmill with two enemies and the first barriers, a dense forest with a hidden path to the crate
   and a way around behind the camp, and a larger camp with three enemies, one of them on patrol.
-- The rate of fire and the speed and the range of the shell can be changed in the window **Tanks**.
+- The rate of fire and the speed and the range of the shell can be changed in the window **Units**.
 - **The look of a shot**: a shell with a tracer, a tongue of flame with two jets to the sides, a light haze, an explosion that throws up
   earth.
 - **What flies away belongs to the material** and not to the single thing: earth, sand, wood, angular chips of stone, glowing

@@ -1,4 +1,6 @@
-#include "UI/TanksWindow.h"
+#include "UI/UnitsWindow.h"
+
+#include "UI/Windows.h"
 
 #include <imgui.h>
 
@@ -18,18 +20,18 @@ namespace SmallCaliber::UI
 
         // In the order of Gameplay::HandlingProperties.
         constexpr std::array HandlingSliders{
-            Slider{.name = "Max Speed", .format = "%.1f m/s"},
-            Slider{.name = "Reverse Speed", .format = "%.1f m/s"},
+            Slider{.name = "Max speed", .format = "%.1f m/s"},
+            Slider{.name = "Reverse speed", .format = "%.1f m/s"},
             Slider{.name = "Acceleration", .format = "%.1f m/s\u00B2"},
             Slider{.name = "Braking", .format = "%.1f m/s\u00B2"},
-            Slider{.name = "Hull Turning", .format = "%.0f\u00B0/s"},
-            Slider{.name = "Turret Turning", .format = "%.0f\u00B0/s"},
+            Slider{.name = "Hull turning", .format = "%.0f\u00B0/s"},
+            Slider{.name = "Turret turning", .format = "%.0f\u00B0/s"},
             Slider{.name = "Reloading", .format = "%.2f s", .newSection = "Gun"},
-            Slider{.name = "Shell Speed", .format = "%.0f m/s"},
+            Slider{.name = "Shell speed", .format = "%.0f m/s"},
             Slider{.name = "Range", .format = "%.0f m"},
-            Slider{.name = "Start and Braking", .format = "%.0f%%", .newSection = "Swaying Hull"},
+            Slider{.name = "Start and braking", .format = "%.0f%%", .newSection = "Swaying hull"},
             Slider{.name = "Turns", .format = "%.0f%%"},
-            Slider{.name = "Swings per Second", .format = "%.1f"},
+            Slider{.name = "Swings per second", .format = "%.1f"},
             Slider{.name = "Damping", .format = "%.0f%%"},
         };
         static_assert(HandlingSliders.size() == Gameplay::HandlingProperties.size());
@@ -37,10 +39,10 @@ namespace SmallCaliber::UI
         // In the order of Gameplay::EnemyRangeProperties.
         constexpr std::array RangeSliders{
             Slider{.name = "Sight", .format = "%.0f m", .newSection = "Senses"},
-            Slider{.name = "Angle of Sight", .format = "%.0f\u00B0"},
-            Slider{.name = "Hears an Engine", .format = "%.0f m"},
-            Slider{.name = "Hears Shots and Shells", .format = "%.0f m"},
-            Slider{.name = "Post", .format = "%.0f m", .newSection = "Leaving the Post"},
+            Slider{.name = "Angle of sight", .format = "%.0f\u00B0"},
+            Slider{.name = "Hears an engine", .format = "%.0f m"},
+            Slider{.name = "Hears shots and shells", .format = "%.0f m"},
+            Slider{.name = "Post", .format = "%.0f m", .newSection = "Leaving the post"},
             Slider{.name = "Pursuit", .format = "%.0f m"},
         };
         static_assert(RangeSliders.size() == Gameplay::EnemyRangeProperties.size());
@@ -78,17 +80,17 @@ namespace SmallCaliber::UI
         }
     }
 
-    void TanksWindow::Toggle() noexcept
+    void UnitsWindow::Toggle() noexcept
     {
         m_isVisible = !m_isVisible;
     }
 
-    bool TanksWindow::IsVisible() const noexcept
+    bool UnitsWindow::IsVisible() const noexcept
     {
         return m_isVisible;
     }
 
-    void TanksWindow::Draw(Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& file)
+    void UnitsWindow::Draw(Gameplay::TankBalance& balance, Gameplay::TankBalanceFile& file)
     {
         if (!m_isVisible)
             return;
@@ -97,7 +99,7 @@ namespace SmallCaliber::UI
         const float fontSize = ImGui::GetFontSize();
         ImGui::SetNextWindowPos(ImVec2(fontSize, fontSize * 3.0f), ImGuiCond_FirstUseEver);
 
-        if (ImGui::Begin("Tanks", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+        if (BeginWindow("Units", &m_isVisible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
         {
             if (ImGui::BeginTabBar("Kinds"))
             {
@@ -120,6 +122,6 @@ namespace SmallCaliber::UI
             if (!m_saveError.empty())
                 ImGui::TextWrapped("Not saved: %s", m_saveError.c_str());
         }
-        ImGui::End();
+        EndWindow();
     }
 }

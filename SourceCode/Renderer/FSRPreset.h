@@ -19,7 +19,7 @@ namespace SmallCaliber::Renderer
 
     // In the order of the values.
     inline constexpr std::array<std::string_view, 5> FSRPresetNames{"Native AA", "Quality", "Balanced", "Performance",
-                                                                    "Ultra Performance"};
+                                                                    "Ultra performance"};
 
     // The width of the scene in percent of the width of the picture. The height has the same relation.
     [[nodiscard]] int CalculateScenePercent(FSRPreset preset) noexcept;
