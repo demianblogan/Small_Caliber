@@ -193,6 +193,9 @@ namespace SmallCaliber::Gameplay
         // For measurements, which must not end with the tank. Shells still hit it, but do no harm.
         void SetPlayerInvulnerable(bool isInvulnerable) noexcept;
 
+        // For measurements, too: the nearest enemy explodes as after a hit by the player.
+        void DestroyNearestEnemy();
+
         // See World::LevelCamera.
         void ZoomCamera(float notches) noexcept;
         void ToggleCameraZoom() noexcept;
@@ -250,6 +253,9 @@ namespace SmallCaliber::Gameplay
 
         // Explodes, and a wreck takes its place.
         void DestroyTank(entt::entity tank, const ShellHit& hit, ImpactEffects& effects);
+
+        // Where the effects of a hit go.
+        [[nodiscard]] ImpactEffects CollectImpactEffects() noexcept;
 
         // Takes the health of a tank, and everything that follows from it.
         void TakeDamage(const ShellHit& hit, ImpactEffects& effects);

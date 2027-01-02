@@ -6,6 +6,7 @@
 #include "Core/Profiling/Profiler.h"
 #include "Core/Time/FrameTimer.h"
 #include "Editor/LevelDocument.h"
+#include "Gameplay/BattleScene.h"
 #include "Gameplay/HeavyScene.h"
 #include "Gameplay/LevelCatalog.h"
 #include "Gameplay/LevelFile.h"
@@ -99,8 +100,9 @@ namespace SmallCaliber
             if (!options.levelName.empty())
                 return options.levelName;
 
-            // Always the same one, so that the measurements of all versions can be compared.
-            if (options.isMeasuring || options.isSceneHeavy)
+            // Always the same one, so that the measurements of all versions can be compared. A battle needs real enemies and
+            // the landscape of a real level.
+            if (!options.isBattle && (options.isMeasuring || options.isSceneHeavy))
                 return std::string(Gameplay::TestLevelName);
 
             return catalog.campaign.front();
@@ -114,8 +116,12 @@ namespace SmallCaliber
             else if (levelName != Gameplay::TestLevelName)
                 name += u8"Of" + std::u8string(levelName.begin(), levelName.end()); // UTF-8 and not the code page of Windows
 
+            if (options.isBattle)
+                name += u8"InBattle";
             if (options.isShooting)
                 name += u8"WithShots";
+            if (options.isCameraNear)
+                name += u8"Near";
 
             return name;
         }
@@ -153,10 +159,6 @@ namespace SmallCaliber
         if (!renderSystem.has_value())
             return std::unexpected(renderSystem.error());
 
-        const bool isInProject = !FindProjectDirectory(Platform::GetExecutableDirectory()).empty();
-        if (options.isEditorOpen && !isInProject)
-            return std::unexpected("The editor works only in the folder of the project");
-
         const std::filesystem::path levelDirectory = FindLevelDirectory();
         std::expected<Gameplay::LevelCatalog, std::string> levelCatalog = Gameplay::LoadLevelCatalog(levelDirectory);
         if (!levelCatalog.has_value())
@@ -170,6 +172,8 @@ namespace SmallCaliber
 
         if (options.isSceneHeavy)
             level = Gameplay::CreateHeavyScene(std::move(*level));
+        if (options.isBattle)
+            level = Gameplay::CreateBattle(std::move(*level));
 
         std::expected<Gameplay::GameSession, std::string> gameSession = Gameplay::GameSession::Create(
             *renderSystem, *level, CalculateAspectRatio(window->GetSizeInPixels()), options.isSceneHeavy);
@@ -185,14 +189,22 @@ namespace SmallCaliber
                 return std::unexpected(steps.error());
 
             const bool isTestLevel = levelName == Gameplay::TestLevelName;
-            measuringRun.emplace(
-                Platform::GetExecutableDirectory() / GetMeasurementFolder(options, levelName),
-                MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
-                                 .processor = Platform::GetProcessorName()},
-                MeasuredLevel{.name = levelName,
-                              .wayToMiddle = isTestLevel ? std::nullopt : std::optional(FindWayToMiddle(level->playerPlace)),
-                              .isShooting = options.isShooting},
-                std::move(*steps));
+            std::optional<glm::vec2> wayToMiddle;
+            if (options.isBattle)
+                wayToMiddle = glm::vec2(0.0f); // The battle is where the player starts
+            else if (!isTestLevel)
+                wayToMiddle = FindWayToMiddle(level->playerPlace);
+
+            measuringRun.emplace(Platform::GetExecutableDirectory() / GetMeasurementFolder(options, levelName),
+                                 MeasuredComputer{.videoCard = renderSystem->GetVideoCardDescription(),
+                                                  .processor = Platform::GetProcessorName()},
+                                 MeasuredLevel{.name = std::format("{}{}{}", levelName, options.isBattle ? ", a battle" : "",
+                                                                   options.isCameraNear ? ", camera near" : ""),
+                                               .wayToMiddle = wayToMiddle,
+                                               .isShooting = options.isShooting || options.isBattle,
+                                               .isBattle = options.isBattle,
+                                               .isCameraNear = options.isCameraNear},
+                                 std::move(*steps));
         }
 
         Application application(
@@ -204,7 +216,7 @@ namespace SmallCaliber
                    .current = std::move(levelName),
                    .level = std::move(*level),
                    .autosaveDirectory = settingsPath.empty() ? settingsPath : settingsPath.parent_path() / "Autosaves"},
-            std::move(*gameSession), std::move(measuringRun), options.isTakingPicture, isInProject);
+            std::move(*gameSession), std::move(measuringRun), options.isTakingPicture);
         if (options.isEditorOpen)
             application.OpenEditor(CalculateAspectRatio(application.m_window.GetSizeInPixels()));
 
@@ -215,8 +227,7 @@ namespace SmallCaliber
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
                              Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem,
                              Audio::SoundMixFile soundMixFile, Gameplay::TankBalanceFile balanceFile, Levels levels,
-                             Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
-                             bool isEditorAvailable)
+                             Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture)
         : m_logHistory(&logHistory)
         , m_settingsFile(std::move(settingsFile))
         , m_settings(settings)
@@ -234,7 +245,6 @@ namespace SmallCaliber
         , m_light(m_gameSession.GetLevelLight())
         , m_numberFont(m_debugInterface.LoadFont("TekturBold.ttf"))
         , m_handwriting(m_debugInterface.LoadFont("PangolinRegular.ttf"))
-        , m_isEditorAvailable(isEditorAvailable)
         , m_measuringRun(std::move(measuringRun))
         , m_isTakingPicture(isTakingPicture)
     {}
@@ -267,7 +277,10 @@ namespace SmallCaliber
             UpdateZoom();
             m_gameSession.SetBalance(m_balance); // The developer console may have changed it
             if (m_measuringRun.has_value())
-                PrepareMeasuredFrame(aspectRatio);
+            {
+                if (const auto prepared = PrepareMeasuredFrame(aspectRatio); !prepared.has_value())
+                    return prepared;
+            }
             else if (!m_isTakingPicture && !m_editor.IsEditing())
                 m_gameSession.SetControls(FindReportAge().has_value() ? Input::TankControls{} : ReadControls());
             const int tickCount =
@@ -500,10 +513,12 @@ namespace SmallCaliber
         Log::Write(LogCategory::Core, LogLevel::Info, "The picture of the level: {}", ConvertToUTF8(path));
     }
 
-    void Application::PrepareMeasuredFrame(float aspectRatio)
+    std::expected<void, std::string> Application::PrepareMeasuredFrame(float aspectRatio)
     {
         const MeasuringStep& step = m_measuringRun->GetStep();
         m_settings.display.isVSyncOn = false;
+        // Nobody wants to hear the same battle again and again. It costs as much time as loud sounds.
+        m_settings.audio.master = 0;
         m_settings.graphics.antiAliasing = step.antiAliasing;
         m_settings.graphics.FSRQuality = step.FSRQuality;
         m_settings.graphics.DLSSQuality = step.DLSSQuality;
@@ -512,9 +527,37 @@ namespace SmallCaliber
         if (m_measuringRun->TakeStepStart())
         {
             Log::Write(LogCategory::Core, LogLevel::Info, "Measuring: {}", step.name);
-            m_gameSession.Restart(aspectRatio);
+            const MeasuredLevel& measured = m_measuringRun->GetLevel();
+            if (!measured.isBattle)
+                m_gameSession.Restart(aspectRatio);
+            else if (const auto started = StartMeasuredBattle(aspectRatio); !started.has_value())
+                return started;
+            if (measured.isCameraNear != m_isMeasuredCameraNear)
+            {
+                m_gameSession.ToggleCameraZoom();
+                m_isMeasuredCameraNear = measured.isCameraNear;
+            }
         }
         m_gameSession.SetPlayerInvulnerable(true); // Every mode has to be measured in the same way
+
+        return {};
+    }
+
+    std::expected<void, std::string> Application::StartMeasuredBattle(float aspectRatio)
+    {
+        if (const auto removed = m_renderSystem.RemoveModels(); !removed.has_value())
+            return removed;
+
+        std::expected<Gameplay::GameSession, std::string> battle =
+            Gameplay::GameSession::Create(m_renderSystem, m_levels.level, aspectRatio, false);
+        if (!battle.has_value())
+            return std::unexpected(battle.error());
+
+        m_gameSession = std::move(*battle);
+        m_gameSession.SetBalance(m_balance);
+        m_isMeasuredCameraNear = false;
+
+        return {};
     }
 
     void Application::FinishMeasuredFrame(const FrameMeasurement& measurement, Platform::WindowSize pictureSize)
@@ -535,6 +578,8 @@ namespace SmallCaliber
         if (m_measuringRun.has_value())
         {
             m_gameSession.SetControls(m_measuringRun->GetControls());
+            if (m_measuringRun->IsEnemyExploding())
+                m_gameSession.DestroyNearestEnemy();
             m_measuringRun->FinishTick();
         }
 
@@ -620,8 +665,7 @@ namespace SmallCaliber
 
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
-                       m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, m_soundMix,
-                       m_soundMixFile, m_soundSystem, *m_logHistory);
+                       m_levels.current, m_editor.IsOpen(), m_soundMix, m_soundMixFile, m_soundSystem, *m_logHistory);
         const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
         m_enemyBarsMotion.Update(m_gameSession.FindHurtEnemies(m_scene.camera, m_fixedTimestep.GetInterpolationFactor()),
                                  levelTime);

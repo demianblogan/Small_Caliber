@@ -30,6 +30,8 @@ namespace SmallCaliber
         std::optional<glm::vec2> wayToMiddle;
 
         bool isShooting = false; // The tank fires from the start until it stops
+        bool isBattle = false;   // Enemies explode one after the other
+        bool isCameraNear = false;
     };
 
     struct MeasuredMode

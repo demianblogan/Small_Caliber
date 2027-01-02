@@ -31,13 +31,13 @@ namespace SmallCaliber::UI
         [[nodiscard]] bool IsVisible() const noexcept;
 
         // Changes the settings, the light and the balance when something is chosen. The light of the level is the one to go
-        // back to. Whether the editor is open is empty if there is no editor. Called between
+        // back to. Called between
         // Platform::DebugInterface::StartFrame() and the drawing of the frame.
         void Draw(Settings& settings, const Platform::DisplayResolutions& resolutions,
                   const Renderer::AntiAliasingSupport& support, Renderer::SceneLight& light,
                   const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                   Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad, const Gameplay::LevelCatalog& levels,
-                  std::string_view currentLevel, std::optional<bool> isEditorOpen, Audio::SoundMix& soundMix,
+                  std::string_view currentLevel, bool isEditorOpen, Audio::SoundMix& soundMix,
                   Audio::SoundMixFile& soundMixFile, Audio::SoundSystem& soundSystem, Core::LogHistory& logHistory);
 
         // True once after the editor of the levels was chosen in the bar: it opens or closes.

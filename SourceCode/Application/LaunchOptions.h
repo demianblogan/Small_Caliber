@@ -16,7 +16,7 @@ namespace SmallCaliber
         // --level <name>: the level to play, the name of a folder in Assets/Levels. Empty if not given.
         std::string levelName;
 
-        // --editor: opens the editor of the levels at once. Only in the folder of the project, see LevelEditor.
+        // --editor: opens the editor of the levels at once. See LevelEditor.
         bool isEditorOpen = false;
 
         // --picture: takes a picture of the whole level from above and closes, see LevelPicture. With the default settings.
@@ -36,6 +36,14 @@ namespace SmallCaliber
         // --shooting: the tank fires as fast as it can while it is measured, for the speed in a battle. Only together with
         // --measure.
         bool isShooting = false;
+
+        // --battle: many tanks fight around the player at the start of the level, see BattleScene.h. Also together with
+        // --measure, then some of them explode one after the other.
+        bool isBattle = false;
+
+        // --near: the camera is as near as the player can have it. Fire and smoke fill most of the picture then. Only
+        // together with --measure.
+        bool isCameraNear = false;
     };
 
     // The arguments are those of wmain() without the first one, the name of the program. Returns a message if one of them

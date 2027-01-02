@@ -761,14 +761,7 @@ namespace SmallCaliber::Gameplay
         // The shells first: a new one starts at the end of the barrel.
         const std::vector<ShellHit> hits = m_shells.Update(m_physics, seconds);
         m_glows.Update(seconds);
-        ImpactEffects impactEffects{.random = m_effectRandom,
-                                    .glows = m_glows,
-                                    .puffs = m_puffs,
-                                    .debris = m_debris,
-                                    .marks = m_surfaceMarks,
-                                    .waves = m_shockWaves,
-                                    .waterMotion = m_waterMotion,
-                                    .prints = m_newTrackPrints};
+        ImpactEffects impactEffects = CollectImpactEffects();
         if (!hits.empty())
             PoseAllTanks(m_registry, 1.0f); // The marks of the shells have to be where the armor is now
         for (const ShellHit& hit : hits)
@@ -822,6 +815,46 @@ namespace SmallCaliber::Gameplay
                 previousStates[index].result != MissionResult::Done)
                 m_newSounds.push_back(
                     {.sound = m_missionSigns.HasCrate(index) ? Audio::Sound::CrateReward : Audio::Sound::Circle});
+    }
+
+    ImpactEffects GameSession::CollectImpactEffects() noexcept
+    {
+        return ImpactEffects{.random = m_effectRandom,
+                             .glows = m_glows,
+                             .puffs = m_puffs,
+                             .debris = m_debris,
+                             .marks = m_surfaceMarks,
+                             .waves = m_shockWaves,
+                             .waterMotion = m_waterMotion,
+                             .prints = m_newTrackPrints};
+    }
+
+    void GameSession::DestroyNearestEnemy()
+    {
+        const glm::vec3 player = FindPlayers();
+        entt::entity nearest = entt::null;
+        float shortest = 0.0f;
+        for (const auto [tank, enemy, placement] : m_registry.view<const Enemy, const World::Placement>().each())
+        {
+            const float distance = glm::distance(placement.position, player);
+            if (nearest == entt::null || distance < shortest)
+            {
+                nearest = tank;
+                shortest = distance;
+            }
+        }
+        if (nearest == entt::null)
+            return;
+
+        const glm::vec3 place = m_registry.get<World::Placement>(nearest).position;
+        const glm::vec3 direction = shortest > 0.0f ? (place - player) / shortest : glm::vec3(0.0f, 0.0f, -1.0f);
+        ImpactEffects effects = CollectImpactEffects();
+        DestroyTank(nearest,
+                    ShellHit{.position = place,
+                             .direction = direction,
+                             .side = -direction,
+                             .body = m_registry.get<Physics::BodyHandle>(nearest)},
+                    effects);
     }
 
     void GameSession::TakeDamage(const ShellHit& hit, ImpactEffects& effects)

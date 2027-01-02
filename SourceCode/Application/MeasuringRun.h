@@ -74,6 +74,12 @@ namespace SmallCaliber
         // What the player of the measurement wants in the next tick.
         [[nodiscard]] Input::TankControls GetControls() const;
 
+        // In a battle an enemy explodes every second. So as many tanks burn at the same time in every mode, however well the
+        // player fires.
+        [[nodiscard]] bool IsEnemyExploding() const noexcept;
+
+        [[nodiscard]] const MeasuredLevel& GetLevel() const noexcept;
+
         void FinishTick() noexcept;
 
         // Where to save the picture of this frame, if it is wanted. Asked for once in a frame, after its ticks.

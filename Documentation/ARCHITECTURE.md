@@ -627,6 +627,11 @@ drive in circles and 300 blocks. It is no part of the game and only shows how th
 changes with many things. Together with `--measure` the results go into the folder
 `MeasurementOfHeavyScene`.
 
+**A large battle.** `SmallCaliber.exe --battle` puts 18 Scouts around the start of level 1, which attack at
+once (`Gameplay/BattleScene`). With `--measure` one of them explodes every second, so that as many tanks
+burn in every mode. The results go into `MeasurementOfTheScoutsInBattle`. `--near` brings the camera as near
+as the player can have it, where fire and smoke fill most of the picture.
+
 **Measuring on another computer.** `SmallCaliber.exe --measure` plays the game by
 itself once in every mode of anti-aliasing and closes after two to three minutes. The
 tank drives the same way every time, so the modes can be compared. The folder
@@ -641,9 +646,13 @@ tank drives the same way every time, so the modes can be compared. The folder
 
 The report is written anew after every mode, so a mode that ends the game does
 not take the results of the others with it. The settings of the player are
-neither used nor changed. `Tools/Measuring/Measure.bat` starts this with a double
-click from the folder of the game, adds the log and packs all into
-`Measurement.zip`.
+neither used nor changed, and nothing is heard.
+
+`Tools/Measuring/Measure.bat` and `Measure.ps1` are for somebody who only starts them with a double click in the
+folder of the game and goes away. They measure level 1, the battle and the battle from near in all modes, and level 1
+once more to see whether the computer has become slower because it is warm. With a card of NVIDIA they
+also write down its clock, temperature and load every second. Everything lies in `Results.zip` then, with smaller
+pictures.
 
 **Comparing two builds.** Whoever makes the game faster has to know that it looks as
 before:
@@ -1152,9 +1161,8 @@ Gamepads            ↗              ↘ ReadGamepadControls ↗
 ## 13. Editor
 
 `Editor::LevelEditor` is a mode of the game and not a program of its own: the level is seen with
-the same renderer, and one key is enough to drive through it. It is only for us, so it exists only
-if the game runs from the folder of the project. It opens from the bar of the developer console,
-or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
+the same renderer, and one key is enough to drive through it. It is a part of the
+developer console and not of the menus of the game. It opens from the bar of the console, or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`.
 
 - **While the designer works, the level stands still** (`GameSession::Rest`): only the wind and the
   water go on. **F5** puts the level back to its start and lets the designer drive; F5 again puts it
@@ -1235,7 +1243,7 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   level is built again when the button is released. Then the water flows around a moved rock, and
   groves make room.
 - **Files** belong to `FileTool`. **Ctrl+S** writes the level into the folder of the project, so it can
-  be committed at once. `LevelDocument` compares the text of the level and its painted ground with the
+  be committed at once. In a release it goes into the folder of the game. `LevelDocument` compares the text of the level and its painted ground with the
   files: after undoing everything there is nothing to save. All states of the history share one picture until
   it is changed, and only then it is written again.
 - **Nothing is lost.** After every change a copy lies in the folder `Autosaves` next to the settings of
