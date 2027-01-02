@@ -53,6 +53,27 @@ namespace SmallCaliber
             return directory.empty() ? directory : directory / "Settings.json";
         }
 
+        // In the project if the game runs from there, like the levels.
+        Audio::SoundSystem CreateSoundSystem(const LaunchOptions& options)
+        {
+            const std::filesystem::path gameDirectory = Platform::GetExecutableDirectory();
+            const std::filesystem::path projectDirectory = FindProjectDirectory(gameDirectory);
+
+            return Audio::SoundSystem::Create(
+                (projectDirectory.empty() ? gameDirectory : projectDirectory) / "Assets" / "Sounds",
+                options.isTakingPicture ? Audio::SoundOutput::None : Audio::SoundOutput::Speakers);
+        }
+
+        Audio::SoundMixFile FindSoundMixFile()
+        {
+            const std::filesystem::path relativePath = std::filesystem::path("Assets") / "Balance" / "Sounds.json";
+            const std::filesystem::path gameDirectory = Platform::GetExecutableDirectory();
+            const std::filesystem::path projectDirectory = FindProjectDirectory(gameDirectory);
+
+            return Audio::SoundMixFile(gameDirectory / relativePath,
+                                       projectDirectory.empty() ? std::filesystem::path() : projectDirectory / relativePath);
+        }
+
         Gameplay::TankBalanceFile FindBalanceFile()
         {
             const std::filesystem::path relativePath = std::filesystem::path("Assets") / "Balance" / "Tanks.json";
@@ -176,7 +197,8 @@ namespace SmallCaliber
 
         Application application(
             logHistory, std::move(settingsFile), settings, std::move(*SDLLibrary), std::move(*window),
-            std::move(*debugInterface), std::move(*renderSystem), FindBalanceFile(),
+            std::move(*debugInterface), std::move(*renderSystem), CreateSoundSystem(options), FindSoundMixFile(),
+            FindBalanceFile(),
             Levels{.directory = levelDirectory,
                    .catalog = std::move(*levelCatalog),
                    .current = std::move(levelName),
@@ -191,7 +213,8 @@ namespace SmallCaliber
 
     Application::Application(LogHistory& logHistory, UI::SettingsFile settingsFile, const UI::Settings& settings,
                              Platform::SDLLibrary SDLLibrary, Platform::Window window, Platform::DebugInterface debugInterface,
-                             Renderer::RenderSystem renderSystem, Gameplay::TankBalanceFile balanceFile, Levels levels,
+                             Renderer::RenderSystem renderSystem, Audio::SoundSystem soundSystem,
+                             Audio::SoundMixFile soundMixFile, Gameplay::TankBalanceFile balanceFile, Levels levels,
                              Gameplay::GameSession gameSession, std::optional<MeasuringRun> measuringRun, bool isTakingPicture,
                              bool isEditorAvailable)
         : m_logHistory(&logHistory)
@@ -201,6 +224,9 @@ namespace SmallCaliber
         , m_window(std::move(window))
         , m_debugInterface(std::move(debugInterface))
         , m_renderSystem(std::move(renderSystem))
+        , m_soundSystem(std::move(soundSystem))
+        , m_soundMixFile(std::move(soundMixFile))
+        , m_soundMix(m_soundMixFile.Load())
         , m_balanceFile(std::move(balanceFile))
         , m_balance(m_balanceFile.Load())
         , m_levels(std::move(levels))
@@ -248,6 +274,7 @@ namespace SmallCaliber
                 m_fixedTimestep.Advance(m_measuringRun.has_value() ? m_fixedTimestep.GetTickDuration() : frameTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(aspectRatio);
+            PlaySounds(std::chrono::duration<float>(frameTime).count());
 
             m_gameSession.SetAimSize(static_cast<float>(m_settings.gameplay.aimSize) / 100.0f);
             m_gameSession.SetAimAssist(m_settings.gameplay.isAimAssistOn);
@@ -519,6 +546,42 @@ namespace SmallCaliber
         ++m_tickCount;
     }
 
+    void Application::PlaySounds(float seconds)
+    {
+        PROFILE_ZONE("Play sounds");
+
+        const UI::AudioSettings& settings = m_settings.audio;
+        const auto convert = [](int percent) { return static_cast<float>(percent) / 100.0f; };
+        // The categories are in the order of Audio::SoundCategory.
+        m_soundSystem.SetVolumes(Audio::Volumes{
+            .master = convert(settings.master),
+            .categories = {convert(settings.effects), convert(settings.ambient), convert(settings.UI),
+                           convert(settings.music)},
+        });
+
+        // In the editor everything stands still.
+        const UI::AudioWindow& window = m_console.GetAudioWindow();
+        std::vector<Audio::SoundLoop> loops;
+        if (!m_editor.IsEditing())
+        {
+            loops = m_gameSession.FindSoundLoops();
+            if (!FindReportAge().has_value())
+                loops.push_back({.sound = Audio::Sound::Level1Music}); // In every level, until the others have their own
+            else
+                loops.push_back({.sound = m_gameSession.GetResult()->isWon ? Audio::Sound::Victory : Audio::Sound::Defeat});
+        }
+        if (const std::optional<Audio::SoundLoop> preview = window.GetPreviewLoop(); preview.has_value())
+            loops.push_back(*preview);
+
+        m_soundSystem.SetMix(window.CreateHeardMix(m_soundMix));
+        m_soundSystem.SetLoops(loops);
+        m_soundSystem.Update(m_gameSession.GetPlayerPlace(), seconds);
+        for (const Audio::SoundEvent& event : m_gameSession.TakeSounds())
+            m_soundSystem.Play(event);
+        for (const Audio::SoundEvent& event : m_interfaceSounds.Take())
+            m_soundSystem.Play(event);
+    }
+
     Platform::WindowSize Application::ApplyDisplaySettings()
     {
         using Platform::ScreenMode;
@@ -557,7 +620,8 @@ namespace SmallCaliber
 
         m_console.Draw(m_settings, m_window.GetDisplayResolutions(), m_renderSystem.GetAntiAliasingSupport(), m_light,
                        m_gameSession.GetLevelLight(), m_balance, m_balanceFile, m_inputDevices.gamepad, m_levels.catalog,
-                       m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, *m_logHistory);
+                       m_levels.current, m_isEditorAvailable ? std::optional(m_editor.IsOpen()) : std::nullopt, m_soundMix,
+                       m_soundMixFile, m_soundSystem, *m_logHistory);
         const double levelTime = m_gameSession.GetTime(m_fixedTimestep.GetInterpolationFactor());
         m_enemyBarsMotion.Update(m_gameSession.FindHurtEnemies(m_scene.camera, m_fixedTimestep.GetInterpolationFactor()),
                                  levelTime);
@@ -568,6 +632,7 @@ namespace SmallCaliber
             m_missionNoteMotion.Toggle();
         if (!m_editor.IsEditing())
         {
+            m_interfaceSounds.WatchNote(m_missionNoteMotion);
             if (m_settings.gameplay.areEnemyBarsShown)
                 UI::DrawEnemyBars(m_enemyBarsMotion, levelTime, m_scene.camera, aspectRatio);
             if (m_settings.gameplay.areDamageNumbersShown)
@@ -576,12 +641,14 @@ namespace SmallCaliber
             UI::DrawMissionNote(m_missionNoteMotion, m_handwriting, m_numberFont);
             m_drivingView.Draw(m_console.GetDrivingView(), m_gameSession, m_scene.camera, aspectRatio);
         }
+        std::optional<UI::LevelReportState> report;
         if (const std::optional<float> reportAge = FindReportAge(); reportAge.has_value())
         {
-            if (UI::DrawLevelReport(*m_gameSession.GetResult(), m_gameSession.GetMissions(), GetLevelTitle(), *reportAge,
-                                    m_handwriting, m_numberFont))
-                m_isRestartWanted = true;
+            report = UI::DrawLevelReport(*m_gameSession.GetResult(), m_gameSession.GetMissions(), GetLevelTitle(), *reportAge,
+                                         m_handwriting, m_numberFont);
+            m_isRestartWanted |= report->isRestartClicked;
         }
+        m_interfaceSounds.WatchReport(report);
         m_editor.Draw(m_levels.catalog, aspectRatio, m_gameSession); // Its bar is below the one of the console
         m_performanceView.Draw(m_settings.display.performanceDisplay, pictureSize, m_renderSystem.GetStatistics());
     }

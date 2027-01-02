@@ -47,6 +47,7 @@ foreach(PORT IN ITEMS
     fmt
     glm
     imgui
+    miniaudio
     nlohmann-json
     sdl3
     spdlog

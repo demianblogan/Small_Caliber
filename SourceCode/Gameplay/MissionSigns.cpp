@@ -337,6 +337,12 @@ namespace SmallCaliber::Gameplay
         }
     }
 
+    bool MissionSigns::HasCrate(std::size_t mission) const
+    {
+        return std::ranges::any_of(m_signs, [mission](const Sign& sign)
+                                   { return sign.mission == mission && sign.crate != entt::null; });
+    }
+
     void MissionSigns::Pose(entt::registry& registry, float interpolationFactor) const
     {
         for (const Sign& sign : m_signs)

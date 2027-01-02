@@ -25,9 +25,9 @@ next*. It is reviewed after every release.
 | 0.2     | First Drive   | ✅     | A tank to drive, its turret, gamepad, collisions with walls    |
 | 0.3     | Light         | ✅     | HDR, physically based materials, shadows, post-processing; TAA, FSR and DLSS |
 | 0.4     | Living World  | ✅     | The first complete landscape: ground, grass, trees, water; level editor; the first level |
-| 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; the sounds of the battle; the editor gets a better look and becomes easier to understand |
+| 0.5     | First Battle  | 🔨     | Shooting, explosions, fire and smoke, destruction of objects, trying bloom; the first enemy; victory and defeat: level 1 can be played; all sounds of level 1; the editor gets a better look and becomes easier to understand |
 | 0.6     | First Campaign | 💭    | Levels 2 to 5 and all they need: the bonuses armor and shield, the reward for the crate of level 1; time of day, rain, wind; waves, tasks, extra tasks, new enemies, mud, mines, noise, turrets, the prisoner, the base; HUD and messages by radio; one level leads to the next |
-| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, all other sounds; the four tanks of the player with the drone and the rocket |
+| 0.7     | Desert        | 💭     | Levels 6 to 10; menus, pause, briefing on the loading screen, choice of the level, saves, settings, the sounds of the new levels; the four tanks of the player with the drone and the rocket |
 | 0.8     | Winter        | 💭     | Levels 11 to 15; the stars of every level are saved and shown where it is chosen |
 | 0.9     | Ruined City   | 💭     | Levels 16 to 20; skins of the tank                             |
 | 0.10    | Fifth Place   | 💭     | Levels 21 to 25                                                |
@@ -153,9 +153,10 @@ the editor.
 | 6 | `feat/scout`          | ✅     | The enemies see far to the front, hear engines and shots; all distances can be set and seen in the editor, for a level, too; the Scout fires, chases, drives around its friends, looks after a noise, searches and returns; damage at the place of the hit and the end of a tank; wrecks that tanks push away; help with aiming for the gamepad |
 | 7 | `feat/hud`            | ✅     | Damage to the player and the armor on the screen, chosen on a page with variants; a hit pushes the camera, darkens the edges and splits the colors for a moment; the task on the screen; the window at the end of a level with a button to start again |
 | 8 | `feat/level-1`        | ✅     | Level 1 is 300 m long: a field of wheat, a sawmill that can be destroyed, barriers, a dense forest with a hidden path and a way around, a larger camp; firing from behind cover; the hull turns to its way; the camera looks where the player aims; light at the places to reach; the crate with supplies can be taken; with a gamepad the stick turns the turret, and the help with aiming is stronger |
-| 9 | `feat/battle-sounds`  | ⏳     | All sounds of the battle                                            |
-| 10| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
-| 11| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
+| 9 | `feat/audio`          | 🔨     | The system for sounds: from which side and how far away, categories; the window **Audio** with the volume of every sound; the sounds of the battle, the landscape and the interface |
+| 10| `feat/level-1-sounds` | ⏳     | Music and whatever else is missing in level 1; the volumes of all sounds compared with each other |
+| 11| `feat/editor-look`    | ⏳     | The editor gets a better look, becomes easier to understand and comes with the game for everybody; the levels of the players lie in their own folder |
+| 12| `perf/battle`         | ⏳     | The speed in a battle; DLSS tried on a GeForce RTX; release 0.5.0   |
 
 **Decided:**
 
@@ -195,6 +196,7 @@ the editor.
   which lose leaves.
 - Enemies do not hurt each other: a shell ends at them.
 - Wrecks and burnt spots stay until the end of the level and block nobody.
-- Sounds are free ones with the license CC0, chosen by ear and listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+- Sounds are generated with Adobe Firefly and chosen by ear, see [ASSETS.md](ASSETS.md). Others must have the license CC0, for
+  music also CC BY.
 
 **Done when:** level 1 can be won and lost.

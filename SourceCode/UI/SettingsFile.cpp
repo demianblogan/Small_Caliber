@@ -187,6 +187,15 @@ namespace SmallCaliber::UI
             ReadNumberInRange(object, "right_dead_zone_percent", Min, Max, settings.rightDeadZone);
         }
 
+        void ReadAudioSettings(const JSON& object, AudioSettings& settings)
+        {
+            ReadNumberInRange(object, "master_percent", 0, 100, settings.master);
+            ReadNumberInRange(object, "effects_percent", 0, 100, settings.effects);
+            ReadNumberInRange(object, "ambient_percent", 0, 100, settings.ambient);
+            ReadNumberInRange(object, "ui_percent", 0, 100, settings.UI);
+            ReadNumberInRange(object, "music_percent", 0, 100, settings.music);
+        }
+
         void ReadLogWindowSettings(const JSON& object, LogWindowSettings& settings)
         {
             ReadFlag(object, "is_visible", settings.isVisible);
@@ -272,6 +281,14 @@ namespace SmallCaliber::UI
                  {"left_dead_zone_percent", settings.controls.leftDeadZone},
                  {"right_dead_zone_percent", settings.controls.rightDeadZone},
              }},
+            {"audio",
+             {
+                 {"master_percent", settings.audio.master},
+                 {"effects_percent", settings.audio.effects},
+                 {"ambient_percent", settings.audio.ambient},
+                 {"ui_percent", settings.audio.UI},
+                 {"music_percent", settings.audio.music},
+             }},
             {"console",
              {
                  {"is_visible", logWindow.isVisible},
@@ -311,6 +328,8 @@ namespace SmallCaliber::UI
             ReadGameplaySettings(*gameplay, settings.gameplay);
         if (const auto controls = root.find("controls"); controls != root.end() && controls->is_object())
             ReadControlSettings(*controls, settings.controls);
+        if (const auto audio = root.find("audio"); audio != root.end() && audio->is_object())
+            ReadAudioSettings(*audio, settings.audio);
         if (const auto console = root.find("console"); console != root.end() && console->is_object())
             ReadLogWindowSettings(*console, settings.logWindow);
 

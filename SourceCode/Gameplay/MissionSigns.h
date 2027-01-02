@@ -39,6 +39,9 @@ namespace SmallCaliber::Gameplay
         void Update(std::span<const MissionState> states, entt::registry& registry, Physics::PhysicsWorld& physics,
                     float seconds, Core::RandomGenerator& random, FlyingGlows& glows);
 
+        // Whether this mission ends with a crate. Otherwise it is a circle, or there is no sign at all.
+        [[nodiscard]] bool HasCrate(std::size_t mission) const;
+
         // All crates lie where they were.
         void Reset(entt::registry& registry, Physics::PhysicsWorld& physics);
 

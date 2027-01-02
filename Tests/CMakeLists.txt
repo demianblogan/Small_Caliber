@@ -7,6 +7,9 @@ add_executable(SmallCaliberTests
     Application/FrameMeasurementsTests.cpp
     Application/LaunchOptionsTests.cpp
     Application/MeasuringRunTests.cpp
+    Audio/HearingTests.cpp
+    Audio/SoundMixTests.cpp
+    Audio/SoundSystemTests.cpp
     Core/Files/BinaryFileTests.cpp
     Core/Files/PathTests.cpp
     Core/Files/ProjectDirectoryTests.cpp
@@ -46,6 +49,7 @@ add_executable(SmallCaliberTests
     Gameplay/FlyingDebrisTests.cpp
     Gameplay/FlyingGlowsTests.cpp
     Gameplay/FlyingShellsTests.cpp
+    Gameplay/GameSoundsTests.cpp
     Gameplay/GrovesTests.cpp
     Gameplay/HeavySceneTests.cpp
     Gameplay/HitShockTests.cpp
@@ -124,6 +128,7 @@ add_executable(SmallCaliberTests
     UI/ControlSettingsTests.cpp
     UI/DisplaySettingsTests.cpp
     UI/EnemyBarsMotionTests.cpp
+    UI/InterfaceSoundsTests.cpp
     UI/LevelReportTests.cpp
     UI/MissionNoteLayoutTests.cpp
     UI/MissionNoteMotionTests.cpp

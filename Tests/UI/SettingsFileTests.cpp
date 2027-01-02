@@ -46,6 +46,7 @@ namespace SmallCaliber::UI
                     .cameraLook = 40,
                 },
             .controls = {.leftDeadZone = 12, .rightDeadZone = 45},
+            .audio = {.master = 80, .effects = 70, .ambient = 60, .UI = 50, .music = 0},
             .logWindow =
                 {
                     .isVisible = true,
@@ -112,7 +113,7 @@ namespace SmallCaliber::UI
             "opacity_percent": 0,
             "height_percent": 50,
             "hidden_levels": 3,
-            "hidden_modules": ["Audio", 5, "UI"]
+            "hidden_modules": ["Network", 5, "UI"]
         }})");
 
         Settings expected{.logWindow = {.height = 50}};

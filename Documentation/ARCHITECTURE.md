@@ -1230,3 +1230,30 @@ or at once with `SmallCaliber.exe --editor`, also together with `--level <name>`
   `TestGround` keeps its name because the measurements need it. Levels are deleted only by hand.
 - The keyboard is read through `Input`, so the keys keep their places in every language. The wheel
   and the places of the mouse come from Dear ImGui, which knows if the mouse is over a window.
+
+## 14. Sound
+
+`Audio` plays the sounds, and miniaudio is hidden inside `SoundSystem.cpp`. The library mixes in a thread of its own and
+follows the player to other speakers. Without speakers the game is silent and goes on.
+
+- **The game only says what has happened.** `GameSession` collects events, a sound and its place, in every tick, and `Application` takes
+  them once per frame and plays them. So the rules of the game can be tested without sound.
+- **What goes on**, such as an engine, is a `SoundLoop`. The game gives the whole list in every frame, with volume and pitch, and
+  the system finds out what has begun and what is over. Only the nearest ones of a kind are heard. `GameSounds` decides how
+  the things of a level sound; `InterfaceSounds` watches the note and the report.
+- **Volume** = the sound × its category (Effects, Ambient, UI or Music) × the master volume. `Sounds` in `Sound.h` lists everything
+  that can be heard. The volumes of the sounds are in `Assets/Balance/Sounds.json` and belong to the game; categories and
+  master are settings of the player. The window **Audio** of the developer console changes both.
+- **Place.** The player hears from their tank and not from the camera, which is so high that everything would be equally far away. A
+  sound gets quieter until its reach ends, also outside the picture. The listener is 8 m above the ground, so that a sound that
+  passes close by does not jump from one side to the other. What belongs to the player has no place: their own gun, the interface and the
+  music.
+- **The landscape.** Wind, grass and leaves are long loops that swell and calm down together, in a rhythm that does not repeat.
+  Under trees the leaves take the place of the grass. Now and then a bird sings in one of the trees around the player.
+- **Variations.** A sound can have several files, and never the same one is played twice in a row. Pitch and volume differ a
+  little, too, but not in the interface.
+- **At most 32 sounds** play at once, and only a few of the same kind. The more important one is left, then the louder one,
+  then the newer one. What has to end fades out within 15 ms, or it would click.
+- **Files** are `Assets/Sounds/<name><number>.wav`, see [ASSETS.md](ASSETS.md). The music of a level is read from the disk while it plays, all others
+  are loaded at the start.
+- The tests let the system play without speakers and compare the samples of the left and the right side.

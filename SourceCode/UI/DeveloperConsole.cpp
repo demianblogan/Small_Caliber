@@ -247,7 +247,8 @@ namespace SmallCaliber::UI
                                 const Renderer::SceneLight& levelLight, Gameplay::TankBalance& balance,
                                 Gameplay::TankBalanceFile& balanceFile, const Input::Gamepad& gamepad,
                                 const Gameplay::LevelCatalog& levels, std::string_view currentLevel,
-                                std::optional<bool> isEditorOpen, Core::LogHistory& logHistory)
+                                std::optional<bool> isEditorOpen, Audio::SoundMix& soundMix, Audio::SoundMixFile& soundMixFile,
+                                Audio::SoundSystem& soundSystem, Core::LogHistory& logHistory)
     {
         if (m_isVisible)
         {
@@ -266,6 +267,9 @@ namespace SmallCaliber::UI
                 ImGui::Separator();
                 if (ImGui::MenuItem("Tanks", nullptr, m_tanksWindow.IsVisible()))
                     m_tanksWindow.Toggle();
+                ImGui::Separator();
+                if (ImGui::MenuItem("Audio", nullptr, m_audioWindow.IsVisible()))
+                    m_audioWindow.Toggle();
                 ImGui::Separator();
                 DrawDrivingMenu(m_drivingView);
                 ImGui::Separator();
@@ -289,6 +293,7 @@ namespace SmallCaliber::UI
             m_gameplayWindow.Draw(settings.gameplay);
             m_controlsWindow.Draw(settings.controls, gamepad);
             m_tanksWindow.Draw(balance, balanceFile);
+            m_audioWindow.Draw(settings.audio, soundMix, soundMixFile, soundSystem);
         }
 
         m_missionsMenu.Update(ImGui::GetIO().DeltaTime);
@@ -318,6 +323,11 @@ namespace SmallCaliber::UI
     const DrivingViewSettings& DeveloperConsole::GetDrivingView() const noexcept
     {
         return m_drivingView;
+    }
+
+    const AudioWindow& DeveloperConsole::GetAudioWindow() const noexcept
+    {
+        return m_audioWindow;
     }
 
     bool DeveloperConsole::IsChanging() const

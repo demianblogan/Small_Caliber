@@ -2,6 +2,7 @@
 
 #include "Renderer/LightingSettings.h"
 #include "Renderer/PostEffectSettings.h"
+#include "UI/AudioSettings.h"
 #include "UI/ControlSettings.h"
 #include "UI/DisplaySettings.h"
 #include "UI/GameplaySettings.h"
@@ -19,6 +20,7 @@ namespace SmallCaliber::UI
         Renderer::PostEffectSettings postEffects;
         GameplaySettings gameplay;
         ControlSettings controls;
+        AudioSettings audio;
         LogWindowSettings logWindow;
 
         bool operator==(const Settings&) const = default;

@@ -23,6 +23,7 @@
         "sdl3-binding"
       ]
     },
+    "miniaudio",
     "nlohmann-json",
     "sdl3",
     "spdlog",

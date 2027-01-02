@@ -14,7 +14,9 @@ find_package(imgui CONFIG REQUIRED) # After SDL3, which it uses
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Stb REQUIRED)
-find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # One header without a package of CMake
+# Headers without a package of CMake
+find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED)
+find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h REQUIRED)
 
 # --- Generated sources -------------------------------------------------------
 # The version lives only in project(... VERSION ...) of the root CMakeLists.txt. It is written into a .cpp and not
@@ -34,6 +36,15 @@ add_library(SmallCaliberCore STATIC
     Application/MeasurementReport.h
     Application/MeasuringRun.cpp
     Application/MeasuringRun.h
+
+    Audio/Hearing.cpp
+    Audio/Hearing.h
+    Audio/Miniaudio.cpp
+    Audio/Sound.h
+    Audio/SoundMix.cpp
+    Audio/SoundMix.h
+    Audio/SoundSystem.cpp
+    Audio/SoundSystem.h
 
     Core/BuildConfiguration.h
     Core/Files/BinaryFile.cpp
@@ -157,6 +168,8 @@ add_library(SmallCaliberCore STATIC
     Gameplay/FlyingShells.h
     Gameplay/GameSession.cpp
     Gameplay/GameSession.h
+    Gameplay/GameSounds.cpp
+    Gameplay/GameSounds.h
     Gameplay/GroundShapes.cpp
     Gameplay/GroundShapes.h
     Gameplay/Groves.cpp
@@ -421,6 +434,9 @@ add_library(SmallCaliberCore STATIC
     UI/ArmorBar.h
     UI/ArmorBarMotion.cpp
     UI/ArmorBarMotion.h
+    UI/AudioSettings.h
+    UI/AudioWindow.cpp
+    UI/AudioWindow.h
     UI/ControlSettings.cpp
     UI/ControlSettings.h
     UI/ControlsWindow.cpp
@@ -440,6 +456,8 @@ add_library(SmallCaliberCore STATIC
     UI/GameplayWindow.cpp
     UI/GameplayWindow.h
     UI/GraphicsSettings.h
+    UI/InterfaceSounds.cpp
+    UI/InterfaceSounds.h
     UI/LevelReport.cpp
     UI/LevelReport.h
     UI/LevelReportLayout.cpp
@@ -490,6 +508,7 @@ target_include_directories(SmallCaliberCore SYSTEM PRIVATE
     ${CGLTF_INCLUDE_DIR}
     ${DLSS_INCLUDE_DIR}
     ${FSR_INCLUDE_DIR}
+    ${MINIAUDIO_INCLUDE_DIR}
     ${Stb_INCLUDE_DIR}
 )
 # glm calculates depth from 0 to 1, as Direct3D expects, and not from -1 to 1, as OpenGL does.

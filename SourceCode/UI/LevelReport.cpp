@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -598,9 +599,15 @@ namespace SmallCaliber::UI
             bool isAvailable; // The others are pale and do nothing yet
         };
 
-        // Returns whether it was clicked. The place is the upper left corner.
-        bool DrawButton(ImDrawList& list, const View& view, const Font& font, const Button& button, float width, bool isWon,
-                        bool isReady)
+        struct ButtonState
+        {
+            bool isHovered = false;
+            bool isClicked = false;
+        };
+
+        // The place is the upper left corner.
+        ButtonState DrawButton(ImDrawList& list, const View& view, const Font& font, const Button& button, float width,
+                               bool isWon, bool isReady)
         {
             constexpr float TextSize = 30.0f;
             constexpr float FrameWidth = 6.0f;
@@ -640,12 +647,14 @@ namespace SmallCaliber::UI
 
             // When the finger leaves the mouse, or the shot would be the first thing in the new game. Both ends of the click
             // have to be on the button: nobody restarts by accident while firing.
-            return isHovered && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
-                   isInside(io.MouseClickedPos[ImGuiMouseButton_Left]);
+            return ButtonState{.isHovered = isHovered,
+                               .isClicked = isHovered && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+                                            isInside(io.MouseClickedPos[ImGuiMouseButton_Left])};
         }
 
         // The middle is the one of the upper edge.
-        bool DrawButtons(ImDrawList& list, glm::vec2 middle, float scale, const Font& font, bool isWon, float age)
+        void DrawButtons(ImDrawList& list, glm::vec2 middle, float scale, const Font& font, bool isWon, float age,
+                         LevelReportState& state)
         {
             constexpr float Gap = 22.0f;
             constexpr float TextMargin = 36.0f;
@@ -653,7 +662,7 @@ namespace SmallCaliber::UI
             constexpr float TextSize = 30.0f;
 
             if (age <= 0.0f)
-                return false;
+                return;
 
             std::vector<Button> buttons{Button{.text = "Main Menu", .isMain = false, .isAvailable = false},
                                         Button{.text = "Restart", .isMain = !isWon, .isAvailable = true}};
@@ -670,17 +679,30 @@ namespace SmallCaliber::UI
 
             const float share = Ease(age, Schedule::ButtonTime);
             const int firstVertex = list.VtxBuffer.Size;
-            bool isRestartClicked = false;
             View view{.origin = middle - glm::vec2(fullWidth * 0.5f * scale, 0.0f), .scale = scale};
             for (std::size_t index = 0; index < buttons.size(); ++index)
             {
-                isRestartClicked |=
+                const ButtonState button =
                     DrawButton(list, view, font, buttons[index], widths[index], isWon, age >= Schedule::ButtonTime);
+                if (button.isHovered)
+                    state.hoveredButton = index;
+                state.isRestartClicked |= button.isClicked; // The only one that does something
                 view = view.Move(glm::vec2(widths[index] + Gap, 0.0f));
             }
             MoveDrawn(list, firstVertex, View{}, View{.origin = glm::vec2(0.0f, Way * scale * (1.0f - share))}, share);
+        }
 
-            return isRestartClicked;
+        // The won stars that are there already.
+        int CountShownStars(const LevelResult& result, std::span<const MissionState> missions, float starAge)
+        {
+            if (!result.isWon || starAge <= 0.0f)
+                return 0;
+
+            const Gameplay::LevelStars stars = Gameplay::FindStars(result, missions);
+            const std::array<bool, 3> won{stars.isFast, stars.isUntouched, stars.isAdditionalDone}; // From left to right
+            const std::size_t shownCount = std::min(static_cast<std::size_t>(starAge / Schedule::StarPitch) + 1, won.size());
+
+            return static_cast<int>(std::ranges::count(won | std::views::take(shownCount), true));
         }
     }
 
@@ -694,8 +716,8 @@ namespace SmallCaliber::UI
         return static_cast<float>(levelTime - result->time - Delay);
     }
 
-    bool DrawLevelReport(const LevelResult& result, std::span<const MissionState> missions, std::string_view levelTitle,
-                         float age, ImFont* handwriting, ImFont* numberFont)
+    LevelReportState DrawLevelReport(const LevelResult& result, std::span<const MissionState> missions,
+                                     std::string_view levelTitle, float age, ImFont* handwriting, ImFont* numberFont)
     {
         constexpr float ScreenHeight = 1080.0f;
         constexpr float ScreenMargin = 40.0f;
@@ -729,7 +751,11 @@ namespace SmallCaliber::UI
                   PlaceSheet(glm::vec2(screen.x * 0.5f, top + size.y * scale * 0.5f), size, scale, age, age - schedule.stamp),
                   1.0f);
 
-        return DrawButtons(list, glm::vec2(screen.x * 0.5f, top + (layout.height + ButtonGap) * scale), scale, buttonFont,
-                           result.isWon, age - schedule.buttons);
+        LevelReportState state{.stampAge = age - schedule.stamp,
+                               .starCount = CountShownStars(result, missions, age - schedule.stars)};
+        DrawButtons(list, glm::vec2(screen.x * 0.5f, top + (layout.height + ButtonGap) * scale), scale, buttonFont,
+                    result.isWon, age - schedule.buttons, state);
+
+        return state;
     }
 }
