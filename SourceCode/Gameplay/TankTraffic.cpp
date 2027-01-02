@@ -21,6 +21,9 @@ namespace SmallCaliber::Gameplay
     {
         constexpr float NeighborDistance = 18.0f; // Tanks farther away do not matter
 
+        // Two circles cover a hull well enough. This far are they from the middle of the tank, to the front and to the rear.
+        constexpr float CircleOffset = 0.95f;
+
         glm::vec2 CalculateFront(float heading)
         {
             return glm::vec2(-std::sin(heading), -std::cos(heading)); // Up on the screen is -Z
@@ -31,11 +34,9 @@ namespace SmallCaliber::Gameplay
             return std::atan2(-front.x, -front.y);
         }
 
-        // Two circles cover a hull well enough. Returns the distance between the nearest two of both tanks.
+        // Between the nearest two circles of both tanks.
         float CalculateDistance(glm::vec2 place, glm::vec2 front, glm::vec2 otherPlace, glm::vec2 otherFront)
         {
-            constexpr float CircleOffset = 0.95f; // From the middle of the tank to the front and to the rear
-
             float shortest = std::numeric_limits<float>::max();
             for (const float side : {-CircleOffset, CircleOffset})
                 for (const float otherSide : {-CircleOffset, CircleOffset})
@@ -47,6 +48,7 @@ namespace SmallCaliber::Gameplay
         struct Neighbor
         {
             const TankInTraffic* tank = nullptr;
+            glm::vec2 front{0.0f}; // Its direction
             float distance = 0.0f; // Now
             float horizon = 0.0f;  // Collisions after so many seconds do not matter yet
         };
@@ -93,10 +95,14 @@ namespace SmallCaliber::Gameplay
                     if (time > neighbor.horizon)
                         continue;
 
-                    const TankInTraffic& other = *neighbor.tank;
-                    const glm::vec2 otherFront = CalculateFront(other.heading);
-                    const float distance =
-                        CalculateDistance(place, front, other.place + otherFront * (other.speed * time), otherFront);
+                    // So far from each other no circles can touch, and that is how it mostly is.
+                    constexpr float SafeDistance = NecessaryDistance + 2.0f * CircleOffset;
+                    const glm::vec2 otherPlace = neighbor.tank->place + neighbor.front * (neighbor.tank->speed * time);
+                    const glm::vec2 way = otherPlace - place;
+                    if (glm::dot(way, way) > SafeDistance * SafeDistance)
+                        continue;
+
+                    const float distance = CalculateDistance(place, front, otherPlace, neighbor.front);
                     const bool isBeside = neighbor.distance < NecessaryDistance * 1.1f;
                     if (distance < (isBeside ? std::min(TouchDistance, neighbor.distance - Approach) : NecessaryDistance))
                         return rate(time, neighbor.horizon);
@@ -159,12 +165,16 @@ namespace SmallCaliber::Gameplay
         constexpr float ChangeCost = 0.1f; // For every radian
 
         std::vector<Neighbor> neighbors;
+        const glm::vec2 front = CalculateFront(tank.heading);
         for (const TankInTraffic& other : traffic)
             if (other.tank != tank.tank && glm::distance(other.place, tank.place) < NeighborDistance)
+            {
+                const glm::vec2 otherFront = CalculateFront(other.heading);
                 neighbors.push_back(Neighbor{.tank = &other,
-                                             .distance = CalculateDistance(tank.place, CalculateFront(tank.heading),
-                                                                           other.place, CalculateFront(other.heading)),
+                                             .front = otherFront,
+                                             .distance = CalculateDistance(tank.place, front, other.place, otherFront),
                                              .horizon = GivesWay(tank, other) ? LongHorizon : ShortHorizon});
+            }
         const float wantedCollision = neighbors.empty() ? 0.0f : RateCollision(tank, wanted, handling, neighbors, map, false);
         if (wantedCollision == 0.0f)
         {
@@ -206,10 +216,9 @@ namespace SmallCaliber::Gameplay
                                    .isBackwards = wanted.isBackwards},
                             turn);
                     if (angle < 60.0f)
-                        compare(Course{.direction = Core::TurnOnGround(-CalculateFront(tank.heading), turn),
-                                       .speedShare = share,
-                                       .isBackwards = true},
-                                turn);
+                        compare(
+                            Course{.direction = Core::TurnOnGround(-front, turn), .speedShare = share, .isBackwards = true},
+                            turn);
                 }
         lastTurn = bestTurn;
 

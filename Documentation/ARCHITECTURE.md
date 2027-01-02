@@ -853,6 +853,8 @@ what is near the picture has to be drawn.
   tank can be there, and what is in its way. Whatever hinders tanks has the component `DrivingObstacle`, and
   `UpdateDrivingMap` looks four times per second which of these things are gone, so nobody who breaks something has to
   think of the map. The check of a level uses the same map, so both always agree.
+  The cost of every cell is calculated when something changes and not when a search asks for it. The longest search of
+  level 1, which looks at the whole level, takes about 9 ms on the old laptop, an ordinary one in a battle 0.1 ms.
 - **The way of a tank** (`FindWay`) is searched with the algorithm A*. A meter through a brook, beside a rock or through a
   fence counts as more than one, so a tank drives around a fence if the detour is shorter than about 11 m, and crushes it
   otherwise. Straight lines then replace the stairs of the squares.

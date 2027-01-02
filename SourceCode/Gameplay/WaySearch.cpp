@@ -104,6 +104,7 @@ namespace SmallCaliber::Gameplay
                     break;
                 if (current.cost > costs[getIndex(current.cell)])
                     continue; // A shorter way there was found later
+                const float currentCost = map.GetCost(current.cell);
 
                 if (const float rest = EstimateWay(current.cell, goal); rest < shortestRest)
                 {
@@ -124,11 +125,12 @@ namespace SmallCaliber::Gameplay
                         continue;
 
                     const float length = DrivingMap::CellSize * (isDiagonal ? std::numbers::sqrt2_v<float> : 1.0f);
-                    const float cost = current.cost + length * (map.GetCost(current.cell) + map.GetCost(next)) * 0.5f;
-                    if (cost < costs[getIndex(next)])
+                    const float cost = current.cost + length * (currentCost + map.GetCost(next)) * 0.5f;
+                    const std::size_t nextIndex = getIndex(next);
+                    if (cost < costs[nextIndex])
                     {
-                        costs[getIndex(next)] = cost;
-                        previous[getIndex(next)] = current.cell;
+                        costs[nextIndex] = cost;
+                        previous[nextIndex] = current.cell;
                         open.push(Candidate{.estimate = cost + EstimateWay(next, goal), .cost = cost, .cell = next});
                     }
                 }

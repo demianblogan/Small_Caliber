@@ -51,10 +51,18 @@ namespace SmallCaliber::Gameplay
         {
             constexpr float NecessaryRoom = 1.2f; // A little less than on the map
 
+            const float length = glm::distance(from, to);
             for (const FootprintPart& tank : standingTanks)
-                for (float along = StepLength; along < glm::distance(from, to); along += StepLength)
-                    if (CalculateDistance(glm::mix(from, to, along / glm::distance(from, to)), tank) < NecessaryRoom)
+            {
+                // Most tanks stand far away from the whole line.
+                const float reach = std::max(tank.radius, glm::length(tank.size) * 0.5f) + NecessaryRoom;
+                if (CalculateDistance(tank.middle, from, to) > reach)
+                    continue;
+
+                for (float along = StepLength; along < length; along += StepLength)
+                    if (CalculateDistance(glm::mix(from, to, along / length), tank) < NecessaryRoom)
                         return false;
+            }
 
             return true;
         }
